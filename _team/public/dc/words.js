@@ -714,6 +714,7 @@ window.DC_NB = {
 "ui.dcn-sh-p": "Eiendom {v}",
 "ui.dcn-shared": "Felles for alle filene",
 "ui.dcn-short-room": "rom",
+"ui.dcn-st-ready": "Klar",
 "ui.dcn-sug-all": "Alle filene fikk et forslag – sjekk dem nedenfor.",
 "ui.dcn-sug-more": "… og {n} til",
 "ui.dcn-sug-nocode": "Fant ingen kode i navnet eller teksten – velg selv",

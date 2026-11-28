@@ -43,6 +43,9 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   check(z.length && z.filter(x => /^0:/.test(x)).every(x => /dc-v-ne/.test(x)) && z.some(x => /^0:/.test(x)), 'a pile with 0 is grey, not red or green ' + JSON.stringify(z));
   const app = require('fs').readFileSync(require('path').join(__dirname, '../../_team/public/app.js'), 'utf8');
   check(/nmN\[String\(p\.name[^\]]*\] > 1 && p\.made \? L\('made ', 'laget '\)/.test(app), 'Team\'s overview cards also show the day for two projects with one name');
+  /* Team keeps the verdict colours (its build keeps only CSS for class names written out whole – 2026-11-29) */
+  const dcss = require('fs').readFileSync(require('path').join(__dirname, '../../_team/public/dc/dc.css'), 'utf8');
+  check(['dc-v-ok', 'dc-v-no', 'dc-v-wa', 'dc-v-ne'].every(c => dcss.includes('.' + c + ' ')), 'Team has every verdict colour');
   check(!p.errs.length, 'no errors ' + p.errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error('error', e); process.exit(1); });

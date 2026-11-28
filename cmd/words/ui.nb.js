@@ -4560,6 +4560,7 @@ I18N.add({
   "ui.dcn-miss1": ["1 field missing", "1 felt mangler"],
   "ui.dcn-missn": ["{n} fields missing", "{n} felt mangler"],
   "ui.dcn-ready": ["Ready-made", "Ferdige"],
+  "ui.dcn-st-ready": ["Ready to use", "Klar"],
   "ui.dcn-sec-code": ["Code and type", "Kode og type"],
   "ui.dcn-sec-parts": ["Name parts", "Navnedeler"],
   "ui.dcn-sec-new": ["New name", "Nytt navn"],

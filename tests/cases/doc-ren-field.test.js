@@ -34,6 +34,12 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   /* a status that changes its words crossfades (JP 2026-11-28 23:37); a new line in a draw fades in */
   const fx = await p.evaluate(() => { const st = document.querySelector('.dx-ren .dcn-card .dcn-head .dc-st'); const css = [...document.styleSheets].some(sh => { try { return [...sh.cssRules].some(r => r.name === 'fx-in' || r.name === 'fx-sw'); } catch (e) { return false; } }); return { sw: !!st && st.classList.contains('fx-sw'), css }; });
   check(fx.sw && fx.css, 'the status tag crossfades when its words change, and the fade styles are there ' + JSON.stringify(fx));
+  /* a name that is ready but not used says "Ready to use" ("Klar"), not "Ready-made" (2026-11-29) */
+  await p.evaluate(() => { const i = document.querySelector('.dx-ren .dcn-card input[data-dcnv$=":desc"]'); i.focus(); i.select(); });
+  await p.keyboard.type('Another madeup text'); await sl(150);
+  const rd = await card();
+  check(rd && /Ready to use/.test(rd.st) && !/Ready-made/.test(rd.st), 'a ready name that is not used yet says "Ready to use" ' + JSON.stringify(rd));
+  await p.evaluate(() => { const i = document.querySelector('.dx-ren .dcn-card input[data-dcnv$=":desc"]'); i.select(); }); await p.keyboard.type('Madeup sprinkler'); await sl(150);
   await p.evaluate(() => document.activeElement.blur()); await sl(900);
   /* a drawing that follows its rule but came without its PDF twin: green – the missing twin is about the delivery, not the name */
   await p.evaluate(() => { const i = document.querySelector('input[data-dxrenf]'), dt = new DataTransfer(); dt.items.add(new File(['made up drawing'], 'Rørplan sprinkler.dwg')); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(2500);

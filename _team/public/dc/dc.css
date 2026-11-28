@@ -1346,7 +1346,10 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dc-fsteps button[aria-selected="true"] .dc-fn { background: var(--accent); color: var(--on-accent, #fff); }
 .dc-verdict, .dc-fpill { font-size: 12px; font-weight: 600; border-radius: 8px; padding: 4px 9px; white-space: nowrap; }
 .dc-verdict { font-size: 14px; padding: 6px 12px; align-self: center; }
+.dc-v-ok { background: rgba(var(--ok-rgb, 30,122,70), .14); color: var(--ok); }
 .dc-v-no { background: rgba(var(--danger-rgb, 180,35,24), .12); color: var(--danger); }
+.dc-v-wa { background: rgba(var(--warn-rgb, 200,120,0), .16); color: var(--warn); }
+.dc-v-ne { background: rgba(var(--ink-rgb), .07); color: var(--muted); }
 .dc-flist2 { list-style: none; margin: 0 0 12px; padding: 0; }
 .dc-frow2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .dc-frow2 > .dc-code { width: 44px; flex: none; }

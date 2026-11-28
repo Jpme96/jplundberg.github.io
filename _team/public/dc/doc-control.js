@@ -306,6 +306,8 @@
   function grpName(d) { if (/^1\d?$/.test(String(d))) return oneName(d); return LP && LP.nsName ? LP.nsName(d) : d; }
   function codeName(c) { c = String(c || ''); if (/^1\d\d$/.test(c)) return oneName(c); var n = LP && LP.nsName ? LP.nsName(c.slice(0, 3)) || LP.nsName(c.slice(0, 2)) : ''; return n; }
   function lineTitle(l) { return l.sys || codeName(l.code) || ''; }
+  /* the verdict colours by their full class names – Team's build keeps only CSS for names written out whole, so 'dc-v-' + x lost its colour there (2026-11-29) */
+  function vcl(x) { return ({ ok: 'dc-v-ok', no: 'dc-v-no', wa: 'dc-v-wa', warn: 'dc-v-wa', ne: 'dc-v-ne' })[x] || 'dc-v-ne'; }
   function lineHead(l) { return [typeLabel(l), lineTitle(l)].filter(Boolean).join(' – '); }   /* no lone "– Air handling" when a line has no type (JP 2026-11-28 live check) */
   function typeLabel(l) { return l.name ? l.name : l.t ? l.t.split('').map(typeName).join(', ') : l.type; }
 
@@ -679,7 +681,7 @@
     var names = { krav: k('ui.dx-krav', 'Requirements'), plan: k('ui.dc-plan', 'Document plan'), lev: k('ui.dc-fl-lev', 'Delivery'), cmp: k('ui.dc-fl-cmp', 'Comparison'), end: k('ui.dc-fl-end', 'Final check') };
     var cur = tab === 'report' ? 'end' : tab;
     var head = '<div class="fdv-top"><button type="button" class="fdv-back" data-dcback><i class="bi bi-chevron-left"></i> ' + esc(k('ui.docu', 'Documentation')) + '</button>' +
-      '<div class="fdv-title"><h2 data-noi18n>' + esc(p.name) + '</h2><small data-noi18n>' + esc([p.no, siteLine(p), p.trade, p.who].filter(Boolean).join(' · ')) + '</small></div><span class="dc-verdict dc-v-' + verdict[0] + '">' + esc(verdict[1]) + '</span><span class="dc-addm dc-pmenu"><button type="button" class="icon-btn sm" data-dcprojinfo aria-expanded="' + projMenu + '" aria-label="' + esc(k('ui.dc-the-project', 'The project')) + '" title="' + esc(k('ui.dc-fl-proj-t', 'The project – edit or delete')) + '"><i class="bi bi-three-dots"></i></button>' +
+      '<div class="fdv-title"><h2 data-noi18n>' + esc(p.name) + '</h2><small data-noi18n>' + esc([p.no, siteLine(p), p.trade, p.who].filter(Boolean).join(' · ')) + '</small></div><span class="dc-verdict ' + vcl(verdict[0]) + '">' + esc(verdict[1]) + '</span><span class="dc-addm dc-pmenu"><button type="button" class="icon-btn sm" data-dcprojinfo aria-expanded="' + projMenu + '" aria-label="' + esc(k('ui.dc-the-project', 'The project')) + '" title="' + esc(k('ui.dc-fl-proj-t', 'The project – edit or delete')) + '"><i class="bi bi-three-dots"></i></button>' +
       '<span class="dc-addlist" role="menu"' + (projMenu ? '' : ' hidden') + '>' + addItem('pencil', k('ui.dc-proj-edit', 'Edit the project'), k('ui.dc-proj-edit-s', 'Name, number, building, contractor, deadline'), 'data-dcpedit') + (can('delp', gOf(p, 'dctl')) ? addItem('trash3', k('ui.dc-proj-del', 'Delete the project'), '', 'data-dcdel="' + esc(p.id) + '"') : '') + '</span></span></div>' +
       '<nav class="dc-fsteps" role="tablist" aria-label="' + esc(k('ui.dx-steps', 'Steps')) + '">' + FLOW.map(function (t, i) { return '<button type="button" role="tab" aria-selected="' + (t === cur) + '" data-dctab="' + t + '"><b><span class="dc-fn">' + (i + 1) + '</span><span class="dc-fname">' + esc(names[t]) + '</span></b><small>' + esc(subs[t]) + '</small></button>'; }).join('') + '</nav>';
     var body = editing ? projForm(p) : tab === 'report' ? reportTab(p) : cur === 'krav' ? flowKrav(p, r) : cur === 'plan' ? flowPlan(p, pc) : cur === 'lev' ? files(p) : cur === 'cmp' ? flowCmp(p, loose) : flowEnd(p, iss, verdict, c);
@@ -749,7 +751,7 @@
           return '<details class="dc-fold" data-dcg="' + esc(key) + '"' + (op ? ' open' : '') + '><summary class="fdv-h dc-gh">' + esc(g[0] + ' ' + (grpName(g[0]) || '')) + ' <small class="muted tnum">' + esc(k('ui.dc-fl-gaps-n', '{n} not in the plan', { n: g[1].length })) + '</small></summary>' +
             (op ? '<ul class="dc-flist2">' + g[1].map(gapRow).join('') + '</ul>' : '') + '</details>';
         }).join('') + '<ul class="dc-flist2">'; })() +
-      bad.map(function (x) { shownP.push(x.l.id); return flowRow(x.l.code, (typeLabel(x.l) || '') + (x.l.planned ? ' – ' + x.l.planned : ''), x.is.err.concat(x.is.warn).join(' · '), '<span class="dc-fpill dc-v-' + (x.is.err.length ? 'no' : 'wa') + '">' + esc(x.is.err.length ? k('ui.dc-fl-error', 'Error') : k('ui.dc-fl-look', 'Look at it')) + '</span>', '', p, x.l, psel); }).join('') + '</ul>' +
+      bad.map(function (x) { shownP.push(x.l.id); return flowRow(x.l.code, (typeLabel(x.l) || '') + (x.l.planned ? ' – ' + x.l.planned : ''), x.is.err.concat(x.is.warn).join(' · '), '<span class="dc-fpill ' + vcl(x.is.err.length ? 'no' : 'wa') + '">' + esc(x.is.err.length ? k('ui.dc-fl-error', 'Error') : k('ui.dc-fl-look', 'Look at it')) + '</span>', '', p, x.l, psel); }).join('') + '</ul>' +
       (!bad.length && !pc.gaps.length ? '<p class="dc-note"><i class="bi bi-check2-circle"></i> ' + esc(k('ui.dc-fl-plan-allok', 'The plan covers the requirements and the names follow the rules.')) + '</p>' : '') +
       (ced ? needCard(p.id, L, needSkip(p.id)) : '') +
       /* the whole plan as it was imported, per NS group, folded (JP 2026-11-23 "I should be able to see what I uploaded") */
@@ -774,7 +776,7 @@
     var plan = !!hasPlan(p), got = L.filter(function (l) { return (l.files || []).length || (l.st && l.st !== 'missing'); }), miss = L.filter(function (l) { return !(l.files || []).length && (!l.st || l.st === 'missing'); }), lf = looseFiles(p);
     var P = [['got', plan ? k('ui.dc-fl-p-got', 'In the plan and delivered') : k('ui.dc-fl-p-got2', 'On the list and delivered'), got.length, 'ok'], ['miss', plan ? k('ui.dc-fl-p-miss', 'In the plan, but missing') : k('ui.dc-fl-p-miss2', 'On the list, but missing'), miss.length, 'no'], ['loose', plan ? k('ui.dc-fl-p-loose', 'Delivered, not in the plan') : k('ui.dc-fl-p-loose2', 'Delivered, not on the list'), lf.length, 'wa']];
     if (fromDel) P = [['got', k('ui.dc-fl-p-got3', 'Delivered'), got.length, 'ok'], ['miss', k('ui.dc-fl-p-miss3', 'Missing'), miss.length, 'no'], ['loose', k('ui.dc-fl-p-loose3', 'Not on the list yet'), lf.length, 'warn']];
-    var h = (fromDel ? '<div class="dc-note dc-nolist"><i class="bi bi-info-circle"></i> <span>' + esc(k('ui.dc-cmp-fromdel', 'No document plan or requirements: the list is made from what was delivered, so there is nothing to compare it with yet.')) + ' <button type="button" class="text-btn" data-dctab="plan">' + esc(k('ui.dc-cmp-addplan', 'Add a document plan')) + '</button></span></div>' : '') + '<div class="dc-piles">' + P.map(function (x) { return '<button type="button" class="dc-pile" aria-pressed="' + (cmpPile === x[0]) + '" data-dcpile="' + x[0] + '"><span class="dc-fpill dc-v-' + (x[2] ? ({ warn: 'wa' })[x[3]] || x[3] : 'ne') + '">' + esc(x[1]) + '</span><b>' + x[2] + '</b></button>'; }).join('') + '</div><ul class="dc-flist2">';
+    var h = (fromDel ? '<div class="dc-note dc-nolist"><i class="bi bi-info-circle"></i> <span>' + esc(k('ui.dc-cmp-fromdel', 'No document plan or requirements: the list is made from what was delivered, so there is nothing to compare it with yet.')) + ' <button type="button" class="text-btn" data-dctab="plan">' + esc(k('ui.dc-cmp-addplan', 'Add a document plan')) + '</button></span></div>' : '') + '<div class="dc-piles">' + P.map(function (x) { return '<button type="button" class="dc-pile" aria-pressed="' + (cmpPile === x[0]) + '" data-dcpile="' + x[0] + '"><span class="dc-fpill ' + vcl(x[2] ? x[3] : 'ne') + '">' + esc(x[1]) + '</span><b>' + x[2] + '</b></button>'; }).join('') + '</div><ul class="dc-flist2">';
     var F0 = {}; F.forEach(function (f) { F0[f.id] = f; });
     /* picking several, per pile (JP 2026-11-25): approve / not approved, not relevant / deadline / responsible, link to a line / remove the files */
     var ck = { got: 'cg', miss: 'cm', loose: 'cl' }[cmpPile], csel = selOn(ck, p.id), cn = cmpPile === 'got' ? got.length : cmpPile === 'miss' ? miss.length : lf.length;
@@ -790,10 +792,10 @@
     return h + fnext('end', k('ui.dc-fl-next-end', 'Next: final check'));
   }
   function flowEnd(p, iss, verdict, c) {
-    var h = '<div class="dc-fverd dc-v-' + verdict[0] + '"><b>' + esc(verdict[1]) + '</b><small>' + esc(k('ui.dc-fl-end-sub', '{a} of {n} approved · {m} missing · {r} waiting for approval', { a: c.done, n: c.all, m: c.missing, r: c.recv })) + '</small></div>';
+    var h = '<div class="dc-fverd ' + vcl(verdict[0]) + '"><b>' + esc(verdict[1]) + '</b><small>' + esc(k('ui.dc-fl-end-sub', '{a} of {n} approved · {m} missing · {r} waiting for approval', { a: c.done, n: c.all, m: c.missing, r: c.recv })) + '</small></div>';
     /* each row says which line it is (the planned name – three "163 As built drawings" looked the same), and a long list folds per NS group (live review 2026-11-25) */
     var whyPl = k('ui.dc-fl-why-plan', 'In the document plan');
-    var issRow = function (x) { var sub = x.l.planned ? x.l.planned + (x.why && x.why !== whyPl ? ' · ' + x.why : '') : x.why; return flowRow(x.l.code, lineHead(x.l), sub, '<span class="dc-fpill dc-v-' + x.kind + '">' + esc(x.what) + '</span>', '', p, x.l); };
+    var issRow = function (x) { var sub = x.l.planned ? x.l.planned + (x.why && x.why !== whyPl ? ' · ' + x.why : '') : x.why; return flowRow(x.l.code, lineHead(x.l), sub, '<span class="dc-fpill ' + vcl(x.kind) + '">' + esc(x.what) + '</span>', '', p, x.l); };
     if (iss.length) h += '<h3 class="fdv-h">' + esc(k('ui.dc-fl-end-fix', 'To put right before handover')) + '</h3>' + (iss.length <= 8 ? '<ul class="dc-flist2">' + iss.map(issRow).join('') + '</ul>' :
       byGroup(iss.map(function (x) { return { code: x.l.code || '', x: x }; })).map(function (g) {
         var key = 'fx:' + p.id + ':' + g[0], op = !!gopen[key];
@@ -1060,7 +1062,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '8fe02c2d81';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = 'a575935a73';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };

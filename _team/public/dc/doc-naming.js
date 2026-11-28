@@ -732,7 +732,7 @@
     if (key === 'rev') v = (f.nv || {}).rev || '';
     return lab + '<input id="' + id + '"' + nc + ' data-dcnv="' + esc(f.id) + ':' + key + '" value="' + esc(v) + '" maxlength="80"></label>';
   }
-  function sttOf(f, b) { var same = !b.miss.length && b.plain === splitStem(f.name); return b.miss.length ? tag('var(--warn)', k(b.miss.length === 1 ? 'ui.dcn-miss1' : 'ui.dcn-missn', b.miss.length === 1 ? '1 field missing' : '{n} fields missing', { n: b.miss.length })) : same ? tag('var(--ok)', k('ui.dcn-follows', 'Name follows the rule')) : tag('var(--blue)', k('ui.dcn-ready', 'Ready-made')); }
+  function sttOf(f, b) { var same = !b.miss.length && b.plain === splitStem(f.name); return b.miss.length ? tag('var(--warn)', k(b.miss.length === 1 ? 'ui.dcn-miss1' : 'ui.dcn-missn', b.miss.length === 1 ? '1 field missing' : '{n} fields missing', { n: b.miss.length })) : same ? tag('var(--ok)', k('ui.dcn-follows', 'Name follows the rule')) : tag('var(--blue)', k('ui.dcn-st-ready', 'Ready to use')); }   /* the new name is ready – not "Ready-made" ("Ferdige"), which is the list of ready-made rules (2026-11-29) */
   /* the card is green when the file's name follows its rule and nothing is said against the name itself – a missing DWG/PDF twin is
      about the delivery, not the name, so it no longer keeps the card red (JP 2026-11-28 11:15) */
   function goodOf(p, f, r) {
