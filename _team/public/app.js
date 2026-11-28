@@ -594,7 +594,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '2f9e74c6bb24';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '2077d30891da';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -694,7 +694,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (as.length) out += '<p class="t-h">' + L('Actions', 'Oppgaver') + '</p>' + actionList(as.slice(0, 50), true);
     if (ds.length) out += '<p class="t-h">' + L('Documentation', 'Dokumentasjon') + '</p><ul class="t-list">' + ds.slice(0, 30).map(function (x) { return '<li><a class="t-row" href="#dc=' + esc(x.p.id) + '"><span class="grow"><span>' + esc(x.p.name) + '</span><small>' + esc(x.n ? L(x.n + ' matching documents', x.n + ' treff i dokumentene') : L('The project', 'Prosjektet')) + '</small></span></a></li>' +
       /* the matching lines themselves, each opening the project on that line (live review 2026-11-25: the hit opened the last step) */
-      x.ls.slice(0, 8).map(function (l) { return '<li class="t-srline"><a class="t-row" href="#dc=' + esc(x.p.id) + '&l=' + esc(l.id) + '"><span class="t-code">' + esc(l.code || '') + '</span><span class="grow"><span>' + esc(l.planned || l.sys || l.type || '') + '</span>' + (l.planned && l.sys ? '<small>' + esc(l.sys) + '</small>' : '') + '</span></a></li>'; }).join('') +
+      x.ls.slice(0, 8).map(function (l) { return '<li class="t-srline"><a class="t-row" href="#dc=' + esc(x.p.id) + '&l=' + esc(l.id) + '"><span class="t-code">' + esc(l.code || '') + '</span><span class="grow"><span>' + esc(String(l.planned || l.sys || l.type || '').replace(new RegExp('^' + String(l.code || '').replace(/[^0-9A-Za-z]/g, '') + '\\b\\s*'), '') || l.code || '') + '</span>' + (l.planned && l.sys ? '<small>' + esc(l.sys) + '</small>' : '') + '</span></a></li>'; }).join('') +
       (x.ls.length > 8 ? '<li class="t-srline t-small">' + esc(L('… and ' + (x.ls.length - 8) + ' more', '… og ' + (x.ls.length - 8) + ' til')) + '</li>' : ''); }).join('') + '</ul>';
     return out;
   }
