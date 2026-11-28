@@ -66,6 +66,9 @@ async function until(pg, fn, ms = 15000) { const t = Date.now(); while (Date.now
   const sr = await own.evaluate(() => ({ lines: [...document.querySelectorAll('.t-srline a')].map(a => a.getAttribute('href')), focus: document.activeElement && document.activeElement.matches('.t-srch input[name=q]'), cur: [...document.querySelectorAll('.t-tabs [aria-current="true"]')].length }));
   check(sr.lines.some(h => /#dc=[\w-]+&l=trl1$/.test(h)) && sr.focus, 'results come while typing, with the matching line, and the box keeps the cursor ' + JSON.stringify(sr));
   check(sr.cur === 0, 'no menu item is lit while searching');
+  /* the code shows once, and the hits aren't underlined (2026-11-29) */
+  const sl2 = await own.evaluate(() => { const a = document.querySelector('.t-srline a'); return { txt: a.textContent.replace(/\s+/g, ' ').trim(), deco: getComputedStyle(a).textDecorationLine, top: getComputedStyle(document.querySelector('.t-list a.t-row')).textDecorationLine }; });
+  check(/^171\s*RA Brannkonsept madeup/.test(sl2.txt) && !/171\s*171/.test(sl2.txt) && sl2.deco === 'none' && sl2.top === 'none', 'a search hit shows its code once and is not underlined ' + JSON.stringify(sl2));
   await own.evaluate(() => document.querySelector('.t-srline a').click()); await sl(1500);
   check(await own.evaluate(() => !!document.querySelector('.dc-frow2.open [data-dcline="trl1"]')), 'the hit opens the project on that line');
   await own.evaluate(() => { document.querySelector('[data-act=settings]').click(); }); await sl(500);
