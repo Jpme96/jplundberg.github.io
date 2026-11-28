@@ -31,6 +31,9 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   await p.keyboard.press('Backspace'); await p.keyboard.type('r'); await sl(150);
   const t2 = await card();
   check(t1 && /dcn-bad/.test(t1.cls) && /sprinklex/.test(t1.name) && t2 && /dcn-good/.test(t2.cls) && /Madeup sprinkler\.pdf/.test(t2.name) && /follows/.test(t2.st), 'the colour, the status and the new name change while you type ' + JSON.stringify({ t1, t2 }));
+  /* a status that changes its words crossfades (JP 2026-11-28 23:37); a new line in a draw fades in */
+  const fx = await p.evaluate(() => { const st = document.querySelector('.dx-ren .dcn-card .dcn-head .dc-st'); const css = [...document.styleSheets].some(sh => { try { return [...sh.cssRules].some(r => r.name === 'fx-in' || r.name === 'fx-sw'); } catch (e) { return false; } }); return { sw: !!st && st.classList.contains('fx-sw'), css }; });
+  check(fx.sw && fx.css, 'the status tag crossfades when its words change, and the fade styles are there ' + JSON.stringify(fx));
   await p.evaluate(() => document.activeElement.blur()); await sl(900);
   /* a drawing that follows its rule but came without its PDF twin: green – the missing twin is about the delivery, not the name */
   await p.evaluate(() => { const i = document.querySelector('input[data-dxrenf]'), dt = new DataTransfer(); dt.items.add(new File(['made up drawing'], 'Rørplan sprinkler.dwg')); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(2500);
