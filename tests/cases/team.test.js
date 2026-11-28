@@ -520,6 +520,16 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     const span = async (w, h) => { await at(w, h); return own.evaluate(() => { const a = document.getElementById('app').getBoundingClientRect(), m = document.querySelector('.t-tabs').getBoundingClientRect(); return { l: Math.round(a.left - m.right), r: Math.round(innerWidth - a.right), w: Math.round(a.width) }; }); };
     const sMac = await span(1512, 862), sBig = await span(3440, 1440);
     check(sMac.r < 30 && sMac.w > 1200 && sBig.l > 200 && Math.abs(sBig.l - sBig.r) < 60, 'the PC layout fills a laptop and stands in the middle on a wide screen ' + JSON.stringify({ sMac, sBig }));
+    /* a PC window (1536×730, a 1080p screen at 125 %): the meeting editor fits in two columns and its Save is a real button; Settings is taller (JP 2026-11-28 23:09) */
+    await at(1536, 730); await own.evaluate(() => { location.hash = '#meetings'; }); await sl(600);
+    await own.evaluate(() => { const b = document.querySelector('[data-act=newMeeting]'); b && b.click(); }); await sl(700);
+    const ed = await own.evaluate(() => { const o = document.querySelector('.t-edov'), s = document.querySelector('.t-edsheet [type=submit]'); if (!o || !s) return null; const cs = getComputedStyle(s), bg = getComputedStyle(document.querySelector('.t-edsheet')).backgroundColor; return { over: o.scrollHeight - o.clientHeight, cols: getComputedStyle(document.querySelector('.t-edsheet .t-form')).gridTemplateColumns.split(' ').length, btn: cs.backgroundColor, sheet: bg }; });
+    check(ed && ed.over <= 2 && ed.cols === 2 && ed.btn !== ed.sheet && !/rgba\(0, 0, 0, 0\)/.test(ed.btn), 'the meeting editor fits a PC window in two columns, Save is visible ' + JSON.stringify(ed));
+    await own.evaluate(() => { const c = [...document.querySelectorAll('.t-edsheet button, .t-edsheet a')].find(x => /Cancel|Avbryt/.test(x.textContent)); c && c.click(); }); await sl(500);
+    await own.evaluate(() => document.querySelector('[data-act=settings]').click()); await sl(500);
+    const seth = await own.evaluate(() => { const s = document.querySelector('.t-sheet-set'); return s ? Math.round(s.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1)) : 0; });
+    check(seth > 800, 'Settings is taller on a PC ' + seth);
+    await own.evaluate(() => { const c = [...document.querySelectorAll('.t-sheet-set > .t-btn')].pop(); c && c.click(); }); await sl(400);
     const zT = await at(820, 1180); check(zT === 1 && !(await own.evaluate(() => document.documentElement.classList.contains('tz-wide'))), 'a narrow window keeps its own size and layout');
     await own.click('[data-go="actions"]'); const went = await until(own, () => /#actions/.test(location.hash), 4000);
     const noSetting = await own.evaluate(() => !document.querySelector('[data-sizepick]'));

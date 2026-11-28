@@ -361,7 +361,8 @@ html.tz-wide .t-tcols .t-col > .t-card:first-child, html.tz-wide .t-tcols .t-col
 html.tz-wide .t-edov, html.tz-wide .t-sheetbg, html.tz-wide .dcn-ov, html.tz-wide .dx-tov, html.tz-wide .fdz-ov { padding-left: calc(208px + 16px) !important; }
 html.tz-wide { --sn-pad: 208px; }
 /* Save stays in reach in the editors on a low screen (review 15): the row with the submit button sticks to the bottom while you scroll */
-.t-edsheet .t-form > .t-btns:has(> [type="submit"]), .t-edsheet .t-form > [type="submit"] { position: sticky; bottom: 0; z-index: 2; background: var(--bg); box-shadow: 0 -10px 12px -8px var(--bg); }
+.t-edsheet .t-form > .t-btns:has(> [type="submit"]) { position: sticky; bottom: 0; z-index: 2; background: var(--bg); box-shadow: 0 -10px 12px -8px var(--bg); }
+.t-edsheet .t-form > [type="submit"] { position: sticky; bottom: 10px; z-index: 2; box-shadow: 0 0 0 10px var(--bg), 0 -14px 12px -4px var(--bg); }   /* the button keeps its own colour – a light background here made "Lagre" white on grey (found 2026-11-28) */
 .t-edsheet .t-form > .t-btns:has(> [type="submit"]) { padding: 10px 0; margin-bottom: 0; }
 .t-edsheet .t-form > [type="submit"] { margin-bottom: 0; }
 .t-setrow > .t-btn, .t-setrow > label.t-btn { align-self: center; flex: none; }   /* a long hint beside it never stretches the button (review 19) */
@@ -427,3 +428,14 @@ html.tz-wide .t-welcome .t-wsteps { grid-template-columns: repeat(auto-fill, min
 .dc-host .dx-row .kit-main b, .dc-host .dx-row .kit-main strong { font-size: 16px; font-weight: 700; }
 
 .t-uptop { display: flex; justify-content: flex-end; margin: 0 0 12px; }   /* New upload link, top right like New project (2026-11-27) */
+/* PC: Settings a little taller and wider (still one height on every tab), the meeting editor in two columns so it fits without scrolling (JP 2026-11-28 23:09) */
+@media (min-width: 1000px) {
+  .t-sheet-set { height: min(980px, calc(var(--tvh, 1vh) * 94)); max-width: 620px; }
+  .t-edsheet { width: min(1000px, 100%); }
+  .t-edsheet .t-form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }
+  .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) { grid-column: 1 / -1; }
+}
+html.tz-wide .t-sheet-set { height: min(980px, calc(var(--tvh, 1vh) * 94)); max-width: 620px; }
+html.tz-wide .t-edsheet { width: min(1000px, 100%); }
+html.tz-wide .t-edsheet .t-form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }
+html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) { grid-column: 1 / -1; }
