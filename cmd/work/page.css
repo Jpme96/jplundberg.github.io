@@ -1142,3 +1142,10 @@ html.mo-off :is(.dcn-ov, .dx-tov, .dcn-sheet, .dx-tsheet, .dc-enter > *) { anima
 .dx-more:hover, .dx-more[aria-expanded="true"] { background: rgba(var(--ink-rgb, 0,0,0), .06); color: var(--heading); }
 .dx-rowmenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 4px; min-width: 190px; }
 .dx-rowmenu .dx-del { width: 100%; height: auto; margin: 0; padding: 10px 12px; justify-content: flex-start; gap: 8px; font: inherit; color: rgb(var(--danger-rgb)); border-radius: 8px; }
+/* text that comes or changes shows softly (JP 2026-11-28): fx-in / fx-sw are set by doc-control's patchIn and liveCard */
+@keyframes fx-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fx-sw { from { opacity: .2; } to { opacity: 1; } }
+.fx-in { animation: fx-in .26s cubic-bezier(.16, 1, .3, 1) both; }
+.fx-sw { animation: fx-sw .32s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .fx-in, .fx-sw { animation: none; } }
+html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw { animation: none; }

@@ -1059,7 +1059,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = 'afc44f0159';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '8fe02c2d81';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1294,14 +1294,22 @@
      node – a node that is the same stays as it is (no new layout, no lost scroll), a changed one gets just its new attributes/text, a
      different kind is swapped. What the page itself adds to a popup or a view stays (the popup observer's classes and delay, the fades).
      Fields come back to what the HTML says, as a full redraw did (a draw never runs while you type). */
-  var PKEEP = /^(ov-still|ov-wait|ov-ghost|dcn-lifted|dc-enter|t-enter)$/, PPOP = '.dcn-ov, .dx-tov, .t-sheetbg, .t-edov, .fdz-ov', PINJ = '.fold-btn';
+  /* text that comes or changes shows softly (JP 2026-11-28 23:37 "all of them"): a new row or line fades in (fx-in), a status that changes
+     its words crossfades (fx-sw) – only for a handful at a time (a whole new page has its own fade), off with reduced motion and still motion */
+  var FXIN = null, FXSW = null, FXST = '.stt, .dc-st, .dc-fpill, .dc-pile b, .dcn-head .dc-st, .dc-chip';
+  function fxOn() { return !document.documentElement.classList.contains('mo-off') && !document.documentElement.classList.contains('t-still') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function fxGo(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); el.addEventListener('animationend', function z() { el.classList.remove(c); el.removeEventListener('animationend', z); }); }
+  var PKEEP = /^(ov-still|ov-wait|ov-ghost|dcn-lifted|dc-enter|t-enter|fx-in|fx-sw)$/, PPOP = '.dcn-ov, .dx-tov, .t-sheetbg, .t-edov, .fdz-ov', PINJ = '.fold-btn';
   ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { window.__dcInput = Date.now(); }, true); });   /* a real tap or key: drawn at once, also during an upload */
   function patchIn(el, html) {
     var tmp = document.createElement('div'); tmp.innerHTML = html;
     if (window.I18N && I18N.walk) try { I18N.walk(tmp); } catch (e) {}
     if (window.I18N && I18N.apply) try { I18N.apply(tmp); } catch (e) {}
     clampHelp(tmp);
+    FXIN = []; FXSW = [];
     pKids(el, tmp);
+    var fin = FXIN, fsw = FXSW; FXIN = FXSW = null;
+    if (fxOn() && fin.length + fsw.length <= 40) { fin.forEach(function (n) { if (n.isConnected && !n.matches(PPOP) && !n.querySelector(PPOP)) fxGo(n, 'fx-in'); }); fsw.forEach(function (n) { if (n.isConnected) fxGo(n, 'fx-sw'); }); }
     el.querySelectorAll('input, textarea, select').forEach(function (c) {
       if (c.tagName === 'SELECT') { var d = -1; [].forEach.call(c.options, function (o, i) { if (c.multiple) o.selected = o.defaultSelected; else if (o.defaultSelected && d < 0) d = i; }); if (!c.multiple && c.options.length && c.selectedIndex !== (d < 0 ? 0 : d)) c.selectedIndex = d < 0 ? 0 : d; }
       else if (c.type === 'checkbox' || c.type === 'radio') { if (c.checked !== c.defaultChecked) c.checked = c.defaultChecked; }
@@ -1313,10 +1321,10 @@
     var A = [].filter.call(a.childNodes, function (n) { return !(n.nodeType === 1 && n.matches(PINJ)); }), B = [].slice.call(b.childNodes);   /* buttons the page adds by itself (the fold button on a card head) are left where they are */
     for (var i = 0; i < B.length; i++) {
       var x = A[i], y = B[i];
-      if (!x) a.appendChild(y);
-      else if (x.nodeType !== y.nodeType || (x.nodeType === 1 && (x.tagName !== y.tagName || x.id !== y.id || x.type !== y.type))) a.replaceChild(y, x);
+      if (!x) { a.appendChild(y); if (FXIN && y.nodeType === 1) FXIN.push(y); }
+      else if (x.nodeType !== y.nodeType || (x.nodeType === 1 && (x.tagName !== y.tagName || x.id !== y.id || x.type !== y.type))) { a.replaceChild(y, x); if (FXIN && y.nodeType === 1) FXIN.push(y); }
       else if (x.nodeType === 1) { if (!x.isEqualNode(y)) { pAttrs(x, y); pKids(x, y); } }
-      else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+      else if (x.nodeValue !== y.nodeValue) { x.nodeValue = y.nodeValue; var sp = FXSW && a.closest && a.closest(FXST); if (sp && FXSW.indexOf(sp) < 0) FXSW.push(sp); }
     }
     for (var j = B.length; j < A.length; j++) if (A[j].parentNode === a) a.removeChild(A[j]);
   }

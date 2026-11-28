@@ -1617,11 +1617,18 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dx-more:hover, .dx-more[aria-expanded="true"] { background: rgba(var(--ink-rgb, 0,0,0), .06); color: var(--heading); }
 .dx-rowmenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 4px; min-width: 190px; }
 .dx-rowmenu .dx-del { width: 100%; height: auto; margin: 0; padding: 10px 12px; justify-content: flex-start; gap: 8px; font: inherit; color: rgb(var(--danger-rgb)); border-radius: 8px; }
+.fx-in { animation: fx-in .26s cubic-bezier(.16, 1, .3, 1) both; }
+.fx-sw { animation: fx-sw .32s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-in, .fx-sw { animation: none; }
+}
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }
 @keyframes ov-out { to { opacity: 0; } }
 @keyframes sh-out { to { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes fx-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fx-sw { from { opacity: .2; } to { opacity: 1; } }
 .dc-host .card, .dc-host.card { animation: none; }
 .dc-host { --r-chip: 999px; --fs-s: 12px; --stt-mix: black; }
 :root[data-theme="dark"] .dc-host, :root[data-theme="dark"] .dc-host.dcn-ov { --stt-mix: white; }

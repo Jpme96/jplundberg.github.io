@@ -747,7 +747,7 @@
     var r = ruleFor(p, f), b = nbuild(p, f, r), good = goodOf(p, f, r);
     card.classList.toggle('dcn-good', good); card.classList.toggle('dcn-bad', !good);
     var cd = card.querySelector('.dcn-sug code'); if (cd) cd.innerHTML = b.html + esc(ext(f.orig || f.name));
-    var st = card.querySelector('.dcn-head > .dc-st'); if (st) { var w = document.createElement('div'); w.innerHTML = sttOf(f, b); if (window.I18N && I18N.apply) try { I18N.apply(w); } catch (e) {} if (w.firstChild && st.outerHTML !== w.firstChild.outerHTML) st.replaceWith(w.firstChild); }
+    var st = card.querySelector('.dcn-head > .dc-st'); if (st) { var w = document.createElement('div'); w.innerHTML = sttOf(f, b); if (window.I18N && I18N.apply) try { I18N.apply(w); } catch (e) {} if (w.firstChild && st.textContent !== w.firstChild.textContent) { var nst = w.firstChild; st.replaceWith(nst); if (!document.documentElement.classList.contains('t-still') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) nst.classList.add('fx-sw'); } else if (w.firstChild && st.outerHTML !== w.firstChild.outerHTML) st.replaceWith(w.firstChild); }
   }
   var nopk = false;   /* set while Ready / Done are drawn: rows without a pick box */
   function nrow(p, f, compact, headLine) {
