@@ -872,6 +872,7 @@ body.dr-full #wkDocReq { display: block !important; }
 .dcn-sw > input { flex: none; width: 18px; height: 18px; margin: 0; }
 .dcn-files { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .dcn-row { border: 1px solid rgba(var(--ink-rgb), .1); border-left: 3px solid var(--ok); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.dcn-row.dcn-warn { border-left-color: rgb(var(--warn-rgb)); }
 .dcn-g { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(150px, 1fr) minmax(180px, 1.4fr) minmax(150px, .9fr); gap: 8px 12px; align-items: start; }
 .dcn-c, .dcn-fl { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--muted); }
 .dcn-c input, .dcn-c select, .dcn-fl input, .dcn-fl select { font: inherit; font-size: 14px; color: var(--ink); width: 100%; min-width: 0; }
@@ -1012,6 +1013,9 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-sumt { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .dcn-sumt b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dcn-sumt small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcn-s-done { color: var(--ok); }
+.dcn-s-ready { color: var(--blue); }
+.dcn-s-todo { color: var(--warn); }
 .dcn-row:not(.dcn-c) > .dcn-sumb { margin: -10px -12px 4px; width: calc(100% + 24px); }
 .dcn-flt { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .dcn-rules > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; cursor: pointer; }
@@ -1404,6 +1408,7 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dc-freshh small { color: var(--muted); }
 .dcn-files { gap: 16px; }
 .dcn-row.dcn-card { padding: 0; gap: 0; background: var(--card, transparent); border: 1px solid rgba(var(--ink-rgb), .16); border-left: 4px solid var(--ok); border-radius: 12px; overflow: hidden; }
+.dcn-row.dcn-card.dcn-warn { border-left-color: rgb(var(--warn-rgb)); }
 .dcn-row.dcn-c { border-color: rgba(var(--ink-rgb), .16); border-left-width: 4px; border-radius: 12px; background: var(--card, transparent); }
 .dcn-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
 .dcn-head > i { font-size: 20px; color: var(--muted); flex: none; }
