@@ -322,9 +322,12 @@
   /* the clues of a file: [clue, kind] – n name word, d maker/product from the text, s document word (the file type says too little to count) */
   function clues(f) {
     var nm = f.orig || f.name, out = [], seen = {}, add = function (c, kd) { if (c && !seen[c]) { seen[c] = 1; out.push([c, kd]); } };
-    lwords(nm).forEach(function (w) { add(w, 'n'); });
-    if (f.cc && f.cc.d) lwords(f.cc.d).forEach(function (w) { add(w, 'd'); });
-    if (f.cc && f.cc.h) lwords(f.cc.h).forEach(function (w) { add(w, 'd'); });   /* the headline's words (2026-11-29) */
+    /* a document word (FDV, datablad, monteringsanvisning, samsvarserklæring …) in the name says what kind of document it is, not what it is
+       about – it comes in once as its own clue (#fdv …) that only helps with the type (2026-11-29: "FDV" had voted 364 for almost everything) */
+    var docW = function (w) { return SYN.some(function (x) { return x[1].test(w); }) || /^(?:produktdatablad|datablad|dataark|monteringsanvisning|monteringsveiledning|samsvarserklaering|ytelseserklaering|brukerveiledning|bruksanvisning|vedlikeholdsinstruk|driftsinstruks|dokumentasjon|fdvu?)/.test(w); };
+    lwords(nm).forEach(function (w) { if (!docW(w)) add(w, 'n'); });
+    if (f.cc && f.cc.d) lwords(f.cc.d).forEach(function (w) { if (!docW(w)) add(w, 'd'); });
+    if (f.cc && f.cc.h) lwords(f.cc.h).forEach(function (w) { if (!docW(w)) add(w, 'd'); });   /* the headline's words (2026-11-29) */
     if (f.cc && f.cc.pw) f.cc.pw.forEach(function (w) { add('p:' + fold(w), 'p'); });   /* product words from the list the PDF has */
     if (f.lk) add('k:' + f.lk, 'k');   /* the upload link it came on – a sender usually delivers for one trade */
     var txt = fold(nm + ' ' + (f.cc && f.cc.d || '') + ' ' + (ccText[f.id] || '').slice(0, 1500));
@@ -371,7 +374,7 @@
     clues(f).forEach(function (cl) { var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d };
       if (d - (e.a || d) > 180) { ['c', 't'].forEach(function (q) { Object.keys(e[q]).forEach(function (y) { e[q][y] = e[q][y] / 2; }); }); }   /* old votes fade */
       e.a = d;
-      if (/^\d{3}/.test(code || '')) { e.c[code] = Math.max(0, (e.c[code] || 0) + w); if (!e.c[code]) delete e.c[code]; }
+      if (/^\d{3}/.test(code || '') && cl[1] !== 's') { e.c[code] = Math.max(0, (e.c[code] || 0) + w); if (!e.c[code]) delete e.c[code]; }
       if (abbr) { e.t[abbr] = Math.max(0, (e.t[abbr] || 0) + w); if (!e.t[abbr]) delete e.t[abbr]; } });
     lrnSave();
   }
@@ -393,9 +396,9 @@
   /* what it has learned for a file: {k, s, w, hint, why} – own votes first (with their weight), then the team's rules */
   function lScore(f, q) {
     var L = lrnGet(), d = LDAY(), sc = {}, hit = {};
-    clues(f).forEach(function (cl) { var e = L.w[cl[0]]; if (!e || !e[q]) return; var fd = Math.pow(0.5, Math.max(0, d - (e.a || d)) / 365), tw = trustOf(cl[1]);
+    clues(f).forEach(function (cl) { if (q === 'c' && cl[1] === 's') return; var e = L.w[cl[0]]; if (!e || !e[q]) return; var fd = Math.pow(0.5, Math.max(0, d - (e.a || d)) / 365), tw = trustOf(cl[1]);
       Object.keys(e[q]).forEach(function (y) { var v = e[q][y] * fd * tw; sc[y] = (sc[y] || 0) + v; if (!hit[y] || v > hit[y][1]) hit[y] = [cl[0], e[q][y]]; }); });
-    if (lrnWhere() === 'team') { var R = HOST.learn.rules() || {}; clues(f).forEach(function (cl) { var r = R[cl[0]], y = r && r[q === 'c' ? 0 : 1]; if (y) { sc[y] = (sc[y] || 0) + 3; if (!hit[y]) hit[y] = [cl[0], 3]; } }); }
+    if (lrnWhere() === 'team') { var R = HOST.learn.rules() || {}; clues(f).forEach(function (cl) { if (q === 'c' && cl[1] === 's') return; var r = R[cl[0]], y = r && r[q === 'c' ? 0 : 1]; if (y) { sc[y] = (sc[y] || 0) + 3; if (!hit[y]) hit[y] = [cl[0], 3]; } }); }
     var o = Object.keys(sc).sort(function (a, b) { return sc[b] - sc[a]; });
     if (!o.length || sc[o[0]] < 0.9 || (o[1] && sc[o[0]] < sc[o[1]] * 2)) return null;
     return { k: o[0], s: sc[o[0]], w: hit[o[0]][0], n: Math.round(hit[o[0]][1]), hint: hit[o[0]][1] < 1.8 };   /* chosen once: only a hint; twice or more: the suggestion */
@@ -424,8 +427,8 @@
     var P = []; try { P = (I && I.projects ? I.projects() : []) || []; } catch (e) {}
     P.forEach(function (p) { if (!p) return;
       (p.files || []).forEach(function (f) { if (!f || !f.p || !f.p.code || fkind(f) === 'photo') return; var ln = f.line && (p.lines || []).filter(function (l) { return l.id === f.line; })[0];
-        if (f.orig || (ln && ln.st === 'ok')) { var c = clues(f), d = LDAY(); c.forEach(function (cl) { var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }, w = ln && ln.st === 'ok' ? 2 : 1; e.c[f.p.code] = (e.c[f.p.code] || 0) + w; if (f.p.abbr) e.t[f.p.abbr] = (e.t[f.p.abbr] || 0) + w; }); L.n = (L.n || 0) + 1; } });
-      (p.lines || []).forEach(function (l) { if (!l.planned || l.ex || !/^\d{3}/.test(l.code || '')) return; var c = clues({ name: l.planned, p: {} }), d = LDAY(), ab = abbrOf(l.t); c.forEach(function (cl) { if (cl[1] === 'x') return; var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }; e.c[l.code] = (e.c[l.code] || 0) + 1; if (ab) e.t[ab] = (e.t[ab] || 0) + 1; }); }); });
+        if (f.orig || (ln && ln.st === 'ok')) { var c = clues(f), d = LDAY(); c.forEach(function (cl) { var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }, w = ln && ln.st === 'ok' ? 2 : 1; if (cl[1] !== 's') e.c[f.p.code] = (e.c[f.p.code] || 0) + w; if (f.p.abbr) e.t[f.p.abbr] = (e.t[f.p.abbr] || 0) + w; }); L.n = (L.n || 0) + 1; } });
+      (p.lines || []).forEach(function (l) { if (!l.planned || l.ex || !/^\d{3}/.test(l.code || '')) return; var c = clues({ name: l.planned, p: {} }), d = LDAY(), ab = abbrOf(l.t); c.forEach(function (cl) { if (cl[1] === 'x') return; var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }; if (cl[1] !== 's') e.c[l.code] = (e.c[l.code] || 0) + 1; if (ab) e.t[ab] = (e.t[ab] || 0) + 1; }); }); });
     if (lrnWhere() === 'team' && HOST.store) Promise.resolve(HOST.store.get('nslearn')).then(function (o) { if (o && o.w) { var d = LDAY(); Object.keys(o.w).forEach(function (x) { var e = o.w[x]; if (!e || e.c) return; var c = L.w[fold(x)] = L.w[fold(x)] || { c: {}, t: {}, a: d }; Object.keys(e).forEach(function (y) { c.c[y] = (c.c[y] || 0) + e[y]; }); }); } lrnSave(); }).catch(function () { lrnSave(); });
     else lrnSave();
   }
@@ -670,7 +673,9 @@
           else if (cc.ca) f.sg = Object.assign({}, f.sg, { alt: cc.ca });
           else if (cc.cs.length) { f.p.code = cc.cs[0]; f.sg = Object.assign({}, f.sg, { c: weak }); }
           if (f.p.code && f.sg && f.sg.alt) delete f.sg.alt; }
-        if (!f.p.abbr && fkind(f) === 'doc' && suggestType(f)) {}
+        if (f.p.abbr && cc.t && f.sg && f.sg.t && f.p.abbr !== cc.t[0] && fkind(f) === 'doc') { f.p.abbr = cc.t[0]; f.sg = Object.assign({}, f.sg, { t: cc.t[1] }); }   /* the PDF says clearly what it is (2026-11-29: a declaration of conformity got DV from what "vindu" had been given before) */
+        else if (!f.p.abbr && fkind(f) === 'doc' && cc.t) { f.p.abbr = cc.t[0]; f.sg = Object.assign({}, f.sg, { t: cc.t[1] }); }   /* the PDF's clear wording first – what other files were given comes after it */
+        else if (!f.p.abbr && fkind(f) === 'doc' && suggestType(f)) {}
         else if (!f.p.abbr && fkind(f) === 'doc' && (cc.t || cc.tt.length)) { f.p.abbr = cc.t ? cc.t[0] : cc.tt[0]; f.sg = Object.assign({}, f.sg, { t: cc.t ? cc.t[1] : weak }); }
         /* the text's words are no longer put into the description by themselves – the headline is offered on the card (JP 2026-11-29 15:06) */
         relink(p, f);
