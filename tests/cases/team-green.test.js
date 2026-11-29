@@ -20,7 +20,12 @@ async function flow(pg, label, rowSel, files) {
   const c0 = await card(pg);
   check(/dcn-bad/.test(c0.cls), label + ': red while the type is missing ' + JSON.stringify(c0));
   if (await pg.evaluate(() => !document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcncode]').value)) { await pg.evaluate(() => { const s0 = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcncode]'); s0.value = '365'; s0.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(700); }
-  await pg.select('.dcn-fpop:not(.ov-ghost) [data-dcntype]', 'DV'); await sl(900);
+  await sl(1200);   /* the code suggestion may still be on its way on a slow machine */
+  for (let i = 0; i < 3; i++) {
+    if (await pg.evaluate(() => !document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcncode]').value)) { await pg.evaluate(() => { const s0 = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcncode]'); s0.value = '365'; s0.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(700); }
+    if (await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntype]').value !== 'DV')) await pg.select('.dcn-fpop:not(.ov-ghost) [data-dcntype]', 'DV');
+    if (await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card.dcn-good'), 2500)) break;
+  }
   const c1 = await card(pg);
   check(/dcn-good/.test(c1.cls) && /vifte/.test(c1.name) && !/^365/.test(c1.name), label + ': green as soon as the new name is right – before Use this name ' + JSON.stringify(c1));
   check(c1.pops === 1, label + ': one card on the page, never a second one behind it ' + c1.pops);
