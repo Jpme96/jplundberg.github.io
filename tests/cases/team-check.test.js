@@ -54,12 +54,13 @@ const PJ = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'tck-')), 
   /* files in the project, two with the same content, so Levering, the tidy-up popup and its duplicates are checked too (JP 2026-11-24 19:49) */
   const dc0 = await own.evaluate(() => location.hash.slice(4));
   await own.evaluate(() => { const b = document.querySelector('.dc-fsteps [data-dctab="lev"]'); if (b) b.click(); }); await until(own, () => !!document.querySelector('.dc-drop input[data-dcfiles]'), 8000);
-  const fdir = fs.mkdtempSync(path.join(os.tmpdir(), 'tckf-')), fa = path.join(fdir, '234 DA Vindu madeup.pdf'), fb = path.join(fdir, 'Kopi av vindu madeup.pdf'), fc = path.join(fdir, 'scan madeup 7.pdf');
-  fs.writeFileSync(fa, '%PDF-1.1\n%%EOF\n'); fs.writeFileSync(fb, '%PDF-1.1\n%%EOF\n'); fs.writeFileSync(fc, '%PDF-1.1\n% made up\n%%EOF\n');
-  await (await own.$('.dc-drop input[data-dcfiles]')).uploadFile(fa, fb, fc); await until(own, () => !!document.querySelector('.dc-freshov'), 10000); await sl(800);
+  const fdir = fs.mkdtempSync(path.join(os.tmpdir(), 'tckf-')), fa = path.join(fdir, '234 DA Vindu madeup.pdf'), fb = path.join(fdir, 'Kopi av vindu madeup.pdf'), fc = path.join(fdir, 'scan madeup 7.pdf'), fd = path.join(fdir, 'Madeup produktdatablad med tekniske data og montasjeveiledning rev B Testfirma AS.pdf');
+  fs.writeFileSync(fa, '%PDF-1.1\n%%EOF\n'); fs.writeFileSync(fb, '%PDF-1.1\n%%EOF\n'); fs.writeFileSync(fc, '%PDF-1.1\n% made up\n%%EOF\n'); fs.writeFileSync(fd, '%PDF-1.1\n% made up long\n%%EOF\n');
+  await (await own.$('.dc-drop input[data-dcfiles]')).uploadFile(fa, fb, fc, fd); await until(own, () => !!document.querySelector('.dc-freshov'), 10000); await sl(800);
   await own.evaluate(() => { const b = document.querySelector('.dc-freshbtns [data-dcfreshlater]'); if (b) b.click(); }); await sl(400);
-  for (const W of [1280, 420]) {
-  await own.setViewport({ width: W, height: 900 });
+  /* PC, phone, a small phone and a low laptop window with the compact card (JP 2026-11-29: the bin went past the card on his Mac) */
+  for (const [W, H, LG] of [[1280, 900, 'nb'], [420, 900, 'nb'], [360, 740, 'nb'], [1180, 640, 'nb']]) {
+  await own.setViewport({ width: W, height: H }); await own.evaluate(l => localStorage.setItem('team.lang', l), LG); await own.goto(T + '#overview'); await own.reload(); await until(own, () => !!document.querySelector('[data-act=settings]'), 15000);
   const res = {};
   const snap = async (k) => { await sl(700); res[k] = await own.evaluate(AUDIT); };
   const esc = async (k, sel) => { await own.keyboard.press('Escape'); await sl(400); res[k].escClosed = await own.evaluate(s => !document.querySelector(s), sel); };
@@ -67,7 +68,11 @@ const PJ = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'tck-')), 
   const dc = await own.evaluate(() => { const r = (window.DocHost && DocHost.Fe.list('dctl')) || []; return r[0] && r[0].id; });
   for (const st of ['krav', 'plan', 'lev', 'cmp', 'end']) { await own.goto(T + '#dc=' + dc); await sl(800); await own.evaluate(s => { const b = document.querySelector('.dc-fsteps [data-dctab="' + s + '"]'); if (b) b.click(); }, st); await snap('dc-' + st); }
   await own.goto(T + '#dc=' + dc0); await sl(800); await own.evaluate(() => { const b = document.querySelector('.dc-fsteps [data-dctab="lev"]'); if (b) b.click(); }); await sl(400);
-  await own.evaluate(() => { const b = document.querySelector('.dc-gname'); if (b) b.click(); }); await snap('dc-tidy'); await esc('dc-tidy', '.dc-freshov');
+  await own.evaluate(() => { const b = document.querySelector('.dc-gname'); if (b) b.click(); }); await snap('dc-tidy');
+  /* the file card with the longest name, inside the box */
+  await own.evaluate(() => { const r = [...document.querySelectorAll('.dc-fresh .dcn-row')].filter(x => x.offsetParent).sort((a, b) => b.textContent.length - a.textContent.length)[0]; if (r) r.querySelector('[data-dcnexp]').click(); }); await snap('dc-card');
+  await own.keyboard.press('Escape'); await sl(400);
+  await esc('dc-tidy', '.dc-freshov');
   await own.goto(T + '#docs'); await sl(800); await own.evaluate(() => { const b = document.querySelector('[data-dxtool="ren"]'); if (b) b.click(); }); await snap('tool-ren');
   await own.goto(T + '#overview'); await sl(500);
   for (const a of ['settings', 'teams']) { await own.evaluate(x => { const b = document.querySelector('[data-act=' + x + ']'); if (b) b.click(); }, a); await snap('sheet-' + a); await esc('sheet-' + a, '.t-sheetbg'); }
