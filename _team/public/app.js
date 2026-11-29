@@ -607,7 +607,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'd0a0810ee567';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '905f9915300e';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1076,9 +1076,18 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var ACCLEN = [['1h', '1 hour', '1 time'], ['8h', '8 hours', '8 timer'], ['24h', '1 day', '1 dag'], ['72h', '3 days', '3 dager'], ['168h', '1 week', '1 uke'], ['336h', '2 weeks', '2 uker'], ['720h', '30 days', '30 dager']];
   async function fillAccess() {
     var box = document.getElementById('accessBox'); if (!box) return;
-    box.innerHTML = '<p class="t-small">' + L('Reading the e-mail login …', 'Leser e-postinnloggingen …') + '</p>';
+    /* the last answer is shown at once and Cloudflare's own is put in when it comes (JP 2026-11-29: it took 1.5–2 s) – only the lengths are kept */
+    var KEY = 'team.cflogin', old = null; try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (old && old.app) accessDraw(box, old); else box.innerHTML = '<p class="t-small">' + L('Reading the e-mail login …', 'Leser e-postinnloggingen …') + '</p>';
     var r = null; try { r = await api('cflogin'); } catch (e) { r = { error: (e && e.message) || 'error' }; }
     box = document.getElementById('accessBox'); if (!box) return;
+    if (r && r.app && !r.error) { try { localStorage.setItem(KEY, JSON.stringify({ app: r.app, org: r.org, pol: !!r.pol })); } catch (e) {} }
+    if (old && old.app && (!r || r.error)) return;   /* no answer this time: the last one stays */
+    if (old && r && old.app === r.app && old.org === r.org && !!old.pol === !!r.pol) return;   /* the same: nothing moves */
+    var sel = box.querySelector('[data-acclen]'); if (sel && document.activeElement === sel) return;   /* never under your finger */
+    accessDraw(box, r);
+  }
+  function accessDraw(box, r) {
     var head = '<p class="t-h">' + L('E-mail login', 'E-postinnlogging') + '</p>';
     if (r && r.set === false) { box.innerHTML = head + '<p class="t-small">' + L('Not set up yet: add the secrets CF_API_TOKEN and CF_ACCOUNT_ID to the Team Worker in Cloudflare (Settings → Variables and secrets).', 'Ikke satt opp ennå: legg til hemmelighetene CF_API_TOKEN og CF_ACCOUNT_ID på Team-workeren i Cloudflare (Settings → Variables and secrets).') + '</p>'; return; }
     if (!r || r.error) { box.innerHTML = head + '<p class="t-small t-err">' + esc(L('Cloudflare did not answer: ', 'Cloudflare svarte ikke: ') + ((r && r.error) || '')) + '</p>'; return; }
@@ -1087,7 +1096,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       '<select data-acclen aria-label="' + esc(L('Ask for the e-mail code again after', 'Be om e-postkoden igjen etter')) + '">' + (cur ? '' : '<option value="" selected>' + esc(L('Not the same: Team ' + hLen(r.app, 0) + ', Cloudflare ' + hLen(r.org, 0) + ' – pick one', 'Ulikt: Team ' + hLen(r.app, 1) + ', Cloudflare ' + hLen(r.org, 1) + ' – velg én')) + '</option>') + ACCLEN.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + L(o[1], o[2]) + '</option>'; }).join('') + '</select></div>';
   }
   async function setAccess(d) {
-    if (!d) return; toast(L('Saving in Cloudflare …', 'Lagrer i Cloudflare …'));
+    if (!d) return; toast(L('Saving in Cloudflare …', 'Lagrer i Cloudflare …')); try { localStorage.removeItem('team.cflogin'); } catch (e) {}
     try { var r = await api('cflogin', { method: 'PUT', body: { d: d } }); if (r && r.ok && r.org === false) toast(L('Saved for Team – Cloudflare kept its general login as it was', 'Lagret for Team – Cloudflare beholdt den generelle innloggingen som før')); else if (r && r.ok) toast(L('Saved – new logins follow it', 'Lagret – nye innlogginger følger den')); else throw new Error((r && r.error) || ''); }
     catch (e) { toast(L('Not saved: ', 'Ikke lagret: ') + ((e && e.message) || '')); }
     fillAccess();

@@ -54,16 +54,20 @@
   function bar(p) { var li = document.querySelector('li[data-id="' + p.id + '"] .u-bar i'); if (li) li.style.width = p.pct + '%'; }
 
   /* ---------- 2. send ---------- */
+  /* a busy line or a server hiccup (5xx, 429) is tried again, not only a lost connection – a file stopped at the last piece (JP 2026-11-29 review) */
+  async function again(fn) { for (var t = 0; ; t++) { try { return await fn(); } catch (e) { if (t >= 3 || (e.status && e.status < 500 && e.status !== 429)) throw e; await new Promise(function (r) { setTimeout(r, 1500 * Math.pow(2, t)); }); } } }
   async function sendOne(p, who, msg, batch, n) {
-    var f = p.f, fid = hex(16), meta = { name: f.name, type: f.type || '', size: f.size, who: who, msg: msg, b: batch, n: n, at: Date.now() };
+    /* "Try again" sends the same file id again: the pieces already there are replaced, never left behind as a half file */
+    var f = p.f, fid = p.fid || (p.fid = hex(16)), meta = { name: f.name, type: f.type || '', size: f.size, who: who, msg: msg, b: batch, n: n, at: Date.now() };
     var name = await seal(TE.encode(JSON.stringify(meta)), lid + '|' + fid + '|name'), k = Math.max(1, Math.ceil(f.size / CH));
     for (var i = 0; i < k; i++) {
       var part = new Uint8Array(await f.slice(i * CH, (i + 1) * CH).arrayBuffer()), c = await seal(part, lid + '|' + fid + '|' + i);
       var body = { fid: fid, n: i, iv: c.iv, ct: c.ct }; if (i === 0) body.name = name;
-      for (var t = 0; ; t++) { try { await call('chunk', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); break; } catch (e) { if (t >= 2 || e.status) throw e; await new Promise(function (r) { setTimeout(r, 1500 * (t + 1)); }); } }
+      try { await again(function () { return call('chunk', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }); }
+      catch (e) { if (e.status === 409) return; throw e; }   /* 409: this file was already sent in full (an answer lost on the way) */
       p.pct = Math.round((i + 1) / k * 100); bar(p);
     }
-    await call('done', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid: fid }) });
+    await again(function () { return call('done', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid: fid }) }); });
   }
   async function send() {
     var r = ready(); if (!r.length || sending) return;

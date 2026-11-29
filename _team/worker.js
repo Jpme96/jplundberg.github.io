@@ -638,7 +638,20 @@ export class TeamStore {
   async daily() {
     const now = Date.now(); if (this.dailyRun || now - ((await this.s.get('daily')) || 0) < DAY || !(await this.s.get('tidied'))) return;
     this.dailyRun = 1;
-    try { await this.s.put('daily', now); await this.sweep(now, now + 20000, true); } catch (e) {} finally { this.dailyRun = 0; }
+    try { await this.s.put('daily', now); await this.sweep(now, now + 20000, true); await this.staleUps(now, now + 25000); } catch (e) {} finally { this.dailyRun = 0; }
+  }
+  /* a file a contractor started but never finished (the page closed, the line went) is gone after two days – its pieces no longer
+     take room on the link or in the team (2026-11-29 review: they stayed for ever) */
+  async staleUps(now, until) {
+    let used = (await this.s.get('fbytes')) || 0, changed = false;
+    for (const [lk, l] of await this.s.list({ prefix: 'u:' })) {
+      if (Date.now() > until) break; if (!l || !Array.isArray(l.files)) continue; let lch = false;
+      for (const fid of l.files.slice()) { const k = 'uf:' + lk.slice(2) + ':' + fid, f = await this.s.get(k); if (!f || f.done || (f.t || 0) > now - 2 * DAY) continue;
+        for (let i = 0; i < (f.n || 0); i++) { const c = await this.cGet(fid, i); if (c) { used -= c.ct.length; await this.cDel(fid, i); } }
+        await this.s.delete(k); await this.s.delete('fg:' + fid); l.files = l.files.filter(x => x !== fid); l.bytes = Math.max(0, (l.bytes || 0) - (f.size || 0)); l.n = Math.max(0, (l.n || 0) - 1); lch = changed = true; }
+      if (lch) await this.s.put(lk, l);
+    }
+    if (changed) await this.s.put('fbytes', Math.max(0, used));
   }
   /* groups (projects) with deleted records and no live one, deleted for more than a day */
   async deadGroups(now) {
