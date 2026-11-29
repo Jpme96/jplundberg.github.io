@@ -28,12 +28,17 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   await (await pg.$('input[data-dcimport]')).uploadFile(proj); await sl(2500);
   await pg.goto(T + '#docs'); await pg.reload(); await until(pg, () => !!document.querySelector('[data-dcopen]'));
   await pg.evaluate(() => document.querySelector('[data-dcopen]').click()); await sl(900); await pg.evaluate(() => document.querySelector('.dc-fsteps [data-dctab="lev"]').click()); await sl(500);
-  await pg.evaluate(() => {
-    const pdf = (size, rows) => { const esc = s => s.replace(/[\\()]/g, m => '\\' + m); let y = size[1] - 50, body = 'BT '; rows.forEach(([sz, t]) => { body += '/F1 ' + sz + ' Tf 1 0 0 1 40 ' + y + ' Tm (' + esc(t) + ') Tj '; y -= sz * 1.5; }); body += 'ET';
+  const MK = () => {
+    window.__mkpdf = (size, rows) => { const esc = s => s.replace(/[\\()]/g, m => '\\' + m); let y = size[1] - 50, body = 'BT '; rows.forEach(([sz, t]) => { body += '/F1 ' + sz + ' Tf 1 0 0 1 40 ' + y + ' Tm (' + esc(t) + ') Tj '; y -= sz * 1.5; }); body += 'ET';
       const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + size[0] + ' ' + size[1] + '] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>', '<< /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
       let out = '%PDF-1.4\n'; const offs = []; objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; }); const x = out.length;
       out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF\n'; return new Blob([out], { type: 'application/pdf' }); };
-    const A3 = [842, 1191], A4 = [595, 842], long = 'Dette er en testfil uten ekte innhold og teksten er lang slik at den ligner et salgsforbehold om areal og leveranse.';
+    window.__A3 = [842, 1191]; window.__long = 'Dette er en testfil uten ekte innhold og teksten er lang slik at den ligner et salgsforbehold om areal og leveranse.';
+    window.__plan = (no, floor) => [[22, 'Madeupgata 5'], [16, no], [10, '2-Roms'], [10, floor + '. Etasje'], [10, 'BRA: 50,2m2'], [8, window.__long], [8, window.__long], [8, 'Byggherre: Madeup Eiendom AS'], [8, 'Arkitekt: Madeup Arkitekter AS'], [8, 'Nord'], [8, 'Plan Oppriss'], [8, '0m 1m 2m 3m 4m 5m'], [8, 'Sov 1'], [8, '10,4 m2'], [8, 'Bad'], [8, '4,3 m2'], [8, 'Stue / Kjokken'], [8, '20,5 m2']];
+  };
+  await pg.evaluate(MK);
+  await pg.evaluate(() => {
+    const pdf = window.__mkpdf; const A3 = [842, 1191], A4 = [595, 842], long = 'Dette er en testfil uten ekte innhold og teksten er lang slik at den ligner et salgsforbehold om areal og leveranse.';
     const files = [
       ['Q12-345_C0101.pdf', A3, [[22, 'Madeupgata 5'], [16, 'C0101'], [10, '2-Roms'], [10, '2. Etasje'], [10, 'BRA: 50,2m2'], [8, long], [8, long], [8, long], [8, long], [8, 'Byggherre: Madeup Eiendom AS'], [8, 'Arkitekt: Madeup Arkitekter AS'], [8, 'Nord'], [8, 'Plan Oppriss'], [8, '0m 1m 2m 3m 4m 5m'], [8, 'Sov 1'], [8, '10,4 m2'], [8, 'Bad'], [8, '4,3 m2'], [8, 'Stue / Kjokken'], [8, '20,5 m2']]],
       ['dokumentliste_A3.pdf', A3, [[20, 'Dokumentliste'], [10, 'Rev. 3'], [9, 'Madeup ventil datablad'], [9, 'Madeup pumpe FDV'], [9, 'Madeup vifte samsvarserklaering'], [9, long]]],
@@ -67,6 +72,36 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   check(m2.kind === 'drawing' && !m2.ask, '"Name it as a drawing" switches it, the question is gone ' + JSON.stringify(m2));
   const fits = await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), r = c.getBoundingClientRect(); return [...c.querySelectorAll('*')].every(e => { const q = e.getBoundingClientRect(); return !q.width || (q.left >= r.left - 1 && q.right <= r.right + 1); }); });
   check(fits, 'nothing on the card reaches past its edge');
+  await shut();
+  /* the same in the one-off tool "Give files the right names" (JP 19:09 "does it work in the project, and when documents come from a link?") */
+  await pg.goto(T + '#docs'); await pg.reload(); await until(pg, () => !!document.querySelector('[data-dxtool="ren"]')); await pg.evaluate(MK);
+  await pg.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(700);
+  await pg.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File([window.__mkpdf(window.__A3, window.__plan('D0303', 3))], 'Q99-111_D0303.pdf', { type: 'application/pdf' })); const i = document.querySelector('input[data-dxrenf]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await until(pg, () => !!document.querySelector('.dx-ren .dcn-row, .dx-ren .dcn-card'), 10000); await sl(6000);
+  const tk = await pg.evaluate(() => { const c = document.querySelector('.dx-ren .dcn-card, .dcn-fpop:not(.ov-ghost) .dcn-card'); if (!c) { const r = document.querySelector('.dx-ren .dcn-row'); return { row: r ? r.textContent : '' }; } return { kind: c.querySelector('select[data-dcnk]').value, floor: (c.querySelector('select[data-dcnv$=":floor"]') || {}).value }; });
+  check(tk.kind === 'drawing' && tk.floor === 'H03' || /Drawing/.test(tk.row || ''), 'in the naming tool the drawing is recognised too ' + JSON.stringify(tk));
+  /* a contractor's upload link: the file lands in the project's Levering, marked new, and is recognised when the naming box opens */
+  const SITE = 'http://localhost:' + (process.env.PORT || 8770) + '/';
+  await pg.goto(T + '#files'); await pg.waitForSelector('[data-act=uplink]'); await pg.click('[data-act=uplink]'); await pg.waitForSelector('form[data-form=uplink]');
+  await pg.select('select[name=pid]', await pg.$eval('select[name=pid] option:nth-child(2)', o => o.value));
+  await pg.click('form[data-form=uplink] button[type=submit]'); await pg.waitForSelector('#invLink');
+  const link = await pg.$eval('#invLink', e => e.value);
+  const con = await (await b.createBrowserContext()).newPage(); await con.setRequestInterception(true);
+  con.on('request', async r => { const u = r.url(); if (u.includes('/upload/api/')) { const res = await new Promise(ok => { const q = http.request(T.replace(/\/$/, '') + '/api/up/' + u.split('/upload/api/')[1], { method: r.method(), headers: { 'content-type': 'application/json', cookie: 'noauth=1' } }, rs => { let d = ''; rs.on('data', c => d += c); rs.on('end', () => ok({ status: rs.statusCode, body: d })); }); q.on('error', () => ok({ status: 0, body: '' })); if (r.postData()) q.write(r.postData()); q.end(); }); return r.respond({ status: res.status, contentType: 'application/json', body: res.body }); } r.continue(); });
+  con.on('pageerror', e => errs.push('upload page: ' + e.message));
+  await con.goto(SITE + 'upload/' + link.slice(link.indexOf('#'))); await until(con, () => !!document.getElementById('pick'), 10000); await con.evaluate(MK);
+  const dfile = path.join(tmp, 'R77-222_E0404.pdf'); const bytes = await con.evaluate(async () => Array.from(new Uint8Array(await window.__mkpdf(window.__A3, window.__plan('E0404', 4)).arrayBuffer())));
+  fs.writeFileSync(dfile, Buffer.from(bytes));
+  await (await con.$('#pick')).uploadFile(dfile); await sl(400); await con.click('#send'); await sl(300);
+  await con.type('#who', 'Madeup Kontraktor'); await con.click('#send');
+  check(await until(con, () => /1 file was sent/.test(document.body.innerText), 15000), 'the contractor sends a made-up drawing on the link');
+  const tp = await pg.evaluate(() => ((DocHost.Fe.tools().dctl || [])[0] || {}).id);
+  await pg.goto(T + '#dc=' + tp); await sl(800); await pg.evaluate(() => { const s2 = document.querySelector('.dc-fsteps [data-dctab="lev"]'); s2 && s2.click(); });
+  check(await until(pg, () => ((DocHost.Fe.tools().dctl || [])[0].files || []).some(f => /E0404/.test(f.name) && f.nw), 25000), 'the file from the link is in Levering, marked new');
+  await until(pg, () => !!document.querySelector('.dc-freshline'), 6000); await pg.evaluate(() => document.querySelector('.dc-freshline').click()); await sl(1000);
+  await pg.evaluate(() => { const ff = document.querySelector('.dc-freshov [data-dcff="new"]'); ff && ff.click(); }); await sl(6000);
+  const lk = await look('E0404');
+  check(lk.kind === 'drawing' && lk.floor === 'H04' && lk.disc === 'A' && lk.dtype === 'P', 'the drawing from the link is recognised, with its floor from the title block ' + JSON.stringify(lk));
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); srv.kill(); done();
 })().catch(e => { console.error('error', e); process.exit(1); });
