@@ -1629,6 +1629,17 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-row.dcn-card.dcn-bad { background: rgba(var(--danger-rgb), .13); border: 1px solid rgba(var(--danger-rgb), .55); border-left: 5px solid rgb(var(--danger-rgb)); }
 .dcn-row.dcn-card.dcn-good { background: rgba(var(--ok-rgb), .14); border: 1px solid rgba(var(--ok-rgb), .6); border-left: 5px solid rgb(var(--ok-rgb)); }
 .dcn-row.dcn-card.dcn-bad .dcn-part, .dcn-row.dcn-card.dcn-good .dcn-part { background: transparent; }
+.dcn-row.dcn-card { transition: background-color .5s ease, border-color .5s ease; }
+.dcn-row.dcn-card.dcn-notr { transition: none; }
+.dcn-row.dcn-card.dcn-issoff .dc-iss li:not(.pair) { display: none; }
+.dcn-fsheet > .dcn-files { transition: opacity .18s ease, transform .18s ease; }
+.dcn-fsheet > .dcn-files.dcn-outl { opacity: 0; transform: translateX(-18px); }
+.dcn-fsheet > .dcn-files.dcn-outr { opacity: 0; transform: translateX(18px); }
+.dcn-fsheet > .dcn-files.dcn-inr { animation: dcnInR .26s ease-out; }
+.dcn-fsheet > .dcn-files.dcn-inl { animation: dcnInL .26s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .dcn-row.dcn-card, .dcn-fsheet > .dcn-files { transition: none; animation: none; }
+}
 .pill-btn.dcn-danger { color: var(--danger); border-color: rgba(var(--danger-rgb), .5); background: rgba(var(--danger-rgb), .08); }
 .pill-btn.dcn-danger:hover { background: rgba(var(--danger-rgb), .16); }
 .dx-rowmore { position: relative; flex: none; display: inline-flex; align-items: center; margin-right: 6px; }
@@ -1646,6 +1657,8 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 @keyframes view-in { from { opacity: 0; } }
 @keyframes ov-out { to { opacity: 0; } }
 @keyframes sh-out { to { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes dcnInR { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes dcnInL { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
 @keyframes fx-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes fx-sw { from { opacity: .2; } to { opacity: 1; } }
 .dc-host .card, .dc-host.card { animation: none; }

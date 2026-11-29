@@ -1144,6 +1144,19 @@ html.mo-off :is(.dcn-ov, .dx-tov, .dcn-sheet, .dx-tsheet, .dc-enter > *) { anima
 .dcn-row.dcn-card.dcn-bad { background: rgba(var(--danger-rgb), .13); border: 1px solid rgba(var(--danger-rgb), .55); border-left: 5px solid rgb(var(--danger-rgb)); }
 .dcn-row.dcn-card.dcn-good { background: rgba(var(--ok-rgb), .14); border: 1px solid rgba(var(--ok-rgb), .6); border-left: 5px solid rgb(var(--ok-rgb)); }
 .dcn-row.dcn-card.dcn-bad .dcn-part, .dcn-row.dcn-card.dcn-good .dcn-part { background: transparent; }
+/* red to green softly; the card slides to the next file (JP 2026-11-29) */
+.dcn-row.dcn-card { transition: background-color .5s ease, border-color .5s ease; }
+.dcn-row.dcn-card.dcn-notr { transition: none; }
+.dcn-row.dcn-card.dcn-issoff .dc-iss li:not(.pair) { display: none; }
+.dcn-fsheet > .dcn-files { transition: opacity .18s ease, transform .18s ease; }
+.dcn-fsheet > .dcn-files.dcn-outl { opacity: 0; transform: translateX(-18px); }
+.dcn-fsheet > .dcn-files.dcn-outr { opacity: 0; transform: translateX(18px); }
+.dcn-fsheet > .dcn-files.dcn-inr { animation: dcnInR .26s ease-out; }
+.dcn-fsheet > .dcn-files.dcn-inl { animation: dcnInL .26s ease-out; }
+@keyframes dcnInR { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes dcnInL { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dcn-row.dcn-card, .dcn-fsheet > .dcn-files { transition: none; animation: none; } }
+html.mo-off .dcn-row.dcn-card, html.mo-off .dcn-fsheet > .dcn-files { transition: none; animation: none; }
 .pill-btn.dcn-danger { color: var(--danger); border-color: rgba(var(--danger-rgb), .5); background: rgba(var(--danger-rgb), .08); }
 .pill-btn.dcn-danger:hover { background: rgba(var(--danger-rgb), .16); }
 /* the project row's "⋯" with Delete behind it (JP 2026-11-26) */

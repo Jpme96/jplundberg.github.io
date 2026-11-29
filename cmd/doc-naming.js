@@ -735,8 +735,10 @@
   function sttOf(f, b) { var same = !b.miss.length && b.plain === splitStem(f.name); return b.miss.length ? tag('var(--warn)', k(b.miss.length === 1 ? 'ui.dcn-miss1' : 'ui.dcn-missn', b.miss.length === 1 ? '1 field missing' : '{n} fields missing', { n: b.miss.length })) : same ? tag('var(--ok)', k('ui.dcn-follows', 'Name follows the rule')) : tag('var(--blue)', k('ui.dcn-st-ready', 'Ready to use')); }   /* the new name is ready – not "Ready-made" ("Ferdige"), which is the list of ready-made rules (2026-11-29) */
   /* the card is green when the file's name follows its rule and nothing is said against the name itself – a missing DWG/PDF twin is
      about the delivery, not the name, so it no longer keeps the card red (JP 2026-11-28 11:15) */
+  /* … and green as soon as the new name is complete and follows the rule, before "Use this name" (JP 2026-11-29 11:40 "change it") –
+     what's said against the name it has now no longer counts, the new name replaces it */
   function goodOf(p, f, r) {
-    r = r || ruleFor(p, f); if (fstate(p, f) !== 'done') return false;
+    r = r || ruleFor(p, f); var st = fstate(p, f); if (st === 'todo') return false; if (st === 'ready') return true;
     return !(f.iss || []).some(function (x) { return PAIR.indexOf(x[1]) < 0 && r.id === 'bby-doc'; });
   }
   /* while you type in a part, the card shows at once what the name becomes: its colour, its status and the new name (JP 11:15) –
@@ -746,7 +748,7 @@
     var f0 = (p.files || []).filter(function (x) { return x.id === a[0]; })[0]; if (!f0) return;
     var f = Object.assign({}, f0), nv = Object.assign({}, f0.nv); nv[a[1]] = String(t.value).slice(0, 80); f.nv = nv;
     var r = ruleFor(p, f), b = nbuild(p, f, r), good = goodOf(p, f, r);
-    card.classList.toggle('dcn-good', good); card.classList.toggle('dcn-bad', !good);
+    card.classList.toggle('dcn-good', good); card.classList.toggle('dcn-bad', !good); card.classList.toggle('dcn-issoff', good);
     var cd = card.querySelector('.dcn-sug code'); if (cd) cd.innerHTML = b.html + esc(ext(f.orig || f.name));
     var st = card.querySelector('.dcn-head > .dc-st'); if (st) { var w = document.createElement('div'); w.innerHTML = sttOf(f, b); if (window.I18N && I18N.apply) try { I18N.apply(w); } catch (e) {} if (w.firstChild && st.textContent !== w.firstChild.textContent) { var nst = w.firstChild; st.replaceWith(nst); if (!document.documentElement.classList.contains('t-still') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) nst.classList.add('fx-sw'); } else if (w.firstChild && st.outerHTML !== w.firstChild.outerHTML) st.replaceWith(w.firstChild); }
   }
@@ -796,8 +798,8 @@
         : '<button type="button" class="pill-btn" data-dcnuse="' + esc(f.id) + '"' + (b.plain + e === f.name ? ' disabled' : '') + '><i class="bi bi-pencil"></i> ' + esc(k('ui.dcn-use', 'Use this name')) + '</button>') +
       (f.orig && f.orig !== f.name ? '<button type="button" class="text-btn" data-dcnorig="' + esc(f.id) + '">' + esc(k('ui.dcn-orig', 'Back to the name it came with')) + '</button>' : '') +
       '<button type="button" class="icon-btn sm" data-dcfdel="' + esc(f.id) + '" aria-label="' + esc(k('ui.delete', 'Delete')) + '"><i class="bi bi-trash3"></i></button></div></div></div>';
-    var iss = (f.iss || []).filter(function (x) { return !(b.plain === splitStem(f.name) && !b.miss.length && r.id !== 'bby-doc' && PAIR.indexOf(x[1]) < 0); });   /* a name that follows your own rule isn't wrong for not looking like Boligbygg's */
-    if (iss.length) h += '<ul class="dc-iss">' + iss.map(function (x) { return '<li class="' + x[0] + '"><i class="bi bi-' + (x[0] === 'err' ? 'x-octagon' : 'exclamation-triangle') + '"></i> ' + esc(issueText(x, f)) + '</li>'; }).join('') + '</ul>';
+    var iss = (f.iss || []).filter(function (x) { return !(b.plain === splitStem(f.name) && !b.miss.length && r.id !== 'bby-doc' && PAIR.indexOf(x[1]) < 0) && !(good && PAIR.indexOf(x[1]) < 0); });   /* a green card shows nothing against the old name – only what's about the delivery */   /* a name that follows your own rule isn't wrong for not looking like Boligbygg's */
+    if (iss.length) h += '<ul class="dc-iss">' + iss.map(function (x) { return '<li class="' + x[0] + (PAIR.indexOf(x[1]) >= 0 ? ' pair' : '') + '"><i class="bi bi-' + (x[0] === 'err' ? 'x-octagon' : 'exclamation-triangle') + '"></i> ' + esc(issueText(x, f)) + '</li>'; }).join('') + '</ul>';
     var lk = '<select class="dc-link" data-dcflink="' + esc(f.id) + '"><option value="">' + esc(k('ui.dc-not-in-plan', 'Not in the plan – link it to a line …')) + '</option>' + linkOpts(p, f) + '</select>';
     if (!l && !f.nf && !p.tool) h += kd === 'photo' ? '<details class="dcn-lk"><summary>' + esc(k('ui.dcn-lk-photo', 'Link to a line (optional)')) + '</summary>' + lk + '</details>' : lk;   /* a photo seldom has a line of its own (JP 2026-11-24) */
     h += ccHtml(p, f);
@@ -914,8 +916,15 @@
       '<button type="button" class="pill-btn" data-dcnoadd><i class="bi bi-plus-lg"></i> ' + esc(k('ui.dcn-own-addb', 'Add')) + '</button></div>';
   }
   /* the rule editor is a popup (JP 2026-11-17 "pop up a screen instead of … scroll all the way down"): drawn with the rules, then moved to <body> so no card clips it */
-  function lift() { setTimeout(function () { var L = document.querySelectorAll('body > .dcn-ov.dcn-lifted'), F = [].filter.call(document.querySelectorAll('.dcn-ov'), function (x) { return x.parentNode !== document.body; });
-    if (!F.length && (nsel || nfo) && document.querySelector('#wkDocCtl .dcn-files, #wkDocCtl .dcn-rules, #dcPopHold .dcn-files')) return; [].forEach.call(L, function (x) { x.remove(); }); F.forEach(function (x) { x.classList.add('dcn-lifted'); document.body.appendChild(x); }); document.documentElement.classList.toggle('dcn-modal', !!F.length); }, 0); }
+  /* a card drawn again keeps the colour it had for one frame, then turns – so red to green is a soft change, not a jump (JP 2026-11-29) */
+  function toneOf(root) { var m = {}; [].forEach.call((root || document).querySelectorAll('.dcn-card[data-dcnf]'), function (c) { m[c.dataset.dcnf] = c.classList.contains('dcn-good'); }); return m; }
+  function keepTone(old, root) {
+    [].forEach.call((root || document).querySelectorAll('.dcn-card[data-dcnf]'), function (c) { var was = old[c.dataset.dcnf]; if (was === undefined || was === c.classList.contains('dcn-good')) return;
+      var now = !was; c.classList.add('dcn-notr'); c.classList.toggle('dcn-good', was); c.classList.toggle('dcn-bad', !was); void c.offsetWidth; c.classList.remove('dcn-notr');
+      requestAnimationFrame(function () { c.classList.toggle('dcn-good', now); c.classList.toggle('dcn-bad', !now); }); });
+  }
+  function lift() { var T0 = toneOf(document.querySelector('body > .dcn-ov.dcn-lifted')); setTimeout(function () { var L = document.querySelectorAll('body > .dcn-ov.dcn-lifted'), F = [].filter.call(document.querySelectorAll('.dcn-ov'), function (x) { return x.parentNode !== document.body; });
+    if (!F.length && (nsel || nfo) && document.querySelector('#wkDocCtl .dcn-files, #wkDocCtl .dcn-rules, #dcPopHold .dcn-files')) return; [].forEach.call(L, function (x) { x.remove(); }); F.forEach(function (x) { x.classList.add('dcn-lifted'); document.body.appendChild(x); keepTone(T0, x); }); document.documentElement.classList.toggle('dcn-modal', !!F.length); }, 0); }
   function editor(p, r) {
     var b = exName(p, r), seg = function (attr, list, cur) { return '<span class="dcn-seg" role="group">' + list.map(function (x) { return '<button type="button" ' + attr + '="' + esc(x[0]) + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>'; }).join('') + '</span>'; };
     var h = '<div class="dcn-ed2"><label class="dcn-fl"><span>' + esc(k('ui.dcn-rname', 'Rule name')) + '</span><input data-dcnr="n" value="' + esc(r.n) + '" maxlength="60"></label>' +
@@ -1067,17 +1076,27 @@
   }
   /* open / switch / close the card straight on the page: only the card is built (the list behind is as it was); the next real draw lays the
      same card in again and lift() swaps it without a replay */
+  /* to another file: the card slides away and the next one comes in (JP 2026-11-29 "transition smoothly to the next document");
+     off with reduced motion, mo-off and under test automation */
+  function calmNow() { var de = document.documentElement; return de.classList.contains('mo-off') || de.classList.contains('t-still') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function slideTo(dir, go) {
+    var ul = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet > .dcn-files');
+    if (!ul || calmNow()) { go(); return; }
+    ul.classList.add(dir < 0 ? 'dcn-outr' : 'dcn-outl');
+    setTimeout(function () { go(); var n = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet > .dcn-files'); if (n && n !== ul) { n.classList.add(dir < 0 ? 'dcn-inl' : 'dcn-inr'); setTimeout(function () { n.classList.remove('dcn-inl', 'dcn-inr'); }, 400); } else if (n) n.classList.remove('dcn-outl', 'dcn-outr'); }, 190);
+  }
   function quickPop() {
     var p = LASTP && proj(LASTP); if (!p || !nfo) return false;
     var byId = {}; (p.files || []).forEach(function (f) { byId[f.id] = f; }); var F = LASTF.map(function (id) { return byId[id]; }).filter(Boolean); if (F.length !== LASTF.length) return false;
     var many = F.length > 1, G = many && nflt ? F.filter(function (f) { return fstate(p, f) === nflt; }) : F, html = popHtml(p, F, G, many); if (!html) return false;
     var tmp = document.createElement('div'); tmp.innerHTML = html; var o = tmp.firstElementChild;
     if (window.I18N && I18N.walk) try { I18N.walk(o); } catch (e) {}
-    var cur = document.querySelectorAll('.dcn-fpop:not(.ov-ghost)');
+    var cur = document.querySelectorAll('.dcn-fpop:not(.ov-ghost)'), T1 = toneOf(cur[0]);
     /* moving to the file before / after: the card stays and only its sheet is swapped – replacing the whole full-screen card made the
        browser paint the entire screen again (50–100 ms on a laptop at 2× pixels, 2026-11-27) */
     if (cur.length === 1 && cur[0].parentNode === document.body && cur[0].firstElementChild && o.firstElementChild) { cur[0].classList.add('ov-still'); cur[0].replaceChild(o.firstElementChild, cur[0].firstElementChild); }   /* ov-still: the new sheet doesn't slide in again */
     else { [].forEach.call(cur, function (x) { x.remove(); }); o.classList.add('dcn-lifted'); document.body.appendChild(o); }
+    keepTone(T1, document.querySelector('.dcn-fpop:not(.ov-ghost)'));
     document.documentElement.classList.add('dcn-modal');
     [].forEach.call(document.querySelectorAll('[data-dcnexp]'), function (x) { if (!x.closest('.dcn-fpop')) x.setAttribute('aria-expanded', String(x.dataset.dcnexp === nfo)); });
     return true;
@@ -1160,8 +1179,9 @@
       if ((b = t.closest('[data-dcnuse]'))) { var id = b.dataset.dcnuse; saveP(cur(), function (p) { var f = fileOf(p, id); if (!f) return; var nb2 = nbuild(p, f); if (!nb2.miss.length) { rename(p, f, nb2.plain + ext(f.orig || f.name)); teach(f); } }); if (nfo === id) { var PF = ((proj(cur()) || {}).files || []).filter(function (x) { return !x.nf; }), j = -1; PF.forEach(function (x, i) { if (x.id === id) j = i; }); var P2 = proj(cur()), left = function (x) { return x.id !== id && fstate(P2, x) !== 'done'; }, nxf = PF.slice(j + 1).filter(left)[0] || PF.filter(left)[0];   /* renamed – on to the next file that still needs it */
         /* the card turns green first, then moves on (JP 2026-11-29 10:48: "it closes before turning green") – a tap meanwhile wins */
         draw(); var GSEQ = ++USEQ; setTimeout(function () { if (GSEQ !== USEQ || nfo !== id) return;
-          if (nxf) nfo = nxf.id; else { nfo = ''; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); toast('<i class="bi bi-check2-circle"></i> ' + esc(k('ui.dcn-all-done', 'All the files have their new names'))); }   /* none left: the popup closes (JP 2026-11-26 10:17) */
-          draw(); }, GREENMS); return; } draw(); return; }
+          if (nxf) slideTo(1, function () { nfo = nxf.id; draw(); });
+          else { nfo = ''; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); toast('<i class="bi bi-check2-circle"></i> ' + esc(k('ui.dcn-all-done', 'All the files have their new names'))); draw(); }   /* none left: the popup closes (JP 2026-11-26 10:17) */
+        }, GREENMS); return; } draw(); return; }
       /* "Fill in floor and room first": takes you to the first empty field of that file (JP 2026-11-24) */
       if ((b = t.closest('[data-dcnfill]'))) { var card = b.closest('.dcn-row'), nd = card && (card.querySelector('.dcn-s .dcn-need, .dcn-s input:not([value]), .dcn-s input[value=""]') || card.querySelector('[data-dcncpick]')); if (nd) { nd.scrollIntoView({ block: 'center', behavior: 'smooth' }); nd.focus(); if (nd.matches('[data-dcncpick]')) nd.click(); } return; }
       if ((b = t.closest('[data-dcnpvo]'))) { pvOpen = !pvOpen; draw(); if (pvOpen) setTimeout(function () { var i = document.querySelector('.dcn-pvbox input'); if (i) i.focus(); }, 30); return; }
@@ -1191,7 +1211,7 @@
         if (wk === 'none') PKS = {}; else pkSet((wk === 'nocode' ? FF.filter(function (f) { return !f.p.code; }) : (nflt ? FF.filter(function (f) { return fstate(pp, f) === nflt; }) : FF)).map(function (f) { return f.id; }), true); draw(); return; }
       if ((b = t.closest('[data-dcnpka]'))) { bulkPop(b.dataset.dcnpka); return; }
       if ((b = t.closest('[data-dcnexp]'))) { nfo = b.dataset.dcnexp; if (!quickPop()) draw(); return; }   /* only the card is built (2026-11-27) */
-      if ((b = t.closest('[data-dcnfgo]'))) { if (b.dataset.dcnfgo) { nfo = b.dataset.dcnfgo; unfocus(); if (!quickPop()) draw(); } return; }
+      if ((b = t.closest('[data-dcnfgo]'))) { if (b.dataset.dcnfgo) { var to = b.dataset.dcnfgo, back = !!b.querySelector('.bi-chevron-left'); unfocus(); slideTo(back ? -1 : 1, function () { nfo = to; if (!quickPop()) draw(); }); } return; }
       if (t.closest('[data-dcnfx]') || (t.matches && t.matches('[data-dcnov2]') && bgClick(t))) { nfo = ''; unfocus(); if (!quickShut()) draw(); return; }
       if ((b = t.closest('[data-dcnflt]'))) { nflt = b.dataset.dcnflt; draw(); return; }
       if ((b = t.closest('[data-dcnsel]'))) { nsel = b.dataset.dcnsel; nopen = true; draw(); return; }
@@ -1208,5 +1228,5 @@
       if ((b = t.closest('[data-dcnpd]'))) { ruleEdit(function (r) { r.parts.splice(+b.dataset.dcnpd, 1); }); return; }
     });
   }
-  window.DocNaming = { approved: approved, teach: function (f) { teach(f); }, learnState: function () { return JSON.parse(JSON.stringify(lrnGet())); }, picked: picked, view: view, use: use, files: nfiles, guess: guessName, suggestAll: suggestAll, useAll: useAll, ready: ready, newName: newName, busy: busy };
+  window.DocNaming = { relift: function () { if (nfo || nsel) lift(); }, approved: approved, teach: function (f) { teach(f); }, learnState: function () { return JSON.parse(JSON.stringify(lrnGet())); }, picked: picked, view: view, use: use, files: nfiles, guess: guessName, suggestAll: suggestAll, useAll: useAll, ready: ready, newName: newName, busy: busy };
 })();

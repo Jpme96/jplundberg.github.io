@@ -1063,7 +1063,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '3d9859af85';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = 'fbde490a94';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1278,6 +1278,7 @@
     el.classList.toggle('dc-gone', !!rp && !!er);
     var ts0 = el.querySelector('.dx-tsheet'), tsTop = ts0 ? ts0.scrollTop : 0;
     patchIn(el, p ? full(p) : rp && er ? '' : home());   /* only what changed is touched (JP 2026-11-27: opening a file card redrew the whole page) */
+    if (window.DocNaming && DocNaming.relift) DocNaming.relift();   /* a file card drawn again inside a sheet goes over the old one on top, never a second copy behind it (2026-11-29) */
     var vk = (p ? p.id + '|' + tab + '|' + !!kin : '') + '|' + (rp ? rp.id : '');   /* a project, a step or the list: the new view fades in (JP 2026-11-25) */
     if (VKEY !== null && VKEY !== vk) { el.classList.remove('dc-enter'); void el.offsetWidth; el.classList.add('dc-enter'); holdAnim(el); clearTimeout(VKT); VKT = setTimeout(function () { el.classList.remove('dc-enter'); }, 400); }
     VKEY = vk;
