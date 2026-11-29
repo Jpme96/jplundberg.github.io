@@ -426,11 +426,15 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   async function fromRaw(raw, seq) { await pull(true, { recs: raw, seq: seq, epoch: S.me.team.epoch, locks: {} }, true); }
   async function pull(all, given, quiet) {
-    var j = given || await api('recs?since=' + (all ? 0 : S.seq));
+    var j = given || await api('recs?since=' + (all ? 0 : S.seq)), keep = S.recs;
     if (all) { S.recs = {}; S.raw = {}; if (!given) S.fullAt = Date.now(); }
+    /* a record this device is still sending keeps what was changed here – an answer to an earlier poll never puts the older copy back
+       (2026-11-29: files added while a save was on its way vanished, and the next save sent the list without them) */
+    var mine = function (id) { return S.pend && S.pend[id] > 0 && keep[id] && keep[id].d; };
     for (var i = 0; i < j.recs.length; i++) {
       var r = j.recs[i]; S.raw[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, seq: r.seq, g: r.g } : r;   /* a deleted one keeps only its mark, also on the device */
       if (DK[r.k]) { S.docsDirty = true; S.docGen++; }
+      if (mine(r.id)) { S.recs[r.id] = keep[r.id]; continue; }
       if (r.del) { S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1 }; continue; }
       var d = await unseal(r, r.id + '|' + r.k + '|' + r.e, r.e);
       S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, e: r.e, d: d, locked: !d, seq: r.seq };
@@ -607,7 +611,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '905f9915300e';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '435dda57b778';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1391,6 +1395,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (!ops.length) { if (blocked) window.dispatchEvent(new Event('tools:change')); return; }
     /* show it at once; the server's answer follows */
     S.docGen++;
+    S.pend = S.pend || {}; ops.forEach(function (o) { S.pend[o.id] = (S.pend[o.id] || 0) + 1; });
     ops.forEach(function (o) { var cur = S.recs[o.id]; if (o.del) { if (cur) cur.del = 1; } else S.recs[o.id] = Object.assign({}, cur || { id: o.id, k: o.k, v: 0 }, { d: o.d, del: 0, locked: false });
     setTimeout(function () { autoDone().catch(function () {}); }, 1500);   /* a document approved here closes the actions that wait for it */ });
     window.dispatchEvent(new Event('tools:change'));
@@ -1402,6 +1407,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   var SDQ = Promise.resolve();
   async function sendDocs(ops, names, t, base, first) {
+    try { return await sendDocs0(ops, names, t, base, first); } finally { unpend(ops); }
+  }
+  function unpend(ops) { if (ops.__unp) return; ops.__unp = 1; ops.forEach(function (o) { if (S.pend && S.pend[o.id] > 0) S.pend[o.id]--; }); }
+  async function sendDocs0(ops, names, t, base, first) {
     var e = S.me.team.epoch, failed = 0;
     var sum = Object.keys(names).length ? Object.assign({ e: e }, await seal({ t: L('Documents: ', 'Dokumenter: ') + Object.keys(names).join(', ').slice(0, 160) }, 'log', e)) : undefined;
     for (var i = 0; i < ops.length; i += 400) {
@@ -1419,6 +1428,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         toast(failMsg(err)); failed += part.length; if (err.status === 403) break;
       }
     }
+    unpend(ops);   /* sent (or refused): the server's copy counts again – a refused save must see the other person's change */
     if (failed) {
       /* someone changed the same line meanwhile: take theirs, then put my changes on top once */
       await pull(false).catch(function () {});
