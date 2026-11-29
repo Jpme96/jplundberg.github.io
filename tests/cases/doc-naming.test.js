@@ -48,12 +48,12 @@ const named = path.join(dir, '442 DA taklampe korridor.pdf'); fs.writeFileSync(n
   /* suggest codes and check the PDFs (pdf.js from cmd/vendor, read here) */
   await p.evaluate(() => document.querySelector('[data-dcnall]').click());
   const read = await until(() => Features.list('dctl')[0].files.filter(f => f.cc).length === 4, 30000);
-  const cc = await p.evaluate(() => Features.list('dctl')[0].files.map(f => ({ n: f.name, code: f.p.code, abbr: f.p.abbr, line: f.line, desc: (f.nv || {}).desc, cc: f.cc && { t: f.cc.t && f.cc.t[0], c: f.cc.c && f.cc.c[0], w: f.cc.w, e: f.cc.e, mk: f.cc.mk, lang: f.cc.lang }, sg: f.sg })));
+  const cc = await p.evaluate(() => Features.list('dctl')[0].files.map(f => ({ n: f.name, code: f.p.code, abbr: f.p.abbr, line: f.line, desc: (f.nv || {}).desc, hd: f.cc && f.cc.h, cc: f.cc && { t: f.cc.t && f.cc.t[0], c: f.cc.c && f.cc.c[0], w: f.cc.w, e: f.cc.e, mk: f.cc.mk, lang: f.cc.lang }, sg: f.sg })));
   const F = n => cc.find(x => x.n.indexOf(n) === 0);
   check(read, 'every PDF was read on the device ' + JSON.stringify(cc));
   check(F('MADEUP_Oljemaling') && F('MADEUP_Oljemaling').code === '235', 'a paint datasheet is not a fan because it says viftevinkel – it gets 235 (outside cladding and surface) ' + JSON.stringify(F('MADEUP_Oljemaling')));
-  check(F('KANALVIFTE').code === '365' && F('KANALVIFTE').abbr === 'DA' && F('KANALVIFTE').line === 'l1' && /^KANALVIFTE K200EC\b/.test(F('KANALVIFTE').desc) && /Eksempel Luft/.test(F('KANALVIFTE').desc) && F('KANALVIFTE').sg,
-    'a fan datasheet: code 365 and DA suggested, on its line, and the description keeps every word of the file name (JP 11:43) ' + JSON.stringify(F('KANALVIFTE')));
+  check(F('KANALVIFTE').code === '365' && F('KANALVIFTE').abbr === 'DA' && F('KANALVIFTE').line === 'l1' && F('KANALVIFTE').desc == null && F('KANALVIFTE').sg,
+    'a fan datasheet: code 365 and DA suggested, on its line, and the description stays the file name\'s own words – the PDF\'s text is only offered (JP 2026-11-29 15:06) ' + JSON.stringify(F('KANALVIFTE')));
   check(F('Made-up 7').code === '542' && F('Made-up 7').abbr === 'SE' && F('Made-up 7').line === 'l2', 'a declaration about a fire alarm: 542 SE from its content ' + JSON.stringify(F('Made-up 7')));
   check(F('scan 12').cc.w.indexOf('notext') >= 0 || F('scan 12').cc.w.indexOf('little') >= 0, 'a PDF with no text is flagged as probably scanned ' + JSON.stringify(F('scan 12')));
   check(F('KANALVIFTE').cc.mk.indexOf('Drift') >= 0 && F('KANALVIFTE').cc.lang === 'nb', 'marking and language found ' + JSON.stringify(F('KANALVIFTE').cc));
@@ -67,7 +67,7 @@ const named = path.join(dir, '442 DA taklampe korridor.pdf'); fs.writeFileSync(n
   check(adv, 'after Use this name the popup moves on to the next file');
   await op(fid);
   const rn = await p.evaluate(id => { const f = Features.list('dctl')[0].files.find(x => x.id === id); return { name: f.name, orig: f.orig, line: f.line, follows: /Name follows the rule/.test(document.querySelector('[data-dcnf="' + id + '"]').textContent) }; }, fid);
-  check(/^365 DA KANALVIFTE K200EC .*\.pdf$/.test(rn.name) && rn.orig === 'KANALVIFTE_K200EC.pdf' && rn.line === 'l1' && rn.follows, 'Use this name renames it after the rule and keeps the name it came with ' + JSON.stringify(rn));
+  check(/^365 DA KANALVIFTE K200EC\.pdf$/.test(rn.name) && rn.orig === 'KANALVIFTE_K200EC.pdf' && rn.line === 'l1' && rn.follows, 'Use this name renames it after the rule and keeps the name it came with ' + JSON.stringify(rn));
   /* change the code by hand: the box empties while picking (JP 11:54), and the file moves */
   /* the code is a dropdown grouped by the main parts, like the other choices (JP 2026-11-17 07:22), with your own code / free text last */
   await op(fid);

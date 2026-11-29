@@ -1193,3 +1193,7 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 /* the project list: a long status wraps inside the row instead of pushing the row past the card (2026-11-29 audit, 360 px in English) */
 .dx-list .dx-row .kit-x { min-width: 0; }
 .dx-list .dx-row .kit-x .dc-st { white-space: normal; max-width: 100%; }
+/* the PDF's headline offered under the description (JP 2026-11-29) */
+.dcn-hdline { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); flex: 1 0 100%; min-width: 0; }
+.dcn-hd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.dcn-hd b { color: var(--text); font-weight: 600; }
