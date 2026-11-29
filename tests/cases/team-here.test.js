@@ -5,7 +5,7 @@ const { spawn } = require('child_process'); const path = require('path'); const 
 const puppeteer = require('puppeteer');
 const { check, done } = require('../lib/check');
 const sl = ms => new Promise(r => setTimeout(r, ms));
-const TPORT = (+process.env.PORT || 8770) + 461, T = 'http://localhost:' + TPORT + '/';
+const TPORT = (+process.env.PORT || 8770) + 480, T = 'http://localhost:' + TPORT + '/';
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => srv.kill());
 function raw(p) { return new Promise(res => { http.get(T.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
