@@ -52,6 +52,13 @@ async function flow(pg, label, rowSel, files) {
   await pg.evaluate(N => { const dt = new DataTransfer(); N.forEach(nm => dt.items.add(new File(['%PDF made up ' + nm], nm, { type: 'application/pdf' }))); const i = document.querySelector('input[data-dcfiles]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }, NAMES);
   await until(pg, () => !!document.querySelector('.dc-fresh .dcn-row [data-dcnexp]'), 10000); await sl(800);
   await flow(pg, 'In a project', '.dc-fresh .dcn-row');
+  /* ← / → move between the files (JP 2026-11-29 12:45) – not while typing in a field */
+  await pg.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  const k0 = await card(pg); await pg.keyboard.press('ArrowRight'); await sl(700); const k1 = await card(pg);
+  await pg.keyboard.press('ArrowLeft'); await sl(700); const k2 = await card(pg);
+  check(k1.id && k1.id !== k0.id && k2.id === k0.id && k1.pops === 1, 'the arrow keys move to the next and back to the file before ' + JSON.stringify([k0.id, k1.id, k2.id]));
+  await pg.focus('.dcn-fpop:not(.ov-ghost) input[data-dcnv$=":desc"]'); await pg.keyboard.press('ArrowRight'); await sl(500);
+  check((await card(pg)).id === k0.id, 'while typing in a field the arrow keys stay in the text');
   /* 2. the one-off tool */
   await pg.goto(T + '#docs'); await pg.reload(); await until(pg, () => !!document.querySelector('[data-dxtool="ren"]'));
   await pg.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(700);
