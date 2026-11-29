@@ -14,9 +14,14 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   await p.evaluate(() => { const c = document.querySelector('.dx-ren .dcn-row.dcn-c [data-dcnexp]'); if (c) c.click(); }); await sl(400);
   /* the file already has its right name except the text: a wrong text first (field left), then the right one typed */
   const setDesc = v => p.evaluate(v => { const i = document.querySelector('.dx-ren .dcn-card input[data-dcnv$=":desc"]'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); i.blur(); }, v);
-  await setDesc('Wrong words'); await sl(900);
+  /* the card is red while a part is missing, and green as soon as the new name is complete – before "Use this name" (JP 2026-11-29 11:40) */
+  await setDesc(''); await sl(900);
   const c0 = await card();
-  check(c0 && /dcn-bad/.test(c0.cls) && /Wrong words/.test(c0.name), 'a wrong text: the card is red ' + JSON.stringify(c0));
+  check(c0 && /dcn-bad/.test(c0.cls), 'a missing text: the card is red ' + JSON.stringify(c0));
+  await setDesc('Other madeup words'); await sl(900);
+  const c0b = await card();
+  check(c0b && /dcn-good/.test(c0b.cls) && /Other madeup words/.test(c0b.name) && /Ready to use/.test(c0b.st), 'a complete new name: green at once, even before Use this name ' + JSON.stringify(c0b));
+  await setDesc(''); await sl(900);
   await p.evaluate(() => { const i = document.querySelector('.dx-ren .dcn-card input[data-dcnv$=":desc"]'); i.focus(); i.select(); });
   await p.keyboard.type('Madeup sprinkler'); await sl(100);
   /* its change comes while the field still has focus (Enter, Tab, or a click on the page) */
@@ -26,11 +31,13 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   check(await p.evaluate(() => document.activeElement && document.activeElement.matches('input[data-dcnv$=":desc"]') && document.activeElement.value === 'Madeup sprinkler'), 'the field keeps its focus and its text');
   /* while typing – before the field's change – the card already follows: a wrong word makes it red, the right text green again */
   await p.evaluate(() => { const i = document.querySelector('.dx-ren .dcn-card input[data-dcnv$=":desc"]'); i.focus(); i.select(); });
-  await p.keyboard.type('Madeup sprinklex'); await sl(150);
+  await p.keyboard.press('Backspace'); await sl(150);
   const t1 = await card();
-  await p.keyboard.press('Backspace'); await p.keyboard.type('r'); await sl(150);
+  await p.keyboard.type('Madeup sprinkler'); await sl(150);
   const t2 = await card();
-  check(t1 && /dcn-bad/.test(t1.cls) && /sprinklex/.test(t1.name) && t2 && /dcn-good/.test(t2.cls) && /Madeup sprinkler\.pdf/.test(t2.name) && /follows/.test(t2.st), 'the colour, the status and the new name change while you type ' + JSON.stringify({ t1, t2 }));
+  check(t1 && /dcn-bad/.test(t1.cls) && t2 && /dcn-good/.test(t2.cls) && /Madeup sprinkler\.pdf/.test(t2.name) && /follows/.test(t2.st), 'the colour, the status and the new name change while you type ' + JSON.stringify({ t1, t2 }));
+  /* the colour changes softly */
+  check(await p.evaluate(() => /background-color/.test(getComputedStyle(document.querySelector('.dx-ren .dcn-card')).transitionProperty)), 'red to green is a soft change');
   /* a status that changes its words crossfades (JP 2026-11-28 23:37); a new line in a draw fades in */
   const fx = await p.evaluate(() => { const st = document.querySelector('.dx-ren .dcn-card .dcn-head .dc-st'); const css = [...document.styleSheets].some(sh => { try { return [...sh.cssRules].some(r => r.name === 'fx-in' || r.name === 'fx-sw'); } catch (e) { return false; } }); return { sw: !!st && st.classList.contains('fx-sw'), css }; });
   check(fx.sw && fx.css, 'the status tag crossfades when its words change, and the fade styles are there ' + JSON.stringify(fx));
