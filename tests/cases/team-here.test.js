@@ -71,6 +71,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thr-'));
   await until(pg, () => !!document.querySelector('.dc-freshline'), 5000);
   const ban = await pg.evaluate(() => (document.querySelector('.dc-freshline') || {}).textContent || '');
   check(/3 new files need their names/.test(ban), 'the banner counts the files still to name ' + JSON.stringify(ban));
+  await pg.reload(); await until(pg, () => !!document.querySelector('.dc-fsteps'), 10000); await pg.evaluate(() => document.querySelector('.dc-fsteps [data-dctab="lev"]').click());
+  await until(pg, () => /3 new files/.test((document.querySelector('.dc-freshline') || {}).textContent || ''), 8000);
+  check(/3 new files need their names/.test(await pg.evaluate(() => (document.querySelector('.dc-freshline') || {}).textContent || '')), '… also right after opening the page ' + JSON.stringify(await pg.evaluate(() => [location.hash, (document.querySelector('.dc-freshline') || {}).textContent, !!window.DocNaming])));
   /* Esc cancels the pen rename */
   await (await pg.$$('[data-dcren]'))[0].click(); await until(pg, () => !!document.querySelector('form[data-dcren1]'), 3000);
   await pg.keyboard.press('Escape'); await sl(800);
