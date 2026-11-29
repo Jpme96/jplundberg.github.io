@@ -1174,6 +1174,7 @@ I18N.add({
   "ui.dc-ptype-help": ["A type ticks its systems – then tick more or untick what the project doesn’t have.", "En type huker av systemene sine – så huker du av flere eller fjerner det prosjektet ikke har."],
   "ui.dc-q-na": ["Not relevant", "Ikke relevant"],
   "ui.dc-q-ok": ["Approved", "Godkjent"],
+  "ui.dc-q-approve": ["Approve", "Godkjenn"],
   "ui.dc-q-rej": ["Not approved", "Ikke godkjent"],
   "ui.dc-quick": ["Quick check – buttons on every line", "Hurtigkontroll – knapper på hver linje"],
   "ui.dc-remove-line": ["Remove the line", "Fjern linjen"],

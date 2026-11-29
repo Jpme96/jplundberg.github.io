@@ -17,6 +17,8 @@ const { check, done } = require('../lib/check');
     let j = null; try { j = await r.json(); } catch (e) {} return { s: r.status, j };
   }
   const B = { iv: 'aXZpdml2aXZpdml2', ct: 'Y3RjdGN0Y3RjdGN0' }, PUB = { kty: 'EC', crv: 'P-256', x: 'eA', y: 'eQ' };
+  /* someone's own list's id comes from their e-mail – the same sum as mineId() in the app and ownId() in the Worker */
+  const ownIdT = (k, email) => { const e = email.toLowerCase(); let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; for (let i = 0; i < e.length; i++) { a = Math.imul(a ^ e.charCodeAt(i), 0x01000193) >>> 0; b = Math.imul(b ^ e.charCodeAt(i), 0x5bd1e995) >>> 0; } return (k === 'lrn' ? 'ln' : 'mn') + ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8); };
   let seq = 0; const rid = k => k + 'made' + (++seq).toString().padStart(6, '0');
   const rec = (k, g, extra) => Object.assign({ id: rid(k), k, e: 1, iv: B.iv, ct: B.ct, v: 0 }, g ? { g } : {}, extra || {});
   /* the team, Kari (Can edit) and a contractor (Can read) */
@@ -76,7 +78,7 @@ const { check, done } = require('../lib/check');
   await call(OWNER, 'gtag', 'POST', { g: {}, f: { [fidOld]: 'gb0000002' } });
   check((await call('kari@x.no', 'fchunk?fid=' + fidOld + '&n=0')).s === 404, '… until an admin\'s Team tags it with its project once');
   /* the file suggestions' learning (JP 2026-11-25 16:34 "I don't want other people to see how much it learned"): someone's own votes reach only them and admins; the team's rules follow "codes" */
-  const lk = rec('lrn'); check((await call('con@x.no', 'rec', 'PUT', lk)).s === 200, 'anyone (Can read too) keeps their own learning votes');
+  const lk = Object.assign(rec('lrn'), { id: ownIdT('lrn', 'con@x.no') }); check((await call('con@x.no', 'rec', 'PUT', lk)).s === 200, 'anyone (Can read too) keeps their own learning votes');
   check((await seen('con@x.no')).includes(lk.id) && !(await seen('kari@x.no')).includes(lk.id) && (await seen(OWNER)).includes(lk.id), '… which only they and the admins receive');
   check((await call('kari@x.no', 'rec', 'PUT', Object.assign({}, lk, { v: 1 }))).s === 403, 'nobody else writes them');
   const cl = Object.assign(rec('cfg'), { id: 'cfglearn' });
@@ -95,11 +97,17 @@ const { check, done } = require('../lib/check');
   const ko = await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: 'cfgclockxx', k: 'cfg', e: 1, iv: B.iv, ct: B.ct, v: 0 }] });
   check(ko.j.results[0].status === 403, 'but no other team setting');
   await call(OWNER, 'access', 'POST', { m: {}, pp: {}, tr: {} });
-  const km = { id: 'mnkari00000000001', k: 'mine', e: 1, iv: B.iv, ct: B.ct, v: 0 }, cm = { id: 'mncon000000000001', k: 'mine', e: 1, iv: B.iv, ct: B.ct, v: 0 };
+  const km = { id: ownIdT('mine', 'kari@x.no'), k: 'mine', e: 1, iv: B.iv, ct: B.ct, v: 0 }, cm = { id: ownIdT('mine', 'con@x.no'), k: 'mine', e: 1, iv: B.iv, ct: B.ct, v: 0 };
+  /* audit 2026-11-29: nobody can take someone else's list first – the id must be the writer's own */
+  const sq = await call('kari@x.no', 'rec', 'PUT', Object.assign({}, cm));
+  check(sq.s === 403, 'nobody can make someone else\'s own code list first ' + JSON.stringify(sq.j));
+  const sq2 = await call('kari@x.no', 'rec', 'PUT', Object.assign(rec('lrn'), {}));
+  check(sq2.s === 403, '… nor learning votes under any other id');
   const w1 = await call('kari@x.no', 'batch', 'PUT', { recs: [km] }), w2 = await call('con@x.no', 'rec', 'PUT', cm);
   check(w1.j.results[0].v === 1 && w2.j.v === 1, 'everyone keeps their own code list, Can read too ' + JSON.stringify([w1.j.results[0], w2.j]));
   const w3 = await call(OWNER, 'batch', 'PUT', { recs: [Object.assign({}, km, { v: 1 })] });
   check(w3.j.results[0].status === 403, 'nobody else writes someone\'s own list, not even an admin ' + JSON.stringify(w3.j.results[0]));
+  check((await seen('kari@x.no')).includes(km.id) && !(await seen('con@x.no')).includes(km.id) && !(await seen(OWNER)).includes(km.id), 'someone\'s own code list reaches only them – not the others, not admins (audit 2026-11-29)');
   const all = JSON.stringify([...mem.entries()]);
   check(!/Made-up line|Made-up project/.test(all), 'the server never sees what was written');
   fs.rmSync(copy, { force: true });

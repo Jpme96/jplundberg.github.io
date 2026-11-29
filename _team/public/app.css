@@ -104,6 +104,9 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-pick label:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 2px; }
 /* Documents: an open project or requirements list gets the whole screen */
 body.dc-full .t-dhead, body.dr-full .t-dhead { display: none; }
+/* on a PC the top bar (search, teams, settings) stays inside a project too – only the page's title and tabs go (audit 2026-11-29) */
+@media (min-width: 1000px) { body.dc-full .t-dhead, body.dr-full .t-dhead { display: block; } body.dc-full .t-dhead > :not(.t-top), body.dr-full .t-dhead > :not(.t-top) { display: none; } }
+html.tz-wide body.dc-full .t-dhead, html.tz-wide body.dr-full .t-dhead { display: block; } html.tz-wide body.dc-full .t-dhead > :not(.t-top), html.tz-wide body.dr-full .t-dhead > :not(.t-top) { display: none; }
 .dc-host { margin: 0 -4px; }
 /* more than one team: the switch button sits by Settings; the list of teams in its sheet */
 .t-topr { display: inline-flex; gap: 8px; margin-left: auto; }
@@ -210,7 +213,7 @@ a.t-icon { text-decoration: none; }
 .t-pkeys span { display: inline-flex; align-items: center; gap: 6px; }
 .t-pkeys b { color: var(--ink); font-weight: 600; }
 .t-pkeys i { width: 9px; height: 9px; border-radius: 3px; min-width: 0; }
-.s-ok { background: var(--acc); } .s-cmt { background: color-mix(in srgb, var(--acc) 55%, var(--warn)); } .s-recv { background: var(--blue); } .s-rej { background: var(--bad); } .s-missing { background: rgba(127, 127, 127, .35); } .s-na { background: transparent; border: 1px solid rgba(127, 127, 127, .5); }
+.s-ok { background: var(--acc); } .s-cmt { background: color-mix(in srgb, var(--acc) 55%, var(--warn)); } .s-recv { background: repeating-linear-gradient(135deg, var(--blue) 0 2px, transparent 2px 5px); }   /* to check: striped, so a project at 0 % no longer looks full (audit 2026-11-29) */ .s-rej { background: var(--bad); } .s-missing { background: rgba(127, 127, 127, .35); } .s-na { background: transparent; border: 1px solid rgba(127, 127, 127, .5); }
 .t-pdue { font-size: 13px; color: var(--muted); }
 .t-pdue.t-warn { color: var(--warn); font-weight: 600; }
 /* A computer gets a computer layout (JP 2026-11-17 11:43 "looks like it's for the phone"): the tabs become a menu on the left,

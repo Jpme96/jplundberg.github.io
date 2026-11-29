@@ -16,6 +16,7 @@ const ID = /^[a-z0-9]{8,40}$/, TID = /^(team|[a-z0-9]{12})$/, GID = /^[a-z0-9]{4
 const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin' };   /* codes: the team's code template in file naming (JP 2026-11-25) */
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
 const MAXREC = 900000, MAXLOG = 2000, LOCKMS = 90000, MAXBATCH = 600;
+const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept 30 days, so a device that was away catches the delete (JP 2026-11-29: no history) */
 const TTL = { '15m': 15 * 60e3, '1d': 864e5, '7d': 7 * 864e5 };
 const FID = /^[a-f0-9]{20,32}$/, LID = /^[a-f0-9]{16}$/, MAXCHUNK = 1500000, MAXCHUNKS = 60, TEAMBYTES = 10e9, LINKBYTES = 1e9, LINKFILES = 300;
 
@@ -108,7 +109,11 @@ export default {
     /* the app's error lines (masked in the app and again here; never who it was) – kept in 'dir' for 21 days */
     if (url.pathname === '/api/errlog' && request.method === 'POST') {
       const eb = await request.text(); if (eb.length > 40000) return json({ error: 'too big' }, 413);
-      return dir.fetch(new Request('https://team/dir/errlog', { method: 'POST', headers: { 'content-type': 'application/json' }, body: eb }));
+      /* someone not in the team (the sign-in and join screens) sends at most 10 lines a day, so nobody can push the real ones out (audit 2026-11-29) */
+      const et = request.headers.get('x-tid') || 'team', eh = { 'content-type': 'application/json' };
+      const em = TID.test(et) ? await (await env.TEAM.get(env.TEAM.idFromName(et)).fetch(new Request('https://team/api/me', { headers: h }))).json().catch(() => ({})) : {};
+      if (!em || !em.member) eh['x-lim'] = (await sha('errlog|' + email)).slice(0, 24);
+      return dir.fetch(new Request('https://team/dir/errlog', { method: 'POST', headers: eh, body: eb }));
     }
     const tid = request.headers.get('x-tid') || 'team';
     if (!TID.test(tid)) return json({ error: 'bad team' }, 400);
@@ -224,8 +229,9 @@ export class TeamStore {
       if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' } });
       if (p === 'access' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); return this.setAccess(email, b); }
       /* older Documentation records get their project's group id once (an admin's device knows it; the Worker can't read them) */
-      if (p === 'gtag' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); let n = 0; for (const id of Object.keys(b.g || {}).slice(0, 20000)) { const g = b.g[id]; if (!ID.test(id) || typeof g !== 'string' || !GID.test(g)) continue; const r = await this.s.get('r:' + id); if (r && !r.g && /^(dcp|dcl|dcf|dce|file)$/.test(r.k)) { r.g = g; await this.s.put('r:' + id, r); n++; } } for (const fid of Object.keys(b.f || {}).slice(0, 20000)) { const g = b.f[fid]; if (!FID.test(fid) || typeof g !== 'string' || !GID.test(g) || (await this.s.get('fg:' + fid))) continue; await this.s.put('fg:' + fid, g); n++; } return json({ ok: true, n }); }
-      if (p === 'recs' && m === 'GET') return this.recs(url, team, email, me, acc);
+      if (p === 'gtag' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); let n = 0; for (const id of Object.keys(b.g || {}).slice(0, 20000)) { const g = b.g[id]; if (!ID.test(id) || typeof g !== 'string' || !GID.test(g)) continue; const r = await this.s.get('r:' + id); if (r && !r.g && /^(dcp|dcl|dcf|dce|file|upl)$/.test(r.k)) { r.g = g; await this.s.put('r:' + id, r); n++; if (r.k === 'upl') { const l = await this.s.get('u:' + id.slice(2)); for (const fid of (l && l.files) || []) if (!(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, g); } } } for (const fid of Object.keys(b.f || {}).slice(0, 20000)) { const g = b.f[fid]; if (!FID.test(fid) || typeof g !== 'string' || !GID.test(g) || (await this.s.get('fg:' + fid))) continue; await this.s.put('fg:' + fid, g); n++; } return json({ ok: true, n }); }
+      if (p === 'recs' && m === 'GET') { this.ctx.waitUntil(this.daily()); return this.recs(url, team, email, me, acc); }
+      if (p === 'tidy') { if (!owner || email !== owner) return json({ error: 'only the owner' }, 403); return this.tidy(m, m === 'GET' ? { cur: url.searchParams.get('cur') || '' } : b); }
       if (p === 'rec' && m === 'PUT') { if (rank < 1 && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && !elev) return json({ error: 'read only' }, 403); return this.putRec(email, me, team, b, acc); }
       if (p === 'batch' && m === 'PUT') { if (rank < 1 && !elev) return json({ error: 'read only' }, 403); return this.batch(email, me, team, b, acc); }
       if (p === 'lock' && m === 'POST') { if (rank < 1) return json({ error: 'read only' }, 403); return this.lock(email, b); }
@@ -235,22 +241,30 @@ export class TeamStore {
       if (p === 'fdel' && m === 'POST') { if (rank < 1) return json({ error: 'read only' }, 403); return this.delChunks(email, b); }
       if (p === 'push' && m === 'GET') return json({ key: (await this.vapid()).pub });
       if (p === 'push' && m === 'POST') return this.pushSub(email, b);
+      /* upload links follow their project's access (audit 2026-11-29): someone with no access to the project never sees or changes its link */
+      if (/^(uploads|uprm|upkept|upneeds|uplink)$/.test(p)) {
+        const lid = String(m === 'GET' || m === 'DELETE' ? url.searchParams.get('lid') || '' : b.lid || '');
+        const lg = p === 'uplink' && m === 'POST' ? (typeof b.g === 'string' && GID.test(b.g) ? b.g : '') : await this.linkG(lid);
+        const lr = this.roleIn(me, acc, lg);
+        if (lr === 'none') return json({ error: 'not found' }, 404);
+        if (!(p === 'uploads' && m === 'GET') && ROLES.indexOf(lr) < 1) return json({ error: 'read only' }, 403);
+        b.__g = lg;
+      }
       if (p === 'uploads' && m === 'GET') return this.uploads(url);
       /* remove what came in on a link (testing, or junk): a file already kept in the shared files is only taken off the list */
-      if (p === 'uprm' && m === 'POST') { if (rank < 1) return json({ error: 'read only' }, 403); return this.upRemove(email, b); }
+      if (p === 'uprm' && m === 'POST') return this.upRemove(email, b);
       /* the change log can be emptied by an admin (JP, while testing) – one line says who did it */
       if (p === 'log' && m === 'DELETE') { if (rank < 3) return json({ error: 'admins only' }, 403); return this.logReset(email); }
-      if (p === 'upkept' && m === 'POST') { if (rank < 1) return json({ error: 'read only' }, 403); const lid = String(b.lid || ''), fids = Array.isArray(b.fids) ? b.fids.slice(0, 300) : []; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); for (const fid of fids) { if (!FID.test(String(fid))) continue; const k = 'uf:' + lid + ':' + fid, f = await this.s.get(k); if (f && !f.kept) { f.kept = Date.now(); await this.s.put(k, f); } } return json({ ok: true }); }
-      if (p === 'uplink' && m === 'POST') { if (rank < 1) return json({ error: 'read only' }, 403); return this.upLink(email, b); }
+      if (p === 'upkept' && m === 'POST') { const lid = String(b.lid || ''), fids = Array.isArray(b.fids) ? b.fids.slice(0, 300) : []; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); for (const fid of fids) { if (!FID.test(String(fid))) continue; const k = 'uf:' + lid + ':' + fid, f = await this.s.get(k); if (f && !f.kept) { f.kept = Date.now(); await this.s.put(k, f); if (b.__g && !(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, b.__g); } } return json({ ok: true }); }   /* a kept file belongs to the link's project at once (S6) */
+      if (p === 'uplink' && m === 'POST') return this.upLink(email, b);
       /* the contractor's live list: the app sends the project's missing documents, already encrypted with the link's key */
       if (p === 'upneeds' && m === 'POST') {
-        if (rank < 1) return json({ error: 'read only' }, 403);
         const lid = String(b.lid || ''); if (!LID.test(lid) || !blob(b) || b.ct.length > 160000) return json({ error: 'bad list' }, 400);
         const l = await this.s.get('u:' + lid); if (!l) return json({ error: 'no such link' }, 404);
         l.needs = { iv: b.iv, ct: b.ct }; l.needsAt = Date.now(); await this.s.put('u:' + lid, l);
         return json({ ok: true, at: l.needsAt });
       }
-      if (p === 'uplink' && m === 'DELETE') { if (rank < 1) return json({ error: 'read only' }, 403); const lid = url.searchParams.get('lid') || ''; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); const l = await this.s.get('u:' + lid); if (l) { l.exp = Math.min(l.exp, Date.now()); l.off = 1; await this.s.put('u:' + lid, l); await this.log(email, 'uplink-off', {}); } return json({ ok: true }); }
+      if (p === 'uplink' && m === 'DELETE') { const lid = url.searchParams.get('lid') || ''; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); const l = await this.s.get('u:' + lid); if (l) { l.exp = Math.min(l.exp, Date.now()); l.off = 1; await this.s.put('u:' + lid, l); await this.log(email, 'uplink-off', {}); } return json({ ok: true }); }
       if (!isAdmin) return json({ error: 'admins only' }, 403);
       if (p === 'invites' && m === 'POST') return this.invite(email, b);
       if (p === 'invites' && m === 'GET') return this.invites();
@@ -287,14 +301,17 @@ export class TeamStore {
     let b = {}; try { b = JSON.parse((await request.text()) || '{}') || {}; } catch (e) { return json({ error: 'bad json' }, 400); }
     const mask = x => String(x == null ? '' : x).replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '@').replace(/\d/g, '#').replace(/\s+/g, ' ').trim();
     const dev = [b.os, b.br, b.w ? b.w + 'px' : ''].map(x => String(x || '').replace(/[^\w ()]/g, '').slice(0, 24)).filter(Boolean).join(' ').slice(0, 60) || '?';
-    let n = 0;
-    (Array.isArray(b.errs) ? b.errs : []).slice(0, 40).forEach(e => {
+    let n = 0, cap = 40;
+    const lim = request.headers.get('x-lim'), lk = lim && /^[a-f0-9]{24}$/.test(lim) ? 'elim:' + lim + ':' + Math.floor(Date.now() / 864e5) : '';
+    if (lk) { const used = (await this.s.get(lk)) || 0; cap = Math.max(0, 10 - used); }
+    (Array.isArray(b.errs) ? b.errs : []).slice(0, cap).forEach(e => {
       if (!e || !e.m) return;
       const x = { k: String(e.k || 'js').replace(/[^\w-]/g, '').slice(0, 12), m: mask(e.m).slice(0, 200), a: mask(e.a).slice(0, 80), p: String(e.p || '').replace(/[^\w#=-]/g, '').slice(0, 24), v: String(e.v || '').replace(/[^\w.-]/g, '').slice(0, 16), d: dev, n: Math.max(1, Math.min(9999, +e.n || 1)), t: Math.min(Date.now(), +e.t || Date.now()) };
       const hit = l.find(y => y.k === x.k && y.m === x.m && y.a === x.a && y.p === x.p && y.v === x.v && y.d === x.d);
       if (hit) { hit.n = Math.max(hit.n, x.n); hit.t = Math.max(hit.t, x.t); } else l.push(x);
       n++;
     });
+    if (lk && n) { await this.s.put(lk, ((await this.s.get(lk)) || 0) + n); for (const k of (await this.s.list({ prefix: 'elim:' })).keys()) if (+k.split(':')[2] < Math.floor(Date.now() / 864e5) - 1) await this.s.delete(k); }
     l.sort((a, b2) => a.t - b2.t); await this.s.put('errlog', l.slice(-300));
     return json({ ok: true, n });
   }
@@ -417,6 +434,7 @@ export class TeamStore {
     for (const v of rest) { v.keys = Object.assign({}, v.keys, { [next]: r.keys[v.email] }); await this.s.put('m:' + v.email, v); }
     team.epoch = next; await this.s.put('team', team);
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.by === who) await this.s.delete(k);
+    for (const k of (await this.s.list({ prefix: 'p:' + who + ':' })).keys()) await this.s.delete(k);   /* their pushes go with them (audit 2026-11-29) */
     await this.log(email, 'remove', { who, name: t.name });
     return json({ ok: true, epoch: next });
   }
@@ -424,7 +442,7 @@ export class TeamStore {
   async recs(url, team, email, me, acc) {
     const since = +url.searchParams.get('since') || 0, out = [], hid = [];
     /* only what the person may see: a project they have 'none' on – or, with no team access, everything but their own projects – never leaves the server */
-    for (const [, v] of await this.s.list({ prefix: 'r:' })) if (v.seq > since) { if (v.k === 'lrn' && v.by !== email && me.role !== 'admin') continue;   /* someone's own learning votes: only them and admins (JP 16:34 "I don't want other people to see how much it learned") */
+    for (const [, v] of await this.s.list({ prefix: 'r:' })) if (v.seq > since) { if (v.k === 'lrn' && v.by !== email && me.role !== 'admin') continue; if (v.k === 'mine' && v.by !== email) continue;   /* someone's own code list: only them (audit 2026-11-29) */   /* someone's own learning votes: only them and admins (JP 16:34 "I don't want other people to see how much it learned") */
       if (!/^(dct|dcr|cfg)$/.test(v.k) && !(/^(mine|lrn)$/.test(v.k) && v.by === email) && this.roleIn(me, acc, v.g) === 'none') { hid.push(v.id); continue; } out.push(v); }   /* project types and client checklists are for everyone in the team */
     const locks = {}, now = Date.now();
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.until > now) locks[k.slice(5)] = v; else await this.s.delete(k);
@@ -436,7 +454,7 @@ export class TeamStore {
     const r = await this.applyRec(email, me, team, b, acc);
     if (r.error) return json(r, r.status);
     if (b.k !== 'clk') await this.log(email, r.a, { k: b.k, id: b.id, s: logSum(b.s) });   /* clocking in and out stays out of the change log */
-    this.nudge(email, me, team, [b.k]).catch(() => {});
+    this.nudge(email, me, team, [b.k], [r.g]).catch(() => {});
     return json({ ok: true, v: r.v, seq: r.seq, t: r.t });
   }
   /* many records in one go (Document control: a project and its lines). Each is checked on its own; one log line. */
@@ -444,8 +462,9 @@ export class TeamStore {
     const list = Array.isArray(b.recs) ? b.recs : null;
     if (!list || !list.length || list.length > MAXBATCH) return json({ error: 'bad batch' }, 400);
     const out = []; let n = 0;
-    for (const x of list) { const r = await this.applyRec(email, me, team, x || {}, acc); out.push(r.error ? { id: x && x.id, error: r.error, status: r.status, rec: r.rec } : { id: x.id, v: r.v, seq: r.seq, t: r.t }); if (!r.error) n++; }
-    if (n) { await this.log(email, 'batch', { k: String(list[0].k || ''), n, s: logSum(b.s) }); this.nudge(email, me, team, list.map(x => x && x.k)).catch(() => {}); }
+    const gs = [];
+    for (const x of list) { const r = await this.applyRec(email, me, team, x || {}, acc); if (!r.error) gs.push(r.g); out.push(r.error ? { id: x && x.id, error: r.error, status: r.status, rec: r.rec } : { id: x.id, v: r.v, seq: r.seq, t: r.t }); if (!r.error) n++; }
+    if (n) { await this.log(email, 'batch', { k: String(list[0].k || ''), n, s: logSum(b.s) }); this.nudge(email, me, team, list.map(x => x && x.k), gs).catch(() => {}); }
     return json({ ok: true, results: out });
   }
   async applyRec(email, me, team, b, acc) {
@@ -462,24 +481,24 @@ export class TeamStore {
     const g = old && old.g ? old.g : b.g;
     if (acc) {   /* Documentation: the action this write is, against the role the person has where it lives (the access matrix) */
       const act = b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : '';
-      const role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file)$/.test(b.k) ? g : '');
+      const role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl)$/.test(b.k) ? g : '');
       if (role === 'none' && !/^(mine|lrn)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
       if (act && ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return { error: 'your role does not allow this', status: 403 };
       if (!act && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && ROLES.indexOf(role) < 1) return { error: 'read only', status: 403 };
     }
     /* the naming code template (cfgncodes) follows the access matrix's "codes" (admin by default); other settings: admins */
     if (b.k === 'cfg' && rk < 3 && !((b.id === 'cfgncodes' || b.id === 'cfglearn') && acc && ROLES.indexOf(this.roleIn(me, acc, '')) >= ROLES.indexOf(acc.m.codes || ACTS.codes))) return { error: 'admins only', status: 403 };
-    if ((b.k === 'mine' || b.k === 'lrn') && old && old.by !== email) return { error: 'not yours', status: 403 };   /* lrn: someone's own votes for the file suggestions (JP 2026-11-25) */   /* a person's own code list: only they write it (JP 2026-11-25) */                         /* team settings: admins */
+    if ((b.k === 'mine' || b.k === 'lrn') && ((old && old.by !== email) || b.id !== ownId(b.k, email))) return { error: 'not yours', status: 403 };   /* the id comes from the owner's e-mail (audit 2026-11-29: nobody can take another's first) */   /* lrn: someone's own votes for the file suggestions (JP 2026-11-25) */   /* a person's own code list: only they write it (JP 2026-11-25) */                         /* team settings: admins */
     if (b.k === 'clk' && old && old.by !== email && rk < 3) return { error: 'not yours', status: 403 };  /* your own clock entries: only you (and admins, to fix a forgotten one) */
     if ((old ? old.v : 0) !== (b.v | 0)) return { error: 'changed meanwhile', rec: old, status: 409 };
-    if (old) await this.s.put('h:' + b.id + ':' + old.v, old);   /* history: nothing is truly gone */
     const seq = ((await this.s.get('seq')) || 0) + 1;
-    const rec = del ? Object.assign({}, old || { id: b.id, k: b.k }, { del: 1, v: (old ? old.v : 0) + 1, t: Date.now(), by: email, seq })
+    /* no history (JP 2026-11-24, audit 2026-11-29): no old versions are kept, and a deleted record keeps only a small mark – never its content */
+    const rec = del ? { id: b.id, k: b.k, del: 1, v: (old ? old.v : 0) + 1, t: Date.now(), by: email, seq }
       : { id: b.id, k: b.k, e: b.e, iv: b.iv, ct: b.ct, v: (old ? old.v : 0) + 1, t: Date.now(), by: email, seq };
     if (g) rec.g = g;
     if (!del) delete rec.del;
     await this.s.put('r:' + b.id, rec); await this.s.put('seq', seq);
-    return { v: rec.v, seq, t: rec.t, a: del ? 'del' : old ? (old.del ? 'restore' : 'edit') : 'new' };
+    return { v: rec.v, seq, t: rec.t, g: rec.g || '', a: del ? 'del' : old ? (old.del ? 'restore' : 'edit') : 'new' };
   }
 
   async lock(email, b) {
@@ -521,9 +540,14 @@ export class TeamStore {
     const lid = String(b.lid || ''), days = Math.min(60, Math.max(1, +b.days || 14));
     if (!LID.test(lid)) return json({ error: 'bad link' }, 400);
     if (await this.s.get('u:' + lid)) return json({ error: 'exists' }, 409);
-    await this.s.put('u:' + lid, { by: email, at: Date.now(), exp: Date.now() + days * 864e5, n: 0, bytes: 0, files: [] });
+    await this.s.put('u:' + lid, { by: email, at: Date.now(), exp: Date.now() + days * 864e5, n: 0, bytes: 0, files: [], g: b.__g || undefined });
     await this.log(email, 'uplink', { days });
     return json({ ok: true, exp: Date.now() + days * 864e5 });
+  }
+  async linkG(lid) {
+    if (!LID.test(lid || '')) return '';
+    const r = await this.s.get('r:ul' + lid); if (r && r.g) return r.g;
+    const l = await this.s.get('u:' + lid); return (l && l.g) || '';
   }
   async uploads(url) {
     const lid = url.searchParams.get('lid') || ''; if (!LID.test(lid)) return json({ error: 'bad link' }, 400);
@@ -557,6 +581,7 @@ export class TeamStore {
       const used = (await this.s.get('fbytes')) || 0; if (used + b.ct.length > TEAMBYTES) return json({ error: 'the team has no room for more files' }, 507);
       const old = await this.cGet(fid, n);
       await this.cPut(fid, n, { iv: b.iv, ct: b.ct, by: 'link:' + lid, t: Date.now() });
+      if (n === 0) { const lg = await this.linkG(lid); if (lg && !(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, lg); }
       const grow = b.ct.length - (old ? old.ct.length : 0);
       f.n = Math.max(f.n, n + 1); f.size += grow; l.bytes += grow;
       await this.s.put('fbytes', used + grow); await this.s.put(fk, f); await this.s.put('u:' + lid, l);
@@ -588,18 +613,73 @@ export class TeamStore {
     await this.s.put(k, { email, sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, at: Date.now(), last: 0 });
     return json({ ok: true, on: true });
   }
-  async nudge(by, me, team, kinds) {
+  async nudge(by, me, team, kinds, gs) {
     kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn'); if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
     const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return;
     const v = await this.vapid(), what = Array.from(new Set((kinds || []).map(k => ({ meeting: 'meeting', action: 'action', note: 'note', insp: 'inspection', file: 'file', upl: 'upload' })[k] || (/^dc/.test(k || '') ? 'document' : '')).filter(Boolean)));
     const body = (me && me.name ? me.name : 'Someone') + ' · ' + (what.length ? what.join(', ') : 'a change');
-    const now = Date.now();
+    const now = Date.now(), acc = await this.access(), mem = {};
+    for (const [, m] of await this.s.list({ prefix: 'm:' })) mem[m.email] = m;
+    gs = gs || []; const all = !gs.length || gs.some(g => !g);
     for (const [k, x] of subs) {
+      const m = mem[x.email];
+      if (!m) { await this.s.delete(k); continue; }   /* no longer in the team: no more pushes (audit 2026-11-29) */
+      if (!all && gs.every(g => this.roleIn(m, acc, g) === 'none')) continue;   /* only about projects they can see */
       if (x.email === by || now - (x.last || 0) < 180e3) continue;   /* not to the one who did it, at most every 3 minutes */
       x.last = now; await this.s.put(k, x);
       const r = await webPush(v, x.sub, { title: team.name, body, tag: 'team', url: '/' }).catch(() => null);
       if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k);
     }
+  }
+
+  /* ---------- no history (audit 2026-11-29, JP "fix all the points") ----------
+     Once the owner has run the one-time clean-up (tidy, 'tidied'), a daily job keeps it so: deleted records' small marks go after
+     30 days, and the file pieces of a project whose every record is deleted (for more than a day) go too. */
+  async daily() {
+    const now = Date.now(); if (this.dailyRun || now - ((await this.s.get('daily')) || 0) < DAY || !(await this.s.get('tidied'))) return;
+    this.dailyRun = 1;
+    try { await this.s.put('daily', now); await this.sweep(now, now + 20000, true); } catch (e) {} finally { this.dailyRun = 0; }
+  }
+  /* groups (projects) with deleted records and no live one, deleted for more than a day */
+  async deadGroups(now) {
+    const live = new Set(), dead = {};
+    for (const [, v] of await this.s.list({ prefix: 'r:' })) { if (!v.g) continue; if (!v.del) live.add(v.g); else dead[v.g] = Math.max(dead[v.g] || 0, v.t || 0); }
+    const out = new Set(); for (const g in dead) if (!live.has(g) && dead[g] < now - DAY) out.add(g);
+    return out;
+  }
+  async sweep(now, until, prune) {
+    let tomb = 0, files = 0, more = false;
+    if (prune) { const gone = []; for (const [k, v] of await this.s.list({ prefix: 'r:' })) if (v.del && !v.ct && (v.t || 0) < now - TOMB) gone.push(k);
+      for (let i = 0; i < gone.length; i += 128) await this.s.delete(gone.slice(i, i + 128)); tomb = gone.length; }
+    const dead = await this.deadGroups(now); let used = (await this.s.get('fbytes')) || 0;
+    for (const [k, g] of await this.s.list({ prefix: 'fg:' })) {
+      if (!dead.has(g)) continue; if (Date.now() > until) { more = true; break; }
+      const fid = k.slice(3); for (let i = 0; i < MAXCHUNKS; i++) { const c = await this.cGet(fid, i); if (!c) break; used -= (c.ct || '').length; await this.cDel(fid, i); }
+      await this.s.delete(k); files++;
+    }
+    await this.s.put('fbytes', Math.max(0, used));
+    return { tomb, files, more };
+  }
+  /* the owner's one-time clean-up: GET counts what would go, POST { go: 1 } removes it (in rounds – call again while more) */
+  async tidy(m, b) {
+    const now = Date.now(), until = now + 20000, out = { hist: 0, histKB: 0, delFat: 0, delKB: 0, files: 0, more: false };
+    let cur = typeof b.cur === 'string' ? b.cur : '';
+    while (Date.now() < until) {
+      const opt = { prefix: 'h:', limit: 25 }; if (cur) opt.startAfter = cur;
+      const pg = await this.s.list(opt); if (!pg.size) { cur = ''; break; }
+      const keys = []; for (const [k, v] of pg) { out.hist++; out.histKB += JSON.stringify(v).length / 1024; keys.push(k); cur = k; }
+      if (m === 'POST' && b.go) { await this.s.delete(keys); cur = ''; }
+    }
+    if (cur) { out.more = true; out.cur = cur; }
+    else {
+      for (const [k, v] of await this.s.list({ prefix: 'r:' })) if (v.del && v.ct) { out.delFat++; out.delKB += JSON.stringify(v).length / 1024;
+        if (m === 'POST' && b.go) await this.s.put(k, { id: v.id, k: v.k, del: 1, v: v.v, t: v.t, by: v.by, seq: v.seq, g: v.g }); }
+      const dead = await this.deadGroups(now);
+      if (m === 'POST' && b.go) { const r = await this.sweep(now, until, false); out.files = r.files; out.more = r.more; if (!r.more) await this.s.put('tidied', now); }
+      else for (const [, g] of await this.s.list({ prefix: 'fg:' })) if (dead.has(g)) out.files++;
+    }
+    out.histKB = Math.round(out.histKB); out.delKB = Math.round(out.delKB); out.tidied = (await this.s.get('tidied')) || 0;
+    return json(out);
   }
 
   /* no change log (JP 2026-11-24 22:57 "I honestly don't want to store logs"): nothing is written; the calls stay so nothing else changes */
@@ -628,6 +708,13 @@ export class TeamStore {
     const out = []; for (const [, v] of await this.s.list(opt)) out.push(v);
     return json({ log: out });
   }
+}
+
+/* someone's own code list / learning votes: the id comes from their e-mail – the same sum as mineId() in the app */
+function ownId(k, email) {
+  const e = String(email || '').toLowerCase(); let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < e.length; i++) { a = Math.imul(a ^ e.charCodeAt(i), 0x01000193) >>> 0; b = Math.imul(b ^ e.charCodeAt(i), 0x5bd1e995) >>> 0; }
+  return (k === 'lrn' ? 'ln' : 'mn') + ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8);
 }
 
 /* ---------- small helpers ---------- */

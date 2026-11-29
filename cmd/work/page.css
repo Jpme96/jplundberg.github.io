@@ -115,7 +115,7 @@ body.fdv-full [data-tool="fdv"] { display: block !important; }
 .fdv-page { padding-top: 10px; }
 .fdv-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .fdv-back { border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; padding: 6px 4px 6px 0; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; flex: none; }
-.fdv-title { flex: 1; min-width: 0; } .fdv-title h2 { margin: 0; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; } .fdv-title small { color: var(--muted); font-size: 12.5px; }
+.fdv-title { flex: 1; min-width: 0; } .fdv-title h2 { margin: 0; font-size: 17px; line-height: 1.25; overflow-wrap: break-word; } .fdv-title small { color: var(--muted); font-size: 12.5px; }
 .fdv-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: 0 0 14px; border-radius: 12px; background: rgba(var(--ink-rgb), .05); }
 .fdv-tabs::-webkit-scrollbar { display: none; }
 .fdv-tabs button { flex: 1 0 auto; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; padding: 8px 10px; border-radius: 9px; white-space: nowrap; cursor: pointer; }
@@ -888,6 +888,16 @@ html.dcn-modal { overflow: hidden; }
 .dc-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .dc-fproj { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--line); }
 .dc-flow .fdv-top .icon-btn { align-self: center; }
+/* phones: the project's name gets the whole width, the status and ⋯ go under it – words were broken in a narrow column (audit 2026-11-29) */
+@media (max-width: 699px) { .dc-flow .fdv-title { flex: 1 1 100%; } .dc-flow .fdv-top .dc-verdict + * { margin-left: auto; } }
+/* Delivery: an empty place where a row has no link button, so the buttons line up (audit 2026-11-29) */
+.dc-linkph { visibility: hidden; pointer-events: none; }
+/* phones: every button in a project is at least 44 px tall for a finger; links inside a line get the same reach without moving anything (audit 2026-11-29) */
+@media (max-width: 699px) {
+  .dc-flow .text-btn:not(.dc-fn):not(.dc-badl), .dc-flow .dc-qb, .dc-flow .fdv-back, .dc-pform .text-btn, .dc-pform .pill-btn { min-height: 44px; display: inline-flex; align-items: center; gap: .3em; }
+  .dc-flow .text-btn.dc-fn, .dc-flow .text-btn.dc-badl { padding-block: 12px; margin-block: -12px; }
+  .dc-flow .dc-chip { position: relative; } .dc-flow .dc-chip::after { content: ''; position: absolute; inset: -7px 0; }   /* chips stay 36 px to look at (JP 2026-11-24) but reach 44 px for a finger */
+}
 /* the steps on a phone: numbers, and the name of the step you're on – no sideways scrolling (JP 2026-11-23 check) */
 @media (max-width: 560px) {
   .dc-fsteps { display: flex; overflow: visible; }
