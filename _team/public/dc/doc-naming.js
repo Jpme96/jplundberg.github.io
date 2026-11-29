@@ -924,8 +924,14 @@
       var now = !was; c.classList.add('dcn-notr'); c.classList.toggle('dcn-good', was); c.classList.toggle('dcn-bad', !was); void c.offsetWidth; c.classList.remove('dcn-notr');
       requestAnimationFrame(function () { c.classList.toggle('dcn-good', now); c.classList.toggle('dcn-bad', !now); }); });
   }
-  function lift() { var T0 = toneOf(document.querySelector('body > .dcn-ov.dcn-lifted')); setTimeout(function () { var L = document.querySelectorAll('body > .dcn-ov.dcn-lifted'), F = [].filter.call(document.querySelectorAll('.dcn-ov'), function (x) { return x.parentNode !== document.body; });
-    if (!F.length && (nsel || nfo) && document.querySelector('#wkDocCtl .dcn-files, #wkDocCtl .dcn-rules, #dcPopHold .dcn-files')) return; [].forEach.call(L, function (x) { x.remove(); }); F.forEach(function (x) { x.classList.add('dcn-lifted'); document.body.appendChild(x); keepTone(T0, x); }); document.documentElement.classList.toggle('dcn-modal', !!F.length); }, 0); }
+  function lift() { var T0 = toneOf(document.querySelector('body > .dcn-ov.dcn-lifted')); setTimeout(function () { var L = [].slice.call(document.querySelectorAll('body > .dcn-ov.dcn-lifted')), F = [].filter.call(document.querySelectorAll('.dcn-ov'), function (x) { return x.parentNode !== document.body; });
+    if (!F.length && (nsel || nfo) && document.querySelector('#wkDocCtl .dcn-files, #wkDocCtl .dcn-rules, #dcPopHold .dcn-files')) return;
+    /* the same popup drawn again: only its sheet is swapped, so it doesn't fade in again or flash (JP 2026-11-29: the card blinked after Use this name) */
+    var kindOf = function (x) { return x.classList.contains('dcn-fpop') ? 'f' : x.classList.contains('dcn-rov') ? 'r' : x.className; };
+    F.forEach(function (x) { var same = L.filter(function (y) { return kindOf(y) === kindOf(x) && y.firstElementChild && x.firstElementChild; })[0];
+      if (same) { L.splice(L.indexOf(same), 1); same.classList.add('ov-still'); same.replaceChild(x.firstElementChild, same.firstElementChild); x.remove(); keepTone(T0, same); }
+      else { x.classList.add('dcn-lifted'); document.body.appendChild(x); keepTone(T0, x); } });
+    L.forEach(function (x) { x.remove(); }); document.documentElement.classList.toggle('dcn-modal', !!document.querySelector('body > .dcn-ov.dcn-lifted')); }, 0); }
   function editor(p, r) {
     var b = exName(p, r), seg = function (attr, list, cur) { return '<span class="dcn-seg" role="group">' + list.map(function (x) { return '<button type="button" ' + attr + '="' + esc(x[0]) + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>'; }).join('') + '</span>'; };
     var h = '<div class="dcn-ed2"><label class="dcn-fl"><span>' + esc(k('ui.dcn-rname', 'Rule name')) + '</span><input data-dcnr="n" value="' + esc(r.n) + '" maxlength="60"></label>' +

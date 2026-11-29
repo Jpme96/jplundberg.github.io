@@ -180,9 +180,9 @@ fs.writeFileSync(lone, '%PDF made up 4');
     const li2 = await R(/IMG_0001/); return { top, inPop, sug: li2.querySelector('.dcn-sug code').textContent, kept: /3-999/.test(localStorage.getItem('dcn.tool') || '') }; });
   check(pv.top && pv.inPop && /^3-999[–-]/.test(pv.sug) && pv.kept, 'the property ID can be filled in, goes into the photo’s name and is kept ' + JSON.stringify(pv));
   /* a redraw from elsewhere waits while you are choosing in a list of the popup, then comes when you leave it (JP 12:54 "boxes close so fast") */
-  const bgd = await p.evaluate(async () => { const li = await R(/./), sel = li.querySelector('select'); await new Promise(r => setTimeout(r, 600)); sel.focus(); const before = document.querySelector('.dcn-fpop');
+  const bgd = await p.evaluate(async () => { const li = await R(/./), sel = li.querySelector('select'); await new Promise(r => setTimeout(r, 600)); sel.focus(); const before = document.querySelector('.dcn-fpop'), sh0 = before && before.firstElementChild;
     DocCtl.draw(); await new Promise(r => setTimeout(r, 300)); const same = document.querySelector('.dcn-fpop') === before && document.activeElement === sel;
-    sel.blur(); await new Promise(r => setTimeout(r, 400)); return { same, after: document.querySelector('.dcn-fpop') !== before }; });
+    sel.blur(); await new Promise(r => setTimeout(r, 400)); const now = document.querySelector('.dcn-fpop:not(.ov-ghost)'); return { same, after: now !== before || (now && now.firstElementChild !== sh0) }; });   /* drawn again = the popup's sheet is new (the popup itself stays, 2026-11-29) */
   check(bgd.same && bgd.after, 'a redraw from elsewhere waits while a list in the popup is in use ' + JSON.stringify(bgd));
   /* selecting text and letting go outside the box doesn't close it; a tap on the dimmed background does (JP 08:48) */
   const bg = await p.evaluate(async () => { await R(/./); const ov = document.querySelector('.dcn-fpop'), inp = ov.querySelector('input, select');
