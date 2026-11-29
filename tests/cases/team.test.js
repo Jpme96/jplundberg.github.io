@@ -384,10 +384,10 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   await until(own, () => /Second MARK/.test(document.body.innerText));
   const link3 = await invite('read', '1d');
   check(new RegExp('&t=' + tid2 + '$').test(link3), 'its invites carry the team');
-  const kt = JSON.parse(await kari2.evaluate(() => fetch('/api/teams').then(r => r.text())));
+  const kt = JSON.parse(await kari2.evaluate(() => fetch('/api/teams', { headers: { 'x-team': '1' } }).then(r => r.text())));
   check(kt.teams.length === 1 && kt.teams[0].id === 'team', 'Kari sees only her own team (not the new one, not its name)');
-  check(await kari2.evaluate(t => fetch('/api/recs', { headers: { 'x-tid': t } }).then(r => r.status), tid2) === 403, 'and gets nothing from it');
-  check(await kari2.evaluate(() => fetch('/api/recs', { headers: { 'x-tid': 'nope' } }).then(r => r.status)) === 400, 'a made-up team id is refused');
+  check(await kari2.evaluate(t => fetch('/api/recs', { headers: { 'x-team': '1', 'x-tid': t } }).then(r => r.status), tid2) === 403, 'and gets nothing from it');
+  check(await kari2.evaluate(() => fetch('/api/recs', { headers: { 'x-team': '1', 'x-tid': 'nope' } }).then(r => r.status)) === 400, 'a made-up team id is refused');
   /* Per joins the second team with its link */
   const per = await person('per@y.no');
   await per.goto(link3.replace(/^https?:\/\/[^/]+\//, U)); await per.waitForSelector('form[data-form=join]');
@@ -409,13 +409,13 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   /* rename (admins) and delete (only the owner, the name typed again) – on the second team */
   check(await per.evaluate(t => fetch('/api/rename', { method: 'POST', headers: { 'x-team': '1', 'x-tid': t, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x' }) }).then(r => r.status), tid2) === 403, 'a member who is not an admin cannot rename the team');
   check(await own.evaluate(t => fetch('/api/rename', { method: 'POST', headers: { 'x-team': '1', 'x-tid': t, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Second site renamed' }) }).then(r => r.status), tid2) === 200, 'an admin renames the team');
-  check(await per.evaluate(() => fetch('/api/me', { headers: { 'x-tid': localStorage.getItem('team.cur') } }).then(r => r.json()).then(j => j.team.name)) === 'Second site renamed', 'everyone sees the new name');
+  check(await per.evaluate(() => fetch('/api/me', { headers: { 'x-team': '1', 'x-tid': localStorage.getItem('team.cur') } }).then(r => r.json()).then(j => j.team.name)) === 'Second site renamed', 'everyone sees the new name');
   check(await own.evaluate(t => fetch('/api/teams/delete', { method: 'POST', headers: { 'x-team': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id: t, confirm: 'wrong' }) }).then(r => r.status), tid2) === 409, 'deleting needs the team name typed again');
   check(await per.evaluate(t => fetch('/api/teams/delete', { method: 'POST', headers: { 'x-team': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id: t, confirm: 'Second site renamed' }) }).then(r => r.status), tid2) === 403, 'only the owner can delete a team');
   check(await own.evaluate(t => fetch('/api/teams/delete', { method: 'POST', headers: { 'x-team': '1', 'content-type': 'application/json' }, body: JSON.stringify({ id: t, confirm: 'Second site renamed' }) }).then(r => r.status), tid2) === 200, 'the owner deletes the second team');
-  const after = JSON.parse(await own.evaluate(() => fetch('/api/teams').then(r => r.text())));
+  const after = JSON.parse(await own.evaluate(() => fetch('/api/teams', { headers: { 'x-team': '1' } }).then(r => r.text())));
   check(after.teams.length === 1 && after.teams[0].id === 'team' && !JSON.parse((await raw('/__mem')).body).some(([k]) => k.startsWith(tid2 + '/')), 'it is gone from the list and its storage is empty; the first team is untouched');
-  check(await per.evaluate(t => fetch('/api/recs', { headers: { 'x-tid': t } }).then(r => r.status), tid2) === 404, 'its members get nothing any more');
+  check(await per.evaluate(t => fetch('/api/recs', { headers: { 'x-team': '1', 'x-tid': t } }).then(r => r.status), tid2) === 404, 'its members get nothing any more');
   await own.evaluate(() => localStorage.setItem('team.cur', 'team'));
   await word(own, 'after switching teams');
   const all2 = (await raw('/__mem')).body;
@@ -457,7 +457,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   check(await own.evaluate(() => !/MARK-SECRET-OFF/.test(localStorage.getItem('team.q.team') || '') && /"ct"/.test(localStorage.getItem('team.q.team') || '')), 'what waits on the device is encrypted');
   await own.setOfflineMode(false); await own.evaluate(() => window.dispatchEvent(new Event('online')));
   check(await until(own, () => !document.getElementById('tWait'), 15000), 'when the line is back it is sent');
-  check(await kari.evaluate(() => fetch('/api/recs').then(r => r.json()).then(j => j.recs.length)) > 0 && JSON.parse((await raw('/__mem')).body).some(([k, v]) => k.startsWith('r:') && v.k === 'action' && v.by === 'owner@x.no' && v.seq), 'and the server has it');
+  check(await kari.evaluate(() => fetch('/api/recs', { headers: { 'x-team': '1' } }).then(r => r.json()).then(j => j.recs.length)) > 0 && JSON.parse((await raw('/__mem')).body).some(([k, v]) => k.startsWith('r:') && v.k === 'action' && v.by === 'owner@x.no' && v.seq), 'and the server has it');
   /* a building inspection shared from /cmd (JP 23:46): imported, shown (cleaned), the team adds notes */
   await own.goto(U + '#docs'); await impOpen(own);
   await own.evaluate(() => { const j = { team: 'insp', v: 1, r: { name: 'Made-up block A', no: 'R-1', date: '2026-11-10', address: 'Made-up street 1' }, html: '<h1>Made-up block A</h1><p class="rp-addr">MARK-SECRET-INSP</p><script>window.__bad = 1</script><img src="x" onerror="window.__bad = 2">' };

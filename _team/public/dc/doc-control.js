@@ -1035,11 +1035,11 @@
     h += dwBox(p);
     /* Team: one popup tidies the files – duplicates first, then the names, with New / Name problems / All – and one line opens it
        (JP 2026-11-24 19:07–19:12); in /cmd the bar stays and the whole list is the naming view */
-    var tidy = HOST && !namingOn(), NW = tidy ? F.filter(function (f) { return f.nw; }) : [], BADF = F.filter(function (f) { return (f.iss || []).length; });
+    var tidy = HOST && !namingOn(), NW = tidy ? F.filter(function (f) { return f.nw; }) : [], NM0 = window.DocNaming && window.DocNaming._api === DCN_API ? window.DocNaming : null, NWL = NW.filter(function (f) { return !(NM0 && NM0.ready(p, f) && NM0.newName(p, f) === f.name); }), BADF = F.filter(function (f) { return (f.iss || []).length; });
     if (DGp.length && !tidy) h += '<div class="dx-dupbar" role="status"><i class="bi bi-files"></i><span>' + esc(k('ui.dx-dup-bar', '{n} files are here more than once (same content) – {g} groups to check', { n: dnp, g: DGp.length })) + '</span><button type="button" class="pill-btn sm" data-dxdups="' + esc(p.id) + '">' + esc(k('ui.dx-dup-go', 'Check them')) + '</button></div>';
     if (tidy && freshPop === p.id) h += tidyPop(p, F, NW, BADF, DGp);
-    else if (tidy && (NW.length || DGp.length)) h += '<button type="button" class="dc-freshline" data-dcfreshopen="' + esc(p.id) + '" data-dcff="' + (NW.length ? 'new' : BADF.length ? 'bad' : 'all') + '"><i class="bi bi-pencil-square"></i><span>' +
-      [NW.length ? esc(k(NW.length === 1 ? 'ui.dc-fresh-line1' : 'ui.dc-fresh-line', NW.length === 1 ? '1 new file needs its name' : '{n} new files need their names', { n: NW.length })) : '',
+    else if (tidy && (NWL.length || DGp.length)) h += '<button type="button" class="dc-freshline" data-dcfreshopen="' + esc(p.id) + '" data-dcff="' + (NW.length ? 'new' : BADF.length ? 'bad' : 'all') + '"><i class="bi bi-pencil-square"></i><span>' +
+      [NWL.length ? esc(k(NWL.length === 1 ? 'ui.dc-fresh-line1' : 'ui.dc-fresh-line', NWL.length === 1 ? '1 new file needs its name' : '{n} new files need their names', { n: NWL.length })) : '',
         DGp.length ? esc(k(DGp.length === 1 ? 'ui.dc-dupg1' : 'ui.dc-dupg', DGp.length === 1 ? '1 group of the same files' : '{n} groups of the same files', { n: DGp.length })) : ''].filter(Boolean).join(' · ') +
       ' · <b>' + esc(k('ui.dc-tidy-go', 'Go through')) + '</b></span><i class="bi bi-chevron-right"></i></button>';
     var rank = function (f) { return !f.line ? 0 : (f.iss || []).length ? 1 : 2; };
@@ -1233,7 +1233,7 @@
   var tovDown = null;
   document.addEventListener('pointerdown', function (e) { tovDown = e.target; }, true);
   document.addEventListener('click', function (e) { var o = e.target; if (o && o.matches && o.matches('[data-dxtov]') && tovDown === o && xtool) { xtool = null; draw(); } });
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (projPop) { projPop = false; draw(); } else if (projMenu) { projMenu = false; draw(); } else if (dlPickOpen) { dlPickOpen = false; dlOpen = true; draw(); } else if (dlOpen) { dlOpen = false; draw(); } else if (addOpen) { addOpen = ''; draw(); } else if (freshPop && !document.querySelector('.dcn-ov, .xv')) { freshPop = null; draw(); } });   /* an open menu closes first */
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (renaming) { var ra = document.activeElement; if (ra && ra.blur && ra !== document.body) ra.blur(); renaming = null; draw(); return; }   /* Esc cancels the pen rename (live audit 2026-11-29) */ if (projPop) { projPop = false; draw(); } else if (projMenu) { projMenu = false; draw(); } else if (dlPickOpen) { dlPickOpen = false; dlOpen = true; draw(); } else if (dlOpen) { dlOpen = false; draw(); } else if (addOpen) { addOpen = ''; draw(); } else if (freshPop && !document.querySelector('.dcn-ov, .xv')) { freshPop = null; draw(); } });   /* an open menu closes first */
   function dropOk(e) { var ty = e.dataTransfer && e.dataTransfer.types; if (!ty || [].indexOf.call(ty, 'Files') < 0) return null; var r = e.target.closest && e.target.closest('#wkDocCtl');
     if (!r || !open || (tab !== 'lev' && tab !== 'files') || e.target.closest('.dcn-ov, .dx-tov')) return null; var pr = proj(open); return pr && can('import', gOf(pr, 'dctl')) ? pr : null; }
   document.addEventListener('dragover', function (e) { if (!dropOk(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; document.documentElement.classList.add('dc-dragging'); });

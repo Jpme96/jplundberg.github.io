@@ -47,10 +47,10 @@ export default {
     if (!env.TEAM_DOMAIN || !env.POLICY_AUD || !env.OWNER) return json({ error: 'worker not configured' }, 503);
     const check = await verifyAccess(request, env).catch(e => ({ ok: false, reason: 'error: ' + e.message }));
     if (!check.ok || !check.email) return json({ error: 'unauthorized', reason: check.reason || 'no email' }, 401);
-    /* writes must come from the Team app itself: a JSON body, our own header and (when the browser says) our own origin */
+    /* every request must come from the Team app itself: our own header (reads too – live audit 2026-11-29), and for writes (when the browser says) our own origin */
+    if (request.headers.get('x-team') !== '1') return json({ error: 'bad request' }, 400);
     if (request.method !== 'GET') {
       const o = request.headers.get('origin');
-      if (request.headers.get('x-team') !== '1') return json({ error: 'bad request' }, 400);
       if (o && env.ORIGIN && o !== env.ORIGIN) return json({ error: 'bad origin' }, 403);
     }
     const email = check.email.toLowerCase(), owner = String(env.OWNER).trim().toLowerCase();
