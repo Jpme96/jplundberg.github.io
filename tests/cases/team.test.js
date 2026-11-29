@@ -515,10 +515,13 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     const zMon = await at(1440, 900), zLap = await at(1280, 600), zTv = await at(3840, 2000), zMon2 = await at(1920, 950);
     /* a laptop at 200 % (JP 2026-11-25 18:37): under 1000 px wide, but scaled down it gets the PC layout – side menu, wide column – not the tablet one */
     const zL2 = await at(960, 443), lay = await own.evaluate(() => { const t = getComputedStyle(document.querySelector('.t-tabs')), a = document.getElementById('app').getBoundingClientRect(); return { wide: document.documentElement.classList.contains('tz-wide'), side: t.top === '0px' && t.bottom === '0px' && parseFloat(t.width) < 260, col: Math.round(a.width / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1)) }; });
-    check(Math.abs(zL2 - .78) < .02 && lay.wide && lay.side && lay.col > 800, 'a laptop at 200 % (960 px) is scaled and gets the PC layout with the side menu, so step names have room ' + JSON.stringify({ zL2, lay }));
+    check(Math.abs(zL2 - .9) < .02 && lay.wide && lay.side && lay.col > 800, 'a laptop at 200 % (960 px) is scaled and gets the PC layout with the side menu, so step names have room ' + JSON.stringify({ zL2, lay }));
     /* the PC layout uses the width (JP 2026-11-28): on a laptop the page reaches the right edge, on a big screen it stands in the middle of the space beside the menu */
     const span = async (w, h) => { await at(w, h); return own.evaluate(() => { const a = document.getElementById('app').getBoundingClientRect(), m = document.querySelector('.t-tabs').getBoundingClientRect(); return { l: Math.round(a.left - m.right), r: Math.round(innerWidth - a.right), w: Math.round(a.width) }; }); };
     const sMac = await span(1512, 862), sBig = await span(3440, 1440);
+    /* text stays readable on a laptop (JP 2026-11-29 22:25: at .78 a MacBook's labels were about 10 px) – never scaled below .9, a MacBook nearly 1:1 */
+    const zMac = await at(1512, 862), zLow = await at(1280, 720);
+    check(zMac >= .95 && zLow >= .9 - 1e-9, 'a laptop is never scaled below .9 and a MacBook is nearly 1:1, so 12 px labels stay about 11 px or more ' + JSON.stringify({ zMac, zLow }));
     check(sMac.r < 30 && sMac.w > 1200 && sBig.l > 200 && Math.abs(sBig.l - sBig.r) < 60, 'the PC layout fills a laptop and stands in the middle on a wide screen ' + JSON.stringify({ sMac, sBig }));
     /* a PC window (1536×730, a 1080p screen at 125 %): the meeting editor fits in two columns and its Save is a real button; Settings is taller (JP 2026-11-28 23:09) */
     await at(1536, 730); await own.evaluate(() => { location.hash = '#meetings'; }); await sl(600);
@@ -527,13 +530,13 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     check(ed && ed.over <= 2 && ed.cols === 2 && ed.btn !== ed.sheet && !/rgba\(0, 0, 0, 0\)/.test(ed.btn), 'the meeting editor fits a PC window in two columns, Save is visible ' + JSON.stringify(ed));
     await own.evaluate(() => { const c = [...document.querySelectorAll('.t-edsheet button, .t-edsheet a')].find(x => /Cancel|Avbryt/.test(x.textContent)); c && c.click(); }); await sl(500);
     await own.evaluate(() => document.querySelector('[data-act=settings]').click()); await sl(500);
-    const seth = await own.evaluate(() => { const s = document.querySelector('.t-sheet-set'); return s ? Math.round(s.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1)) : 0; });
-    check(seth > 800, 'Settings is taller on a PC ' + seth);
+    const seth = await own.evaluate(() => { const s = document.querySelector('.t-sheet-set'); const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; return s ? Math.round(s.getBoundingClientRect().height / z / (innerHeight / z) * 100) : 0; });
+    check(seth >= 88, 'Settings is taller on a PC – nearly the whole window (% of its height) ' + seth);
     await own.evaluate(() => { const c = [...document.querySelectorAll('.t-sheet-set > .t-btn')].pop(); c && c.click(); }); await sl(400);
     const zT = await at(820, 1180); check(zT === 1 && !(await own.evaluate(() => document.documentElement.classList.contains('tz-wide'))), 'a narrow window keeps its own size and layout');
     await own.click('[data-go="actions"]'); const went = await until(own, () => /#actions/.test(location.hash), 4000);
     const noSetting = await own.evaluate(() => !document.querySelector('[data-sizepick]'));
-    check(zPhone === 1 && Math.abs(zMon - .86) < .02 && Math.abs(zLap - .78) < .02 && Math.abs(zTv - 1.5) < .02 && Math.abs(zMon2 - .9) < .02 && went && noSetting, 'Team scales itself to the window: phone as it is, a monitor a little smaller, a low laptop smaller, a big TV larger; clicks land right ' + JSON.stringify({ zPhone, zMon, zLap, zTv, zMon2, went }));
+    check(zPhone === 1 && Math.abs(zMon - 1) < .02 && Math.abs(zLap - .9) < .02 && Math.abs(zTv - 1.5) < .02 && Math.abs(zMon2 - 1.06) < .02 && went && noSetting, 'Team scales itself to the window: phone as it is, a 1440×900 window 1:1, a low laptop a little smaller (never below .9), a 1080p screen a little larger, a big TV larger; clicks land right ' + JSON.stringify({ zPhone, zMon, zLap, zTv, zMon2, went }));
     await own.setViewport({ width: 393, height: 852, isMobile: true, hasTouch: true }); await own.goto(U + '#overview'); await sl(800); }
   check(!errs.length, 'no page errors or CSP violations ' + errs.join(' | ').slice(0, 400));
   srv.kill();
