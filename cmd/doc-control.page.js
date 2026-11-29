@@ -1034,7 +1034,7 @@
     h += dwBox(p);
     /* Team: one popup tidies the files – duplicates first, then the names, with New / Name problems / All – and one line opens it
        (JP 2026-11-24 19:07–19:12); in /cmd the bar stays and the whole list is the naming view */
-    var tidy = HOST && !namingOn(), NW = tidy ? F.filter(function (f) { return f.nw; }) : [], NM0 = window.DocNaming && window.DocNaming._api === DCN_API ? window.DocNaming : null, NWL = NW.filter(function (f) { return !(NM0 && NM0.ready(p, f) && NM0.newName(p, f) === f.name); }), BADF = F.filter(function (f) { return (f.iss || []).length; });
+    var tidy = HOST && !namingOn(), NW = tidy ? F.filter(function (f) { return f.nw; }) : [], NM0 = !NW.length || renOn() ? null : window.DocNaming ? naming() : navigator.onLine !== false ? naming() : null, NWL = NW.filter(function (f) { return !(NM0 && NM0.ready(p, f) && NM0.newName(p, f) === f.name); }), BADF = F.filter(function (f) { return (f.iss || []).length; });
     if (DGp.length && !tidy) h += '<div class="dx-dupbar" role="status"><i class="bi bi-files"></i><span>' + esc(k('ui.dx-dup-bar', '{n} files are here more than once (same content) – {g} groups to check', { n: dnp, g: DGp.length })) + '</span><button type="button" class="pill-btn sm" data-dxdups="' + esc(p.id) + '">' + esc(k('ui.dx-dup-go', 'Check them')) + '</button></div>';
     if (tidy && freshPop === p.id) h += tidyPop(p, F, NW, BADF, DGp);
     else if (tidy && (NWL.length || DGp.length)) h += '<button type="button" class="dc-freshline" data-dcfreshopen="' + esc(p.id) + '" data-dcff="' + (NW.length ? 'new' : BADF.length ? 'bad' : 'all') + '"><i class="bi bi-pencil-square"></i><span>' +
