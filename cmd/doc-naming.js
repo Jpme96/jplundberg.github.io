@@ -162,6 +162,13 @@
   function drawn(f) { var m = String(f.orig || f.name).replace(/\.[a-z0-9]{2,5}$/i, '').match(TEG); return m ? { floor: m[2], disc: m[3], dtype: m[5] } : {}; }
   /* guesses that save typing (JP 2026-11-24): the free text starts as the old file name, a photo's floor as the last one you picked */
   function lc1(t) { t = String(t || ''); return /^[A-ZÆØÅ0-9]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }   /* a field name inside a sentence: floor, property ID – NS 3451 and ID keep their capitals (JP 2026-11-24) */
+  /* the old name as a description, cleaned (2026-11-29): copy marks ("(1)", "- Kopi", "Copy of"), dates, version marks, underscores and double spaces go */
+  function descClean(t) {
+    if (/^(?:scan(?:ned)?|skann(?:et)?|dok|doc|dokument|document|img|image|file|fil|untitled|uten navn)[\s_-]*\d*$/i.test(String(t || '').trim())) return '';   /* a scanner's or camera's own name says nothing – the PDF's headline is offered instead */
+    return String(t || '').replace(/[_]+/g, ' ').replace(/^(?:copy of|kopi av|kopia av)\s+/i, '').replace(/\s*[-–]\s*(?:kopi|copy|kopia)(?:\s*\(\d+\))?\s*$/i, '').replace(/\s*\(\d{1,2}\)\s*$/, '')
+      .replace(/\b(?:19|20)\d{2}[-.]\d{1,2}[-.]\d{1,2}\b|\b\d{1,2}[.]\d{1,2}[.](?:19|20)?\d{2}\b|\b(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\b/g, '')
+      .replace(/\b(?:ver|versjon|version|v)\s*\.?\s*\d{1,3}\b|\b(?:final|endelig|ferdig)\b/gi, '').replace(/\s*[-–]\s*$/, '').replace(/^\s*[-–]\s*/, '').replace(/\s+/g, ' ').trim();
+  }
   function freeGuess(f) { var n = String(f.orig || f.name).replace(/\.[a-z0-9]{2,5}$/i, ''); return /^(img|dsc|pxl|photo|image|bilde|untitled|uten navn)[\s_-]*\d*$/i.test(n) ? '' : n.replace(/[_]+/g, ' ').trim().slice(0, 60); }
   function lastFloor() { try { return localStorage.getItem('dcn.floor') || ''; } catch (e) { return ''; } }
   /* the day a photo was taken: the earliest EXIF date in its first 256 kB (DateTimeOriginal is never later than an edit date), else the file's own date */
@@ -175,10 +182,10 @@
       case 'code': return f.p && f.p.code || ''; case 'type': return f.p && f.p.abbr || ''; case 'typename': return catName(f.p && f.p.abbr) || ownMean(p, 'type', f.p && f.p.abbr);
       case 'proj': return p.no || ''; case 'bno': return p.bid || ''; case 'unit': return p.pid || ''; case 'pname': return p.pname || '';
       case 'contractor': return v.contractor != null ? v.contractor : p.who || '';
-      case 'desc': return noLabel(v.desc != null ? v.desc : f.p && f.p.text || '');
+      case 'desc': return noLabel(v.desc != null ? v.desc : descClean(f.p && f.p.text || ''));
       case 'floor': case 'disc': case 'dtype': var dp = (f.cc && f.cc.dp) || {}; return v[part.k] != null ? v[part.k] : d[part.k] || (part.k === 'disc' ? dp.disc || guessDisc(f.p && f.p.code) : part.k === 'dtype' ? guessDtype(f.orig || f.name) || dp.dtype || '' : part.k === 'floor' ? dp.floor || (fkind(f) === 'photo' ? lastFloor() : '') : '');   /* the title block's values (2026-11-29) are offered like the others */
       case 'free': return v.free != null ? v.free : freeGuess(f);
-      case 'rev': x = String(v.rev || '').trim(); return x ? 'Rev' + x : '';
+      case 'rev': x = String(v.rev != null ? v.rev : (fkind(f) === 'drawing' && f.cc && f.cc.dp && f.cc.dp.rev) || '').trim(); return x ? 'Rev' + x : '';   /* a drawing's revision from its title block is offered */
       case 'date': var dd = f.dt || (fkind(f) === 'photo' ? f.lm : '') || '', t = /^\d{4}-\d{2}-\d{2}$/.test(dd) ? new Date(dd + 'T12:00:00') : new Date(), y = t.getFullYear(), mo = pad(t.getMonth() + 1), da = pad(t.getDate());   /* the day the photo was taken (or the file's own date) when known (JP 2026-11-24) */ return part.fmt === 'compact' ? '' + y + mo + da : part.fmt === 'no' ? da + '.' + mo + '.' + y : y + '-' + mo + '-' + da;
       case 'run': var n = 0, kd = fkind(f), c = f.p && f.p.code; (p.files || []).some(function (o) { if (fkind(o) === kd && (o.p && o.p.code) === c) n++; return o.id === f.id; }); return pad(Math.max(1, n));
       case 'text': return part.text || '';
@@ -215,6 +222,51 @@
     314: ['blandebatteri', 'termostatventil'], 315: ['servant', 'toalett', 'klosett', 'dusj', 'varmtvannsbereder', 'bereder'], 312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør'],
     322: ['gulvvarme', 'varmerør', 'vannbåren'], 325: ['radiator', 'varmepumpe'], 234: ['vindu', 'vinduer', 'window', 'ytterdør', 'balkongdør'], 244: ['innerdør', 'innvendig dør'],
     235: ['utvendig treverk', 'oljemaling', 'dekkbeis', 'fasademaling', 'utvendig kledning', 'trekledning', 'utvendig overflate'], 262: ['takbelegg', 'taktekking', 'takpapp', 'roof membrane'], 263: ['røykluke', 'takluke', 'takvindu'], 273: ['kjøkkeninnredning'], 274: ['baderomsinnredning', 'våtromsinnredning'] };
+  /* the product list (JP 2026-11-29 19:20 "do 1 and 2"): building products in Norwegian, Swedish, Danish and English → NS 3451 code, so a file
+     Team has never seen gets a sensible code from its name or its PDF text (title, product line, the first pages, a scan's text). Only clear
+     product words – generic ones (kanal, skap, kabel, panel, pumpe …) say too little in a long datasheet. Suggestions only, checked on the card. */
+  var PKW = {
+    214: ['støttemur', 'spunt', 'retaining wall'], 216: ['ringmur', 'fundamentsåle', 'punktfundament', 'stripefundament'], 217: ['drenering', 'drensrør', 'grunnmursplate', 'knotteplast', 'dränering', 'drainage pipe'],
+    222: ['stålsøyle', 'søyle', 'pelare'], 223: ['limtrebjelke', 'stålbjelke', 'limtre', 'glulam', 'bjelke', 'balk'], 225: ['brannmaling', 'brannbeskyttelse av stål', 'intumescent', 'brandskyddsfärg'],
+    231: ['vindsperre', 'dampsperre', 'vindtetting', 'vindskiva', 'ångspärr'], 232: ['sandwichelement', 'sandwichpanel', 'fasadeelement'], 233: ['glassfasade', 'curtain wall', 'fasadesystem', 'glasfasad'],
+    234: ['vinduer', 'vindu', 'fönster', 'vindue', 'window', 'ytterdør', 'balkongdør', 'terrassedør', 'garasjeport', 'leddport', 'industriport', 'karuselldør', 'inngangsparti', 'ytterdörr', 'hoveddør', 'entrédør'],
+    235: ['fasadekledning', 'fasadeplate', 'fasadepuss', 'forblending', 'teglforblending', 'tømmermannskledning', 'dobbelfalset', 'fasadbeklädnad', 'cladding'],
+    237: ['solavskjerming', 'solskjerming', 'utvendig persienne', 'markise', 'screens', 'zip-screen', 'solar shading', 'awning', 'solskydd', 'markis'],
+    242: ['lettvegg', 'gipsvegg', 'stålstender', 'innervegg', 'partition wall', 'innervägg', 'gipsplate', 'gipsskive'], 243: ['systemvegg', 'glassvegg', 'glassfelt', 'glasvägg'],
+    244: ['innerdør', 'innvendig dør', 'branndør', 'brannklassifisert dør', 'dørblad', 'dørkarm', 'dørlukker', 'dørpumpe', 'dørvrider', 'låskasse', 'foldevegg', 'skyvedør', 'innerdörr', 'branddörr', 'dörrstängare', 'door closer', 'fire door', 'dørautomatikk', 'dørautomat'],
+    246: ['våtromsplate', 'baderomsplate', 'våtromsmembran', 'smøremembran', 'veggflis', 'våtrumsmembran', 'tätskikt'],
+    251: ['hulldekke', 'hulldekkeelement', 'etasjeskiller', 'plasstøpt dekke', 'massivtredekke', 'bjelkelag', 'håldäck'], 252: ['gulv på grunn', 'radonsperre', 'radonmembran', 'radonduk'], 253: ['oppforet gulv', 'oppbygd gulv', 'datagulv', 'installasjonsgulv'],
+    254: ['avrettingsmasse', 'flytsparkel', 'gulvsponplate', 'undergulv', 'trinnlydplate', 'avjämningsmassa', 'self-levelling'],
+    255: ['parkett', 'laminatgulv', 'laminat', 'vinylbelegg', 'gulvbelegg', 'linoleum', 'teppefliser', 'gulvflis', 'klinker', 'epoksygulv', 'gulvmaling', 'gulvlist', 'golvmatta', 'parket', 'flooring', 'vinyl flooring', 'heltregulv', 'massivtregulv'],
+    256: ['gipshimling', 'himlingsplate', 'takplate', 'innertak'], 257: ['systemhimling', 'nedforet himling', 'akustikkplate', 'akustikkhimling', 'undertak himling', 'suspended ceiling', 'akustikplatta', 'innertakssystem'],
+    261: ['takstol', 'takelement', 'takstolar', 'roof truss'], 262: ['takbelegg', 'taktekking', 'takpapp', 'takstein', 'takpanne', 'takplater', 'takshingel', 'shingel', 'torvtak', 'sedumtak', 'grønt tak', 'takfolie', 'takduk', 'undertak', 'roof membrane', 'tagpap', 'takpannor', 'roofing'],
+    263: ['røykluke', 'takluke', 'takvindu', 'overlys', 'glasstak', 'takkuppel', 'brandgasventilator', 'roof window', 'skylight', 'ovenlys'], 264: ['snøfanger', 'takstige', 'takgangbru', 'takhatt', 'snörasskydd', 'takskydd'],
+    265: ['takrenne', 'nedløpsrør', 'nedløp', 'takbeslag', 'renne', 'hängränna', 'stuprör', 'tagrende', 'gutter', 'downpipe'],
+    273: ['kjøkkeninnredning', 'kjøkkenskap', 'benkeplate', 'kjøkkenbenk', 'köksinredning', 'køkkenelement', 'kitchen cabinet', 'worktop'],
+    274: ['baderomsinnredning', 'våtromsinnredning', 'baderomsmøbel', 'baderomsmøbler', 'speilskap', 'dusjvegg', 'dusjdør', 'servantskap', 'duschvägg', 'badrumsmöbel', 'bathroom furniture'],
+    275: ['garderobeskap', 'skyvedørsgarderobe', 'garderobe', 'reol', 'wardrobe', 'garderob'], 281: ['innvendig trapp', 'trappetrinn', 'trappeløp', 'trapp', 'håndløper', 'trapperekkverk', 'trappa', 'staircase'],
+    282: ['utvendig trapp', 'utetrapp', 'ytterstrapp'], 283: ['rampe', 'ramp'], 284: ['balkong', 'veranda', 'balkongrekkverk', 'glassrekkverk', 'balkongplate', 'altan', 'balcony'],
+    312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør', 'pexrør', 'pex-rør', 'kobberrør', 'vannfordeler', 'fordelerskap', 'rørsystem', 'tappvatten', 'tappevandsrør', 'pipe system'],
+    314: ['blandebatteri', 'termostatventil', 'termostatbatteri', 'servantbatteri', 'kjøkkenbatteri', 'dusjbatteri', 'dusjsett', 'takdusj', 'stoppekran', 'vannmåler', 'tilbakeslagsventil', 'reduksjonsventil', 'lekkasjestopper', 'vannstopper', 'blandare', 'blandingsbatteri', 'mixer tap', 'faucet'],
+    315: ['servant', 'toalett', 'klosett', 'vegghengt toalett', 'dusj', 'varmtvannsbereder', 'bereder', 'badekar', 'urinal', 'oppvaskkum', 'utslagsvask', 'gulvsluk', 'sluk', 'dusjrenne', 'avløpsrenne', 'tvättställ', 'wc-stol', 'golvbrunn', 'håndvask', 'gulvafløb', 'washbasin', 'toilet', 'floor drain', 'water heater', 'varmvattenberedare'],
+    322: ['gulvvarme', 'varmerør', 'vannbåren', 'golvvärme', 'gulvvarmerør', 'underfloor heating'], 325: ['radiator', 'varmepumpe', 'konvektor', 'viftekonvektor', 'luft-vann', 'värmepump', 'heat pump', 'radiatorventil'],
+    332: ['sprinkler', 'sprinklerhode', 'sprinklersentral', 'sprinkleranlegg', 'vanntåke', 'tåkeanlegg', 'sprinklerhuvud'], 337: ['håndslukker', 'brannslukker', 'brannslange', 'slangetrommel', 'pulverapparat', 'skumapparat', 'brannteppe', 'brandsläckare', 'ildslukker', 'fire extinguisher', 'brandpost'],
+    362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal', 'brannspjeld', 'lyddemper', 'ventilasjonskanal', 'spjäll', 'brandspjäll', 'fire damper', 'brandspjæld', 'sound attenuator'],
+    364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor', 'overstrømningsventil', 'vav-spjeld', 'takventil', 'tilluftsdon', 'frånluftsdon', 'luftventil', 'diffuser', 'air valve'],
+    365: ['ventilasjonsaggregat', 'aggregat', 'air handling', 'varmegjenvinner', 'gjenvinner', 'kanalvifte', 'takvifte', 'vifte', 'avtrekksvifte', 'luftbehandlingsaggregat', 'ventilationsaggregat', 'luftbehandlingsaggregat', 'fläkt', 'ventilasjonsanlegg', 'ventilationsanläggning', 'air handling unit', 'kjøkkenventilator', 'kjøkkenhette'],
+    411: ['kabelbro', 'kabelstige', 'kabelkanal', 'kabelrenne', 'føringsvei', 'trekkerør', 'kabelstege', 'cable tray'], 412: ['jordelektrode', 'jordingsskinne', 'potensialutjevning', 'jordspyd', 'jordning'], 413: ['lynvern', 'lynavleder', 'åskskydd', 'lightning protection'],
+    433: ['sikringsskap', 'el-tavle', 'eltavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter', 'automatsikring', 'lysbryter', 'dimmer', 'overspenningsvern', 'koblingsboks', 'elcentral', 'eluttag', 'vägguttag', 'socket outlet', 'distribution board', 'circuit breaker', 'kontaktpunkt'],
+    436: ['ladestasjon', 'elbillader', 'ladeboks', 'laderobot', 'wallbox', 'ev charger', 'laddbox', 'laddstation', 'ladestander'],
+    442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe', 'pendel', 'led-list', 'ledlist', 'led-stripe', 'lysrør', 'lysstoffrør', 'veggarmatur', 'utebelysning', 'mastearmatur', 'lyskaster', 'lysstyring', 'belysningsstyring', 'armaturer', 'ljusarmatur', 'belysningsarmatur', 'light fixture', 'spotlight'],
+    443: ['nødlys', 'ledelys', 'emergency light', 'nødlysarmatur', 'markeringslys', 'sentralbatteri', 'nødbelysning', 'nödbelysning', 'nödljus', 'exit sign', 'emergency lighting'],
+    542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'fire alarm', 'smoke detector', 'brannalarmanlegg', 'brannvarsling', 'røykvarsler', 'varmedetektor', 'manuell melder', 'brandlarm', 'rökdetektor', 'brandalarm', 'røgalarm', 'talevarsling'],
+    543: ['adgangskontroll', 'kortleser', 'innbruddsalarm', 'adgangskontrollsystem', 'passersystem', 'inbrottslarm', 'access control'], 553: ['kameraovervåking', 'tv-overvåking', 'overvåkingskamera', 'videoovervåking', 'cctv', 'ip-kamera', 'kameraövervakning'],
+    562: ['sd-anlegg', 'sentral driftskontroll', 'byggautomasjon', 'driftskontroll', 'building automation', 'fastighetsautomation'],
+    621: ['heis', 'elevator', 'personheis', 'vareheis', 'hiss', 'lift', 'elevatoranlæg'], 622: ['rulletrapp', 'rullebånd', 'rulltrappa', 'escalator'], 625: ['trappeheis', 'løfteplattform', 'plattformheis', 'trapphiss', 'stairlift']
+  };
+  Object.keys(PKW).forEach(function (c) { var L = CKW[c] = CKW[c] || []; PKW[c].forEach(function (w) { if (L.indexOf(w) < 0) L.push(w); }); });
+  /* the product words a text has – our own list's words only (for the learning's clues; never the text itself) */
+  function prodWords(t) { var low = String(t || '').toLowerCase(), out = []; Object.keys(PKW).forEach(function (c) { PKW[c].forEach(function (w) { if (w.length >= 5 && out.indexOf(w) < 0 && cntW(low, w)) out.push(w); }); }); return out.sort(function (a, b) { return b.length - a.length; }).slice(0, 3); }
   function cnt(t, w) { var n = 0, i = 0; if (!t) return 0; while ((i = t.indexOf(w, i)) >= 0) { n++; i += w.length; } return n; }
   /* a code word counts as the whole word or the END of a compound, with Norwegian/English endings: "kanalvifte", "vifter" yes –
      "viftevinkel" (a spray gun's fan angle in a paint datasheet) no: in a compound the last part says what the thing is (JP 2026-11-19) */
@@ -272,9 +324,12 @@
     var nm = f.orig || f.name, out = [], seen = {}, add = function (c, kd) { if (c && !seen[c]) { seen[c] = 1; out.push([c, kd]); } };
     lwords(nm).forEach(function (w) { add(w, 'n'); });
     if (f.cc && f.cc.d) lwords(f.cc.d).forEach(function (w) { add(w, 'd'); });
+    if (f.cc && f.cc.h) lwords(f.cc.h).forEach(function (w) { add(w, 'd'); });   /* the headline's words (2026-11-29) */
+    if (f.cc && f.cc.pw) f.cc.pw.forEach(function (w) { add('p:' + fold(w), 'p'); });   /* product words from the list the PDF has */
+    if (f.lk) add('k:' + f.lk, 'k');   /* the upload link it came on – a sender usually delivers for one trade */
     var txt = fold(nm + ' ' + (f.cc && f.cc.d || '') + ' ' + (ccText[f.id] || '').slice(0, 1500));
     SYN.forEach(function (x) { if (x[1].test(txt)) add(x[0], 's'); });
-    return out.slice(0, 14);
+    return out.slice(0, 18);
   }
   function lrnWhere() { return HOST && HOST.learn ? 'team' : !HOST && window.Features && window.Features.tools ? 'me' : 'here'; }
   function lNorm(o) {   /* older shape {w: {word: {code: n}}} → {w: {clue: {c, t, a}}} */
@@ -349,8 +404,8 @@
   function learnedType(f) { return lScore(f, 't'); }
   /* the reason shown: JP sees why (the clue and how often), everyone else a neutral line (JP 16:34, 16:56) */
   function seeWhy() { return lrnWhere() !== 'team' || canT(); }
-  function whyL(x) { if (!seeWhy()) return k('ui.dcn-why-team', 'Suggested from the team’s template'); var w = String(x.w || '').charAt(0) === '#' ? x.w.slice(1) : x.w; return x.n > 1 ? k('ui.dcn-why-learned-n', 'chosen {n}× for “{w}”', { n: x.n, w: w }) : k('ui.dcn-why-learned', 'learned from earlier choices (“{w}”)', { w: w }); }
-  function whyHint(x) { return seeWhy() ? k('ui.dcn-why-last', 'chosen last time for “{w}”', { w: String(x.w).replace(/^#/, '') }) : k('ui.dcn-why-team', 'Suggested from the team’s template'); }
+  function whyL(x) { if (!seeWhy()) return k('ui.dcn-why-team', 'Suggested from the team’s template'); if (/^k:/.test(x.w || '')) return k('ui.dcn-why-link', 'usual for files on this upload link'); var w = String(x.w || '').replace(/^#|^p:/, ''); return x.n > 1 ? k('ui.dcn-why-learned-n', 'chosen {n}× for “{w}”', { n: x.n, w: w }) : k('ui.dcn-why-learned', 'learned from earlier choices (“{w}”)', { w: w }); }
+  function whyHint(x) { return seeWhy() ? (/^k:/.test(x.w || '') ? k('ui.dcn-why-link', 'usual for files on this upload link') : k('ui.dcn-why-last', 'chosen last time for “{w}”', { w: String(x.w).replace(/^#|^p:/, '') })) : k('ui.dcn-why-team', 'Suggested from the team’s template'); }
   /* mix-ups: a code often swapped with another is offered side by side */
   function mixFor(code) { var L = lrnGet(), out = ''; Object.keys(L.cf).forEach(function (pr) { var q = pr.split('|'); if (L.cf[pr] >= 2 && q.indexOf(code) >= 0) out = q[0] === code ? q[1] : q[0]; }); return out; }
   /* a line in the project's plan the file fits (planned name or title) – the strongest suggestion after a code in the name */
@@ -576,6 +631,7 @@
     if (rooms(t) >= 3) out.dtype = 'P';   /* rooms with areas: a floor plan */
     else { var T = [['P', /\bplan(?:tegning)?\b/g], ['S', /\bsnitt\b/g], ['F', /\bfasader?\b/g], ['O', /\boppriss\b/g], ['D', /\bdetaljer?\b/g], ['U', /situasjonsplan|utomhus/g], ['T', /\bskjema\b|\bprinsipp/g]].map(function (x) { return [x[0], (t.match(x[1]) || []).length]; }).sort(function (a, b) { return b[1] - a[1]; });
       out.dtype = T[0][1] && T[0][1] > T[1][1] ? T[0][0] : ''; }
+    var rv = /\brev(?:isjon)?\.?\s*:?\s*([a-z]|\d{1,2})\b/.exec(t); out.rev = rv ? rv[1].toUpperCase() : '';   /* the revision letter or number */
     return out;
   }
   function dwAsk(f) { return !!(f && f.cc && f.cc.dw === 'maybe' && !f.nk && fkind(f) === 'doc'); }   /* "this might be a drawing" is still open */
@@ -590,16 +646,17 @@
         if (r.n <= 3 || (strong(scoreKw(TKW, low0, f0)) && strong(scoreCodes(low0, f0)))) return r; return pdfText(bl, 40); });
     }).then(function (r) {
       var all = r.pages.join('\n'), low = all.toLowerCase(), first = (r.pages[0] || '').toLowerCase(), chars = all.replace(/\s/g, '').length;
+      var hd0 = headOf(proj(pid), r); first = first + '\n' + String(r.title || '').toLowerCase() + '\n' + String(hd0 || '').toLowerCase();   /* the title and the headline say the most – they count like page 1 */
       var ty = scoreKw(TKW, low, first), co = scoreCodes(low, first).filter(function (x) { return x.h.reduce(function (a, h) { return a + h[1]; }, 0) >= 2 || /^TFM/.test(x.h[0][0]); }), st = strong(ty), sc = strong(co);   /* a code from the text needs the word at least twice (or a TFM tag) – one mention in a long datasheet is not what the document is about */
       var pl = /^(?:produkt(?:navn)?|product(?: name)?|modell?|model|typebetegnelse)\s*[:\-–]\s*(.{3,80})$/im.exec(all), d = (pl ? pl[1] : r.title || '').replace(/\s+/g, ' ').trim();
       [].concat(TKW.SE, TKW.DA, TKW.DV, TKW.FB).forEach(function (e) { d = d.replace(new RegExp('\\S*' + e[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\S*', 'ig'), '');   /* the whole word: EU-samsvarserklæring goes, not just its middle */ });
       d = d.replace(/[-–:|]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
-      var mm = /\b([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:\s[A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)\s(AS|ASA|AB|GmbH|Oy|A\/S|Ltd|Inc)\b/.exec(all);
+      var mm = /\b([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:[ \t][A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)[ \t](AS|ASA|AB|GmbH|Oy|A\/S|Ltd|Inc)\b/.exec(all);   /* on one line – a model number on the line above is not part of the company (2026-11-29) */
       /* the label in front of a maker is not part of its name: "Produsent Testfirma AS" gives Testfirma (2026-11-28) */
       var mk = mm ? mm[1].replace(/^(?:produsent|produsert|produktet|leverandør|leverandor|leverandør\/produsent|manufacturer|manufactured|supplier|tillverkare|leverantör|producent|leverandør:|fabrikant|importør|importer|hersteller|firma|selskap|company)\s+/i, '').trim() : '';
       if (mk && d.toLowerCase().indexOf(mk.toLowerCase()) < 0) d = (d ? d + ' ' : '') + mk;
       ccText[fid] = all.slice(0, 1500); var dw = looksDrawn(r);
-      var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: headOf(proj(pid), r),
+      var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: hd0, mp: pl ? noLabel((pl[1].replace(/\s+/g, ' ').trim() + (mk && pl[1].toLowerCase().indexOf(mk.toLowerCase()) < 0 ? ' ' + mk : '')).slice(0, 70)) : '', pw: prodWords(first + '\n' + low.slice(0, 6000)),
         lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [] };
       if (dw) { cc.dw = dw; cc.dp = dwParts(r.pages[0] || ''); }
       if (r.ocr) cc.o = 1; else if (chars < 40 * Math.max(1, r.pages.length)) cc.w.push(chars ? 'little' : 'notext');
@@ -813,9 +870,11 @@
   }
   /* under the description: the PDF's headline, one tap to use it – and the way back to the file's own words */
   function hdOffer(p, f) {
-    var hd = f.cc && f.cc.h, cur = String(nval(p, f, { k: 'desc' }) || ''), own = noLabel(f.p && f.p.text || ''), same = function (a, b) { return a.toLowerCase().replace(/\s+/g, ' ').trim() === String(b || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var hd = f.cc && f.cc.h, cur = String(nval(p, f, { k: 'desc' }) || ''), own = noLabel(descClean(f.p && f.p.text || '')), same = function (a, b) { return a.toLowerCase().replace(/\s+/g, ' ').trim() === String(b || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
     var h = '';
     if (hd && !same(cur, hd)) h += '<span class="dcn-hd"><i class="bi bi-type-h1" aria-hidden="true"></i> ' + esc(k('ui.dcn-hd', 'Headline in the PDF:')) + ' <b data-noi18n>' + esc(hd) + '</b> <button type="button" class="text-btn" data-dcnhd="' + esc(f.id) + '">' + esc(k('ui.dcn-hd-use', 'Use it')) + '</button></span>';
+    var mp = f.cc && f.cc.mp && String(f.cc.mp).trim();   /* only from a real product line ("Produkt: …", "Modell: …") – never the first words of the text */   /* maker + product from the PDF (2026-11-29) – offered like the headline, never put in by itself */
+    if (mp && mp.split(/\s+/).length >= 2 && !/microsoft|word\s*-|\.docx?\b|untitled|uten tittel|^\W*$/i.test(mp) && !same(cur, mp) && !(hd && same(mp, hd))) h += '<span class="dcn-hd"><i class="bi bi-box-seam" aria-hidden="true"></i> ' + esc(k('ui.dcn-mp', 'Maker and product in the PDF:')) + ' <b data-noi18n>' + esc(mp) + '</b> <button type="button" class="text-btn" data-dcnmp="' + esc(f.id) + '">' + esc(k('ui.dcn-hd-use', 'Use it')) + '</button></span>';
     if (f.nv && f.nv.desc != null && !same(cur, own)) h += '<span class="dcn-hd"><button type="button" class="text-btn" data-dcnhdback="' + esc(f.id) + '">' + esc(k('ui.dcn-hd-back', 'Back to the file name')) + '</button></span>';
     return h ? '<p class="dcn-hdline">' + h + '</p>' : '';
   }
@@ -978,7 +1037,7 @@
     var bestOf = function (m) { var o = Object.keys(m || {}).sort(function (a, b) { return m[b] - m[a]; }); return o[0] ? [o[0], Math.round(m[o[0]])] : null; };
     var W = all.map(function (x) { var e = L.w[x]; return { x: x, c: bestOf(e.c), t: bestOf(e.t), a: e.a || d }; }).filter(function (r) { return (r.c && r.c[1] >= 1) || (r.t && r.t[1] >= 1); })
       .sort(function (a, b) { return ((b.c ? b.c[1] : 0) + (b.t ? b.t[1] : 0)) - ((a.c ? a.c[1] : 0) + (a.t ? a.t[1] : 0)); });
-    var nm = function (x) { return x.charAt(0) === '#' ? x.slice(1) : x.charAt(0) === '.' ? k('ui.dcn-lrn-ext', '{e} files', { e: x }) : x; };
+    var nm = function (x) { return x.charAt(0) === '#' ? x.slice(1) : x.charAt(0) === '.' ? k('ui.dcn-lrn-ext', '{e} files', { e: x }) : /^k:/.test(x) ? k('ui.dcn-lrn-link', 'An upload link') : /^p:/.test(x) ? x.slice(2) : x; };
     return '<details class="dcn-bbl dcn-lrn"><summary>' + esc(k('ui.dcn-lrn-t2', 'Learned from corrections')) + ' <span class="muted">' + esc(k('ui.dcn-lrn-sum', 'from {n} files', { n: L.n || 0 }) + (pct != null ? ' · ' + k('ui.dcn-lrn-pct', '{p} % of the suggestions kept', { p: pct }) : '') + (L.sc ? ' · ' + k('ui.dcn-lrn-sc', '{n} scanned files read', { n: L.sc }) : '')) + '</span></summary>' +
       '<p class="muted dc-help">' + esc(k('ui.dcn-lrn-help2', 'Every file that gets its final name teaches the suggestions: its words, its maker and the kind of document → the code and type it ended with. One choice is only a hint; a few make it the suggestion, and the newest wins. Only you see this list – remove anything learned wrong.')) + '</p>' +
       (W.length ? '<ul class="dcn-lrnl">' + W.slice(0, 300).map(function (r) { return '<li><span><b data-noi18n>' + esc(nm(r.x)) + '</b> → <span data-noi18n>' + esc([r.c ? r.c[0] + (codeName(r.c[0]) ? ' ' + codeName(r.c[0]) : '') + ' (' + r.c[1] + '×)' : '', r.t ? r.t[0] + ' (' + r.t[1] + '×)' : ''].filter(Boolean).join(' · ')) + '</span></span><button type="button" class="icon-btn sm" data-dcnlrx="' + esc(r.x) + '" aria-label="' + esc(k('ui.dcn-lrn-x', 'Forget this')) + '" title="' + esc(k('ui.dcn-lrn-x', 'Forget this')) + '"><i class="bi bi-trash3"></i></button></li>'; }).join('') + '</ul>' : '<p class="muted dc-help">' + esc(k('ui.dcn-lrn-none', 'Nothing learned yet.')) + '</p>') + '</details>';
@@ -1270,6 +1329,7 @@
       if ((b = t.closest('[data-dcnccmore]'))) { var cid = b.dataset.dcnccmore; CCOPEN[cid] = !CCOPEN[cid]; var cc0 = b.closest('.dcn-cc'); if (cc0) { cc0.classList.toggle('dcn-ccopen', !!CCOPEN[cid]); b.textContent = CCOPEN[cid] ? b.dataset.l2 : b.dataset.l1; } return; }
       var fileOf = function (p, id) { return (p.files || []).filter(function (x) { return x.id === id; })[0]; };
       if ((b = t.closest('[data-dcnkdw]'))) { var ka = b.dataset.dcnkdw.split(':'); saveP(cur(), function (p) { var f = fileOf(p, ka[0]); if (!f) return; f.nk = ka[1]; if (ka[1] === 'doc') { if (f.p) f.p.kind = 'doc'; delete f.kdw; } }); draw(); return; }   /* your answer sticks to the file */
+      if ((b = t.closest('[data-dcnmp]'))) { var mid = b.dataset.dcnmp; saveP(cur(), function (p) { var f = fileOf(p, mid); if (f && f.cc && f.cc.mp) f.nv = Object.assign({}, f.nv, { desc: String(f.cc.mp).trim() }); }); draw(); return; }
       if ((b = t.closest('[data-dcnhd]'))) { var hid = b.dataset.dcnhd; saveP(cur(), function (p) { var f = fileOf(p, hid); if (f && f.cc && f.cc.h) f.nv = Object.assign({}, f.nv, { desc: f.cc.h }); }); draw(); return; }
       if ((b = t.closest('[data-dcnhdback]'))) { var bid = b.dataset.dcnhdback; saveP(cur(), function (p) { var f = fileOf(p, bid); if (f && f.nv) { f.nv = Object.assign({}, f.nv); delete f.nv.desc; } }); draw(); return; }
       if ((b = t.closest('[data-dcnuse]'))) { var id = b.dataset.dcnuse; saveP(cur(), function (p) { var f = fileOf(p, id); if (!f) return; var nb2 = nbuild(p, f); if (!nb2.miss.length) { rename(p, f, nb2.plain + ext(f.orig || f.name)); teach(f); } }); if (nfo === id) { var PF = ((proj(cur()) || {}).files || []).filter(function (x) { return !x.nf; }), j = -1; PF.forEach(function (x, i) { if (x.id === id) j = i; }); var P2 = proj(cur()), left = function (x) { return x.id !== id && fstate(P2, x) !== 'done'; }, nxf = PF.slice(j + 1).filter(left)[0] || PF.filter(left)[0];   /* renamed – on to the next file that still needs it */

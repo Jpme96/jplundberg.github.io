@@ -56,6 +56,8 @@
     if (/_/.test(raw) && !/\.(jpe?g|png|heic|heif|webp|gif|mp4|mov)$/i.test(String(name || ''))) r.issues.push(['warn', 'under']);   /* a camera's IMG_0001 is renamed anyway */
     return r;
   }
+  /* which upload link a file came on, as a short sum – for the suggestions' learning (a sender usually delivers for one trade, 2026-11-29); never the link or its key */
+  function lkOf(id) { var h = 0x811c9dc5, t = String(id || ''); for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; return ('0000000' + h.toString(16)).slice(-8); }
   function parseName(name) {
     var stem = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_¤]+/g, ' ').replace(/\s+/g, ' ').trim(), ext = (String(name).match(/\.([a-z0-9]{2,5})$/i) || ['', ''])[1].toLowerCase();
     var r = { stem: stem, ext: ext, code: '', abbr: '', text: stem, kind: 'doc', issues: [] }, m;
@@ -519,7 +521,7 @@
       /* the content decides (JP 2026-11-19): the very same file added again (same name, same content) is skipped; files with the same content but another name stay, marked for a person to check */
       var p = toolP(), have = {}; p.files.forEach(function (f) { have[f.name.toLowerCase() + '|' + (f.h || f.size)] = 1; });
       var newIds = []; got.forEach(function (g) { var key = g.name.toLowerCase() + '|' + (g.h || g.size); if (have[key]) return; have[key] = 1; var pn = parseName(g.name), id = uid() + Math.random().toString(36).slice(2, 4); newIds.push(id);
-        TOOL.blobs[id] = g.blob; if (g.upl) TOOL.upl[id] = g.upl; p.files.push({ id: id, name: g.name.slice(0, 160), size: g.size, lm: fdate(g.blob), h: g.h || '', dir: (g.dir || '').slice(0, 200), p: { code: pn.code, abbr: pn.abbr, text: pn.text.slice(0, 80), stem: pn.stem.slice(0, 120), kind: pn.kind }, iss: pn.issues }); });
+        TOOL.blobs[id] = g.blob; if (g.upl) TOOL.upl[id] = g.upl; p.files.push({ lk: g.upl ? lkOf(g.upl[0]) : undefined, id: id, name: g.name.slice(0, 160), size: g.size, lm: fdate(g.blob), h: g.h || '', dir: (g.dir || '').slice(0, 200), p: { code: pn.code, abbr: pn.abbr, text: pn.text.slice(0, 80), stem: pn.stem.slice(0, 120), kind: pn.kind }, iss: pn.issues }); });
       draw(); var N = naming(); if (N) return N.suggestAll('__ren', newIds).then(fin, fin); fin();   /* only what came in now – a set is the files added together */
     }).catch(fin);
   }
@@ -1079,7 +1081,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '84e9182abe';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = 'afc0a90b58';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -2359,7 +2361,7 @@
       var p0 = proj(id); if (!p0) return;
       var have = {}; (p0.files || []).forEach(function (f) { var n = f.name.toLowerCase(); have[n + '|s' + (f.nf ? 0 : f.size)] = have[n + '|s' + (f.nf ? 0 : f.size)] || (f.h ? 'h' : 'n'); if (f.h) have[n + '|h' + f.h] = 1; });
       var upHad = {}; (p0.files || []).forEach(function (f) { if (f.upf) upHad[f.upf] = 1; });
-      var add = got.filter(function (g) { if (g.upf && upHad[g.upf]) return false; var n = g.name.toLowerCase(), ks = n + '|s' + g.size; if (g.h ? have[n + '|h' + g.h] || have[ks] === 'n' : have[ks]) return false; if (g.h) have[n + '|h' + g.h] = 1; have[ks] = have[ks] || (g.h ? 'h' : 'n'); return true; }).map(function (g) { var pn = parseName(g.name); return { id: uid() + Math.random().toString(36).slice(2, 4), name: g.name.slice(0, 160), path: (g.path || '').slice(0, 160), size: g.size, at: today(), lm: fdate(g.blob), h: g.h || undefined, p: { code: pn.code, abbr: pn.abbr, text: pn.text.slice(0, 80), stem: pn.stem.slice(0, 120), kind: pn.kind }, iss: pn.issues, blob: g.blob, nf: g.nf || undefined }; });
+      var add = got.filter(function (g) { if (g.upf && upHad[g.upf]) return false; var n = g.name.toLowerCase(), ks = n + '|s' + g.size; if (g.h ? have[n + '|h' + g.h] || have[ks] === 'n' : have[ks]) return false; if (g.h) have[n + '|h' + g.h] = 1; have[ks] = have[ks] || (g.h ? 'h' : 'n'); return true; }).map(function (g) { var pn = parseName(g.name); return g.__to = { id: uid() + Math.random().toString(36).slice(2, 4), name: g.name.slice(0, 160), path: (g.path || '').slice(0, 160), size: g.size, at: today(), lm: fdate(g.blob), h: g.h || undefined, p: { code: pn.code, abbr: pn.abbr, text: pn.text.slice(0, 80), stem: pn.stem.slice(0, 120), kind: pn.kind }, iss: pn.issues, blob: g.blob, nf: g.nf || undefined, lk: g.uplid ? lkOf(g.uplid) : undefined }; });   /* lk: which upload link it came on, as a short sum (2026-11-29) */
       return add.reduce(function (pr, f) { return pr.then(function () { if (f.blob) return putBlob(f.id, f.blob); }); }, Promise.resolve()).then(function () {
         var matched = 0;
         saveP(id, function (p) {
@@ -2368,7 +2370,7 @@
           pairs(p);
         });
         if (src && src.link) {   /* one message per batch, the line on Levering does the rest; the upload copies of files already here go at once */
-          got.forEach(function (g) { if (!g.upf) return; var a0 = add.filter(function (f) { return f === g; })[0]; if (a0) UPD[a0.id] = [g.uplid, g.upf]; else if (HOST.upDone) HOST.upDone(g.uplid, [g.upf]); });
+          got.forEach(function (g) { if (!g.upf) return; var a0 = g.__to && add.indexOf(g.__to) >= 0 ? g.__to : null;   /* the file made from it (2026-11-29: compared with itself before, so the link's copy went at once instead of after the project's copy was shared) */ if (a0) UPD[a0.id] = [g.uplid, g.upf]; else if (HOST.upDone) HOST.upDone(g.uplid, [g.upf]); });
           var who = (got.filter(function (g) { return g.who; })[0] || {}).who;
           if (add.length) toast('<i class="bi bi-cloud-arrow-down"></i> ' + esc(who ? k('ui.dc-link-in-w', '{n} files came in from {w}', { n: add.length, w: who }) : k('ui.dc-link-in', '{n} files came in on the upload link', { n: add.length })));
           draw(); shareUp(id, add.filter(function (f) { return f.blob; }).map(function (f) { return f.id; }));
