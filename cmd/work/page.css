@@ -1188,3 +1188,8 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dcn-tight .dcn-card .dcn-sec { margin-bottom: 4px; }
 .dcn-tight .dcn-card .dcn-nb { gap: 6px; }
 .dcn-tight .dcn-card .dcn-nb > .dcn-b { min-height: 0; }
+/* small phones: the two steps of the new-files box stack their count under the name, so nothing runs past the button (2026-11-29 audit) */
+@media (max-width: 420px) { .dc-tsteps button { flex-wrap: wrap; row-gap: 0; padding: 6px 10px; } .dc-tsteps button small { margin-left: 30px; flex-basis: 100%; } }
+/* the project list: a long status wraps inside the row instead of pushing the row past the card (2026-11-29 audit, 360 px in English) */
+.dx-list .dx-row .kit-x { min-width: 0; }
+.dx-list .dx-row .kit-x .dc-st { white-space: normal; max-width: 100%; }

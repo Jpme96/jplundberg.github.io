@@ -1669,6 +1669,12 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-tight .dcn-card .dcn-sec { margin-bottom: 4px; }
 .dcn-tight .dcn-card .dcn-nb { gap: 6px; }
 .dcn-tight .dcn-card .dcn-nb > .dcn-b { min-height: 0; }
+@media (max-width: 420px) {
+  .dc-tsteps button { flex-wrap: wrap; row-gap: 0; padding: 6px 10px; }
+  .dc-tsteps button small { margin-left: 30px; flex-basis: 100%; }
+}
+.dx-list .dx-row .kit-x { min-width: 0; }
+.dx-list .dx-row .kit-x .dc-st { white-space: normal; max-width: 100%; }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }

@@ -34,7 +34,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsr-'));
     await pg.evaluate((round) => {
       const mk = (t) => { const body = 'BT /F1 12 Tf 1 0 0 1 60 780 Tm (' + t + ') Tj ET'; const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '<< /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']; let out = '%PDF-1.4\n', offs = []; objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; }); const x = out.length; out += 'xref\n0 6\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF'; return new Blob([out], { type: 'application/pdf' }); };
       const dt = new DataTransfer(); ['320 DV Madeup pump FDV ' + round + '.pdf', 'Madeup valve sheet ' + round + '.pdf', 'Madeup radiator manual ' + round + '.pdf', '360 DV Madeup fan ' + round + '.pdf'].forEach(nm => dt.items.add(new File([mk('Madeup ' + nm)], nm, { type: 'application/pdf' })));
-      const i = document.querySelector('input[data-dcfiles]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+      const i = [...document.querySelectorAll('input[data-dcfiles]')].find(x => !x.closest('.ov-ghost')); i.files = dt.files;   /* never the input of a popup that is fading away */ i.dispatchEvent(new Event('change', { bubbles: true }));
     }, round);
     await sl(5000);
   }
