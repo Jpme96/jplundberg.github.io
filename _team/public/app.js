@@ -594,7 +594,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '2077d30891da';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '0aa4ebf7b226';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1321,6 +1321,14 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ops.forEach(function (o) { var cur = S.recs[o.id]; if (o.del) { if (cur) cur.del = 1; } else S.recs[o.id] = Object.assign({}, cur || { id: o.id, k: o.k, v: 0 }, { d: o.d, del: 0, locked: false });
     setTimeout(function () { autoDone().catch(function () {}); }, 1500);   /* a document approved here closes the actions that wait for it */ });
     window.dispatchEvent(new Event('tools:change'));
+    /* the page shows the change at once; the sending waits for the save before it (JP 2026-11-29 "look into it"): many files at once made saves
+       run side by side with the same record versions, the server turned the later ones down and Team said changes were lost */
+    var job = function () { return sendDocs(ops, names, t, base, first); };
+    if (first === false) return job();
+    return (SDQ = SDQ.then(job, job));
+  }
+  var SDQ = Promise.resolve();
+  async function sendDocs(ops, names, t, base, first) {
     var e = S.me.team.epoch, failed = 0;
     var sum = Object.keys(names).length ? Object.assign({ e: e }, await seal({ t: L('Documents: ', 'Dokumenter: ') + Object.keys(names).join(', ').slice(0, 160) }, 'log', e)) : undefined;
     for (var i = 0; i < ops.length; i += 400) {
