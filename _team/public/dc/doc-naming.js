@@ -1152,6 +1152,17 @@
   function bgClick(t) { return t && t.classList && t.classList.contains('dcn-ov') && downAt === t; }
   function listen() {
     on('pointerdown', function (e) { downAt = e.target; }, true);
+    /* ← / → move to the file before / after, with the same slide as the arrows on the card (JP 2026-11-29 12:45) – never while a field,
+       a list or another popup on top of the card is in use, so typing and choosing work as before */
+    on('keydown', function (e) {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      var pop = document.querySelector('.dcn-fpop:not(.ov-ghost)'), t = e.target; if (!pop) return;
+      if (t && t.closest && (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || (typeof window.__selOpen === 'function' && window.__selOpen()))) return;
+      var top = [].filter.call(document.querySelectorAll('.dcn-ov:not(.ov-ghost), .dx-tov:not(.ov-ghost), .fdz-ov:not(.ov-ghost), .ask-ov'), function (x) { return x.offsetParent || getComputedStyle(x).position === 'fixed'; }).pop();
+      if (top && top !== pop) return;   /* a code list or a question over the card has the keys */
+      var bs = pop.querySelectorAll('.dcn-shead [data-dcnfgo]'), b = bs[e.key === 'ArrowLeft' ? 0 : bs.length - 1];
+      if (b && !b.disabled && b.dataset.dcnfgo) { e.preventDefault(); b.click(); }
+    });
     on('keydown', function (e) { if (e.key !== 'Escape' || !document.querySelector('.dcn-ov')) return; if (nsel) { nsel = ''; npi = -1; draw(); } else if (nfo) { nfo = ''; draw(); } });
     /* naming events (the Files tab) */
     on('change', function (e) {
