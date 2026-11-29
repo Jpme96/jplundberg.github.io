@@ -24,10 +24,10 @@ function storageFor(name) {
   return {
     get: async k => mem.has(k) ? structuredClone(mem.get(k)) : undefined,
     put: async (k, v) => { mem.set(k, structuredClone(v)); },
-    delete: async k => mem.delete(k),
+    delete: async k => Array.isArray(k) ? k.filter(x => mem.delete(x)).length : mem.delete(k),
     deleteAll: async () => { mem.clear(); },
-    list: async ({ prefix = '', reverse, limit, end } = {}) => {
-      let ks = [...mem.keys()].filter(k => k.startsWith(prefix) && (!end || k < end)).sort();
+    list: async ({ prefix = '', reverse, limit, end, startAfter } = {}) => {
+      let ks = [...mem.keys()].filter(k => k.startsWith(prefix) && (!end || k < end) && (!startAfter || k > startAfter)).sort();
       if (reverse) ks.reverse(); if (limit) ks = ks.slice(0, limit);
       return new Map(ks.map(k => [k, structuredClone(mem.get(k))]));
     }

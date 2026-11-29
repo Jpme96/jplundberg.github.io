@@ -617,7 +617,7 @@ body.fdv-full [data-tool="fdv"] { display: block !important; }
 .fdv-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .fdv-back { border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; padding: 6px 4px 6px 0; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; flex: none; }
 .fdv-title { flex: 1; min-width: 0; }
-.fdv-title h2 { margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.fdv-title h2 { margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: break-word; }
 .fdv-title small { color: var(--muted); font-size: 12px; }
 .fdv-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: 0 0 14px; border-radius: 12px; background: rgba(var(--ink-rgb), .05); }
 .fdv-tabs::-webkit-scrollbar { display: none; }
@@ -1392,6 +1392,17 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dc-uplinks li > span { flex: 1 1 200px; }
 .dc-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .dc-flow .fdv-top .icon-btn { align-self: center; }
+@media (max-width: 699px) {
+  .dc-flow .fdv-title { flex: 1 1 100%; }
+  .dc-flow .fdv-top .dc-verdict + * { margin-left: auto; }
+}
+.dc-linkph { visibility: hidden; pointer-events: none; }
+@media (max-width: 699px) {
+  .dc-flow .text-btn:not(.dc-fn):not(.dc-badl), .dc-flow .dc-qb, .dc-flow .fdv-back, .dc-pform .text-btn, .dc-pform .pill-btn { min-height: 44px; display: inline-flex; align-items: center; gap: .3em; }
+  .dc-flow .text-btn.dc-fn, .dc-flow .text-btn.dc-badl { padding-block: 12px; margin-block: -12px; }
+  .dc-flow .dc-chip { position: relative; }
+  .dc-flow .dc-chip::after { content: ''; position: absolute; inset: -7px 0; }
+}
 @media (max-width: 560px) {
   .dc-fsteps { display: flex; overflow: visible; }
   .dc-fsteps button { flex: 0 0 auto; padding: 8px; }

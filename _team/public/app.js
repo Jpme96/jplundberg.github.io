@@ -79,7 +79,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var l = Object.keys(Q).map(function (k) { return Q[k]; }); if (!l.length || navigator.onLine === false) return Promise.resolve(0);
     Q = {}; var ua = navigator.userAgent;
     var body = { os: /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : 'other', br: /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'other', w: Math.round(innerWidth / 10) * 10, errs: l };
-    try { return fetch('/api/errlog', { method: 'POST', headers: { 'x-team': '1', 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body), keepalive: !!keep }).then(function (r) { return r.ok ? l.length : 0; }, function () { return 0; }); } catch (e) { return Promise.resolve(0); }
+    try { return fetch('/api/errlog', { method: 'POST', headers: { 'x-team': '1', 'x-tid': (function () { try { return localStorage.getItem('team.cur') || 'team'; } catch (e) { return 'team'; } })(), 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body), keepalive: !!keep }).then(function (r) { return r.ok ? l.length : 0; }, function () { return 0; }); } catch (e) { return Promise.resolve(0); }
   }
   window.addEventListener('error', function (e) { if (e && e.message) add('js', e.message, String(e.filename || '').split('/').pop().split('?')[0] + ':' + (e.lineno || 0)); });
   window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; add('promise', (r && r.message) || String(r), ''); });
@@ -390,7 +390,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   async function startApp() {
     document.documentElement.classList.add('unlocked'); S.unlocked = true; actAt = 0; usedNow(); waitChip(); flush().catch(function () {}); loadRq();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
-    try { await Promise.all([pull(true), loadMembers(), loadAccess()]); S.offline = false; }
+    /* start from the saved copy and ask only for what changed (audit 2026-11-29: every start downloaded the whole team) – everything again
+       only when the key, your access or the copy's format changed, or the copy is older than 25 days (deleted marks are kept 30) */
+    try { await Promise.all([loadAccess(), loadMembers()]); var c0 = S.cache || await kget('cache').catch(function () { return null; });
+      if (c0 && c0.f === 2 && c0.seq && c0.raw && c0.me && c0.me.email === S.me.email && c0.me.team && c0.me.team.epoch === S.me.team.epoch && c0.acc === accStamp() && Date.now() - (c0.full || 0) < 25 * 864e5) {
+        S.fullAt = c0.full; await fromRaw(c0.raw, c0.seq); await pull(false); } else await pull(true);
+      S.offline = false; if (rank() >= 3 && !S.tagged) { S.tagged = 1; setTimeout(function () { tagOld().catch(function () {}); }, 3000); } }
     catch (e) {
       var c = S.cache || await kget('cache').catch(function () { return null; });
       if (!c || !e.offline) throw e;
@@ -409,19 +414,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var before = S.seq, ep = S.me.team.epoch;
       await pull(false); if (S.offline) { S.offline = false; S.me = await api('me').catch(function () { return S.me; }); }
       if (S.tab() === 'team' || rank() >= 3) await loadMembers();
-      await loadAccess();
+      var st0 = accStamp(); await loadAccess();
       if (S.me.team.epoch !== ep) { S.me = await api('me'); await loadKeys(); await pull(true); }
+      else if (accStamp() !== st0) await pull(true);   /* your access changed: what you may see is fetched again */
       if (S.docsDirty) autoDone().catch(function () {});
       if (S.tab() === 'docs' && !S.edit) { if (S.docsDirty) { S.docsDirty = false; window.dispatchEvent(new Event('tools:change')); } }
-      else if (!typing() && !S.sheet && !S.edit) draw(); else if (S.seq !== before) S.stale = true;
+      else if (!typing() && !S.sheet && !S.edit) { if (S.seq !== before || S.stale || Date.now() - (S.pollDraw || 0) > 60000) { S.stale = false; S.pollDraw = Date.now(); draw(); } }   /* only when something changed – or once a minute for times like "5 min ago" (audit 2026-11-29) */ else if (S.seq !== before) S.stale = true;
     } catch (e) { if (e.status === 403) { S.me = await api('me').catch(function () { return S.me; }); if (!S.me.member) { stopPoll(); route(); } } }
   }
   async function fromRaw(raw, seq) { await pull(true, { recs: raw, seq: seq, epoch: S.me.team.epoch, locks: {} }, true); }
   async function pull(all, given, quiet) {
     var j = given || await api('recs?since=' + (all ? 0 : S.seq));
-    if (all) { S.recs = {}; S.raw = {}; }
+    if (all) { S.recs = {}; S.raw = {}; if (!given) S.fullAt = Date.now(); }
     for (var i = 0; i < j.recs.length; i++) {
-      var r = j.recs[i]; S.raw[r.id] = r;
+      var r = j.recs[i]; S.raw[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, seq: r.seq, g: r.g } : r;   /* a deleted one keeps only its mark, also on the device */
       if (DK[r.k]) { S.docsDirty = true; S.docGen++; }
       if (r.del) { S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1 }; continue; }
       var d = await unseal(r, r.id + '|' + r.k + '|' + r.e, r.e);
@@ -442,6 +448,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin']];
   S.acc = { m: {}, pp: {}, tr: {} };
   async function loadAccess() { try { var j = await api('access'); S.acc = { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {} }; } catch (e) {} }
+  /* what decides which records the server sends you: your role, your project roles and team access */
+  function accStamp() { var e = S.me && S.me.email; return JSON.stringify([S.me && S.me.member && S.me.member.role, S.acc.pp[e] || {}, S.acc.tr[e] || '']); }
   function accMin(a, A) { A = A || S.acc; var d = ACTS.filter(function (x) { return x[0] === a; })[0]; return (A.m && A.m[a]) || (d ? d[3] : 'edit'); }
   function gOfRaw(raw) { return raw ? drid('g', raw) : ''; }
   function roleIn(g) { var me = S.me && S.me.member; if (!me) return 'none'; if (me.role === 'admin') return 'admin'; var pp = S.acc.pp[S.me.email] || {}; if (g && pp[g]) return pp[g]; return S.acc.tr[S.me.email] === 'none' ? 'none' : me.role; }
@@ -475,6 +483,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var tags = {}, fg = {}, n = 0; Object.keys(S.recs).forEach(function (id) { var r = S.recs[id], raw = S.raw[id]; if (!r || r.del || !r.d) return;
       if (r.k === 'dcp' && r.d.key === 'dctl') (r.d.p.files || []).forEach(function (f) { if (f && f.tf && f.tf.fid) { fg[f.tf.fid] = gOfRaw(r.d.p.krav || r.d.p.id); n++; } });
       if (r.k === 'file' && r.d.fid && r.d.pid) { var gf = gOfPid(r.d.pid); if (gf) { fg[r.d.fid] = gf; n++; if (!(raw && raw.g)) tags[id] = gf; } }
+      if (r.k === 'upl' && r.d.pid && !(raw && raw.g)) { var gu = gOfPid(r.d.pid); if (gu) { tags[id] = gu; n++; } }   /* links follow their project (audit 2026-11-29) */
       if ((raw && raw.g) || !/^(dcp|dcl)$/.test(r.k)) return; var g = '';
       if (r.k === 'dcp') g = gOfRaw(r.d.key === 'dctl' && r.d.p.krav ? r.d.p.krav : r.d.p.id); else { var pr = S.recs[drid('p', r.d.key, r.d.pid)]; g = gOfRaw(r.d.key === 'dctl' && pr && pr.d && pr.d.p.krav ? pr.d.p.krav : r.d.pid); }
       if (g) { tags[id] = g; n++; } });
@@ -594,7 +603,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '88864a257204';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '04363c09eb8b';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1579,7 +1588,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }
   }
   /* a link without a project gets one: its files (and anything sent later) go into that project's Levering when it opens */
-  async function linkToProject(lid, pid) { var lr = links().filter(function (x) { return x.d.lid === lid; })[0]; if (!lr || !pid) return; if (!(await putRec('upl', lr.id, Object.assign({}, lr.d, { pid: pid })))) return; closeSheet(true); S.dtab = 'doc'; location.hash = '#dc=' + pid; draw(); }
+  async function linkToProject(lid, pid) { var lr = links().filter(function (x) { return x.d.lid === lid; })[0]; if (!lr || !pid) return; if (!(await putRec('upl', lr.id, Object.assign({}, lr.d, { pid: pid }), undefined, gOfPid(pid) || undefined))) return; closeSheet(true); S.dtab = 'doc'; location.hash = '#dc=' + pid; draw(); }
   /* the files on a link that nobody has taken yet – their names opened with the link's key */
   async function linkIn(r) {
     if (!r || !r.d || !r.d.key) return [];
@@ -1659,8 +1668,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     busy(f, true);
     try {
       var lid = hexId(8), kraw = new Uint8Array(await C.exportKey('raw', await C.generateKey(AES, true, ['encrypt', 'decrypt']))), key = b64(kraw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      var j = await api('uplink', { method: 'POST', body: { lid: lid, days: +f.days.value } }), d = { lid: lid, key: key, pid: f.pid.value, label: projName(f.pid.value), exp: j.exp };
-      if (!(await putRec('upl', 'ul' + lid, d, L('Upload link: ', 'Opplastingslenke: ') + (d.label || '')))) { busy(f, false); return; }
+      var lg = gOfPid(f.pid.value) || undefined;   /* the link follows its project's access (audit 2026-11-29) */
+      var j = await api('uplink', { method: 'POST', body: { lid: lid, days: +f.days.value, g: lg } }), d = { lid: lid, key: key, pid: f.pid.value, label: projName(f.pid.value), exp: j.exp };
+      if (!(await putRec('upl', 'ul' + lid, d, L('Upload link: ', 'Opplastingslenke: ') + (d.label || ''), lg))) { busy(f, false); return; }
       var url = linkUrl(d);
       openSheet('<h2>' + L('The link', 'Lenken') + '</h2><p class="t-small">' + L('Send it to the contractor. It works until ', 'Send den til entreprenøren. Den virker til ') + esc(fmtTime(d.exp)) + '.</p><input class="t-in" id="invLink" readonly value="' + esc(url) + '">' +
         '<button class="t-btn wide" type="button" data-act="copyInvite">' + L('Copy', 'Kopier') + '</button>' + (navigator.share ? '<button class="t-btn ghost wide" type="button" data-act="shareInvite">' + L('Share', 'Del') + '</button>' : '') + '<button class="t-btn ghost wide" type="button" data-act="close">' + L('Done', 'Ferdig') + '</button>');
@@ -1810,7 +1820,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function saveCache() {
     clearTimeout(saveCache.t); saveCache.t = setTimeout(function () {
       var raw = []; for (var id in S.raw) raw.push(S.raw[id]);
-      kset('cache', { me: S.me, teams: S.teams, seq: S.seq, raw: raw, members: S.members.map(function (m) { return { email: m.email, name: m.name, role: m.role }; }), at: Date.now() }).catch(function () {});
+      kset('cache', { f: 2, acc: accStamp(), full: S.fullAt || 0, me: S.me, teams: S.teams, seq: S.seq, raw: raw, members: S.members.map(function (m) { return { email: m.email, name: m.name, role: m.role }; }), at: Date.now() }).catch(function () {});
     }, 800);
   }
 

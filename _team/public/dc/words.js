@@ -353,6 +353,7 @@ window.DC_NB = {
 "ui.dc-pv-edit": "Se og endre Excel-filen",
 "ui.dc-pv-own": "Din dokumentplan, fargelagt etter status – Excel-filen ser lik ut.",
 "ui.dc-pv-v7": "Ingen dokumentplan er lastet opp – denne er laget fra leveransen.",
+"ui.dc-q-approve": "Godkjenn",
 "ui.dc-q-na": "Ikke relevant",
 "ui.dc-q-ok": "Godkjent",
 "ui.dc-q-rej": "Ikke godkjent",
