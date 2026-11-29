@@ -59,7 +59,10 @@ const named = path.join(dir, '442 DA taklampe korridor.pdf'); fs.writeFileSync(n
   check(F('KANALVIFTE').cc.mk.indexOf('Drift') >= 0 && F('KANALVIFTE').cc.lang === 'nb', 'marking and language found ' + JSON.stringify(F('KANALVIFTE').cc));
   /* use the suggested name; back to the original */
   const fid = await p.evaluate(() => Features.list('dctl')[0].files.find(x => /^KANALVIFTE/.test(x.name)).id);
-  await op(fid); await p.evaluate(id => document.querySelector('[data-dcnuse="' + id + '"]').click(), fid); await sl(400);
+  await op(fid); await p.evaluate(id => document.querySelector('[data-dcnuse="' + id + '"]').click(), fid); await sl(300);
+  /* the card turns green first (JP 2026-11-29 10:48 "it closes before turning green"), then moves on */
+  check(await p.evaluate(id => { const c = document.querySelector('.dcn-fpop .dcn-card[data-dcnf="' + id + '"]'); return !!c && c.classList.contains('dcn-good'); }, fid), 'after Use this name the card shows green before it moves on');
+  await sl(900);
   const adv = await p.evaluate(id => { const pp = document.querySelector('.dcn-fpop [data-dcnf]'); return !!pp && pp.dataset.dcnf !== id; }, fid);
   check(adv, 'after Use this name the popup moves on to the next file');
   await op(fid);

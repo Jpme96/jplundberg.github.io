@@ -88,7 +88,7 @@ fs.writeFileSync(lone, '%PDF made up 4');
   const cl = await p.evaluate(async () => {
     for (const r0 of [...document.querySelectorAll('.dx-ren .dcn-row.dcn-c')]) { if (/check2-circle/.test(r0.innerHTML)) continue; r0.querySelector('[data-dcnexp]').click(); await new Promise(r => setTimeout(r, 300));
       const u = document.querySelector('.dcn-fpop [data-dcnuse]:not([disabled])'); if (!u) { document.querySelectorAll('[data-dcnfx]').forEach(x => x.click()); await new Promise(r => setTimeout(r, 150)); continue; }
-      const id = u.dataset.dcnuse; u.click(); await new Promise(r => setTimeout(r, 400));
+      const id = u.dataset.dcnuse; u.click(); await new Promise(r => setTimeout(r, 1300));   /* green first, then on (JP 2026-11-29) */
       const card = document.querySelector('.dcn-fpop [data-dcnf]'), nid = card ? card.dataset.dcnf : '';
       const nrow = nid && document.querySelector('.dx-ren .dcn-row.dcn-c[data-dcnc="' + nid + '"]');
       return { used: true, moved: !card || (nid !== id && !(nrow && /check2-circle/.test(nrow.innerHTML))), open: !!card }; }
