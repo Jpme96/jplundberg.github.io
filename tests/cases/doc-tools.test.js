@@ -167,6 +167,12 @@ fs.writeFileSync(lone, '%PDF made up 4');
   check(dp.gone && dp.there, 'files dropped on the popup are added and the popup closes ' + JSON.stringify(dp));
   await p.evaluate(() => document.querySelector('.dx-ren [data-dcaddm="ren"]').click()); await sl(200); await p.evaluate(() => document.querySelector('[data-dxrenopen]').click()); await sl(200); await p.keyboard.press('Escape'); await sl(200);
   check(await p.evaluate(() => !document.querySelector('.dx-drop')), 'Escape closes the drop popup');
+  /* "Choose files" right after closing: the fading copy of the closed popup must not block a new one (JP 2026-11-29) */
+  const ro = await p.evaluate(async () => { document.querySelector('.dx-ren [data-dcaddm="ren"]').click(); await new Promise(r => setTimeout(r, 150)); document.querySelector('[data-dxrenopen]').click(); await new Promise(r => setTimeout(r, 150));
+    document.querySelector('.dx-drop [data-dxdx]').click(); const gh = document.createElement('div'); gh.className = 'dcn-ov dx-drop ov-ghost'; document.body.appendChild(gh);
+    document.querySelector('.dx-ren [data-dcaddm="ren"]').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('[data-dxrenopen]').click(); await new Promise(r => setTimeout(r, 150));
+    const ok = !!document.querySelector('.dx-drop:not(.ov-ghost)'); gh.remove(); document.querySelector('.dx-drop [data-dxdx]')?.click(); return ok; });
+  check(ro, 'Choose files opens again while the closed popup is still fading');
   /* a photo's name needs the property ID: asked at the top and in the file's popup, kept for the next files (JP 09:18) */
   await p.evaluate(() => { const i = document.querySelector('input[data-dxrenf]'), dt = new DataTransfer(); dt.items.add(new File(['made up'], 'IMG_0001.jpeg', { type: 'image/jpeg' })); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(1500);
   const pv = await p.evaluate(async () => { const top = !!document.querySelector('.dx-ren [data-dcnpv="pid"]'), li = await R(/IMG_0001/), inPop = !!(li && li.querySelector('[data-dcnpv="pid"]'));
@@ -233,10 +239,17 @@ fs.writeFileSync(lone, '%PDF made up 4');
     document.querySelector('.dcn-cpk [data-cpv="412"]').click(); await new Promise(r => setTimeout(r, 500));
     const li2 = await R(/./); return { all: all.every(v => v.startsWith('41')) && all.length > 0, w: w.join(), gone: !document.querySelector('.dcn-cpk'), now: li2.querySelector('[data-dcncode]').value }; });
   check(sr.all && sr.w === '412' && sr.gone && sr.now === '412', 'search the code by number or by words, and pick it ' + JSON.stringify(sr));
-  await p.evaluate(() => document.querySelector('[data-dxrenclr]').click()); await sl(200);
-  check(await p.evaluate(() => document.querySelectorAll('.dx-ren .dcn-row').length > 0 && /again/i.test(document.querySelector('[data-dxrenclr]').textContent)), 'Start again asks first – the files are still there');
-  await p.evaluate(() => document.querySelector('[data-dxrenclr]').click()); await sl(300);
-  check(await p.evaluate(() => !document.querySelector('.dx-ren .dcn-row')), 'a second tap starts again');
+  /* Start again is in the Add menu, which closes on the tap – so it asks in a popup, and has Undo (JP 2026-11-29) */
+  const sa = await p.evaluate(async () => { const W = ms => new Promise(r => setTimeout(r, ms)), n0 = document.querySelectorAll('.dx-ren .dcn-row').length;
+    document.querySelector('.dx-ren [data-dcaddm="ren"]').click(); await W(150); document.querySelector('[data-dxrenclr]').click(); await W(300);
+    const ask = document.querySelector('.ask-ov'); const nn = document.querySelectorAll('.dx-ren .dcn-row').length, still = nn > 0;
+    document.querySelector('.ask-no')?.click(); await W(300); const n1 = document.querySelectorAll('.dx-ren .dcn-row').length, kept = n1 > 0;
+    document.querySelector('.dx-ren [data-dcaddm="ren"]').click(); await W(150); document.querySelector('[data-dxrenclr]').click(); await W(300); document.querySelector('.ask-ok').click(); await W(400);
+    const empty = !document.querySelector('.dx-ren .dcn-row'); const undo = [...document.querySelectorAll('button, a')].find(b => /undo/i.test(b.textContent) && b.offsetParent);
+    if (undo) undo.click(); await W(400); const back = document.querySelectorAll('.dx-ren .dcn-row').length === n1;
+    document.querySelector('.dx-ren [data-dcaddm="ren"]').click(); await W(150); document.querySelector('[data-dxrenclr]').click(); await W(300); document.querySelector('.ask-ok').click(); await W(400);
+    return { n0, nn, n1, ask: !!ask, still, kept, empty, undo: !!undo, back, end: !document.querySelector('.dx-ren .dcn-row') }; });
+  check(sa.n0 > 0 && sa.ask && sa.still && sa.kept && sa.empty && sa.undo && sa.back && sa.end, 'Start again asks in a popup, No keeps the files, Yes empties, Undo brings them back ' + JSON.stringify(sa));
   await p.evaluate(() => document.querySelector('.dx-ren [data-dxtool=""]').click()); await sl(300);
   /* FDV names */
   await p.evaluate(() => document.querySelector('[data-dxtool="fdv"]').click()); await sl(300);
@@ -249,7 +262,7 @@ fs.writeFileSync(lone, '%PDF made up 4');
   check(await p.evaluate(b => { const t = Object.assign({}, Features.tools()); delete t.fdvcodes; delete t.fdvlearn; delete t.dcncodes; return JSON.stringify(t).length === b; }, before), 'the tools saved nothing (but the NS code names you imported and your own codes)');
   /* duplicates: only the same content is grouped, nothing goes by itself, a person picks (JP 2026-11-19) */
   await p.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(300);
-  await p.evaluate(() => { const c = document.querySelector('[data-dxrenclr]'); if (c) { c.click(); c.click(); } }); await sl(300);
+  await p.evaluate(async () => { const c = document.querySelector('[data-dxrenclr]'); if (c) { c.click(); await new Promise(r => setTimeout(r, 300)); document.querySelector('.ask-ok')?.click(); } }); await sl(400);
   await p.evaluate(() => { const i = document.querySelector('input[data-dxrenf]'), dt = new DataTransfer();
     dt.items.add(new File(['%PDF made-up fire concept'], 'Made-up fire concept.pdf', { type: 'application/pdf' }));
     dt.items.add(new File(['%PDF made-up fire concept'], 'Made-up fire concept (1).pdf', { type: 'application/pdf' }));

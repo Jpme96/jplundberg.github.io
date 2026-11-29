@@ -489,7 +489,7 @@
   /* a popup to drop files on, or pick them (JP 2026-11-17 07:50); the panel itself takes dropped files too */
   function renDrop(o) {
     o = o || {};
-    if (document.querySelector('.dx-drop')) return;
+    if (document.querySelector('.dx-drop:not(.ov-ghost)')) return;   /* the fading copy of the one just closed doesn't count – "Choose files" did nothing right after closing (2026-11-29) */
     var ov = document.createElement('div'); ov.className = 'dcn-ov dc-host dx-drop';
     ov.innerHTML = '<div class="dcn-sheet" role="dialog" aria-modal="true" aria-label="' + esc(o.label || k('ui.dx-t-ren', 'Give files the right names')) + '"><div class="dcn-shead"><b>' + esc(o.title || k('ui.dx-drop-t', 'Add files')) + '</b><button type="button" class="icon-btn" data-dxdx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
       '<label class="dx-dz"><i class="bi bi-cloud-arrow-up"></i><b>' + esc(o.here || k('ui.dx-drop-here', 'Drop the files or a .zip here')) + '</b><small class="muted">' + esc(k('ui.dx-drop-or', 'or')) + '</small><span class="pill-btn"><i class="bi bi-folder2-open"></i> ' + esc(k('ui.dx-drop-pick', 'Choose files')) + '</span><input type="file" multiple' + (o.accept ? ' accept="' + esc(o.accept) + '"' : '') + ' hidden></label>' +
@@ -2577,8 +2577,9 @@
     if ((b = t.closest('[data-dxplopen]'))) { plOpen(b.dataset.dxplopen); return; }
     if ((b = t.closest('[data-dxpldl]'))) { var pe = plList().filter(function (x) { return x.id === b.dataset.dxpldl; })[0]; if (pe) plFile(pe).then(function (f) { if (f) window.FdvPdf.share(f); }); return; }
     var pd = t.closest('[data-dxpldel]'); if (pd) { if (!pd.classList.contains('sure')) { pd.classList.add('sure'); pd.innerHTML = '<i class="bi bi-exclamation-circle"></i> ' + esc(k('ui.dx-pl-sure', 'Delete the plan? Tap again')); setTimeout(function () { if (pd.isConnected) { pd.classList.remove('sure'); pd.innerHTML = '<i class="bi bi-trash3"></i> ' + esc(k('ui.delete', 'Delete')); } }, 4000); return; } plDel(pd.dataset.dxpldel); return; }
-    var b0 = t.closest('[data-dxrenclr]'); if (b0) { if (!b0.classList.contains('sure')) { b0.classList.add('sure'); b0.innerHTML = '<i class="bi bi-exclamation-circle"></i> ' + esc(k('ui.dx-clear-sure', 'Remove all files? Tap again')); setTimeout(function () { if (b0.isConnected) { b0.classList.remove('sure'); b0.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i> ' + esc(k('ui.dx-clear', 'Start again')); } }, 4000); return; }
-      TOOL = { p: null, blobs: {}, upl: {} }; TXL = []; draw(); return; }
+    /* "Start again" sits in the Add menu, which closes on the tap – its old "tap again" showed in the closed menu, so it looked dead (JP 2026-11-29 01:34); now it asks in the app's own popup */
+    if (t.closest('[data-dxrenclr]')) { var keepT = TOOL, keepX = TXL; (window.Ask ? window.Ask.confirm(k('ui.dx-clear-ask', 'Empty the list? The files are only on this device and are not changed.'), { danger: true, ok: k('ui.dx-clear-ok', 'Empty') }) : Promise.resolve(true)).then(function (ok) { if (!ok) return; TOOL = { p: null, blobs: {}, upl: {} }; TXL = []; draw();
+      toast('<i class="bi bi-arrow-counterclockwise"></i> ' + esc(k('ui.dx-cleared', 'The list is empty')), function () { TOOL = keepT; TXL = keepX; draw(); }); }); return; }
     if (t.closest('[data-dxrenuse]')) { var N9 = naming(); if (N9) { var nn9 = N9.useAll('__ren'); toast('<i class="bi bi-check2"></i> ' + esc(k('ui.dx-ren-used', '{n} files have their new name', { n: nn9 }))); } return; }
     if (t.closest('[data-dxrenplan]')) { toolPlan(); return; }
     if ((b = t.closest('[data-dxrendl]'))) { if (b.disabled) return; if (toolP().files.length === 1) { b.disabled = true; renDownload().then(function () { b.disabled = false; }, function () { b.disabled = false; }); return; } dlPop(); return; }   /* more than one file: choose what to download first */
