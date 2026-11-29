@@ -18,6 +18,9 @@ const fs = require('fs'), os = require('os'), path = require('path');
   await p.evaluate(() => document.querySelector('.dc-fsteps [data-dctab="lev"]').click()); await sl(400);
   const box = await p.evaluate(() => { const x = document.querySelector('.dc-dwbox'); if (!x) return null; return { head: x.querySelector('.dc-dwh').textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll('.dc-dwrow summary')].map(s => s.textContent.replace(/\s+/g, ' ').trim()), ask: !!x.querySelector('.dc-dwask') }; });
   check(box && /Drawings 3/.test(box.head) && /assumed/.test(box.head) && box.rows.join('|') === 'Both PDF and DWG1|Only PDF – DWG missing1|Only DWG – PDF missing1' && box.ask, 'Levering shows the 3 drawings: 1 with both, 1 only PDF, 1 only DWG, and asks once ' + JSON.stringify(box));
+  /* the boxes on the step start their text at the same place (JP 2026-11-29 23:44: the drawings card's text sat further in than the bar under it) */
+  const ins = await p.evaluate(() => { const host = document.querySelector('.dc-dwbox').parentElement; return ['dc-dwbox', 'dc-freshline', 'dc-fresh'].map(c => { const e = document.createElement(c === 'dc-freshline' ? 'button' : 'div'); e.className = c; host.appendChild(e); const cs = getComputedStyle(e), v = parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft); e.remove(); return v; }); });
+  check(ins.every(v => Math.abs(v - 16) < .5), 'the drawings card, the new-files bar and its box all start their text 16 px in ' + JSON.stringify(ins));
   const iss0 = await p.evaluate(() => Features.list('dctl')[0].files.filter(f => /Snitt/.test(f.name))[0].iss.map(x => x[1]).join());
   check(/nodwg/.test(iss0), 'before choosing, the PDF-only drawing has the DWG note ' + iss0);
   /* "No, only PDF": kept on the requirements; the PDF-only drawing is fine, the DWG-only one lacks its PDF */
