@@ -176,7 +176,7 @@
       case 'proj': return p.no || ''; case 'bno': return p.bid || ''; case 'unit': return p.pid || ''; case 'pname': return p.pname || '';
       case 'contractor': return v.contractor != null ? v.contractor : p.who || '';
       case 'desc': return noLabel(v.desc != null ? v.desc : f.p && f.p.text || '');
-      case 'floor': case 'disc': case 'dtype': return v[part.k] != null ? v[part.k] : d[part.k] || (part.k === 'disc' ? guessDisc(f.p && f.p.code) : part.k === 'dtype' ? guessDtype(f.orig || f.name) : part.k === 'floor' && fkind(f) === 'photo' ? lastFloor() : '');
+      case 'floor': case 'disc': case 'dtype': var dp = (f.cc && f.cc.dp) || {}; return v[part.k] != null ? v[part.k] : d[part.k] || (part.k === 'disc' ? dp.disc || guessDisc(f.p && f.p.code) : part.k === 'dtype' ? guessDtype(f.orig || f.name) || dp.dtype || '' : part.k === 'floor' ? dp.floor || (fkind(f) === 'photo' ? lastFloor() : '') : '');   /* the title block's values (2026-11-29) are offered like the others */
       case 'free': return v.free != null ? v.free : freeGuess(f);
       case 'rev': x = String(v.rev || '').trim(); return x ? 'Rev' + x : '';
       case 'date': var dd = f.dt || (fkind(f) === 'photo' ? f.lm : '') || '', t = /^\d{4}-\d{2}-\d{2}$/.test(dd) ? new Date(dd + 'T12:00:00') : new Date(), y = t.getFullYear(), mo = pad(t.getMonth() + 1), da = pad(t.getDate());   /* the day the photo was taken (or the file's own date) when known (JP 2026-11-24) */ return part.fmt === 'compact' ? '' + y + mo + da : part.fmt === 'no' ? da + '.' + mo + '.' + y : y + '-' + mo + '-' + da;
@@ -549,12 +549,36 @@
     return L[0][1] >= 5 ? L[0][0] : '';
   }
   /* a drawing sent as a PDF with an ordinary name (JP 2026-11-24): the title block gives it away – words like Tegningsnr., Målestokk, a scale 1:50,
-     Tegnet/Kontrollert av – on a landscape or large first page. Two signs at least, one of them strong; datasheets don't have these. */
+     Tegnet/Kontrollert av – on a landscape or large first page. 2026-11-29 (JP 18:39, his A3 sales plan "A71-147_B0404" was named as a document):
+     a scale bar (0m 1m 2m) and rooms with areas (Sov 1 10,4 m²) are strong signs too, and there are two levels – 'sure' switches to the drawing rule by
+     itself, 'maybe' asks on the card. An A4 page needs more signs; A3 alone, or a long block of text, decides nothing. */
+  var DWS = [/tegn(?:ings)?\.?\s*nr|tegningsnummer|drawing\s*(?:no|number|nr)/, /m[åa]lestokk|\bscale\b|\bm\s*1\s*:\s*\d{1,4}\b|\b1\s*:\s*(?:5|10|20|25|50|100|200|250|500|1000)\b/, /\b0\s*m\b[\s\S]{0,14}\b1\s*m\b[\s\S]{0,14}\b2\s*m\b/],
+    DWW = [/tegnet\s*(?:av)?|\bdrawn\b|\btegn\.\b/, /kontr(?:ollert)?\.?\s*(?:av)?|\bchecked\b|\bkontr\b/, /\brev(?:isjon)?\.?\b|\brevision\b/, /\bfag\b|\bdiscipline\b/, /oppdragsgiver|byggherre|\bclient\b/, /plan\s*\d|\bsnitt\b|\bfasade|\bdetalj\b|situasjonsplan|plantegning/, /\boppriss\b|\belevation\b/, /\bnord\b|\bnorth\b/, /\d\s*\.\s*(?:etasje|etg)\b|\bunderetasje\b|\bkjeller\b/, /\barkitekt|\brib\b|\briv\b|\brie\b|\blark\b/];
+  function rooms(t) { return (t.match(/\d+[.,]\d\s*m(?:2|²)/g) || []).length; }
   function looksDrawn(r) {
-    var t = (r.pages[0] || '').toLowerCase(), strong = [/tegn(?:ings)?\.?\s*nr|tegningsnummer|drawing\s*(?:no|number|nr)/, /m[åa]lestokk|\bscale\b|\bm\s*1\s*:\s*\d{1,4}\b|\b1\s*:\s*(?:5|10|20|25|50|100|200|250|500|1000)\b/], weak = [/tegnet\s*(?:av)?|\bdrawn\b|\btegn\.\b/, /kontr(?:ollert)?\.?\s*(?:av)?|\bchecked\b|\bkontr\b/, /\brev(?:isjon)?\.?\b|\brevision\b/, /\bfag\b|\bdiscipline\b/, /oppdragsgiver|byggherre|\bclient\b/, /plan\s*\d|snitt|fasade|detalj|situasjonsplan|plantegning/];
-    var s1 = strong.filter(function (x) { return x.test(t); }).length, s2 = weak.filter(function (x) { return x.test(t); }).length, shape = r.w > r.h * 1.15 || Math.max(r.w, r.h) > 1150;
-    return s1 >= 1 && s1 + s2 >= 2 && shape;
+    var t = (r.pages[0] || '').toLowerCase(), sD = DWS.filter(function (x) { return x.test(t); }).length, s1 = sD + (rooms(t) >= 3 ? 1 : 0), s2 = DWW.filter(function (x) { return x.test(t); }).length;
+    var shape = r.w > r.h * 1.15 || Math.max(r.w, r.h) > 1150;   /* landscape, or A3 and bigger */
+    if (shape && sD >= 1 && s1 + s2 >= 2) return 'sure';   /* rooms with areas alone (a room schedule) only ask */
+    if ((shape && (s1 >= 1 || s2 >= 3)) || (!shape && s1 >= 1 && s1 + s2 >= 3)) return 'maybe';
+    return '';
   }
+  /* the drawing's parts from its title block – floor, discipline and drawing type, only when the text says one clearly (offered in the fields) */
+  function dwParts(t0) {
+    var t = String(t0 || '').toLowerCase(), fl = {}, m, add = function (v) { if (v && FLOORS.indexOf(v) >= 0) fl[v] = 1; };
+    var rx = [[/(\d)\s*\.\s*(?:hoved)?etasje\b|(\d)\s*\.\s*etg\b|\bplan\s+(\d)\b|\b(?:level|floor)\s+(\d)\b/g, 'H'], [/(\d)\s*\.\s*kjeller/g, 'K'], [/(\d)\s*\.\s*(?:underetasje|u\.?\s*etg)\b/g, 'U']];
+    rx.forEach(function (x) { x[0].lastIndex = 0; while ((m = x[0].exec(t))) { var n = m[1] || m[2] || m[3] || m[4]; add(x[1] + '0' + n); } });
+    if (!Object.keys(fl).length) { if (/\bkjeller(?:etasje)?\b/.test(t)) add('K01'); else if (/\bunderetasje\b/.test(t)) add('U01'); else if (/\bloft(?:setasje)?\b/.test(t)) add('L01'); else if (/\btakplan\b/.test(t)) add('T01'); }
+    var flk = Object.keys(fl), out = { floor: flk.length === 1 ? flk[0] : '' };
+    var D = { A: [[/\bark\b/, 3], [/arkitekt/g, 1]], I: [[/interiørarkitekt/, 3]], B: [[/\brib\b/, 3], [/byggteknikk|\bkonstruksjon/g, 1]], V: [[/\briv\b/, 3], [/ventilasjon|\bvvs\b|sanitær|rørlegger/g, 1]], E: [[/\brie\b/, 3], [/\belektro|elkraft/g, 1]],
+      F: [[/\bribr\b/, 3], [/brannteknisk|brannrådgiv/g, 1]], L: [[/\blark\b/, 3], [/landskap/g, 1]], G: [[/\brig\b/, 3], [/geotekni/g, 1]], T: [[/\bautomasjon|\btele(?:anlegg)?\b/g, 1]] };
+    var sc = Object.keys(D).map(function (d) { return [d, D[d].reduce(function (a, w) { return a + w[1] * ((t.match(w[0]) || []).length ? (w[0].global ? (t.match(w[0]) || []).length : 1) : 0); }, 0)]; }).sort(function (a, b) { return b[1] - a[1]; });
+    out.disc = sc[0][1] >= 1 && sc[0][1] > sc[1][1] ? sc[0][0] : '';
+    if (rooms(t) >= 3) out.dtype = 'P';   /* rooms with areas: a floor plan */
+    else { var T = [['P', /\bplan(?:tegning)?\b/g], ['S', /\bsnitt\b/g], ['F', /\bfasader?\b/g], ['O', /\boppriss\b/g], ['D', /\bdetaljer?\b/g], ['U', /situasjonsplan|utomhus/g], ['T', /\bskjema\b|\bprinsipp/g]].map(function (x) { return [x[0], (t.match(x[1]) || []).length]; }).sort(function (a, b) { return b[1] - a[1]; });
+      out.dtype = T[0][1] && T[0][1] > T[1][1] ? T[0][0] : ''; }
+    return out;
+  }
+  function dwAsk(f) { return !!(f && f.cc && f.cc.dw === 'maybe' && !f.nk && fkind(f) === 'doc'); }   /* "this might be a drawing" is still open */
   function ccRun(pid, fid) {
     if (ccBusy[fid]) return; ccBusy[fid] = 1; drawBg();   /* a background draw: many files being read made the page jump on every one (JP 2026-11-27 11:53) */
     getBlob(fid).then(function (bl) {
@@ -577,10 +601,11 @@
       ccText[fid] = all.slice(0, 1500); var dw = looksDrawn(r);
       var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: headOf(proj(pid), r),
         lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [] };
+      if (dw) { cc.dw = dw; cc.dp = dwParts(r.pages[0] || ''); }
       if (r.ocr) cc.o = 1; else if (chars < 40 * Math.max(1, r.pages.length)) cc.w.push(chars ? 'little' : 'notext');
       saveP(pid, function (p) {
         var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.cc = cc;
-        if (dw && !f.nk && fkind(f) === 'doc') { f.p.kind = 'drawing'; f.kdw = 1; }   /* found to be a drawing – it gets the drawing rule and is kept out of bulk changes; "Type fil" still decides */
+        if (dw === 'sure' && !f.nk && fkind(f) === 'doc') { f.p.kind = 'drawing'; f.kdw = 1; }   /* found to be a drawing – it gets the drawing rule and is kept out of bulk changes; "Type fil" still decides */
         var weak = k('ui.dcn-closest', 'closest match in the text – check it');
         if (!f.p.code) { f.cc = cc;   /* the plan and what it has learned first (now with the maker from the text), then a clear match in the text; close calls are two options to choose from */
           if (suggestLearned(p, f) || (f.sg && f.sg.alt && f.sg.alt.length && !cc.c)) {}
@@ -628,10 +653,13 @@
           var v0 = pg.getViewport({ scale: 1 }), sc = Math.min(2.2, 1700 / Math.max(1, v0.width)), v = pg.getViewport({ scale: sc }), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
           var cx = cv.getContext('2d', { willReadFrequently: false }); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
           return pg.render({ canvasContext: cx, viewport: v }).promise.then(function () {
-            var part = function (frac) { var c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = Math.round(cv.height * frac); var x2 = c2.getContext('2d'); x2.filter = 'grayscale(1)'; x2.drawImage(cv, 0, 0); return c2; };
-            return w.recognize(part(0.45)).then(function (o) { var t = (o && o.data && o.data.text) || '';
+            var crop = function (x0, y0, x1, y1) { var c2 = document.createElement('canvas'), sx = Math.round(cv.width * x0), sy = Math.round(cv.height * y0); c2.width = Math.round(cv.width * (x1 - x0)); c2.height = Math.round(cv.height * (y1 - y0)); var x2 = c2.getContext('2d'); x2.filter = 'grayscale(1)'; x2.drawImage(cv, sx, sy, c2.width, c2.height, 0, 0, c2.width, c2.height); return c2; }, part = function (frac) { return crop(0, 0, 1, frac); };
+            /* a drawing-shaped page (landscape or A3+): its title block is in the bottom-right corner – read that first (2026-11-29) */
+            var dwShape = v0.width > v0.height * 1.15 || Math.max(v0.width, v0.height) > 1150;
+            var first = dwShape ? w.recognize(crop(0.5, 0.6, 1, 1)).then(function (o) { var t = (o && o.data && o.data.text) || ''; return t.replace(/\s/g, '').length > 60 ? t : null; }) : Promise.resolve(null);
+            return first.then(function (tb) { if (tb) return tb; return w.recognize(part(0.45)).then(function (o) { var t = (o && o.data && o.data.text) || '';
               if (t.replace(/\s/g, '').length > 120) return t;
-              return w.recognize(part(1)).then(function (o2) { return (o2 && o2.data && o2.data.text) || t; }); });
+              return w.recognize(part(1)).then(function (o2) { return (o2 && o2.data && o2.data.text) || t; }); }); });
           });
         });
       });
@@ -657,7 +685,7 @@
   var drawBg = function () {};
   var USEQ = 0, GREENMS = 900;   /* how long a renamed file's card stays green before the next one */
   var nexp = {}, nflt = '', nfo = '';   /* nfo: the file open in the popup (nopen is the rules box) */
-  function fstate(p, f) { var b = nbuild(p, f); if (b.miss.length || (!f.p.code && fkind(f) !== 'photo') || (f.p.code && !f.p.abbr && fkind(f) === 'doc')) return 'todo'; return b.plain + ext(f.orig || f.name) === f.name ? 'done' : 'ready'; }
+  function fstate(p, f) { var b = nbuild(p, f); if (dwAsk(f) || b.miss.length || (!f.p.code && fkind(f) !== 'photo') || (f.p.code && !f.p.abbr && fkind(f) === 'doc')) return 'todo'; return b.plain + ext(f.orig || f.name) === f.name ? 'done' : 'ready'; }
   var CGRP = { '0': ['Felles', 'Common'], '1': ['Øvrige dokumentasjoner', 'Other documentation'], '2': ['Bygning', 'Building'], '3': ['VVS-installasjoner', 'HVAC and plumbing'], '4': ['Elkraftinstallasjoner', 'Electrical power'], '5': ['Ekom og automatisering', 'Telecom and automation'], '6': ['Andre installasjoner', 'Other installations'], '7': ['Utendørs', 'Outdoor'], '8': ['Andre', 'Other'], '9': ['Andre', 'Other'] };
   /* every code as a dropdown, grouped by its two-digit part (JP 2026-11-17 07:22 "why free text?"). The three-digit names aren't in the
      public code (licence), so a code shows its own name when the plan or your own codes know it, else its group's name. */
@@ -797,7 +825,7 @@
     if (compact) {
       var st = fstate(p, f), ic = st === 'done' ? 'check2-circle' : st === 'ready' ? 'arrow-right-circle' : 'exclamation-circle', open = !!nexp[f.id];
       var line = '<button type="button" class="dcn-sumb" data-dcnexp="' + esc(f.id) + '" aria-expanded="' + open + '"><i class="bi bi-' + ic + ' ' + ({ done: 'dcn-s-done', ready: 'dcn-s-ready', todo: 'dcn-s-todo' })[st] + '"></i><span class="dcn-sumt"><b data-noi18n>' + esc(f.name) + '</b>' +
-        (st === 'done' ? '' : '<small data-noi18n>' + (st === 'ready' ? '→ ' + esc(b.plain + e) : esc(!f.p.code && f.sg && f.sg.alt ? k('ui.dcn-alt-short', 'Choose code: {a}', { a: f.sg.alt.map(function (a) { return a[0]; }).join(k('ui.dcn-or', ' or ')) }) : k('ui.dcn-fill', 'Fill in: {w}', { w: (b.miss.length ? b.miss : ['code']).map(function (x) { return lc1(partName(x)); }).join(', ') }))) + '</small>') + '</span><i class="bi bi-chevron-right"></i></button>';
+        (st === 'done' ? '' : '<small data-noi18n>' + (st === 'ready' ? '→ ' + esc(b.plain + e) : esc(dwAsk(f) ? k('ui.dcn-kdq-short', 'Drawing or document?') : !f.p.code && f.sg && f.sg.alt ? k('ui.dcn-alt-short', 'Choose code: {a}', { a: f.sg.alt.map(function (a) { return a[0]; }).join(k('ui.dcn-or', ' or ')) }) : k('ui.dcn-fill', 'Fill in: {w}', { w: (b.miss.length ? b.miss : ['code']).map(function (x) { return lc1(partName(x)); }).join(', ') }))) + '</small>') + '</span><i class="bi bi-chevron-right"></i></button>';
       if (!open) return '<li class="dcn-row dcn-c ' + (st === 'todo' ? 'dcn-warn' : 'dcn-ok') + (pkOn(f.id) && !nopk ? ' dcn-pkd' : '') + '" data-dcnc="' + esc(f.id) + '">' + (nopk ? '' : '<label class="dcn-pkc"><input type="checkbox" data-dcnpk="' + esc(f.id) + '"' + (pkOn(f.id) ? ' checked' : '') + ' aria-label="' + esc(k('ui.dcn-pk-one', 'Select {f}', { f: f.name })) + '"></label>') + line + '</li>';
       return nrow(p, f, false, line);
     }
@@ -806,7 +834,7 @@
     if (l) tags.push(tag('var(--ok)', k('ui.dcn-on-line', 'On line {c}', { c: l.code + (f.p.abbr ? ' ' + f.p.abbr : '') })));
     else if (f.p.code && !f.nf && !p.tool) { tags.push(tag('var(--violet)', k('ui.dcn-not-plan', 'Not in the plan'))); if (lvl === 'ok') lvl = 'odd'; }
     if (f.sg && (f.sg.c || (f.sg.t && kd === 'doc'))) tags.push(tag('var(--blue)', k('ui.dcn-suggested', 'Suggested – check it')));
-    if (f.kdw && kd === 'drawing' && !f.nk) tags.push(tag('var(--blue)', k('ui.dcn-kdw', 'Recognised as a drawing from the PDF')));
+
     /* the card (JP 2026-11-24, from the preview): a head with the file, then Code and type · Name parts · New name, each marked;
        what's missing is said once – on the head and on the button – and an empty field has an orange edge */
     var gaps = b.miss.filter(function (x) { return x !== 'code' && x !== 'type'; }), same = !b.miss.length && b.plain === splitStem(f.name);
@@ -818,8 +846,9 @@
     var code = f.p.code ? f.p.code + ' ' + (codeName(f.p.code) || '') : '', seen = {};
     /* the whole card a light red while something is wrong, a light green when it's right (JP 2026-11-26 10:17; 11:36 "I cannot see it"):
        right = the file already has its final name and nothing is said against it */
+    if (dwAsk(f)) lvl = 'warn';
     var good = lvl !== 'warn' && goodOf(p, f, r);
-    var h = '<li class="dcn-row dcn-card ' + (lvl === 'warn' ? 'dcn-warn' : 'dcn-ok') + ' ' + (good ? 'dcn-good' : 'dcn-bad') + '" data-dcnf="' + esc(f.id) + '">' + head + '<div class="dcn-part"><p class="dcn-sec">' + esc(k('ui.dcn-sec-code', 'Code and type')) + '</p><div class="dcn-g">' +
+    var h = '<li class="dcn-row dcn-card ' + (lvl === 'warn' ? 'dcn-warn' : 'dcn-ok') + ' ' + (good ? 'dcn-good' : 'dcn-bad') + '" data-dcnf="' + esc(f.id) + '">' + head + kdq(f, kd) + '<div class="dcn-part"><p class="dcn-sec">' + esc(k('ui.dcn-sec-code', 'Code and type')) + '</p><div class="dcn-g">' +
       '<label class="dcn-c dcn-kind"><span>' + esc(k('ui.dcn-kind', 'Kind of file')) + '</span><select data-dcnk="' + esc(f.id) + '">' + [['doc', 'ui.dcn-k-doc', 'Document'], ['photo', 'ui.dcn-k-photo', 'Photo'], ['drawing', 'ui.dcn-k-drawing', 'Drawing']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === kd ? ' selected' : '') + '>' + esc(k(x[1], x[2])) + '</option>'; }).join('') + '</select></label>' +
       '<label class="dcn-c"><span>' + esc(kd === 'photo' ? k('ui.dcn-code-opt', 'NS 3451 code (optional)') : k('ui.dcn-code', 'NS 3451 code')) + '</span><select data-dcncode="' + esc(f.id) + '" title="' + esc(code.trim()) + '" class="dcn-hsel" tabindex="-1" aria-hidden="true">' + codeOpts(p, f) + '</select>' +
         '<button type="button" class="dcn-cbtn" data-dcncpick="' + esc(f.id) + '"><span>' + esc(f.p.code ? f.p.code + (codeName(f.p.code) ? ' ' + codeName(f.p.code) : '') : k('ui.dcn-choose-code', 'Choose a code')) + '</span><i class="bi bi-search"></i></button></label>' + (nown === f.id + ':code' ? ownForm(f.id, 'code') : '') +
@@ -845,6 +874,12 @@
     if (!l && !f.nf && !p.tool) h += kd === 'photo' ? '<details class="dcn-lk"><summary>' + esc(k('ui.dcn-lk-photo', 'Link to a line (optional)')) + '</summary>' + lk + '</details>' : lk;   /* a photo seldom has a line of its own (JP 2026-11-24) */
     h += ccHtml(p, f);
     return h + '</li>';
+  }
+  /* drawing or document (JP 2026-11-29 18:39): clear → switched, with the way back; not sure → asked here, the card stays unfinished until you answer */
+  function kdq(f, kd) {
+    if (dwAsk(f)) return '<div class="dcn-kdq" role="group"><i class="bi bi-rulers" aria-hidden="true"></i><span>' + esc(k('ui.dcn-kdq', 'This might be a drawing – it has signs of a title block.')) + '</span><span class="dcn-kdqb"><button type="button" class="pill-btn sm" data-dcnkdw="' + esc(f.id) + ':drawing">' + esc(k('ui.dcn-kdq-dw', 'Name it as a drawing')) + '</button><button type="button" class="text-btn" data-dcnkdw="' + esc(f.id) + ':doc">' + esc(k('ui.dcn-kdq-doc', 'No, it is a document')) + '</button></span></div>';
+    if (f.kdw && kd === 'drawing' && !f.nk) return '<div class="dcn-kdq on" role="group"><i class="bi bi-rulers" aria-hidden="true"></i><span>' + esc(k('ui.dcn-kdw', 'Recognised as a drawing from the PDF')) + '</span><span class="dcn-kdqb"><button type="button" class="text-btn" data-dcnkdw="' + esc(f.id) + ':doc">' + esc(k('ui.dcn-kdw-doc', 'It is a document')) + '</button></span></div>';
+    return '';
   }
   function ccHtml(p, f) {
     if (f.nf || ext(f.name) !== '.pdf') return '';
@@ -1183,7 +1218,7 @@
   }
   /* "Use this name" for every file whose rule has nothing missing – returns how many got a new name */
   function useAll(pid) { var n = 0; saveP(pid, function (p) { (p.files || []).forEach(function (f) { if (f.nf) return; var b = nbuild(p, f), nm = b.plain + ext(f.orig || f.name); if (!b.miss.length && nm !== f.name) { rename(p, f, nm); teach(f); n++; } }); }); draw(); return n; }
-  function ready(p, f) { var b = nbuild(p, f); return !b.miss.length; }
+  function ready(p, f) { var b = nbuild(p, f); return !b.miss.length && !dwAsk(f); }
   /* the name a file leaves with: the rule's name when nothing is missing, else the name it has (download in the rename tool – JP 22:30) */
   function newName(p, f) { var b = nbuild(p, f); return b.miss.length ? f.name : b.plain + ext(f.orig || f.name); }
   function busy() { return Object.keys(ccBusy).length; }
@@ -1234,6 +1269,7 @@
       if (!t.closest('[data-dcnuse]')) USEQ++;
       if ((b = t.closest('[data-dcnccmore]'))) { var cid = b.dataset.dcnccmore; CCOPEN[cid] = !CCOPEN[cid]; var cc0 = b.closest('.dcn-cc'); if (cc0) { cc0.classList.toggle('dcn-ccopen', !!CCOPEN[cid]); b.textContent = CCOPEN[cid] ? b.dataset.l2 : b.dataset.l1; } return; }
       var fileOf = function (p, id) { return (p.files || []).filter(function (x) { return x.id === id; })[0]; };
+      if ((b = t.closest('[data-dcnkdw]'))) { var ka = b.dataset.dcnkdw.split(':'); saveP(cur(), function (p) { var f = fileOf(p, ka[0]); if (!f) return; f.nk = ka[1]; if (ka[1] === 'doc') { if (f.p) f.p.kind = 'doc'; delete f.kdw; } }); draw(); return; }   /* your answer sticks to the file */
       if ((b = t.closest('[data-dcnhd]'))) { var hid = b.dataset.dcnhd; saveP(cur(), function (p) { var f = fileOf(p, hid); if (f && f.cc && f.cc.h) f.nv = Object.assign({}, f.nv, { desc: f.cc.h }); }); draw(); return; }
       if ((b = t.closest('[data-dcnhdback]'))) { var bid = b.dataset.dcnhdback; saveP(cur(), function (p) { var f = fileOf(p, bid); if (f && f.nv) { f.nv = Object.assign({}, f.nv); delete f.nv.desc; } }); draw(); return; }
       if ((b = t.closest('[data-dcnuse]'))) { var id = b.dataset.dcnuse; saveP(cur(), function (p) { var f = fileOf(p, id); if (!f) return; var nb2 = nbuild(p, f); if (!nb2.miss.length) { rename(p, f, nb2.plain + ext(f.orig || f.name)); teach(f); } }); if (nfo === id) { var PF = ((proj(cur()) || {}).files || []).filter(function (x) { return !x.nf; }), j = -1; PF.forEach(function (x, i) { if (x.id === id) j = i; }); var P2 = proj(cur()), left = function (x) { return x.id !== id && fstate(P2, x) !== 'done'; }, nxf = PF.slice(j + 1).filter(left)[0] || PF.filter(left)[0];   /* renamed – on to the next file that still needs it */

@@ -1678,6 +1678,11 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-hdline { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); flex: 1 0 100%; min-width: 0; }
 .dcn-hd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .dcn-hd b { color: var(--text); font-weight: 600; }
+.dcn-kdq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 2px; padding: 10px 12px; border-radius: var(--r-ctl, 10px); background: rgba(var(--blue-rgb), .1); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.dcn-kdq > i { color: var(--blue); }
+.dcn-kdq > span:first-of-type { flex: 1 1 200px; min-width: 0; }
+.dcn-kdqb { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dcn-kdq.on { background: transparent; padding: 2px 0; color: var(--muted); }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }
