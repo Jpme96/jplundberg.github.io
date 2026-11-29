@@ -1675,6 +1675,9 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 }
 .dx-list .dx-row .kit-x { min-width: 0; }
 .dx-list .dx-row .kit-x .dc-st { white-space: normal; max-width: 100%; }
+.dcn-hdline { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); flex: 1 0 100%; min-width: 0; }
+.dcn-hd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.dcn-hd b { color: var(--text); font-weight: 600; }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }

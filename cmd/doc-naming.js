@@ -409,6 +409,32 @@
     if (f.p.code && !f.p.abbr && !suggestType(f)) { var t = scoreKw(TKW, low, '')[0]; if (t && t.s >= 3) { f.p.abbr = t.k; f.sg = Object.assign({}, f.sg, { t: why(t, 'n') }); } }
   }
   /* keep every word of the file name, add only what the content adds (K200 EC is already in K200EC – JP 11:43) */
+  /* the PDF's headline for the description – only offered, never filled in by itself (JP 2026-11-29 15:06). The biggest line on page 1
+     that is clearly bigger than the rest of the text and looks like a product: document words ("Produktdatablad", "FDV", "Montering…"),
+     company names, addresses, dates, numbers, web and mail addresses and the project's own name don't count; one line, or two of the
+     same size right under each other, at most 70 characters. Nothing when there's no clear headline (a scan, all text one size). */
+  var HDW = /^(?:produkt|product|teknisk|technical|tekniske|data|datablad|dataark|produktdatablad|produktblad|produktark|datasheet|data\s*sheet|sheet|fdv|fdv-dokumentasjon|dokumentasjon|documentation|drift|vedlikehold|drift-\s*og|og|and|och|og|for|til|of|the|monterings?anvisning|monterings?veiledning|monteringsinstruks|montering|monteringsanvisning|installasjon|installasjonsveiledning|installation|instructions?|instruksjoner|manual|brukerveiledning|bruksanvisning|brugsanvisning|user|guide|veiledning|anvisning|samsvarserklæring|samsvarserklaering|erklæring|declaration|conformity|ytelseserklæring|dop|eu|ce|side|page|sida|innhold|contents|rev|revisjon|versjon|version|utgave|dato|date|nr|no|art|artikkel|varenummer|elnummer|el-nr|nrf|vvs-nr|hms|sds|sikkerhetsdatablad|safety|vedlegg|forside|cover|prosjekt|project)$/i;
+  function headOf(p, r) {
+    var H = r && r.heads; if (!H || !H.lines || !H.lines.length || !H.med) return '';
+    var pn = String((p && p.name) || '').toLowerCase();
+    var ok = function (t) {
+      var x = t.replace(/[®™©]/g, '').replace(/\s+/g, ' ').trim(); if (x.length < 3 || x.length > 70) return '';
+      if (/@|https?:|www\.|\.(no|com|se|dk)\b|\b\d{4}\s+[A-ZÆØÅ][a-zæøå]+\b|\b(gate|gata|vei|veien|vegen|gaten)\s+\d|\b(tlf|tel|phone|telefon|org\.?\s*nr)\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/i.test(x)) return '';
+      if (/\b(AS|ASA|AB|A\/S|GmbH|Oy|Ltd|Inc)\.?$/.test(x) && x.split(' ').length <= 4) return '';   /* only a company name */
+      if (pn && x.toLowerCase() === pn) return '';
+      var W = x.split(' '), real = W.filter(function (w) { var c = w.replace(/[^\wÆØÅæøå-]/g, ''); return c && !HDW.test(c) && !/^\d+([.,]\d+)?$/.test(c); });
+      if (!real.length || !real.some(function (w) { return /[A-Za-zÆØÅæøå]{3,}/.test(w); })) return '';   /* only document words or numbers */
+      return x;
+    };
+    var L = H.lines.filter(function (l) { return l.h >= H.med * 1.25; }).sort(function (a, b) { return b.h - a.h || b.y - a.y; });
+    for (var i = 0; i < L.length && i < 8; i++) {
+      var a = L[i], t = ok(a.s); if (!t) continue;
+      var nx = H.lines.filter(function (l) { return Math.abs(l.h - a.h) <= 0.6 && l.y < a.y && a.y - l.y <= a.h * 1.8; })[0];   /* the next line of a two-line headline */
+      if (nx) { var t2 = ok(nx.s); if (t2 && (t + ' ' + t2).length <= 70) t = t + ' ' + t2; }
+      return t;
+    }
+    return '';
+  }
   function mergeDesc(a, b) { var sq = function (x) { return x.toLowerCase().replace(/[^a-z0-9æøå]+/g, ''); }, have = sq(a), add = []; String(b || '').split(/\s+/).forEach(function (w) { var q = sq(w); if (q && have.indexOf(q) < 0) { add.push(w); have += q; } }); return (a + ' ' + add.join(' ')).replace(/\s+/g, ' ').trim(); }
 
   /* ---------- the content check: the PDF's text read here with pdf.js (main thread; the first 40 pages) ---------- */
@@ -502,14 +528,19 @@
   }
   function pdfText(blob, upto) {
     return blob.arrayBuffer().then(function (buf) { return pdfLib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; }); }).then(function (pdf) {
-      var n = Math.min(pdf.numPages, upto || 40), pages = [], title = '', th = 0, chain = Promise.resolve(), pw = 0, ph = 0;
+      var n = Math.min(pdf.numPages, upto || 40), pages = [], title = '', th = 0, heads = null, chain = Promise.resolve(), pw = 0, ph = 0;
       for (var i = 1; i <= n; i++) (function (i) { chain = chain.then(function () { return pdf.getPage(i).then(function (pg) { if (i === 1) { var v = pg.getViewport({ scale: 1 }); pw = v.width; ph = v.height; } return pg.getTextContent(); }).then(function (tc) {
         var lines = [], cur = '', ly = null;
         tc.items.forEach(function (it) { if (!('str' in it)) return; var y = Math.round(it.transform[5]); if (ly !== null && Math.abs(y - ly) > 2) { lines.push(cur); cur = ''; } cur += (cur && !/\s$/.test(cur) ? ' ' : '') + it.str; ly = y; if (it.hasEOL) { lines.push(cur); cur = ''; ly = null; }
           if (i === 1) { var h = Math.abs(it.height || it.transform[3] || 0), s = it.str.trim(); if (s.length >= 3 && /[A-Za-zÆØÅæøå]/.test(s)) { if (h > th + 0.5) { th = h; title = s; } else if (Math.abs(h - th) <= 0.5 && title.length < 60 && title.indexOf(s) < 0) title += ' ' + s; } } });
         if (cur) lines.push(cur); pages.push(lines.map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n'));
+        if (i === 1) { var hl = [], hc = '', hh = 0, hy = null, hs0 = [];   /* page 1's lines with the size of their biggest letters – for the headline offer (JP 2026-11-29) */
+          tc.items.forEach(function (it) { if (!('str' in it)) return; var y = Math.round(it.transform[5]), h = Math.abs(it.height || it.transform[3] || 0); if (hy !== null && Math.abs(y - hy) > 2) { if (hc.trim()) hl.push({ s: hc.replace(/\s+/g, ' ').trim(), h: hh, y: hy }); hc = ''; hh = 0; } hc += (hc && !/\s$/.test(hc) ? ' ' : '') + it.str; if (it.str.trim()) { hh = Math.max(hh, h); hs0.push([h, it.str.trim().length]); } hy = y; });
+          if (hc.trim()) hl.push({ s: hc.replace(/\s+/g, ' ').trim(), h: hh, y: hy });
+          hs0.sort(function (a, b) { return a[0] - b[0]; }); var tot = hs0.reduce(function (a, x) { return a + x[1]; }, 0), acc = 0, med = 0; for (var q = 0; q < hs0.length; q++) { acc += hs0[q][1]; if (acc >= tot / 2) { med = hs0[q][0]; break; } }   /* the size most of the letters have – the body text */
+          heads = { med: med, lines: hl.slice(0, 40) }; }
       }); }); })(i);
-      return chain.then(function () { return { n: pdf.numPages, pages: pages, title: title, w: pw, h: ph }; });
+      return chain.then(function () { return { n: pdf.numPages, pages: pages, title: title, w: pw, h: ph, heads: heads }; });
     });
   }
   function langOf(t) {
@@ -544,7 +575,7 @@
       var mk = mm ? mm[1].replace(/^(?:produsent|produsert|produktet|leverandør|leverandor|leverandør\/produsent|manufacturer|manufactured|supplier|tillverkare|leverantör|producent|leverandør:|fabrikant|importør|importer|hersteller|firma|selskap|company)\s+/i, '').trim() : '';
       if (mk && d.toLowerCase().indexOf(mk.toLowerCase()) < 0) d = (d ? d + ' ' : '') + mk;
       ccText[fid] = all.slice(0, 1500); var dw = looksDrawn(r);
-      var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80),
+      var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: headOf(proj(pid), r),
         lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [] };
       if (r.ocr) cc.o = 1; else if (chars < 40 * Math.max(1, r.pages.length)) cc.w.push(chars ? 'little' : 'notext');
       saveP(pid, function (p) {
@@ -559,7 +590,7 @@
           if (f.p.code && f.sg && f.sg.alt) delete f.sg.alt; }
         if (!f.p.abbr && fkind(f) === 'doc' && suggestType(f)) {}
         else if (!f.p.abbr && fkind(f) === 'doc' && (cc.t || cc.tt.length)) { f.p.abbr = cc.t ? cc.t[0] : cc.tt[0]; f.sg = Object.assign({}, f.sg, { t: cc.t ? cc.t[1] : weak }); }
-        if (cc.d && splitStem(f.name) !== nbuild(p, f).plain) { f.nv = Object.assign({}, f.nv, { desc: mergeDesc(nval(p, f, { k: 'desc' }), cc.d) }); }
+        /* the text's words are no longer put into the description by themselves – the headline is offered on the card (JP 2026-11-29 15:06) */
         relink(p, f);
       });
     }).catch(function (e) {
@@ -752,6 +783,14 @@
     var cd = card.querySelector('.dcn-sug code'); if (cd) cd.innerHTML = b.html + esc(ext(f.orig || f.name));
     var st = card.querySelector('.dcn-head > .dc-st'); if (st) { var w = document.createElement('div'); w.innerHTML = sttOf(f, b); if (window.I18N && I18N.apply) try { I18N.apply(w); } catch (e) {} if (w.firstChild && st.textContent !== w.firstChild.textContent) { var nst = w.firstChild; st.replaceWith(nst); if (!document.documentElement.classList.contains('t-still') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) nst.classList.add('fx-sw'); } else if (w.firstChild && st.outerHTML !== w.firstChild.outerHTML) st.replaceWith(w.firstChild); }
   }
+  /* under the description: the PDF's headline, one tap to use it – and the way back to the file's own words */
+  function hdOffer(p, f) {
+    var hd = f.cc && f.cc.h, cur = String(nval(p, f, { k: 'desc' }) || ''), own = noLabel(f.p && f.p.text || ''), same = function (a, b) { return a.toLowerCase().replace(/\s+/g, ' ').trim() === String(b || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var h = '';
+    if (hd && !same(cur, hd)) h += '<span class="dcn-hd"><i class="bi bi-type-h1" aria-hidden="true"></i> ' + esc(k('ui.dcn-hd', 'Headline in the PDF:')) + ' <b data-noi18n>' + esc(hd) + '</b> <button type="button" class="text-btn" data-dcnhd="' + esc(f.id) + '">' + esc(k('ui.dcn-hd-use', 'Use it')) + '</button></span>';
+    if (f.nv && f.nv.desc != null && !same(cur, own)) h += '<span class="dcn-hd"><button type="button" class="text-btn" data-dcnhdback="' + esc(f.id) + '">' + esc(k('ui.dcn-hd-back', 'Back to the file name')) + '</button></span>';
+    return h ? '<p class="dcn-hdline">' + h + '</p>' : '';
+  }
   var nopk = false;   /* set while Ready / Done are drawn: rows without a pick box */
   function nrow(p, f, compact, headLine) {
     var r = ruleFor(p, f), b = nbuild(p, f, r), e = ext(f.orig || f.name), l = f.line && lineOf(p, f.line), kd = fkind(f), tags = [], lvl = 'ok';
@@ -792,6 +831,7 @@
     /* a project value (building, property, project) the name uses stays in the file's popup too – a change here is for all the files (JP 2026-11-26 10:17: the building vanished from the popup once it was set) */
     r.parts.forEach(function (q) { if (PV[q.k]) hs += pvField(p, q.k, true, !!p[PV[q.k][0]], true); });
     r.parts.forEach(function (q) { if (NPART[q.k] && NPART[q.k][2] && !seen[q.k]) { seen[q.k] = 1; hs += nfield(p, f, q.k, b.miss.indexOf(q.k) >= 0); } });
+    if (seen.desc) hs += hdOffer(p, f);
     if (hs) h += '<div class="dcn-s dcn-part"><p class="dcn-sec">' + esc(k('ui.dcn-sec-parts', 'Name parts')) + '</p>' + hs + '</div>';
     var mw = b.miss.map(function (x) { return x === 'code' ? lc1(k('ui.dcn-code', 'NS 3451 code')) : x === 'type' ? lc1(k('ui.dcn-type', 'Document type')) : x === 'room' ? k('ui.dcn-short-room', 'room') : lc1(partName(x)); }), mws = mw.length > 1 ? mw.slice(0, -1).join(', ') + k('ui.dcn-and', ' and ') + mw[mw.length - 1] : mw[0];
     h += '<div class="dcn-new dcn-part"><p class="dcn-sec">' + esc(k('ui.dcn-sec-new', 'New name')) + ' <span>· ' + esc(k('ui.dcn-name-from', 'Name from “{r}”', { r: rname(r) })) + '</span></p><div class="dcn-nb"><div class="dcn-sug"><code data-noi18n>' + b.html + esc(e) + '</code></div>' +
@@ -1194,6 +1234,8 @@
       if (!t.closest('[data-dcnuse]')) USEQ++;
       if ((b = t.closest('[data-dcnccmore]'))) { var cid = b.dataset.dcnccmore; CCOPEN[cid] = !CCOPEN[cid]; var cc0 = b.closest('.dcn-cc'); if (cc0) { cc0.classList.toggle('dcn-ccopen', !!CCOPEN[cid]); b.textContent = CCOPEN[cid] ? b.dataset.l2 : b.dataset.l1; } return; }
       var fileOf = function (p, id) { return (p.files || []).filter(function (x) { return x.id === id; })[0]; };
+      if ((b = t.closest('[data-dcnhd]'))) { var hid = b.dataset.dcnhd; saveP(cur(), function (p) { var f = fileOf(p, hid); if (f && f.cc && f.cc.h) f.nv = Object.assign({}, f.nv, { desc: f.cc.h }); }); draw(); return; }
+      if ((b = t.closest('[data-dcnhdback]'))) { var bid = b.dataset.dcnhdback; saveP(cur(), function (p) { var f = fileOf(p, bid); if (f && f.nv) { f.nv = Object.assign({}, f.nv); delete f.nv.desc; } }); draw(); return; }
       if ((b = t.closest('[data-dcnuse]'))) { var id = b.dataset.dcnuse; saveP(cur(), function (p) { var f = fileOf(p, id); if (!f) return; var nb2 = nbuild(p, f); if (!nb2.miss.length) { rename(p, f, nb2.plain + ext(f.orig || f.name)); teach(f); } }); if (nfo === id) { var PF = ((proj(cur()) || {}).files || []).filter(function (x) { return !x.nf; }), j = -1; PF.forEach(function (x, i) { if (x.id === id) j = i; }); var P2 = proj(cur()), left = function (x) { return x.id !== id && fstate(P2, x) !== 'done'; }, nxf = PF.slice(j + 1).filter(left)[0] || PF.filter(left)[0];   /* renamed – on to the next file that still needs it */
         /* the card turns green first, then moves on (JP 2026-11-29 10:48: "it closes before turning green") – a tap meanwhile wins */
         draw(); var GSEQ = ++USEQ; setTimeout(function () { if (GSEQ !== USEQ || nfo !== id) return;
