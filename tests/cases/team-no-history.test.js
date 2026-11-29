@@ -87,6 +87,18 @@ const { check, done } = require('../lib/check');
   const up = await store.fetch(new Request('https://team/up/' + lidA + '/chunk', { method: 'PUT', body: JSON.stringify(Object.assign({ fid: fidL, n: 0, name: B }, B)) }));
   check(up.status === 200 && mem.get('fg:' + fidL) === 'gp0000001', 'what a contractor sends on a project\'s link carries that project');
   check((await call('kari@x.no', 'fchunk?fid=' + fidL + '&n=0')).s === 404, '… so someone with no access can\'t fetch it');
+  /* a file a contractor started and never finished is cleared after two days (2026-11-29 review) – a finished one and a fresh one stay */
+  const fidN = 'e'.repeat(24), fidD = 'f'.repeat(24);
+  await store.fetch(new Request('https://team/up/' + lidA + '/chunk', { method: 'PUT', body: JSON.stringify(Object.assign({ fid: fidN, n: 0, name: B }, B)) }));
+  await store.fetch(new Request('https://team/up/' + lidA + '/chunk', { method: 'PUT', body: JSON.stringify(Object.assign({ fid: fidD, n: 0, name: B }, B)) }));
+  await store.fetch(new Request('https://team/up/' + lidA + '/done', { method: 'POST', body: JSON.stringify({ fid: fidD }) }));
+  mem.set('uf:' + lidA + ':' + fidL, Object.assign(mem.get('uf:' + lidA + ':' + fidL), { t: now - 3 * 864e5 }));
+  mem.set('uf:' + lidA + ':' + fidD, Object.assign(mem.get('uf:' + lidA + ':' + fidD), { t: now - 3 * 864e5 }));
+  const b0 = mem.get('u:' + lidA).bytes;
+  mem.set('daily', 0); await store.daily();
+  const lA = mem.get('u:' + lidA);
+  check(!mem.has('uf:' + lidA + ':' + fidL) && !mem.has('f:' + fidL + ':0') && lA.files.indexOf(fidL) < 0 && lA.bytes < b0, 'a half-sent file older than two days is gone, with its pieces and its room on the link');
+  check(mem.has('uf:' + lidA + ':' + fidN) && mem.has('uf:' + lidA + ':' + fidD), 'a fresh half-sent file and a finished one stay');
 
   /* 5. someone who is no longer in the team gets no pushes */
   mem.set('p:ghost@x.no:abc', { email: 'ghost@x.no', sub: { endpoint: 'https://push.example/x', keys: { p256dh: 'x', auth: 'y' } }, at: now, last: 0 });

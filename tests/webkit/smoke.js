@@ -8,6 +8,14 @@
 const { spawn } = require('child_process'); const path = require('path'); const http = require('http');
 const pw = require('playwright'); const ENGINE = process.env.ENGINE || 'webkit', PORT = +(process.env.PORT || 8790), U = 'http://localhost:' + PORT + '/cmd/';
 const sl = ms => new Promise(r => setTimeout(r, ms));
+/* after a page change the page may still be unlocking by itself (the saved key): wait a moment, and type the passcode only if the lock screen
+   is really there – a hidden passcode field made page.fill wait 30 s and fail the whole run (Firefox, 2026-11-29, three times in a day) */
+async function relock(p) {
+  const st = await p.waitForFunction(() => document.documentElement.classList.contains('unlocked') ? 'open' : ((document.getElementById('lockPass') || {}).offsetParent ? 'lock' : ''), null, { timeout: 8000, polling: 200 }).then(h => h.jsonValue(), () => '');
+  if (st !== 'lock') return;
+  await p.fill('#lockPass', 'test-passcode-1', { timeout: 5000 }).catch(() => {}); await p.click('#lockSubmit', { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.documentElement.classList.contains('unlocked'), null, { timeout: 15000, polling: 250 }).catch(() => {});
+}
 let fails = 0; const check = (ok, what) => { console.log((ok ? '  ✓ ' : '  ✗ ') + what); if (!ok) fails++; };
 const up = () => new Promise(r => { const q = http.get(U, res => { res.resume(); r(true); }); q.on('error', () => r(false)); });
 (async () => {
@@ -56,7 +64,7 @@ const up = () => new Promise(r => { const q = http.get(U, res => { res.resume();
           there = await p.evaluate(pg => location.pathname === '/cmd/' + pg + (pg ? '/' : '') && document.readyState !== 'loading' && (document.documentElement.classList.contains('unlocked') || !!(document.getElementById('lockPass') || {}).offsetParent), pg).catch(() => false);
           if (!there) await p.waitForTimeout(250);
         }
-        if (there && !(await p.evaluate(() => document.documentElement.classList.contains('unlocked')))) { await p.fill('#lockPass', 'test-passcode-1'); await p.click('#lockSubmit'); await p.waitForFunction(() => document.documentElement.classList.contains('unlocked'), null, { timeout: 15000, polling: 250 }).catch(() => {}); }
+        if (there) await relock(p);
         if (there) moved++; else console.log('    (did not reach /' + pg + ' – at ' + await p.evaluate(() => location.pathname + ' unlocked=' + document.documentElement.classList.contains('unlocked') + ' lockvis=' + !!(document.getElementById('lockPass') || {}).offsetParent + ' title=' + document.title) + ')');
         await sl(400);
       }
@@ -99,7 +107,7 @@ const up = () => new Promise(r => { const q = http.get(U, res => { res.resume();
       /* the living Finances picture moves */
       /* reached by an instant page change, as from the menu (a fresh load hid the frozen-avatar bug) */
       await p.evaluate(() => { const a = document.createElement('a'); a.href = '/cmd/finance/'; document.body.appendChild(a); a.click(); a.remove(); }); await sl(2500);
-      if (!(await p.evaluate(() => document.documentElement.classList.contains('unlocked')))) { await p.fill('#lockPass', 'test-passcode-1'); await p.click('#lockSubmit'); await sl(2500); }
+      await relock(p);
       const live = await p.waitForFunction(() => !!document.querySelector('#scIllu svg.sc25 .sc25-front'), null, { timeout: 12000, polling: 250 }).then(() => true, () => false);
       if (live) {
         const pose2 = () => p.evaluate(() => { const f = document.querySelector('#scIllu svg.sc25 .sc25-front'); return f ? f.innerHTML.slice(-4000) : ''; });   /* the 2.5D scene's moving layer (F2) */
