@@ -1197,3 +1197,9 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dcn-hdline { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); flex: 1 0 100%; min-width: 0; }
 .dcn-hd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .dcn-hd b { color: var(--text); font-weight: 600; }
+/* drawing or document (2026-11-29): asked on the card when the PDF might be a drawing; after a switch, the way back */
+.dcn-kdq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 2px; padding: 10px 12px; border-radius: var(--r-ctl, 10px); background: rgba(var(--blue-rgb), .1); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.dcn-kdq > i { color: var(--blue); }
+.dcn-kdq > span:first-of-type { flex: 1 1 200px; min-width: 0; }
+.dcn-kdqb { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dcn-kdq.on { background: transparent; padding: 2px 0; color: var(--muted); }

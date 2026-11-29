@@ -1,0 +1,72 @@
+/* Drawings sent as PDFs with ordinary names (JP 2026-11-29 18:39 – his A3 sales plan was named as a document): clear signs (A3 or landscape, a scale
+   bar, rooms with areas, a title block) switch the file to the drawing rule by itself, with its floor, discipline and drawing type from the title
+   block offered and "It is a document" to go back; fewer signs ask on the card ("Name it as a drawing" / "No, it is a document") and the card is
+   not finished until you answer; an A3 list and an A4 datasheet with a dimension sketch stay documents. Made-up PDFs only. */
+const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs'); const http = require('http'); const os = require('os');
+const puppeteer = require('puppeteer');
+const { check, done } = require('../lib/check');
+const sl = ms => new Promise(r => setTimeout(r, ms));
+const TPORT = (+process.env.PORT || 8770) + 520, T = 'http://localhost:' + TPORT + '/';
+const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
+process.on('exit', () => srv.kill());
+function raw(p) { return new Promise(res => { http.get(T.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
+async function until(pg, fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn).catch(() => false)) return true; await sl(150); } return false; }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
+(async () => {
+  for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
+  const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const pg = await b.newPage(); await pg.setViewport({ width: 1400, height: 900 });
+  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.setCookie({ name: 'who', value: 'owner%40x.no', domain: 'localhost', path: '/' });
+  await pg.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'en'); });
+  await pg.goto(T); await pg.waitForSelector('form[data-form=setup]');
+  await pg.type('input[name=name]', 'JP'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
+  await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
+  const proj = path.join(tmp, 'p.json'); fs.writeFileSync(proj, JSON.stringify({ team: 'dctl', p: { name: 'Madeup site', no: '7', lines: [] } }));
+  await pg.goto(T + '#docs'); await pg.waitForSelector('[data-act=settings]'); await pg.evaluate(() => document.querySelector('[data-act=settings]').click());
+  await pg.waitForSelector('[data-settab=team]'); await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await sl(500);
+  await (await pg.$('input[data-dcimport]')).uploadFile(proj); await sl(2500);
+  await pg.goto(T + '#docs'); await pg.reload(); await until(pg, () => !!document.querySelector('[data-dcopen]'));
+  await pg.evaluate(() => document.querySelector('[data-dcopen]').click()); await sl(900); await pg.evaluate(() => document.querySelector('.dc-fsteps [data-dctab="lev"]').click()); await sl(500);
+  await pg.evaluate(() => {
+    const pdf = (size, rows) => { const esc = s => s.replace(/[\\()]/g, m => '\\' + m); let y = size[1] - 50, body = 'BT '; rows.forEach(([sz, t]) => { body += '/F1 ' + sz + ' Tf 1 0 0 1 40 ' + y + ' Tm (' + esc(t) + ') Tj '; y -= sz * 1.5; }); body += 'ET';
+      const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + size[0] + ' ' + size[1] + '] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>', '<< /Length ' + body.length + ' >>\nstream\n' + body + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+      let out = '%PDF-1.4\n'; const offs = []; objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; }); const x = out.length;
+      out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF\n'; return new Blob([out], { type: 'application/pdf' }); };
+    const A3 = [842, 1191], A4 = [595, 842], long = 'Dette er en testfil uten ekte innhold og teksten er lang slik at den ligner et salgsforbehold om areal og leveranse.';
+    const files = [
+      ['Q12-345_C0101.pdf', A3, [[22, 'Madeupgata 5'], [16, 'C0101'], [10, '2-Roms'], [10, '2. Etasje'], [10, 'BRA: 50,2m2'], [8, long], [8, long], [8, long], [8, long], [8, 'Byggherre: Madeup Eiendom AS'], [8, 'Arkitekt: Madeup Arkitekter AS'], [8, 'Nord'], [8, 'Plan Oppriss'], [8, '0m 1m 2m 3m 4m 5m'], [8, 'Sov 1'], [8, '10,4 m2'], [8, 'Bad'], [8, '4,3 m2'], [8, 'Stue / Kjokken'], [8, '20,5 m2']]],
+      ['dokumentliste_A3.pdf', A3, [[20, 'Dokumentliste'], [10, 'Rev. 3'], [9, 'Madeup ventil datablad'], [9, 'Madeup pumpe FDV'], [9, 'Madeup vifte samsvarserklaering'], [9, long]]],
+      ['armatur_datablad.pdf', A4, [[24, 'PRODUKTDATABLAD'], [18, 'Madeup armatur L200'], [10, 'Malskisse, mal i mm'], [10, 'Scale 1:2'], [10, 'Rev. 2'], [10, long]]],
+      ['C-201.pdf', A4, [[16, 'Madeup skole'], [10, 'Tegningsnr: 201'], [10, 'Tegnet: AB'], [10, 'Kontrollert: CD'], [10, long]]]];
+    const dt = new DataTransfer(); files.forEach(([n, sz, rows]) => dt.items.add(new File([pdf(sz, rows)], n, { type: 'application/pdf' })));
+    const i = document.querySelector('input[data-dcfiles]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await until(pg, () => !!document.querySelector('.dc-fresh .dcn-row [data-dcnexp]'), 10000);
+  await sl(7000);   /* the PDFs are read in the background */
+  const rowText = re => pg.evaluate(re => { const r = [...document.querySelectorAll('.dc-fresh .dcn-row')].filter(x => x.offsetParent).find(x => new RegExp(re).test(x.textContent)); return r ? r.textContent : ''; }, re);
+  const look = async (re) => { await pg.evaluate(re => { const r = [...document.querySelectorAll('.dc-fresh .dcn-row')].filter(x => x.offsetParent).find(x => new RegExp(re).test(x.textContent)); r.querySelector('[data-dcnexp]').click(); }, re); await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 5000); await sl(500);
+    return pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), v = s => (c.querySelector(s) || {}).value || '';
+      return { kind: v('select[data-dcnk]'), floor: v('select[data-dcnv$=":floor"]'), disc: v('select[data-dcnv$=":disc"]'), dtype: v('select[data-dcnv$=":dtype"]'), ask: !!c.querySelector('.dcn-kdq:not(.on)'), back: !!c.querySelector('.dcn-kdq.on [data-dcnkdw$=":doc"]'), good: c.classList.contains('dcn-good'), name: (c.querySelector('.dcn-sug code') || {}).textContent }; }); };
+  const shut = async () => { await pg.keyboard.press('Escape'); await sl(600); };
+  const a = await look('C0101');
+  check(a.kind === 'drawing' && a.back && !a.ask, 'an A3 plan with a scale bar and rooms with areas becomes a drawing by itself, with "It is a document" ' + JSON.stringify(a));
+  check(a.floor === 'H02' && a.disc === 'A' && a.dtype === 'P', 'its floor, discipline and drawing type come from the title block ' + JSON.stringify(a));
+  await pg.click('.dcn-fpop:not(.ov-ghost) [data-dcnkdw$=":doc"]'); await sl(900);
+  const a2 = await pg.evaluate(() => (document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcnk]') || {}).value);
+  check(a2 === 'doc', '"It is a document" takes it back – and it stays that way ' + a2); await shut();
+  const t = await look('dokumentliste_A3');
+  check(t.kind === 'doc' && !t.ask && !t.back, 'an A3 list without drawing signs stays a document, no question ' + JSON.stringify(t)); await shut();
+  const d = await look('armatur_datablad');
+  check(d.kind === 'doc' && !d.ask && !d.back, 'an A4 datasheet with a dimension sketch stays a document, no question ' + JSON.stringify(d)); await shut();
+  check(/Drawing or document\?/.test(await rowText('C-201')), 'a file that might be a drawing says so in the list');
+  const m = await look('C-201');
+  check(m.kind === 'doc' && m.ask && !m.good, 'fewer signs: the card asks "drawing or document" and is not finished until you answer ' + JSON.stringify(m));
+  await pg.click('.dcn-fpop:not(.ov-ghost) [data-dcnkdw$=":drawing"]'); await sl(900);
+  const m2 = await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return { kind: c.querySelector('select[data-dcnk]').value, ask: !!c.querySelector('.dcn-kdq:not(.on)') }; });
+  check(m2.kind === 'drawing' && !m2.ask, '"Name it as a drawing" switches it, the question is gone ' + JSON.stringify(m2));
+  const fits = await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), r = c.getBoundingClientRect(); return [...c.querySelectorAll('*')].every(e => { const q = e.getBoundingClientRect(); return !q.width || (q.left >= r.left - 1 && q.right <= r.right + 1); }); });
+  check(fits, 'nothing on the card reaches past its edge');
+  check(!errs.length, 'no page errors ' + errs.join(' | '));
+  await b.close(); srv.kill(); done();
+})().catch(e => { console.error('error', e); process.exit(1); });
