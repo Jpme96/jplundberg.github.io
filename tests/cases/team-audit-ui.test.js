@@ -38,6 +38,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tau-'));
   await pg.evaluate(() => { const i = document.querySelector('.dc-pform input'); if (i) i.focus(); document.querySelector('[data-dcopen]').click(); }); await sl(1200);
   check(await pg.evaluate(() => document.querySelectorAll('.dc-fsteps [data-dctab]').length === 5), 'a project opens even with the New project form open');
 
+  /* Team's own files carry the release, so the first load after a release never runs yesterday's Documentation from a cache (2026-11-29) */
+  check(await pg.evaluate(() => [...document.scripts].some(x => /\/dc\/doc-control\.js\?v=[0-9a-f]{6,}/.test(x.src)) && [...document.querySelectorAll('link[rel=stylesheet]')].some(x => /\/dc\/dc\.css\?v=/.test(x.href))), 'Documentation\'s files are loaded with this release\'s version');
   /* PC: the top bar stays inside a project */
   check(await pg.evaluate(() => { const s = document.querySelector('[data-act=settings]'); return !!s && s.getBoundingClientRect().width > 0; }), 'on a PC, Settings and Search are there inside a project');
 
