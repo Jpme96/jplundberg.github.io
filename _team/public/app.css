@@ -446,3 +446,12 @@ html.tz-wide .t-sheet-set { height: min(980px, calc(var(--tvh, 1vh) * 94)); max-
 html.tz-wide .t-edsheet { width: min(1000px, 100%); }
 html.tz-wide .t-edsheet .t-form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }
 html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) { grid-column: 1 / -1; }
+/* "Continue where you left off" on Oversikt (JP 2026-11-29 15:46) */
+.t-here { position: relative; }
+.t-here .t-h { margin: 0 0 6px; }
+.t-here h2 { margin: 0 44px 2px 0; overflow-wrap: anywhere; }
+.t-herel { margin: 0 0 6px; }
+.t-here .t-small { margin: 0 0 10px; }
+.t-herex { position: absolute; top: 10px; right: 10px; width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.t-herex::after { content: ''; position: absolute; inset: -4px; }   /* 44 px to tap, the small button's look */
+.t-herex svg { width: 16px; height: 16px; }

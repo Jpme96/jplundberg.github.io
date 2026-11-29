@@ -127,7 +127,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
     swap: '<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-    dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
+    dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>'; }
 
@@ -142,6 +143,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function nMembers(n) { return n === 1 ? L('1 member', '1 medlem') : L(n + ' members', n + ' medlemmer'); }
   /* the id of your own code list: the same on every device, from your e-mail (FNV-1a, two halves) */
   function lrnId() { return 'ln' + mineId().slice(2); }
+  function hereId() { return 'hr' + mineId().slice(2); }   /* where you left off in Documentation (JP 2026-11-29 15:46) – only yours, follows you between devices */
   function mineId() { var e = String((S.me && S.me.email) || '').toLowerCase(), a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; for (var i = 0; i < e.length; i++) { a = Math.imul(a ^ e.charCodeAt(i), 0x01000193) >>> 0; b = Math.imul(b ^ e.charCodeAt(i), 0x5bd1e995) >>> 0; } return 'mn' + ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8); }
   function rank() { return S.me && S.me.member ? ROLES.indexOf(S.me.member.role) : -1; }
   function nameOf(em) { if (!em) return '—'; if (S.me && em === S.me.email) return L('You', 'Deg'); for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return em.split('@')[0]; }
@@ -537,7 +539,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     } finally { flushing = false; }
   }
   window.addEventListener('online', function () { flush(); });
-  async function putRec(kind, id, data, sum, g) {
+  async function putRec(kind, id, data, sum, g, quiet) {
     var e = S.me.team.epoch, cur = S.recs[id];
     var s = await seal(data, id + '|' + kind + '|' + e, e);
     var sm = undefined;   /* no change log – nothing about the change is sent (JP 2026-11-24 22:57) */
@@ -550,7 +552,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       return true;
     } catch (err) {
       if (err.offline) { enqueue(Object.assign({ id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }, g ? { g: g } : {})); S.recs[id] = Object.assign({}, cur || {}, { id: id, k: kind, by: S.me.email, e: e, d: data, del: 0, pending: 1 }); return true; }
-      if (err.status === 409) await pull(false).catch(function () {}); toast(failMsg(err)); return false;
+      if (err.status === 409) await pull(false).catch(function () {});
+      if (quiet) { if (err.status === 409 && quiet !== 2) return putRec(kind, id, data, sum, g, 2); return false; }   /* a small record of your own (where you left off): no message, one more try after another device's copy */
+      toast(failMsg(err)); return false;
     }
   }
   async function delRec(id, sum) {
@@ -603,7 +607,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'ce4239a683af';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'de87508f8a65';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -715,7 +719,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var mine = actions().filter(function (a) { return !a.d.done && a.d.owner === S.me.email; }).sort(byDue);
     var out = head(S.me.team.name, nMembers(S.members.length) + L(' · your role: ', ' · din rolle: ') + roleName(S.me.member.role));
     out += welcomeCard();
-    out += '<div class="t-cols"><div class="t-col">' + clockCard() + newsCard();   /* "Denne uka" is gone – Oversikt shows what needs doing (JP 2026-11-24 22:57) */
+    out += '<div class="t-cols"><div class="t-col">' + hereCard() + clockCard() + newsCard();   /* "Denne uka" is gone – Oversikt shows what needs doing (JP 2026-11-24 22:57) */
     if (rank() >= 3 && S.requests.length) out += '<a class="t-card acc t-link" href="#req"><h2>' + L(S.requests.length + ' waiting to join', S.requests.length + ' venter på å bli med') + '</h2><span class="t-small">' + L('Check their code and approve them under Team.', 'Sjekk koden deres og godkjenn dem under Team.') + '</span></a>';
     out += '<p class="t-h">' + (next && ahead(next) ? L('Next meeting', 'Neste møte') : L('Latest meeting', 'Siste møte')) + '</p>';
     out += next ? meetingCard(next) : '<div class="t-card"><p class="t-empty">' + L('No meetings yet.', 'Ingen møter ennå.') + '</p>' + (rank() >= 1 ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>';
@@ -1294,8 +1298,46 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var DFe = {
     tools: function () { S.docBase = {}; return docState(S.docBase); },
     list: function (k) { var t = docRO(); return Array.isArray(t[k]) ? t[k] : []; },   /* read-only callers: cached until a document record changes */
-    saveTools: function (t) { saveDocs(t, S.docBase, true); }
+    saveTools: function (t) { saveDocs(t, S.docBase, true); hereLater(); }
   };
+  /* "Continue where you left off" (JP 2026-11-29 15:46): after you change something in a project, the place – project, step, the naming box
+     and the file card – is kept in your own 'here' record (sealed, only yours) a few seconds later; Oversikt offers it on every device */
+  var HERE_T = 0;
+  function devId() { try { var d = localStorage.getItem('team.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('team.dev', d); } return d; } catch (e) { return ''; } }
+  var HERE0 = null;
+  function hereLater() { var p0 = window.__dcPlace && window.__dcPlace(); if (p0 && (p0.ff || !HERE0 || HERE0.p !== p0.p)) HERE0 = p0; clearTimeout(HERE_T); HERE_T = setTimeout(hereSave, 2500); }
+  function hereSave() {
+    var pl = window.__dcPlace && window.__dcPlace(), p0 = HERE0; HERE0 = null;
+    if (pl && !pl.ff && p0 && p0.ff && p0.p === pl.p && p0.tab === pl.tab) pl = p0;   /* the naming box was closed meanwhile: still the file you were on */
+    if (!pl || !pl.p || !S.me || !S.me.email) return;
+    var o = { p: pl.p, tab: pl.tab || '', ff: pl.ff || '', f: pl.f || '', i: pl.i || 0, n: pl.n || 0, left: pl.left == null ? -1 : pl.left, t: Date.now(), dev: devId() };
+    var cur = S.recs[hereId()], c = cur && !cur.del && cur.d;
+    if (c && !c.x && c.p === o.p && c.tab === o.tab && c.ff === o.ff && c.f === o.f && c.left === o.left && c.dev === o.dev && o.t - c.t < 60000) return;   /* nothing new: no write */
+    putRec('here', hereId(), o, undefined, undefined, true);
+  }
+  function hereRec() { var r = S.recs[hereId()]; return r && !r.del && r.d && r.d.p ? r.d : null; }
+  var STEPN = { krav: ['Requirements', 'Krav'], plan: ['Document plan', 'Dokumentplan'], lev: ['Delivery', 'Levering'], cmp: ['Comparison', 'Sammenligning'], end: ['Final check', 'Sluttkontroll'], report: ['Final check', 'Sluttkontroll'] };
+  function hereCard() {
+    var h = hereRec(); if (!h || h.x) return '';
+    var p = (docRO().dctl || []).filter(function (q) { return q.id === h.p; })[0]; if (!p) return '';   /* the project is gone, or you no longer have it */
+    if (h.ff && h.left === 0) return '';   /* nothing left to name there */
+    if (Date.now() - (h.t || 0) > 21 * 864e5) return '';   /* three weeks: no longer where you were */
+    var st = STEPN[h.tab] ? L(STEPN[h.tab][0], STEPN[h.tab][1]) : '', bits = [st];
+    if (h.ff) bits.push(L('Give names', 'Gi navn'));
+    if (h.ff && h.n) bits.push(L('file ' + Math.max(1, Math.min(h.i || 1, h.n)) + ' of ' + h.n, 'fil ' + Math.max(1, Math.min(h.i || 1, h.n)) + ' av ' + h.n));
+    var left = h.ff && h.left > 0 ? '<b class="t-num">' + esc(L(h.left + ' left', h.left + ' igjen')) + '</b>' : '';
+    var m = Math.round((Date.now() - h.t) / 60000), when = m < 2 ? L('Just now', 'Akkurat nå') : m < 60 ? L(m + ' min ago', 'For ' + m + ' min siden') : m < 60 * 24 ? L(Math.round(m / 60) + ' h ago', 'For ' + Math.round(m / 60) + ' t siden') : ago(h.t);
+    var where = h.dev && h.dev !== devId() ? L(', on another device', ', på en annen enhet') : L(', on this device', ', på denne enheten');
+    return '<div class="t-card acc t-here"><button class="t-btn ghost sm t-herex" type="button" data-act="hereHide" aria-label="' + esc(L('Hide', 'Skjul')) + '">' + ic('x') + '</button>' +
+      '<p class="t-h"><span>' + L('Continue where you left off', 'Fortsett der du slapp') + '</span></p><h2>' + esc(p.name) + '</h2>' +
+      '<p class="t-herel">' + esc(bits.filter(Boolean).join(' · ')) + (left ? ' · ' + left : '') + '</p><p class="t-small">' + esc(when + where) + '</p>' +
+      '<button class="t-btn" type="button" data-act="hereGo">' + L('Continue', 'Fortsett') + '</button></div>';
+  }
+  function hereGo() {
+    var h = hereRec(); if (!h) return;
+    window.__dcResume = { p: h.p, tab: h.tab, ff: h.ff, f: h.f };   /* doc-control opens the step, the naming box and the file (the next unfinished one if that one is done) */
+    S.dtab = 'doc'; location.hash = '#dc=' + h.p;
+  }
   function wanted(t) {
     var want = {};
     ['dctl', 'dckrav'].forEach(function (key) {
@@ -1907,6 +1949,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       return; }
     if (a === 'upcopy') { var lr = S.recs[t.dataset.id]; if (!lr || !lr.d) return; var lu = linkUrl(lr.d); (navigator.clipboard ? navigator.clipboard.writeText(lu) : Promise.reject()).then(function () { toast(L('Copied', 'Kopiert')); }, function () { showText(L('The link', 'Lenken'), lu); }); return; }
     if (a === 'upoff') { upOff(t.dataset.id); return; }
+    if (a === 'hereGo') { hereGo(); return; }
+    if (a === 'hereHide') { var hh = hereRec(); if (hh) { putRec('here', hereId(), Object.assign({}, hh, { x: 1 }), undefined, undefined, true).then(function () { draw(); }); S.recs[hereId()].d = Object.assign({}, hh, { x: 1 }); draw(); } return; }
     if (a === 'seen') { try { localStorage.setItem(seenKey(), String(S.seq)); } catch (x) {} badge(0); draw(); return; }
     if (a === 'notify') { if (!window.Notification) { toast(L('This browser cannot show notifications.', 'Denne nettleseren kan ikke vise varsler.')); return; } var on = localStorage.getItem('team.notify') === '1'; if (on) { localStorage.removeItem('team.notify'); settingsSheet(); toast(L('Notifications off', 'Varsler av')); return; } Notification.requestPermission().then(function (pm) { if (pm === 'granted') { localStorage.setItem('team.notify', '1'); toast(L('Notifications on for this device', 'Varsler på for denne enheten')); } else toast(L('The browser said no – allow notifications for work.jplundberg.com in its settings.', 'Nettleseren sa nei – tillat varsler for work.jplundberg.com i innstillingene.')); settingsSheet(); }); return; }
     if (a === 'renameTeam') return renameSheet();

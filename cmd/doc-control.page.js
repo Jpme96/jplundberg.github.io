@@ -964,6 +964,19 @@
      (a right name first), nothing removed until "Keep the chosen one", or all groups at once; 2 Gi navn – the naming cards for
      New / Name problems / All. Without duplicates it opens on Gi navn; solving the last group goes there by itself. */
   var freshStep = 1, freshHad = false, dupPick = {};
+  /* where you are (Team's "Continue where you left off", JP 2026-11-29 15:46): the project, the step, the naming box and its file –
+     read by Team after you change something; Team sets window.__dcResume = { p, tab, ff, f } and draw() opens the same place */
+  var FRESHAT = null, resumeF = null;
+  window.__dcPlace = function () {
+    if (!open || !proj(open)) return null; var o = { p: open, tab: tab === 'report' ? 'end' : tab };
+    if (freshPop === open && freshStep === 2 && FRESHAT && FRESHAT.p === open) {
+      var N1 = window.DocNaming, f = N1 && N1.cur ? N1.cur() : '', ix = FRESHAT.ids.indexOf(f), left = FRESHAT.ids.filter(function (id) { return FRESHAT.done.indexOf(id) < 0; });
+      o.ff = FRESHAT.ff; o.n = FRESHAT.ids.length; o.left = left.length;
+      if (ix >= 0 && FRESHAT.done.indexOf(f) >= 0 && left.length) { f = left.filter(function (id) { return FRESHAT.ids.indexOf(id) > ix; })[0] || left[0]; ix = FRESHAT.ids.indexOf(f); }   /* the file just named: the place is the next one */
+      o.f = ix >= 0 ? f : ''; o.i = ix >= 0 ? ix + 1 : o.n - o.left + 1;
+    }
+    return o;
+  };
   function midName(n) { n = String(n || ''); var m = (window.innerWidth || 800) > 720 ? 64 : 30; return n.length > m ? n.slice(0, Math.round(m / 2) - 1) + '…' + n.slice(-Math.round(m / 2)) : n; }   /* the end shows ("… – Kopi.pdf" tells copies apart), shortened only as much as the width needs */
   function dupBest(g) { var k0 = dupPick[g[0].h]; if (k0 && g.some(function (f) { return f.id === k0; })) return k0; return (g.filter(function (f) { return !(f.iss || []).length; })[0] || g[0]).id; }
   function tidyPop(p, F, NW, BADF, DG) {
@@ -971,7 +984,8 @@
     if (freshStep === 1 && !DG.length) freshStep = 2;
     var N0 = naming(), L = freshF === 'bad' ? BADF : freshF === 'all' ? F : NW, two = freshStep === 2;
     if (two && N0) { var sgo = (freshF === 'all' ? [] : L).filter(function (f) { return !FRESH_SG[f.id]; }).map(function (f) { FRESH_SG[f.id] = 1; return f.id; }); if (sgo.length) setTimeout(function () { N0.suggestAll(p.id, sgo); }, 0); }
-    var nDone = N0 ? L.filter(function (f) { return N0.ready(p, f) && N0.newName(p, f) === f.name; }).length : 0, allDone = !DG.length && (!L.length || nDone === L.length);
+    var isDone = function (f) { return N0.ready(p, f) && N0.newName(p, f) === f.name; };
+    var nDone = N0 ? L.filter(isDone).length : 0, allDone = !DG.length && (!L.length || nDone === L.length);
     var title = freshHad ? k('ui.dc-tidy-h', 'Tidy up the files') : freshF === 'new' ? k('ui.dc-fresh-h', 'Give the new files the right names') : k('ui.dc-names-h', 'Give the files the right names');
     var h = '<div class="dx-tov dc-freshov" data-dcfreshov><div class="dx-tsheet dc-freshsheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><section class="dc-fresh"><div class="dc-freshh"><span><b>' + esc(title) + '</b></span>' +
       '<button type="button" class="icon-btn sm" data-dcfreshlater aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>';
@@ -992,6 +1006,8 @@
     }
     h += '<div class="dc-tnh"><div class="dc-chips">' +
       [['new', k('ui.dc-ff-new', 'New'), NW.length], ['bad', k('ui.dc-ff-bad', 'Name problems'), BADF.length], ['all', k('ui.all', 'All'), F.length]].map(function (c) { return '<button type="button" class="dc-chip" data-dcff="' + c[0] + '" aria-pressed="' + (freshF === c[0]) + '">' + esc(c[1]) + ' <span class="tnum">' + c[2] + '</span></button>'; }).join('') + '</div></div>';
+    if (two && N0) { if (resumeF !== null) { var rf = resumeF; resumeF = null; var tg = L.filter(function (f) { return f.id === rf && !isDone(f); })[0] || L.filter(function (f) { return !isDone(f); })[0]; if (tg && N0.focus) N0.focus(tg.id); }   /* Continue: that file, or the next one still to name */
+      FRESHAT = { p: p.id, ff: freshF, ids: L.map(function (f) { return f.id; }), done: L.filter(isDone).map(function (f) { return f.id; }) }; }
     h += L.length ? '<small class="dc-freshp' + (nDone === L.length ? ' ok' : '') + '">' + esc(k('ui.dc-fresh-p', '{d} of {n} have their new name', { d: nDone, n: L.length })) + '</small>' + (N0 ? N0.files(p, L) : '<p class="muted">' + esc(k('ui.dcn-loading', 'Loading the new file naming …')) + '</p>')
       : '<p class="muted dc-help">' + esc(freshF === 'new' ? k('ui.dc-ff-new0', 'No new files left to name.') : freshF === 'bad' ? k('ui.dc-ff-bad0', 'No name problems left.') : k('ui.dc-ff-all0', 'No files yet.')) + '</p>';
     return h + '</section><div class="dc-freshbtns">' + (DG.length ? '<button type="button" class="pill-btn ghost" data-dcstep="1"><i class="bi bi-arrow-left"></i> ' + esc(k('ui.dc-dups', 'Duplicates')) + '</button>' : '<button type="button" class="pill-btn ghost" data-dcfreshlater>' + esc(k('ui.dc-fresh-later', 'Not now')) + '</button>') +
@@ -1062,7 +1078,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '55ea76d686';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '40d16e09f3';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1268,6 +1284,7 @@
     if (!open && ropen && flowOn()) { var rq0 = krav(ropen), cq0 = rq0 && ctlOf(rq0); if (!cq0 && rq0 && can('newp')) { cq0 = proj(projFromKrav(rq0)); if (cq0 && !(rq0.lines || []).length) { open = cq0.id; kinOpen(cq0); open = null; } }   /* a list without a project becomes one: in the five steps every list is a project (JP 18:37) */
       if (cq0) { var kk = kin, kr = ropen; open = cq0.id; setTab('krav'); if (kk) { kin = kk; ropen = kr; } try { history.replaceState({ dc: cq0.id, from: 'list' }, '', location.pathname + location.search + '#dc=' + cq0.id); } catch (e) {} } }   /* a project's requirements live in its step 1 (JP 2026-11-24) */
     var p = open && proj(open);
+    if (p && window.__dcResume && window.__dcResume.p === p.id) { var RS = window.__dcResume; window.__dcResume = null; if (RS.tab) setTab(RS.tab); if (RS.ff) { freshPop = p.id; freshF = RS.ff; freshStep = 2; freshHad = false; resumeF = RS.f || ''; } }   /* Continue where you left off (Team's Oversikt) */
     if (open && !p && document.documentElement.classList.contains('unlocked')) open = null;
     if (p && p.req !== undefined && reqs().some(function (r) { return r.id === p.req; })) curReq = p.req; else if (p) curReq = ''; else { try { curReq = sessionStorage.getItem('dash.dcReq') || ''; } catch (e) {} }   /* an open project is checked against its own checklist */
     var er = document.getElementById('wkDocReq'), rp = !p && ropen && krav(ropen);

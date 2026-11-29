@@ -18,7 +18,7 @@ const { check, done } = require('../lib/check');
   }
   const B = { iv: 'aXZpdml2aXZpdml2', ct: 'Y3RjdGN0Y3RjdGN0' }, PUB = { kty: 'EC', crv: 'P-256', x: 'eA', y: 'eQ' };
   /* someone's own list's id comes from their e-mail – the same sum as mineId() in the app and ownId() in the Worker */
-  const ownIdT = (k, email) => { const e = email.toLowerCase(); let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; for (let i = 0; i < e.length; i++) { a = Math.imul(a ^ e.charCodeAt(i), 0x01000193) >>> 0; b = Math.imul(b ^ e.charCodeAt(i), 0x5bd1e995) >>> 0; } return (k === 'lrn' ? 'ln' : 'mn') + ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8); };
+  const ownIdT = (k, email) => { const e = email.toLowerCase(); let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; for (let i = 0; i < e.length; i++) { a = Math.imul(a ^ e.charCodeAt(i), 0x01000193) >>> 0; b = Math.imul(b ^ e.charCodeAt(i), 0x5bd1e995) >>> 0; } return (k === 'lrn' ? 'ln' : k === 'here' ? 'hr' : 'mn') + ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8); };
   let seq = 0; const rid = k => k + 'made' + (++seq).toString().padStart(6, '0');
   const rec = (k, g, extra) => Object.assign({ id: rid(k), k, e: 1, iv: B.iv, ct: B.ct, v: 0 }, g ? { g } : {}, extra || {});
   /* the team, Kari (Can edit) and a contractor (Can read) */
@@ -108,6 +108,12 @@ const { check, done } = require('../lib/check');
   const w3 = await call(OWNER, 'batch', 'PUT', { recs: [Object.assign({}, km, { v: 1 })] });
   check(w3.j.results[0].status === 403, 'nobody else writes someone\'s own list, not even an admin ' + JSON.stringify(w3.j.results[0]));
   check((await seen('kari@x.no')).includes(km.id) && !(await seen('con@x.no')).includes(km.id) && !(await seen(OWNER)).includes(km.id), 'someone\'s own code list reaches only them – not the others, not admins (audit 2026-11-29)');
+  /* where you left off (JP 2026-11-29 15:46): only yours – written by you only (Can read too), sent to you only, no news for the others */
+  const kh = { id: ownIdT('here', 'kari@x.no'), k: 'here', e: 1, iv: B.iv, ct: B.ct, v: 0 };
+  check((await call('con@x.no', 'rec', 'PUT', Object.assign({}, kh))).s === 403, 'nobody writes someone else\'s place');
+  const hw = await call('con@x.no', 'rec', 'PUT', { id: ownIdT('here', 'con@x.no'), k: 'here', e: 1, iv: B.iv, ct: B.ct, v: 0 });
+  check(hw.s === 200, 'Can read keeps their own place too ' + JSON.stringify(hw.j));
+  check((await call('kari@x.no', 'rec', 'PUT', kh)).s === 200 && (await seen('kari@x.no')).includes(kh.id) && !(await seen(OWNER)).includes(kh.id) && !(await seen('con@x.no')).includes(kh.id), 'someone\'s place reaches only them – not admins');
   const all = JSON.stringify([...mem.entries()]);
   check(!/Made-up line|Made-up project/.test(all), 'the server never sees what was written');
   fs.rmSync(copy, { force: true });
