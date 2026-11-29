@@ -39,6 +39,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsr-'));
     await sl(5000);
   }
   const lost = seen.filter(t => /could not be saved|kunne ikke lagres/.test(t));
+  await until(pg, () => /16/.test((document.querySelector('.dc-fsteps [data-dctab="lev"]') || {}).textContent || ''), 20000);   /* a slow CI machine is still adding the last round */
   const files = await pg.evaluate(() => (document.querySelector('.dc-fsteps [data-dctab="lev"]') || {}).textContent || '');
   check(!lost.length, 'files uploaded together never say "Some changes could not be saved" ' + JSON.stringify(seen));
   check(/16/.test(files), 'all 16 files are in Levering ' + files.replace(/\s+/g, ' '));
