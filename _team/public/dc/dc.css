@@ -1652,6 +1652,23 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 @media (prefers-reduced-motion: reduce) {
   .fx-in, .fx-sw { animation: none; }
 }
+.dcn-card .dcn-nb, .dcn-tight .dcn-card .dcn-nb { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+.dcn-card .dcn-nb > .dcn-sug, .dcn-tight .dcn-card .dcn-nb > .dcn-sug { flex: none; width: 100%; min-width: 0; }
+.dcn-card .dcn-nb .dcn-sug code { overflow-wrap: break-word; }
+.dcn-card .dcn-nb > .dcn-b, .dcn-tight .dcn-card .dcn-nb > .dcn-b { align-self: flex-start; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 14px; max-width: 100%; width: auto; min-height: 44px; }
+.dcn-card .dcn-nb > .dcn-b > .pill-btn { flex: none; }
+.dcn-card .dcn-nb > .dcn-b > .text-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dcn-head .dcn-hdel { flex: none; margin-left: 4px; }
+@media (max-width: 699px) {
+  .dcn-card .dcn-head { flex-wrap: wrap; row-gap: 8px; }
+  .dcn-card .dcn-head > .dcn-hn { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .dcn-card .dcn-head > .dc-st { margin-left: 0; }
+  .dcn-card .dcn-head > .dcn-open { margin-left: auto; }
+}
+.dcn-tight .dcn-card > .dcn-part { padding-top: 4px; padding-bottom: 4px; }
+.dcn-tight .dcn-card .dcn-sec { margin-bottom: 4px; }
+.dcn-tight .dcn-card .dcn-nb { gap: 6px; }
+.dcn-tight .dcn-card .dcn-nb > .dcn-b { min-height: 0; }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }

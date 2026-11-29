@@ -60,9 +60,9 @@ fs.writeFileSync(lone, '%PDF made up 4');
     const spread = Math.max(0, ...Object.values(rows).map(b => Math.max(...b) - Math.min(...b)));
     return { f, spread, together: Math.max(...Object.values(rows).map(b => b.length)) }; });
   check(al.together >= 2 && al.spread <= 2, 'the boxes in a drawing row are on one line ' + JSON.stringify(al));
-  /* the new name and Use this name sit level (JP 2026-11-23 "not properly lined") */
-  const lv = await p.evaluate(async () => { const li = (await R(/Rørplan sprinkler/)), c = li.querySelector('.dcn-sug code'), bt = li.querySelector('[data-dcnuse], [data-dcnfill]'); if (!c || !bt) return null; const a = c.getBoundingClientRect(), b = bt.getBoundingClientRect(); return { dBottom: Math.round(Math.abs(a.bottom - b.bottom)), sameRow: b.top < a.bottom, ha: Math.round(a.height), hb: Math.round(b.height) }; });
-  check(lv && lv.sameRow && lv.dBottom <= 2, 'the new name and Use this name are level ' + JSON.stringify(lv));
+  /* Use this name sits under the new name, lined up on its left (JP 2026-11-29 13:19; before: level beside it, 2026-11-23) */
+  const lv = await p.evaluate(async () => { const li = (await R(/Rørplan sprinkler/)), c = li.querySelector('.dcn-sug code'), bt = li.querySelector('[data-dcnuse], [data-dcnfill]'); if (!c || !bt) return null; const a = c.getBoundingClientRect(), b = bt.getBoundingClientRect(); return { dBottom: Math.round(Math.abs(a.bottom - b.bottom)), sameRow: b.top < a.bottom, left: Math.round(Math.abs(a.left - b.left)), ha: Math.round(a.height), hb: Math.round(b.height) }; });
+  check(lv && !lv.sameRow && lv.left <= 2, 'Use this name is under the new name, lined up on the left ' + JSON.stringify(lv));
   await p.setViewport(vp0); await sl(400);
   await p.evaluate(() => { const b = document.querySelector('[data-dcnbid]'); b.value = '11621'; b.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(200);
   check(await p.evaluate(async () => /^11621-/.test((await R(/Rørplan sprinkler/)).querySelector('.dcn-sug code').textContent)), 'the building number for drawings is filled in once for all of them');
