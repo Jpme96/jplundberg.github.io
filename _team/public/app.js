@@ -607,7 +607,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'de87508f8a65';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '769feef9ee4f';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1304,8 +1304,19 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
      and the file card – is kept in your own 'here' record (sealed, only yours) a few seconds later; Oversikt offers it on every device */
   var HERE_T = 0;
   function devId() { try { var d = localStorage.getItem('team.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('team.dev', d); } return d; } catch (e) { return ''; } }
-  var HERE0 = null;
-  function hereLater() { var p0 = window.__dcPlace && window.__dcPlace(); if (p0 && (p0.ff || !HERE0 || HERE0.p !== p0.p)) HERE0 = p0; clearTimeout(HERE_T); HERE_T = setTimeout(hereSave, 2500); }
+  var HERE0 = null, HERE_EDIT = 0;
+  /* only your own edits count (live audit 2026-11-29: opening the naming box saved its suggestions and made the card) – a real tap, choice,
+     typing or drop in Documentation, not one that only opens, closes, moves or looks */
+  var HERE_NAV = '[data-dctab],[data-dcfreshopen],[data-dcnexp],[data-dcnfgo],[data-dcnfx],[data-dcview],[data-dcff],[data-dcback],[data-dcopen],[data-dcstep],[data-dcaddm],[data-dcprojinfo],[data-dcsel],[data-dcfreshlater],[data-dcppx],[data-act]';
+  ['click', 'change', 'input', 'drop', 'submit'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var t = e.target; if (!e.isTrusted || !t || !t.closest || !t.closest('#wkDocCtl, #wkDocReq, #dcPopHold, .dcn-fpop, .dcn-ov, .dx-tov')) return;
+      if (ev === 'click' && (t.closest(HERE_NAV) || !t.closest('button, a, label, [role=button]') || t.closest('.fdz-ov'))) return;   /* the viewer only looks */
+      if (t.matches && t.matches('[data-dcpq], input[type=search]')) return;
+      HERE_EDIT = Date.now();
+    }, true);
+  });
+  function hereLater() { if (Date.now() - HERE_EDIT > 6000) return; var p0 = window.__dcPlace && window.__dcPlace(); if (p0 && (p0.ff || !HERE0 || HERE0.p !== p0.p)) HERE0 = p0; clearTimeout(HERE_T); HERE_T = setTimeout(hereSave, 2500); }
   function hereSave() {
     var pl = window.__dcPlace && window.__dcPlace(), p0 = HERE0; HERE0 = null;
     if (pl && !pl.ff && p0 && p0.ff && p0.p === pl.p && p0.tab === pl.tab) pl = p0;   /* the naming box was closed meanwhile: still the file you were on */

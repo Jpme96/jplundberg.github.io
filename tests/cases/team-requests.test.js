@@ -108,7 +108,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   check(await until(own, () => /Nobody is waiting/.test(document.querySelector('.t-sheet').innerText)), 'with the right passcode Ola is approved – nobody is waiting any more');
   check(await own.evaluate(() => !document.querySelector('[data-act=settings] .t-rqn')), 'the gear has no number');
   check(await until(ola.p, () => !!document.querySelector('.t-tabs') || /Unlock|Lås opp/.test(document.body.innerText), 20000), 'Ola\'s page opens by itself');
-  const olaTeams = JSON.parse(await ola.p.evaluate(() => fetch('/api/teams').then(r => r.text())));
+  const olaTeams = JSON.parse(await ola.p.evaluate(() => fetch('/api/teams', { headers: { 'x-team': '1' } }).then(r => r.text())));
   check(olaTeams.teams.length === 1 && olaTeams.teams[0].id === tidB, 'Ola is in South site only');
 
   /* a member who isn't admin: no Requests tab, and the server gives nothing */
@@ -116,7 +116,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   if (await kari.p.$('form[data-form=unlock]')) { await kari.p.type('input[name=pass]', 'kari-pass-1'); await kari.p.click('form[data-form=unlock] button[type=submit]'); }
   await kari.p.waitForSelector('[data-act=settings]'); await kari.p.evaluate(() => document.querySelector('[data-act=settings]').click()); await sl(500);
   check(await kari.p.evaluate(() => !document.querySelector('[data-settab=req]')), 'a member who isn\'t admin has no Requests tab');
-  const kr = JSON.parse(await kari.p.evaluate(() => fetch('/api/requests').then(r => r.text())));
+  const kr = JSON.parse(await kari.p.evaluate(() => fetch('/api/requests', { headers: { 'x-team': '1' } }).then(r => r.text())));
   check(Array.isArray(kr.teams) && kr.teams.length === 0, 'and the server lists no teams for her');
 
   /* declining from the list, in another team: a new request in South site, declined from North site */
