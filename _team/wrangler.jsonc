@@ -13,8 +13,8 @@
   "routes": [
     { "pattern": "work.jplundberg.com", "custom_domain": true }
   ],
-  // the app's own files; only /api/* runs the Worker
-  "assets": { "directory": "./public", "run_worker_first": ["/api/*", "/dc/vendor/dwg/*"], "not_found_handling": "single-page-application" },
+  // the app's own files; /api/* and the DWG viewer's worker files (their own CSP, JP 2026-11-30) run the Worker, which reaches the files as env.ASSETS
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/dc/vendor/dwg/*"], "not_found_handling": "single-page-application" },
   // one place for the team's data, so every change lands in order
   // the encrypted file pieces (JP 2026-11-24: 10 GB per team) – created by the deploy if it doesn't exist
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "team-files" }],
