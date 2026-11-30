@@ -128,7 +128,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     swap: '<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>'; }
 
@@ -451,7 +452,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ['send', 'Send requirements to the contractor', 'Sende krav til entreprenør', 'edit'], ['import', 'Import delivered files', 'Importere leverte filer', 'edit'], ['na', 'Mark “Not relevant”', 'Merke «Ikke relevant»', 'edit'],
     ['approve', 'Approved / Not approved', 'Godkjent / Ikke godkjent', 'approve'],
     ['types', 'Own project types', 'Egne prosjekttyper', 'admin'], ['rules', 'Client checklists and naming rules', 'Sjekklister og navneregler', 'admin'],
-    ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin']];
+    ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin'],
+    ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin']];
   S.acc = { m: {}, pp: {}, tr: {} };
   async function loadAccess() { try { var j = await api('access'); S.acc = { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {} }; } catch (e) {} }
   /* what decides which records the server sends you: your role, your project roles and team access */
@@ -611,7 +613,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'f94a5c474314';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'ab645729c2b5';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -667,6 +669,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     S.vkey = vkey; S.wasEdit = !!S.edit; try { if (S.me && S.me.team && S.me.team.name) localStorage.setItem('team.lastName', S.me.team.name); } catch (e) {} if (window.__teamSwitchDone) setTimeout(window.__teamSwitchDone, 350);
     document.documentElement.classList.toggle('t-modal', !!S.edit);
     [].forEach.call($app.querySelectorAll('details'), function (d) { var w = dWas[dKey(d)]; if (w !== undefined && d.open !== w) d.open = w; if (d.hasAttribute('data-accd')) S.accOpen = d.open; });
+    if (window.TeamInsp) window.TeamInsp.after($app);
     if (tab === 'docs' && !S.edit) { docsReady(); if (S.dtab === 'files') loadUploads(); }
   }
   function head(title, sub, back, keep) {
@@ -1220,7 +1223,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     out += '<div class="dc-host"><section class="card kit-card kit-wide dc-card" id="wkDocCtl"' + (S.dtab === 'doc' ? '' : ' hidden') + '><p class="t-empty">' + L('Loading …', 'Laster …') + '</p></section>' +
       '<section class="card kit-card kit-wide dc-card dc-gone" id="wkDocReq"' + (S.dtab === 'doc' ? '' : ' hidden') + '></section></div>' +
       '<section id="tFiles"' + (S.dtab === 'files' ? '' : ' hidden') + '>' + filesHtml() + '</section>' +
-      '<section id="tInsp"' + (S.dtab === 'insp' ? '' : ' hidden') + '>' + (inspections().length ? '<ul class="t-list">' + inspections().map(function (r) { return '<li><a class="t-row" href="#in=' + r.id + '"><span class="grow"><span>' + esc(r.d.name) + '</span><small>' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : '', r.d.address, (r.d.notes || []).length ? L((r.d.notes.length) + ' notes', (r.d.notes.length) + ' notater') : ''].filter(Boolean).join(' · ')) + '</small></span></a></li>'; }).join('') + '</ul>' : '<p class="t-empty">' + L('No inspections yet. In /cmd: Work → Building inspection → a report → Send to Team, then Import from /cmd here.', 'Ingen befaringer ennå. I /cmd: Jobb → Bygningsbefaring → en rapport → Send til Team, så Importer fra /cmd her.') + '</p>') + '</section>';
+      '<section id="tInsp"' + (S.dtab === 'insp' ? '' : ' hidden') + '>' + inspListHtml() + '</section>';
     return out;
   }
   /* Team's own files carry this release's BUILD, so a new release never runs with yesterday's Documentation from a cache (2026-11-29: the first load after a release showed the old file card) */
@@ -1457,9 +1460,28 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var d = { name: String(j.r.name || L('Inspection', 'Befaring')).slice(0, 120), no: String(j.r.no || '').slice(0, 40), date: String(j.r.date || '').slice(0, 10), address: String(j.r.address || '').slice(0, 160), html: cleanHtml(j.html), notes: [] };
     if (await putRec('insp', id, d, L('Inspection: ', 'Befaring: ') + d.name)) { toast(L('Imported: ', 'Importert: ') + d.name); S.dtab = 'insp'; location.hash = '#in=' + id; }
   }
-  function inspections() { return list('insp').sort(function (a, b) { return (b.d.date || '').localeCompare(a.d.date || ''); }); }
+  function inspections() { return list('insp').filter(function (r) { return r.d.v !== 2; }).sort(function (a, b) { return (b.d.date || '').localeCompare(a.d.date || ''); }); }
+  /* Befaring in Team (JP 2026-11-30): the tool itself is insp.js, loaded the first time Befaringer or a befaring is shown; the reports sent
+     from /cmd before (read-only, with the team's notes) stay in the same list */
+  function inspOld() { return inspections().map(function (r) { return '<li><a class="t-row" href="#in=' + r.id + '"><span class="grow"><span>' + esc(r.d.name) + '</span><small>' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : '', r.d.address, L('Report from /cmd', 'Rapport fra /cmd'), (r.d.notes || []).length ? L((r.d.notes.length) + ' notes', (r.d.notes.length) + ' notater') : ''].filter(Boolean).join(' · ')) + '</small></span></a></li>'; }).join(''); }
+  function inspListHtml() { if (!window.TeamInsp) { inspReady(); return '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>'; } return window.TeamInsp.list(inspOld()); }
+  var inspP = null;
+  function inspReady() {
+    if (!inspP) { docsReady(); inspP = docsP.then(function () { return window.TeamInsp ? 0 : loadJs('/insp.js?v=' + BUILD); }).then(function () { window.TeamInsp.init(inspHost()); S.lastHtml = ''; draw(); }, function () { inspP = null; }); }
+    return inspP;
+  }
+  function canG(a, g) { var r = roleIn(g); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
+  function inspHost() {
+    return { recs: function () { return S.recs; }, list: list, ic: ic, canG: canG, gOfPid: gOfPid, projects: projects, projName: function (pid) { var p = projects().filter(function (x) { return x.id === pid; })[0]; return p ? p.name : ''; },
+      nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
+      put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined); }, del: function (id) { return delRec(id); },
+      send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
+      kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
+  }
   function viewInsp(id) {
-    var r = S.recs[id]; if (!r || r.del || !r.d) return '<p class="t-empty">' + L('Not found.', 'Fant ikke.') + '</p>';
+    var r = S.recs[id];
+    if (r && !r.del && r.d && r.d.v === 2) { if (!window.TeamInsp) { inspReady(); return '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>'; } return window.TeamInsp.view(id); }
+    if (!r || r.del || !r.d) return '<p class="t-empty">' + L('Not found.', 'Fant ikke.') + '</p>';
     var d = r.d, out = '<div class="t-top t-noprint"><a class="t-back" href="#docs">' + ic('back') + L('Inspections', 'Befaringer') + '</a><button class="t-btn ghost sm" type="button" data-act="inspPdf" data-id="' + id + '">PDF</button></div>';
     out += '<article class="rp-doc rp-inline dc-host t-insp">' + d.html + '</article>';
     out += '<p class="t-h">' + L('Notes from the team', 'Notater fra teamet') + '</p><ul class="t-list">' + (d.notes || []).map(function (n) { return '<li><span class="grow"><span>' + esc(n.text) + '</span><small>' + esc(nameOf(n.by) + ' · ' + fmtTime(n.t)) + '</small></span></li>'; }).join('') + (d.notes && d.notes.length ? '' : '<li><span class="grow t-empty">' + L('No notes yet.', 'Ingen notater ennå.') + '</span></li>') + '</ul>';
@@ -1478,6 +1500,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     fr.onload = function () {
       var j = null; try { j = JSON.parse(fr.result); } catch (x) {}
       if (j && j.team === 'insp' && typeof j.html === 'string' && j.r) { importInsp(j); return; }
+      if (j && j.team === 'insp2' && Array.isArray(j.list)) { toast(L('Importing …', 'Importerer …')); inspReady().then(function () { return j.list.reduce(function (p, x) { return p.then(function () { return window.TeamInsp.importCmd(x); }); }, Promise.resolve()); }).then(function () { S.dtab = 'insp'; toast(L('Imported: ', 'Importert: ') + j.list.length + ' ' + L('inspections', 'befaringer')); }); return; }   /* befaringer moved from /cmd with their findings and photos (2026-11-30) */
       if (j && j.team === 'dcbundle' && Array.isArray(j.krav)) { importBundle(j); return; }
       if (!j || (j.team !== 'dctl' && j.team !== 'dckrav') || !j.p || typeof j.p.name !== 'string' || !Array.isArray(j.p.lines)) { toast(L('That is not a project file from /cmd.', 'Det er ikke en prosjektfil fra /cmd.')); return; }
       var key = j.team;   /* dctl = a Document control project, dckrav = a Document requirements list */

@@ -8,12 +8,12 @@
    email), ORIGIN (https://work.jplundberg.com). */
 
 const ROLES = ['read', 'edit', 'approve', 'admin'];
-const KINDS = /^(meeting|action|note|dcp|dcl|dct|dcr|dcf|dce|insp|file|upl|clk|cfg|mine|lrn|here)$/;   /* here = where someone left off in Documentation (JP 2026-11-29 15:46) – only theirs, like mine */   /* clk = one clock-in/out (Phase G, 2026-11-15: anyone in the team clocks themselves, only their own), cfg = team settings only admins write (cfgclock: clocking on/off for the team and per person) */   /* file = a shared file (its bytes are encrypted chunks f:<fid>:<n>), upl = an upload link for a contractor (its key stays in the record) */   /* insp = a building inspection shared from /cmd */   /* dc*: Document control and requirements (projects, lines, types, the checklist; dcf = a plan file, dce = Excel edits) */
+const KINDS = /^(meeting|action|note|dcp|dcl|dct|dcr|dcf|dce|insp|inf|file|upl|clk|cfg|mine|lrn|here)$/;   /* inf = one finding of a befaring (insp), its own record so two people can add findings at once (JP 2026-11-30) */   /* here = where someone left off in Documentation (JP 2026-11-29 15:46) – only theirs, like mine */   /* clk = one clock-in/out (Phase G, 2026-11-15: anyone in the team clocks themselves, only their own), cfg = team settings only admins write (cfgclock: clocking on/off for the team and per person) */   /* file = a shared file (its bytes are encrypted chunks f:<fid>:<n>), upl = an upload link for a contractor (its key stays in the record) */   /* insp = a building inspection shared from /cmd */   /* dc*: Document control and requirements (projects, lines, types, the checklist; dcf = a plan file, dce = Excel edits) */
 const ID = /^[a-z0-9]{8,40}$/, TID = /^(team|[a-z0-9]{12})$/, GID = /^[a-z0-9]{4,40}$/;
 /* Access (JP 2026-11-16, Documentation): who may do what. ACTS = the lowest role each action needs by default (today's rules);
    an admin can change them, and give a person another role – or none – on one project. A project is a group id (g) the app
    puts on its records, so the Worker never needs to read them. Admins and the owner always have everything. */
-const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin' };   /* codes: the team's code template in file naming (JP 2026-11-25) */
+const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin', insp: 'edit', delinsp: 'admin' };   /* insp: make and change befaringer and their findings; delinsp: delete a whole befaring (JP 2026-11-30 14:50) */   /* codes: the team's code template in file naming (JP 2026-11-25) */
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
 const MAXREC = 900000, MAXLOG = 2000, LOCKMS = 90000, MAXBATCH = 600;
 const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept 30 days, so a device that was away catches the delete (JP 2026-11-29: no history) */
@@ -485,8 +485,8 @@ export class TeamStore {
     if (b.g !== undefined && (typeof b.g !== 'string' || !GID.test(b.g))) return { error: 'bad record', status: 400 };
     const g = old && old.g ? old.g : b.g;
     if (acc) {   /* Documentation: the action this write is, against the role the person has where it lives (the access matrix) */
-      const act = b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : '';
-      const role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl)$/.test(b.k) ? g : '');
+      const act = b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' ? 'insp' : '';
+      const role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf)$/.test(b.k) ? g : '');   /* a befaring linked to a project follows that project's access */
       if (role === 'none' && !/^(mine|lrn|here)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
       if (act && ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return { error: 'your role does not allow this', status: 403 };
       if (!act && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && b.k !== 'here' && ROLES.indexOf(role) < 1) return { error: 'read only', status: 403 };
@@ -621,7 +621,7 @@ export class TeamStore {
   async nudge(by, me, team, kinds, gs) {
     kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn' && k !== 'here'); if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
     const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return;
-    const v = await this.vapid(), what = Array.from(new Set((kinds || []).map(k => ({ meeting: 'meeting', action: 'action', note: 'note', insp: 'inspection', file: 'file', upl: 'upload' })[k] || (/^dc/.test(k || '') ? 'document' : '')).filter(Boolean)));
+    const v = await this.vapid(), what = Array.from(new Set((kinds || []).map(k => ({ meeting: 'meeting', action: 'action', note: 'note', insp: 'inspection', inf: 'inspection', file: 'file', upl: 'upload' })[k] || (/^dc/.test(k || '') ? 'document' : '')).filter(Boolean)));
     const body = (me && me.name ? me.name : 'Someone') + ' · ' + (what.length ? what.join(', ') : 'a change');
     const now = Date.now(), acc = await this.access(), mem = {};
     for (const [, m] of await this.s.list({ prefix: 'm:' })) mem[m.email] = m;

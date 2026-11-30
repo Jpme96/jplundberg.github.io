@@ -102,6 +102,20 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
     window.FileSync.down = id => { (window.__fsDown = window.__fsDown || []).push(id); return fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==').then(r => r.blob()); };
     LifePages.redraw(); await new Promise(r => setTimeout(r, 1200)); const im = document.querySelector('img[data-ph="ph-only-on-the-phone"]'); return { asked: window.__fsDown || [], src: im ? im.src.slice(0, 5) : null }; });
   check(dn.asked.indexOf('ph-only-on-the-phone') > -1 && dn.src === 'blob:', 'a photo taken on another device is fetched and shown ' + JSON.stringify(dn));
+  /* moving to Team (JP 2026-11-30): "Send all to Team" makes one file with every inspection, its findings and photos, and marks them moved */
+  await p.evaluate(() => { const bk = document.querySelector('[data-fdvback]'); if (bk) bk.click(); }); await new Promise(r => setTimeout(r, 1500));
+  await p.waitForFunction(() => !!document.querySelector('[data-fdvteamall]'), { timeout: 10000 }).catch(() => {});
+  const mv = await p.evaluate(async () => {
+    Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
+    let got = null; const o = URL.createObjectURL; URL.createObjectURL = b => { if (b && b.type === 'application/json') got = b; return o.call(URL, b); };
+    const bt = document.querySelector('[data-fdvteamall]'); if (!bt) return { err: 'no button', txt: (document.querySelector('[data-tool="fdv"]') || {}).textContent };
+    bt.click(); for (let i = 0; i < 40 && !got; i++) await new Promise(r => setTimeout(r, 150));
+    const j = got ? JSON.parse(await got.text()) : null; await new Promise(r => setTimeout(r, 600));
+    return { team: j && j.team, n: j && j.list.length, f: j && j.list[0].f.length, ph: j ? Object.values(j.list[0].ph).filter(v => /^data:image\//.test(v)).length : 0, bld: j && j.list[0].r.building,
+      moved: Features.list('fdv').every(x => !!x.moved), tag: /Moved to Team/.test((document.querySelector('[data-tool="fdv"]') || {}).textContent || '') };
+  });
+  check(mv.team === 'insp2' && mv.n >= 1 && mv.f >= 2 && mv.ph >= 1 && mv.bld, 'Send all to Team: one file with the inspections, their findings and the photos ' + JSON.stringify(mv));
+  check(mv.moved && mv.tag, 'each one sent is marked "Moved to Team" ' + JSON.stringify({ moved: mv.moved, tag: mv.tag }));
   check(!errs.length, 'no errors ' + errs.join(' | '));
   await b.close(); done();
 })();

@@ -471,3 +471,41 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .dcn-th.on img { animation: dcnThIn .2s ease-out; }
 @keyframes dcnThIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .dcn-th.on img { animation: none; } }
+/* Befaring in Team (insp.js, 2026-11-30) – phone first: big taps, one column, two on a wide screen */
+.t-inew { margin: 6px 0 12px; }
+.t-ihead { margin: 4px 4px 12px; }
+.t-ihead h1 { font-size: 26px; line-height: 1.2; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.t-kick { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; font-weight: 600; }
+.t-itabs { margin-bottom: 10px; }
+.t-itabs .t-n { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.t-ifl { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.t-if { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.t-if:first-child { border-top: 0; }
+.t-if .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 3px; }
+.t-ifn { flex: none; min-width: 22px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; padding-top: 3px; }
+.t-ifph { flex: none; width: 64px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card2, #eee); cursor: pointer; }
+.t-ifph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.t-ifh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.t-ift { font-size: 15px; }
+.t-if small { color: var(--muted); font-size: 13px; }
+.t-ifq { color: var(--warn) !important; }
+.t-ifa { flex: none; display: flex; gap: 2px; }
+.t-kv { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.t-kv th, .t-kv td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 15px; vertical-align: top; }
+.t-kv tr:first-child th, .t-kv tr:first-child td { border-top: 0; }
+.t-kv th { width: 40%; color: var(--muted); font-weight: 500; }
+.t-ipre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0; font-size: 15px; }
+.t-irep { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.t-irep label { display: flex; align-items: center; gap: 8px; }
+.t-irev { margin-top: 12px; }
+.t-igrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 12px; }
+.t-irow { position: sticky; bottom: 0; background: var(--card); padding: 10px 0 4px; display: flex; justify-content: flex-end; }
+.t-iphnow { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.t-iphnow img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.t-need { border-color: var(--warn) !important; }
+.t-insp2 .rp-doc { margin-top: 4px; }
+.t-itabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.t-itabs::-webkit-scrollbar { display: none; }
+.t-itabs label { flex: none; }
+.t-iphl input[type=file] { font-size: 15px; }
+.t-iphl input[type=file]::file-selector-button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 8px 14px; margin-right: 10px; cursor: pointer; }

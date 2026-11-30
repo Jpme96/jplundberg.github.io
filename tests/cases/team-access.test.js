@@ -58,6 +58,18 @@ const { check, done } = require('../lib/check');
   check((await call('kari@x.no', 'batch', 'PUT', { recs: [Object.assign({}, lB, { v: 1 })] })).j.results[0].status === 403, 'Kari cannot write to the project she has no access to');
   check(!(await call('kari@x.no', 'batch', 'PUT', { recs: [rec('dct')] })).j.results[0].error, 'with types set to Can edit, Kari saves a project type');
   check((await seen(OWNER)).length >= 8, 'the owner (admin) still sees everything');
+  /* befaringer (JP 2026-11-30 14:50): Can edit and up make and change them and their findings, only admins delete a whole befaring;
+     one linked to a project follows that project's access, one on its own follows the team role */
+  const iA = rec('insp', 'ga0000001'), iT = rec('insp'), fT = rec('inf');
+  const b1 = await call('kari@x.no', 'batch', 'PUT', { recs: [iT, fT, iA] });
+  check(b1.j.results.every(r => !r.error), 'Can edit makes a befaring, a finding and one on project A ' + JSON.stringify(b1.j.results.map(r => r.error || r.v)));
+  check((await call('con@x.no', 'batch', 'PUT', { recs: [rec('inf')] })).j.results[0].status === 403, 'Can read (in the team) cannot add a finding to a befaring on its own');
+  check(!(await call('con@x.no', 'batch', 'PUT', { recs: [rec('inf', 'ga0000001')] })).j.results[0].error, '… but can on project A, where the contractor is Can edit');
+  check((await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: fT.id, k: 'inf', del: true, v: 1 }] })).j.results[0].v === 2, 'Can edit removes a finding');
+  check((await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: iT.id, k: 'insp', del: true, v: 1 }] })).j.results[0].status === 403, 'deleting a whole befaring is for admins');
+  check((await call(OWNER, 'batch', 'PUT', { recs: [{ id: iT.id, k: 'insp', del: true, v: 1 }] })).j.results[0].v === 2, 'the admin deletes it');
+  const iB = rec('insp', 'gb0000002'); await call(OWNER, 'batch', 'PUT', { recs: [iB] });
+  check(!(await seen('kari@x.no')).includes(iB.id) && (await seen(OWNER)).includes(iB.id), 'a befaring on project B is not sent to Kari, the admin has it');
   const ka = (await call('kari@x.no', 'access')).j;
   check(!ka.pp['con@x.no'] && ka.pp['kari@x.no'].gb0000002 === 'none' && ka.m.types === 'edit', 'a member reads only their own part of the access list');
   /* an old record learns its project once (an admin's device knows it) */

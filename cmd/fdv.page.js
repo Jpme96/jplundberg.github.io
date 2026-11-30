@@ -91,8 +91,12 @@
       var f = r.findings || [], worst = worstOf(r);
       return '<li class="kit-item"><button type="button" class="kit-main" data-fdvopen="' + esc(r.id) + '"><span class="kit-ic" style="--c:' + (worst ? TG[worst][2] : '#0891b2') + '"><i class="bi bi-building-check"></i></span>' +
         '<span class="kit-x"><b>' + esc(r.building) + '</b><small>' + esc([r.no, fmt(r.date), r.address, f.length + ' finding' + (f.length === 1 ? '' : 's'), r.level ? 'NS 3424 ' + I18N.k('ui.level-n', 'level {n}', { n: r.level }) : ''].filter(Boolean).join(' · ')) + '</small></span>' +
-        (worst ? '<span class="kit-r"><span class="tg-b" style="--c:' + TG[worst][2] + '">' + TG[worst][0] + '</span></span>' : '') + '<i class="bi bi-chevron-right fdv-go"></i></button></li>';
+        (r.moved ? '<span class="kit-r"><span class="stt stt-ok">' + esc(I18N.k('ui.fdv-moved', 'Moved to Team')) + '</span></span>' : worst ? '<span class="kit-r"><span class="tg-b" style="--c:' + TG[worst][2] + '">' + TG[worst][0] + '</span></span>' : '') + '<i class="bi bi-chevron-right fdv-go"></i></button></li>';
     }).join('') + '</ul>' : '<p class="empty kit-empty" data-t="ui.walk-a-building-note-each-finding-with-i">Walk a building, note each finding with its condition grade (TG) and a photo – and get a tidy summary you can send or paste into a report.</p>';
+    /* Befaring lives in Team now (JP 2026-11-30): send them there, then switch Befaring off here (Settings → Menu & pages) */
+    var left = list.filter(function (x) { return !x.moved; }).length;
+    if (list.length) body = '<div class="fdv-move"><p><i class="bi bi-people"></i> <span>' + esc(left ? I18N.k('ui.fdv-move-1', 'Befaring now lives in Team. Send your inspections there – findings and photos included – and import the file in Team (Settings → The team → Import from /cmd).') : I18N.k('ui.fdv-move-done', 'All your inspections are sent to Team. When you have checked them there, switch Befaring off here (Settings → Menu & pages).')) + '</span></p>' +
+      (left ? '<button type="button" class="pill-btn" data-fdvteamall><i class="bi bi-box-arrow-up"></i> <span>' + esc(I18N.k('ui.fdv-team-all-b', 'Send all {n} to Team', { n: left })) + '</span></button>' : '') + '</div>' + body;
     el.innerHTML = card('fdv', 'building-check', I18N.k('ui.insp', 'Building inspection'), '<button type="button" class="text-btn" data-fdvnew><i class="bi bi-plus-lg"></i> <span data-t="ui.new">New</span></button>', body, 'lp-fdv');
   });
   function fillPhotos(el) { el.querySelectorAll('img[data-ph]').forEach(function (im) { getPhoto(im.dataset.ph).then(function (b) { if (b) im.src = URL.createObjectURL(b); else { var w = im.closest('.fdv-ph'); if (w) w.remove(); } }); });
@@ -393,15 +397,23 @@
   document.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('textarea[data-fdvconcl]')) setTimeout(drawAll, 600); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-fdvpdf]'); if (b) { openInsp(b.dataset.fdvpdf, 'report'); return; }
-    /* an inspection to Team (JP 23:46): the report as a file you import there (Documents → Import from /cmd) – without photos */
-    var tb = e.target.closest('[data-fdvteam]');
+    /* moving befaringer to Team (JP 2026-11-30): one inspection – or all of them – with its findings and photos in one file you import in
+       Team (Settings → The team → Import from /cmd); each one sent is marked "Moved to Team" here */
+    var tb = e.target.closest('[data-fdvteam], [data-fdvteamall]');
     if (tb) {
-      var tr = (Fe.list('fdv') || []).filter(function (x) { return x.id === tb.dataset.fdvteam; })[0]; if (!tr) return;
-      var ph = RP.photos; RP.photos = false; var html; try { html = report(tr); } finally { RP.photos = ph; }
-      var tf = new File([JSON.stringify({ team: 'insp', v: 1, at: new Date().toISOString(), r: { name: String(tr.building || '').slice(0, 120), no: tr.no || '', date: tr.date || '', address: tr.address || '' }, html: html })], ([tr.no, tr.building, I18N.k('ui.dc-for-team', 'for Team')].filter(Boolean).join(' ')).replace(/[\\/:*?"<>|]+/g, '-') + '.json', { type: 'application/json' });
-      if (navigator.canShare && navigator.canShare({ files: [tf] })) navigator.share({ files: [tf], title: tf.name }).catch(function () {});
-      else { var ta = document.createElement('a'); ta.href = URL.createObjectURL(tf); ta.download = tf.name; document.body.appendChild(ta); ta.click(); setTimeout(function () { URL.revokeObjectURL(ta.href); ta.remove(); }, 4000); }
-      if (window.Quick && Quick.toast) Quick.toast('<i class="bi bi-people"></i> ' + I18N.k('ui.dc-sent-team', 'Saved. In Team: Documents → Import from /cmd.'));
+      var all = (Fe.list('fdv') || []), pick = tb.dataset.fdvteam ? all.filter(function (x) { return x.id === tb.dataset.fdvteam; }) : all.slice();
+      if (!pick.length) return;
+      var one = function (r) { var ph = {}, f = (r.findings || []).map(function (x) { return Object.assign({}, x); }), r0 = Object.assign({}, r); delete r0.findings;
+        return f.reduce(function (p, x) { return p.then(function () { if (!x.photo) return; return Promise.race([getPhoto(x.photo), new Promise(function (r) { setTimeout(function () { r(null); }, 8000); })]).then(function (bl) {   /* a photo this device can't get in time is left out, never waited on for ever */ if (!bl) return; return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { ph[x.photo] = fr.result; res(); }; fr.onerror = function () { res(); }; fr.readAsDataURL(bl); }); }); }); }, Promise.resolve()).then(function () { return { r: r0, f: f, ph: ph }; }); };
+      tb.disabled = true;
+      pick.reduce(function (p, r) { return p.then(function (acc) { return one(r).then(function (x) { return acc.concat([x]); }); }); }, Promise.resolve([])).then(function (list) {
+        tb.disabled = false;
+        var tf = new File([JSON.stringify({ team: 'insp2', v: 1, at: new Date().toISOString(), list: list })], (pick.length === 1 ? [pick[0].no, pick[0].building].filter(Boolean).join(' ') : I18N.k('ui.fdv-team-all', 'Inspections')) .replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) + ' – Team.json', { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [tf] })) navigator.share({ files: [tf], title: tf.name }).catch(function () {});
+        else { var ta = document.createElement('a'); ta.href = URL.createObjectURL(tf); ta.download = tf.name; document.body.appendChild(ta); ta.click(); setTimeout(function () { URL.revokeObjectURL(ta.href); ta.remove(); }, 4000); }
+        var ids = pick.map(function (x) { return x.id; }), t = Fe.tools(); (t.fdv || []).forEach(function (x) { if (ids.indexOf(x.id) >= 0) x.moved = dkey(new Date()); }); Fe.saveTools(t);
+        if (window.Quick && Quick.toast) Quick.toast('<i class="bi bi-people"></i> ' + I18N.k('ui.fdv-sent-team2', 'Saved with the photos. In Team: Settings → The team → Import from /cmd.'));
+      }, function () { tb.disabled = false; });
       return;
     }
     b = e.target.closest('[data-fdvmkpdf]'); if (!b) return;

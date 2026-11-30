@@ -62,8 +62,9 @@ if not m: sys.exit('no NS table in cmd/life-pages.js')
 put('ns.js', NOTE % 'life-pages.js (the NS 3451 table)' + 'window.NS3451 = ' + m.group(1) + ';\n')
 
 # the Norwegian words the two files use
+insp = rd(os.path.join(HERE, 'public', 'insp.js'))   # Team's own Befaring (2026-11-30) – its words come from the same list
 src = dc + dn + pdf + xv + fd
-keys = sorted(set(re.findall(r"""'(ui\.[a-z0-9.-]+)'""", src)))   # every text name in the two files (also those passed around in tables)
+keys = sorted(set(re.findall(r"""'(ui\.[a-z0-9.-]+)'""", src + insp) + re.findall(r'data-t="(ui\.[a-z0-9.-]+)"', src + insp)))   # every text name in the two files (also those passed around in tables)
 wtxt = rd(os.path.join(CMD, 'words', 'ui.nb.js'))
 wm = re.search(r'I18N\.add\((\{.*\})\);?\s*$', wtxt, re.S)
 words = json.loads(wm.group(1))
@@ -88,7 +89,7 @@ def rules(css):
         out.append((pre.strip(), css[j + 1:k - 1])); i = k
     return out
 
-TOK = set(re.findall(r'[a-zA-Z][\w-]*', src + rd(os.path.join(CMD, 'fdv.page.js'))))   # + the inspection report's classes (inspections shared to Team)
+TOK = set(re.findall(r'[a-zA-Z][\w-]*', src + insp + rd(os.path.join(CMD, 'fdv.page.js'))))   # + the inspection report's classes (inspections shared to Team)
 SKIP = re.compile(r':root|\bhtml\b|\.modern\b|\.glass\b|\.simple\b|\.unlocked\b|\.lock\b|\[data-theme|\.mo-|\.dens-|\.corners-')
 # Team's own class names that cmd also uses for something else: cmd's rules for them never come along
 # (cmd's `.acc` – a finance account row, display: flex – turned Team's accent cards into rows in Settings → Requests, JP 2026-11-26 12:56)
