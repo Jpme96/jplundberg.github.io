@@ -2255,19 +2255,22 @@
   function plOpen(id) { var e = plList().filter(function (x) { return x.id === id; })[0]; if (!e) return;
     plFile(e).then(function (f) { if (!f) { toast('<i class="bi bi-info-circle"></i> ' + esc(k('ui.dx-pl-gone', 'This plan’s file is only on the device that added it.'))); return; }
       checkPlan(f, true).then(function (sum) { if (sum) { e.sum = sum; e.chk = new Date().toISOString(); plSave(); draw(); } checkPlan(f); }); }); }
-  function plDel(id) { PLS = plList().filter(function (x) { return x.id !== id; }); delBlob('plan:f:' + id); delBlobLocal('plan:f:' + id); return plSave().then(function () { draw(); }); }
+  /* the row goes at once and the save runs behind it; Undo puts the plan back – its file is only removed once the Undo has run out (JP 2026-11-30 06:48: deleting looked slow) */
+  function plDel(id) { var all = plList(), at = all.map(function (x) { return x.id; }).indexOf(id), e = all[at]; if (!e) return Promise.resolve();
+    var back = false; PLS = all.filter(function (x) { return x.id !== id; }); draw(); var sv = plSave();
+    toast('<i class="bi bi-trash3"></i> ' + esc(k('ui.dx-pl-deleted', 'Plan deleted')), function () { back = true; var L1 = plList().slice(); if (!L1.some(function (x) { return x.id === id; })) L1.splice(Math.min(at, L1.length), 0, e); PLS = L1; draw(); return plSave(); });
+    setTimeout(function () { if (!back && !plList().some(function (x) { return x.id === id; })) { delBlob('plan:f:' + id); delBlobLocal('plan:f:' + id); } }, 9000);
+    return sv; }
   function plSumHtml(s0) {
     if (!s0) return '<span class="dx-tag na">' + esc(k('ui.dx-pl-nosum', 'Not checked – open it')) + '</span>';
     return (s0.e ? '<span class="dx-tag bad">' + esc(k('ui.dx-pl-e', '{n} to fix', { n: s0.e })) + '</span>' : '') + (s0.w ? '<span class="dx-tag soon">' + esc(k('ui.dx-pl-w', '{n} to look at', { n: s0.w })) + '</span>' : '') +
-      '<span class="dx-tag ok">' + esc(k('ui.dx-pl-o', '{n} OK', { n: s0.o })) + '</span>' + (s0.x ? '<span class="dx-tag na">' + esc(k('ui.dx-pl-x', '{n} with no document type', { n: s0.x })) + '</span>' : '') +
-      (s0.diff ? '<small class="muted">' + esc(k('ui.dc-chk-diff', 'Since the check on {d}: {f} fixed, {n} new', { d: fmt(s0.diff.at), f: s0.diff.f, n: s0.diff.n })) + '</small>' : '') +
-      (!s0.R ? '<small class="muted">' + esc(k('ui.dx-pl-nor', 'No checklist from the client yet – the document types aren’t checked')) + '</small>' : '');
+      '<span class="dx-tag ok">' + esc(k('ui.dx-pl-o', '{n} OK', { n: s0.o })) + '</span>' + (s0.x && s0.R ? '<span class="dx-tag na">' + esc(k('ui.dx-pl-x', '{n} with no document type', { n: s0.x })) + '</span>' : '') +
+      (s0.diff && (s0.diff.f || s0.diff.n) ? '<small class="muted">' + esc(k('ui.dc-chk-diff', 'Since the check on {d}: {f} fixed, {n} new', { d: fmt(s0.diff.at), f: s0.diff.f, n: s0.diff.n })) + '</small>' : '');   /* only when something changed; a general plan check: no note about a missing client checklist, no "with no document type" without one (JP 2026-11-30) */
   }
   function planPanel() {
     if (!PLS) { plLoad().then(function () { draw(); }); }
     var L0 = plList();
     var h = '<section class="dx-panel dx-plans"><div class="dx-ph"><h3 class="fdv-h">' + esc(k('ui.dx-t-plans', 'Document plans')) + '</h3><button type="button" class="icon-btn sm" data-dxtool="" aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
-      '<p class="muted dc-help">' + esc(HOST && HOST.team ? k('ui.dx-pl-help-t', 'Each plan is checked against the client’s checklist when you add it. They stay here for the whole team until someone deletes them.') : k('ui.dx-pl-help', 'Each plan is checked against the client’s checklist when you add it. They stay here until you delete them.')) + '</p>' +
       '<div class="dc-facts"><button type="button" class="pill-btn dc-file" data-dxplanadd><i class="bi bi-files"></i> ' + esc(L0.length ? k('ui.dx-pl-more', 'Add more plans') : k('ui.dx-pl-pick', 'Pick document plans (.xlsx)')) + '</button><input type="file" multiple accept=".xlsx,.xlsm" data-dxplanf hidden>' + (plBusy ? '<span class="muted"><i class="bi bi-hourglass-split"></i> ' + esc(k('ui.dx-pl-busy', 'Checking {n} …', { n: plBusy })) + '</span>' : '') + '</div>';
     if (!L0.length) return h + '<p class="muted">' + esc(PLS ? k('ui.dx-pl-none', 'No plans yet – add one or more, or drop them here.') : k('ui.loading', 'Loading …')) + '</p></section>';
     h += '<ul class="dx-pl">' + L0.map(function (e) {
