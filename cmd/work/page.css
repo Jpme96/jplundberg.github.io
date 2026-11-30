@@ -1228,5 +1228,7 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 /* the DWG viewer's canvas (JP 2026-11-30) – fades in once the drawing is drawn */
 .dx-dwg { position: relative; width: 100%; height: calc(var(--tvh, 1vh) * 72); min-height: 320px; border-radius: 10px; overflow: hidden; background: #fff; opacity: 0; transition: opacity .2s; }
 .dx-dwg.on { opacity: 1; }
+.dx-dwg canvas { outline: none; cursor: grab; }
+.dx-dwg canvas:active { cursor: grabbing; }
 /* only the drawing: the viewer's command line, edit toolbar, notices and axis icon are hidden – Team only looks at drawings */
 .dx-dwg .ml-cli-container, .dx-dwg .ml-ui-shortcut-toolbar-shell, .dx-dwg .ml-ui-notification-center, .dx-dwg .ml-ucs-icon { display: none !important; }

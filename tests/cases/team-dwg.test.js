@@ -53,6 +53,19 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   const st = await pg.evaluate(() => { const c = document.querySelector('.dx-fv .dx-dwg canvas'); return { canvas: !!c, w: c ? c.width : 0, h: c ? c.height : 0, msg: (document.querySelector('.dx-fv .dx-fvb') || {}).innerText || '' }; });
   check(shown && st.w > 100 && st.h > 100, 'a DWG opens in the viewer and is drawn on the device ' + JSON.stringify(st));
   check((await loaded()).some(n => /dwg-view\.js/.test(n)), 'the viewer is loaded once a drawing is opened ' + JSON.stringify(await loaded()));
+  // Viewing, not editing (JP 2026-11-30 11:22): white paper, a left-button drag moves the drawing, zoom has an end.
+  const s0 = await pg.evaluate(() => window.DwgView.state());
+  check(s0 && s0.bg === 0xffffff && s0.mode === 1, 'the drawing is on white paper and the left button moves it ' + JSON.stringify(s0));
+  const bx = await pg.evaluate(() => { const r = document.querySelector('.dx-fv .dx-dwg canvas').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await pg.mouse.move(bx.x, bx.y); await pg.mouse.down(); for (let i = 1; i <= 8; i++) await pg.mouse.move(bx.x + i * 15, bx.y + i * 8); await pg.mouse.up(); await sl(300);
+  const s1 = await pg.evaluate(() => window.DwgView.state());
+  check(Math.abs(s1.x - s0.x) + Math.abs(s1.y - s0.y) > 0, 'dragging with the left button moves the drawing ' + JSON.stringify([s0.x, s1.x]));
+  for (let i = 0; i < 60; i++) { await pg.mouse.wheel({ deltaY: -400 }); }
+  await sl(400); const s2 = await pg.evaluate(() => window.DwgView.state());
+  check(s2.max < 1e9 && s2.z <= s2.max * 1.0001, 'zooming in stops at a limit ' + JSON.stringify([s0.z, s2.z, s2.max]));
+  for (let i = 0; i < 60; i++) { await pg.mouse.wheel({ deltaY: 400 }); }
+  await sl(400); const s3 = await pg.evaluate(() => window.DwgView.state());
+  check(s3.min > 0 && s3.z >= s3.min * .9999, 'zooming out stops at a limit ' + JSON.stringify([s3.z, s3.min]));
   if (process.env.SHOT) { await sl(8000); await pg.screenshot({ path: '/tmp/dwg-view.png' }); console.log('DOM', await pg.evaluate(() => [...document.querySelectorAll('.dx-dwg *')].filter(e => e.offsetParent && e.className && typeof e.className === 'string').map(e => e.tagName + '.' + e.className.split(' ').slice(0, 2).join('.')).filter((v, i, a) => a.indexOf(v) === i).slice(0, 60).join(' '))); }
   await pg.keyboard.press('Escape'); await sl(800);
   check(await pg.evaluate(() => !document.querySelector('.dx-fv')), 'Escape closes the viewer');

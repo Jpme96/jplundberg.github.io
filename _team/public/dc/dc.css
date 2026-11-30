@@ -1714,6 +1714,8 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-top > .dcn-rules { display: flex; flex-direction: column; justify-content: center; }
 .dx-dwg { position: relative; width: 100%; height: calc(var(--tvh, calc(var(--tvh, 1vh) * 1)) * 72); min-height: 320px; border-radius: 10px; overflow: hidden; background: #fff; opacity: 0; transition: opacity .2s; }
 .dx-dwg.on { opacity: 1; }
+.dx-dwg canvas { outline: none; cursor: grab; }
+.dx-dwg canvas:active { cursor: grabbing; }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }
