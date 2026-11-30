@@ -14,6 +14,8 @@ const ID = /^[a-z0-9]{8,40}$/, TID = /^(team|[a-z0-9]{12})$/, GID = /^[a-z0-9]{4
    an admin can change them, and give a person another role – or none – on one project. A project is a group id (g) the app
    puts on its records, so the Worker never needs to read them. Admins and the owner always have everything. */
 const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin', insp: 'edit', delinsp: 'admin', inspns: 'edit' };   /* inspns: the team's own building parts and places in befaringer (JP 2026-11-30 17:55) */   /* insp: make and change befaringer and their findings; delinsp: delete a whole befaring (JP 2026-11-30 14:50) */   /* codes: the team's code template in file naming (JP 2026-11-25) */
+const WLV = ['read', 'edit', 'approve'];   /* the levels a work role can give (never admin) */
+const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
 const MAXREC = 900000, MAXLOG = 2000, LOCKMS = 90000, MAXBATCH = 600;
 const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept 30 days, so a device that was away catches the delete (JP 2026-11-29: no history) */
@@ -230,8 +232,8 @@ export class TeamStore {
       if (p === 'priv' && m === 'POST') { if (!blob(b.priv)) return json({ error: 'bad key' }, 400); me.priv = b.priv; await this.s.put('m:' + email, me); return json({ ok: true }); }
       if (p === 'members' && m === 'GET') return this.members(isAdmin);
       const acc = await this.access();
-      const elev = !!(acc.pp[email] && Object.values(acc.pp[email]).some(r => ROLES.indexOf(r) >= 1));   /* someone with a project of their own to work on */
-      if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' } });
+      const elev = !!(acc.pp[email] && Object.values(acc.pp[email]).some(r => ROLES.indexOf(r) >= 1)) || (acc.tr[email] !== 'none' && ['docs', 'insp'].some(ar => ROLES.indexOf(this.wlv(acc, email, ar)) >= 1));   /* someone with a project of their own to work on, or a work role that lets them write (JP 2026-11-30) */
+      if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' }, wr: acc.wr });   /* everyone sees who works where (JP 17:53) */
       if (p === 'access' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); return this.setAccess(email, b); }
       /* older Documentation records get their project's group id once (an admin's device knows it; the Worker can't read them) */
       if (p === 'gtag' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); let n = 0; for (const id of Object.keys(b.g || {}).slice(0, 20000)) { const g = b.g[id]; if (!ID.test(id) || typeof g !== 'string' || !GID.test(g)) continue; const r = await this.s.get('r:' + id); if (r && !r.g && /^(dcp|dcl|dcf|dce|file|upl)$/.test(r.k)) { r.g = g; await this.s.put('r:' + id, r); n++; if (r.k === 'upl') { const l = await this.s.get('u:' + id.slice(2)); for (const fid of (l && l.files) || []) if (!(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, g); } } } for (const fid of Object.keys(b.f || {}).slice(0, 20000)) { const g = b.f[fid]; if (!FID.test(fid) || typeof g !== 'string' || !GID.test(g) || (await this.s.get('fg:' + fid))) continue; await this.s.put('fg:' + fid, g); n++; } return json({ ok: true, n }); }
@@ -409,17 +411,22 @@ export class TeamStore {
     await this.log(email, 'role', { who: t.email, name: t.name, role: b.role });
     return json({ ok: true });
   }
-  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {} }; }
+  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} } }; }
+  /* work roles (JP 2026-11-30 17:53–17:55): a person's role per area – a preset one from the team's list, or one of their own – carries an access level for Documentation and for Befaringer */
+  wlv(acc, email, ar) { const w = acc.wr || {}, p = (w.p || {})[email]; if (!p) return ''; const r = typeof p === 'string' ? (w.r || []).filter(x => x.id === p)[0] : p; const v = r && r.lv ? r.lv[ar] : ''; return WLV.includes(v) ? v : ''; }
   /* the role someone has where a record lives: their team role, or the one an admin gave them on that project ('none' = not there) */
-  roleIn(me, acc, g) { if (me.role === 'admin') return 'admin'; const pr = g && acc.pp[me.email] ? acc.pp[me.email][g] : ''; if (pr && PROLES.includes(pr)) return pr; return acc.tr[me.email] === 'none' ? 'none' : me.role; }
+  roleIn(me, acc, g, ar) { if (me.role === 'admin') return 'admin'; const pr = g && acc.pp[me.email] ? acc.pp[me.email][g] : ''; if (pr && PROLES.includes(pr)) return pr; return acc.tr[me.email] === 'none' ? 'none' : (this.wlv(acc, me.email, ar || 'docs') || me.role); }
   async setAccess(email, b) {
     const m = {}, pp = {}, tr = {}, mem = {};
     for (const [, v] of await this.s.list({ prefix: 'm:' })) mem[v.email] = v;
     for (const a of Object.keys(ACTS)) { const r = b.m && b.m[a]; m[a] = ROLES.includes(r) ? r : ACTS[a]; }
     for (const e of Object.keys(b.pp || {})) { if (!mem[e] || mem[e].role === 'admin') continue; const o = {}; let n = 0; for (const g of Object.keys(b.pp[e] || {})) { if (GID.test(g) && PROLES.includes(b.pp[e][g]) && ++n <= 500) o[g] = b.pp[e][g]; } if (n) pp[e] = o; }
     for (const e of Object.keys(b.tr || {})) if (mem[e] && mem[e].role !== 'admin' && b.tr[e] === 'none') tr[e] = 'none';
-    await this.s.put('acc', { m, pp, tr }); await this.log(email, 'access', {});
-    return json({ ok: true, m, pp, tr });
+    const wr = { r: [], p: {} }, lv = o => { const v = {}; for (const ar of ['docs', 'insp']) if (o && WLV.includes(o[ar])) v[ar] = o[ar]; return v; }, nm = n => String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
+    for (const r of (b.wr && Array.isArray(b.wr.r) ? b.wr.r : []).slice(0, 40)) if (r && /^[a-z0-9]{1,16}$/.test(r.id) && nm(r.n) && !wr.r.some(x => x.id === r.id)) wr.r.push({ id: r.id, n: nm(r.n), lv: lv(r.lv) });
+    for (const e of Object.keys((b.wr && b.wr.p) || {})) { if (!mem[e]) continue; const v = b.wr.p[e]; if (typeof v === 'string' && wr.r.some(x => x.id === v)) wr.p[e] = v; else if (v && typeof v === 'object' && nm(v.n)) wr.p[e] = { n: nm(v.n), lv: lv(v.lv) }; }
+    await this.s.put('acc', { m, pp, tr, wr }); await this.log(email, 'access', {});
+    return json({ ok: true, m, pp, tr, wr });
   }
   async admins() { let n = 0; for (const [, v] of await this.s.list({ prefix: 'm:' })) if (v.role === 'admin') n++; return n; }
 
@@ -486,13 +493,13 @@ export class TeamStore {
     const g = old && old.g ? old.g : b.g;
     if (acc) {   /* Documentation: the action this write is, against the role the person has where it lives (the access matrix) */
       const act = b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' ? 'insp' : '';
-      const role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf)$/.test(b.k) ? g : '');   /* a befaring linked to a project follows that project's access */
+      const role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf)$/.test(b.k) ? g : '', /^(insp|inf)$/.test(b.k) || (b.k === 'cfg' && /^cfginsp(ns|places)$/.test(b.id)) ? 'insp' : 'docs');   /* a befaring linked to a project follows that project's access */
       if (role === 'none' && !/^(mine|lrn|here)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
       if (act && ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return { error: 'your role does not allow this', status: 403 };
       if (!act && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && b.k !== 'here' && ROLES.indexOf(role) < 1) return { error: 'read only', status: 403 };
     }
     /* the naming code template (cfgncodes) follows the access matrix's "codes" (admin by default); other settings: admins */
-    if (b.k === 'cfg' && rk < 3 && !((b.id === 'cfgncodes' || b.id === 'cfglearn') && acc && ROLES.indexOf(this.roleIn(me, acc, '')) >= ROLES.indexOf(acc.m.codes || ACTS.codes)) && !((b.id === 'cfginspns' || b.id === 'cfginspplaces') && acc && ROLES.indexOf(this.roleIn(me, acc, '')) >= ROLES.indexOf(acc.m.inspns || ACTS.inspns))) return { error: 'admins only', status: 403 };   /* the befaring lists (own building parts, places) follow "inspns" */
+    if (b.k === 'cfg' && rk < 3 && !((b.id === 'cfgncodes' || b.id === 'cfglearn') && acc && ROLES.indexOf(this.roleIn(me, acc, '')) >= ROLES.indexOf(acc.m.codes || ACTS.codes)) && !((b.id === 'cfginspns' || b.id === 'cfginspplaces') && acc && ROLES.indexOf(this.roleIn(me, acc, '', 'insp')) >= ROLES.indexOf(acc.m.inspns || ACTS.inspns))) return { error: 'admins only', status: 403 };   /* the befaring lists (own building parts, places) follow "inspns" */
     if ((b.k === 'mine' || b.k === 'lrn' || b.k === 'here') && ((old && old.by !== email) || b.id !== ownId(b.k, email))) return { error: 'not yours', status: 403 };   /* the id comes from the owner's e-mail (audit 2026-11-29: nobody can take another's first) */   /* lrn: someone's own votes for the file suggestions (JP 2026-11-25) */   /* a person's own code list: only they write it (JP 2026-11-25) */                         /* team settings: admins */
     if (b.k === 'clk' && old && old.by !== email && rk < 3) return { error: 'not yours', status: 403 };  /* your own clock entries: only you (and admins, to fix a forgotten one) */
     if ((old ? old.v : 0) !== (b.v | 0)) return { error: 'changed meanwhile', rec: old, status: 409 };

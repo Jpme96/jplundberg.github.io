@@ -456,14 +456,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ['types', 'Own project types', 'Egne prosjekttyper', 'admin'], ['rules', 'Client checklists and naming rules', 'Sjekklister og navneregler', 'admin'],
     ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin'],
     ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin'], ['inspns', 'Own building parts and places in inspections', 'Egne bygningsdeler og steder i befaringer', 'edit']];
-  S.acc = { m: {}, pp: {}, tr: {} };
-  async function loadAccess() { try { var j = await api('access'); S.acc = { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {} }; } catch (e) {} }
+  S.acc = { m: {}, pp: {}, tr: {}, wr: { r: [], p: {} } };
+  function accOf(j) { return { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {}, wr: { r: (j.wr && j.wr.r) || [], p: (j.wr && j.wr.p) || {} } }; }
+  async function loadAccess() { try { var j = await api('access'); S.acc = accOf(j); } catch (e) {} }
+  /* work roles (JP 2026-11-30 17:53–17:55): a preset role from the team's list or one of a person's own; each gives a level in Documentation and in Befaringer */
+  var WAREA = function (a) { return /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs'; }, WLV = ['read', 'edit', 'approve'];
+  function wrOf(email, A) { A = A || S.acc; var w = A.wr || {}, p = (w.p || {})[email]; if (!p) return null; return typeof p === 'string' ? (w.r || []).filter(function (x) { return x.id === p; })[0] || null : p; }
+  function wlv(email, ar, A) { var r = wrOf(email, A), v = r && r.lv ? r.lv[ar] : ''; return WLV.indexOf(v) >= 0 ? v : ''; }
+  function wrName(email) { var r = wrOf(email); return r ? r.n : ''; }
   /* what decides which records the server sends you: your role, your project roles and team access */
   function accStamp() { var e = S.me && S.me.email; return JSON.stringify([S.me && S.me.member && S.me.member.role, S.acc.pp[e] || {}, S.acc.tr[e] || '']); }
   function accMin(a, A) { A = A || S.acc; var d = ACTS.filter(function (x) { return x[0] === a; })[0]; return (A.m && A.m[a]) || (d ? d[3] : 'edit'); }
   function gOfRaw(raw) { return raw ? drid('g', raw) : ''; }
-  function roleIn(g) { var me = S.me && S.me.member; if (!me) return 'none'; if (me.role === 'admin') return 'admin'; var pp = S.acc.pp[S.me.email] || {}; if (g && pp[g]) return pp[g]; return S.acc.tr[S.me.email] === 'none' ? 'none' : me.role; }
-  function canDo(a, raw) { if (a === 'see' || a === 'tools') return true; var r = roleIn(gOfRaw(raw)); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
+  function roleIn(g, ar) { var me = S.me && S.me.member; if (!me) return 'none'; if (me.role === 'admin') return 'admin'; var pp = S.acc.pp[S.me.email] || {}; if (g && pp[g]) return pp[g]; return S.acc.tr[S.me.email] === 'none' ? 'none' : wlv(S.me.email, ar || 'docs') || me.role; }
+  function canDo(a, raw) { if (a === 'see' || a === 'tools') return true; var r = roleIn(gOfRaw(raw), WAREA(a)); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
   function ownProjectRole() { var pp = S.acc.pp[S.me.email] || {}; return Object.keys(pp).some(function (g) { return ROLES.indexOf(pp[g]) >= 1; }); }
   /* the projects for the access card: one per group (requirements and their control project are one) */
   function accProjects() {
@@ -484,10 +490,29 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       return '<tr><td>' + esc(m.name) + '</td><td><select data-acctr="' + esc(m.email) + '" aria-label="' + esc(m.name) + '"><option value="">' + roleName(m.role) + '</option><option value="none"' + (tr ? ' selected' : '') + '>' + L('Only their projects', 'Bare egne prosjekter') + '</option></select></td>' +
         P.map(function (p) { var v = pp[p.g] || ''; return '<td><select data-accpp="' + esc(m.email) + '|' + p.g + '"' + (v ? ' class="set"' : '') + ' aria-label="' + esc(m.name + ' – ' + p.name) + '"><option value="">' + (tr ? L('No access', 'Ingen tilgang') : L('As in the team', 'Som i teamet')) + '</option>' + [['none', L('No access', 'Ingen tilgang')], ['read', roleName('read')], ['edit', roleName('edit')], ['approve', roleName('approve')]].filter(function (o) { return !(tr && o[0] === 'none'); }).map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div><p class="t-small">' + L('A contractor can have “Only their projects” in the team and Can edit on their own project – then they see only that project. The server checks this too, and never sends anyone a project they can’t see.', 'En entreprenør kan ha «Bare egne prosjekter» i teamet og Kan redigere på sitt prosjekt – da ser de bare det prosjektet. Serveren sjekker dette også, og sender aldri noen et prosjekt de ikke har tilgang til.') + '</p>';
+    h += workRolesHtml(E);
     var dirty = JSON.stringify(E) !== JSON.stringify(S.acc);
     h += '<div class="t-btns"><button class="t-btn ghost" type="button" data-act="accstd">' + L('Back to the standard', 'Tilbake til standard') + '</button><button class="t-btn" type="button" data-act="accsave"' + (dirty ? '' : ' disabled') + '>' + L('Save access', 'Lagre tilgang') + '</button></div></details>';
     return h;
   }
+  /* Work roles in the access card: the team's preset roles (name + a level per area) and who has which – a preset or one of their own */
+  function lvSel(attr, v, lab) { return '<select ' + attr + ' aria-label="' + esc(lab) + '"><option value="">' + L('As in the team', 'Som i teamet') + '</option>' + WLV.map(function (r) { return '<option value="' + r + '"' + (v === r ? ' selected' : '') + '>' + roleName(r) + '</option>'; }).join('') + '</select>'; }
+  function workRolesHtml(E) {
+    E.wr = E.wr || { r: [], p: {} }; var R = E.wr.r, D = L('Documentation', 'Dokumentasjon'), B = L('Inspections', 'Befaringer');
+    var h = '<p class="t-h">' + L('Work roles', 'Fagroller') + '</p><p class="t-small">' + L('What someone does – e.g. FDV team in Documentation, maintenance planning in Inspections. A work role gives its levels in each area; a role set on a project still wins, and admins can always do everything.', 'Hva noen jobber med – f.eks. FDV-team i Dokumentasjon, vedlikeholdsplanlegging i Befaringer. En fagrolle gir sine nivåer i hvert område; en rolle satt på et prosjekt går foran, og admin kan alltid alt.') + '</p>';
+    h += R.length ? '<div class="t-mxw"><table class="t-mx t-mxw2"><thead><tr><th>' + L('Role', 'Rolle') + '</th><th>' + esc(D) + '</th><th>' + esc(B) + '</th><th></th></tr></thead><tbody>' + R.map(function (r, i) {
+      return '<tr><td><input type="text" maxlength="40" value="' + esc(r.n) + '" data-wrn="' + i + '" aria-label="' + esc(L('Name of the role', 'Navn på rollen')) + '"></td><td>' + lvSel('data-wrl="' + i + ':docs"', (r.lv || {}).docs, r.n + ' – ' + D) + '</td><td>' + lvSel('data-wrl="' + i + ':insp"', (r.lv || {}).insp, r.n + ' – ' + B) + '</td><td><button class="t-btn ghost sm" type="button" data-act="wrdel" data-i="' + i + '" aria-label="' + esc(L('Remove the role', 'Fjern rollen') + ' ' + r.n) + '">' + ic('x') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' : '';
+    h += '<div class="t-btns t-wradd"><button class="t-btn ghost sm" type="button" data-act="wradd">' + ic('plus') + L('New work role', 'Ny fagrolle') + '</button>' + (R.length ? '' : '<button class="t-btn ghost sm" type="button" data-act="wrusual">' + L('Add the usual ones', 'Legg til de vanlige') + '</button>') + '</div>';
+    var ppl = S.members.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    if (ppl.length) h += '<p class="t-h">' + L('Who has which work role', 'Hvem har hvilken fagrolle') + '</p><div class="t-mxw"><table class="t-mx t-mxw2"><thead><tr><th>' + L('Person', 'Person') + '</th><th>' + L('Work role', 'Fagrolle') + '</th><th>' + esc(D) + '</th><th>' + esc(B) + '</th></tr></thead><tbody>' + ppl.map(function (m) {
+      var v = E.wr.p[m.email], own = v && typeof v === 'object', cur = own ? '__own' : v || '';
+      var sel = '<select data-wrp="' + esc(m.email) + '" aria-label="' + esc(m.name + ' – ' + L('Work role', 'Fagrolle')) + '"><option value="">' + L('None', 'Ingen') + '</option>' + R.map(function (r) { return '<option value="' + esc(r.id) + '"' + (cur === r.id ? ' selected' : '') + '>' + esc(r.n) + '</option>'; }).join('') + '<option value="__own"' + (own ? ' selected' : '') + '>' + L('Own role …', 'Egen rolle …') + '</option></select>' + (own ? '<input type="text" maxlength="40" value="' + esc(v.n) + '" data-wrpn="' + esc(m.email) + '" placeholder="' + esc(L('Name of their role', 'Navn på rollen')) + '" aria-label="' + esc(m.name + ' – ' + L('Name of their role', 'Navn på rollen')) + '">' : '');
+      var lv = own ? v.lv || {} : (v ? (R.filter(function (r) { return r.id === v; })[0] || {}).lv || {} : {});
+      var cell = function (ar, lab) { return m.role === 'admin' ? '<span class="t-small">' + roleName('admin') + '</span>' : own ? lvSel('data-wrpl="' + esc(m.email) + '|' + ar + '"', lv[ar], m.name + ' – ' + lab) : '<span class="t-small">' + (lv[ar] ? roleName(lv[ar]) : roleName(m.role)) + '</span>'; };
+      return '<tr><td>' + esc(m.name) + '</td><td class="t-wrcell">' + sel + '</td><td>' + cell('docs', D) + '</td><td>' + cell('insp', B) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="t-small">' + L('Everyone in the team sees the work roles, so you all know who works where.', 'Alle i teamet ser fagrollene, så dere vet hvem som jobber hvor.') + '</p>';
+    return h;
+  }
+  function wrId() { return Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6); }
   /* older records and file pieces learn their project once, so the Worker can keep them from people without access (files: JP 2026-11-25 16:42) */
   async function tagOld() {
     var tags = {}, fg = {}, n = 0; Object.keys(S.recs).forEach(function (id) { var r = S.recs[id], raw = S.raw[id]; if (!r || r.del || !r.d) return;
@@ -506,7 +531,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     /* older records learn their project first, so the Worker can keep them from people without access */
     await tagOld();
     var j = await api('access', { method: 'POST', body: S.accEdit });
-    S.acc = { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {} }; S.accEdit = null; draw(); toast(L('Access saved', 'Tilgang lagret'));
+    S.acc = accOf(j); S.accEdit = null; draw(); toast(L('Access saved', 'Tilgang lagret'));
   }
   async function loadMembers() {
     var j = await api('members'); S.members = j.members || []; S.requests = j.requests || []; saveCache();
@@ -615,7 +640,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '95e7e46cd239';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'a58051567829';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -896,7 +921,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (adm) out += '<button class="t-btn wide t-inv" type="button" data-act="invite">' + ic('plus') + L('Invite someone', 'Inviter noen') + '</button><p class="t-small">' + L('One link per person. It works once and runs out.', 'Én lenke per person. Den virker én gang og går ut.') + '</p>';
     if (adm && S.requests.length) out += '<button class="t-card acc t-link t-rqlink" type="button" data-act="settab" data-settab="req"><b>' + L(S.requests.length + ' waiting to join', S.requests.length + ' venter på å bli med') + '</b><span class="t-small">' + L('See Requests', 'Se Forespørsler') + '</span></button>';
     out += '<p class="t-h">' + L('Members', 'Medlemmer') + ' <span class="t-small tnum">' + S.members.length + '</span></p><ul class="t-list">' + S.members.slice().sort(function (a, b) { return ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || a.name.localeCompare(b.name); }).map(function (m) {
-      var inner = '<span class="grow"><span>' + esc(m.email === S.me.email ? m.name + ' (' + L('you', 'deg') + ')' : m.name) + '</span><small>' + esc(adm ? m.email + ' · ' : '') + esc(L('Used: ', 'Brukt: ') + ago(m.seen)) + '</small></span><span class="t-chip' + (m.role === 'admin' ? ' acc' : '') + '">' + roleName(m.role) + '</span>';
+      var inner = '<span class="grow"><span>' + esc(m.email === S.me.email ? m.name + ' (' + L('you', 'deg') + ')' : m.name) + '</span><small>' + esc((wrName(m.email) ? wrName(m.email) + ' · ' : '') + (adm ? m.email + ' · ' : '')) + esc(L('Used: ', 'Brukt: ') + ago(m.seen)) + '</small></span><span class="t-chip' + (m.role === 'admin' ? ' acc' : '') + '">' + roleName(m.role) + '</span>';
       return '<li>' + (adm && m.email !== S.me.email ? '<button class="t-row" type="button" data-act="member" data-email="' + esc(m.email) + '">' + inner + '</button>' : inner) + '</li>';
     }).join('') + '</ul>';
     if (adm) out += '<p class="t-small">' + L('Tap a person to change their role or remove them. Removing gives the team a new key at once.', 'Trykk på en person for å endre rolle eller fjerne dem. Når noen fjernes, får teamet en ny nøkkel med en gang.') + '</p>';
@@ -1472,13 +1497,13 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (!inspP) { docsReady(); inspP = docsP.then(function () { return window.TeamInsp ? 0 : loadJs('/insp.js?v=' + BUILD); }).then(function () { window.TeamInsp.init(inspHost()); S.lastHtml = ''; draw(); }, function () { inspP = null; }); }
     return inspP;
   }
-  function canG(a, g) { var r = roleIn(g); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
+  function canG(a, g) { var r = roleIn(g, WAREA(a)); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
   function inspHost() {
     return { recs: function () { return S.recs; }, list: list, ic: ic, canG: canG, gOfPid: gOfPid, projects: projects, projName: function (pid) { var p = projects().filter(function (x) { return x.id === pid; })[0]; return p ? p.name : ''; },
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
       put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined); }, del: function (id) { return delRec(id); },
       send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
-      admin: function () { return rank() >= 3; }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#9d174d'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
+      admin: function () { return rank() >= 3; }, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#9d174d'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
   }
   function viewInsp(id) {
     var r = S.recs[id];
@@ -1976,6 +2001,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'inspPdf') { var ir = S.recs[t.dataset.id]; if (!ir || !ir.d) return; docsReady(); docsP.then(function () { return window.PagedPdf.html(ir.d.html, [ir.d.name, S.me.team.name].join('  ·  '), (ir.d.no ? ir.d.no + ' ' : '') + ir.d.name + '.pdf'); }).then(function (f2) { window.PagedPdf.share(f2); }, function () { toast(L('The PDF could not be made.', 'PDF-en kunne ikke lages.')); }); return; }
     if (a === 'uplink') return uplinkSheet();
     if (a === 'accsave') { t.disabled = true; try { await saveAccess(); } catch (e2) { t.disabled = false; toast(failMsg(e2)); } return; }
+    if (a === 'wradd' && S.accEdit) { S.accEdit.wr = S.accEdit.wr || { r: [], p: {} }; S.accEdit.wr.r.push({ id: wrId(), n: L('New role', 'Ny rolle'), lv: {} }); S.accOpen = true; draw(); var ins = document.querySelectorAll('[data-wrn]'); if (ins.length) { ins[ins.length - 1].focus(); ins[ins.length - 1].select(); } return; }
+    if (a === 'wrusual' && S.accEdit) { S.accEdit.wr = S.accEdit.wr || { r: [], p: {} }; S.accEdit.wr.r.push({ id: wrId(), n: L('FDV team', 'FDV-team'), lv: { docs: 'approve', insp: 'read' } }, { id: wrId(), n: L('Maintenance planning', 'Vedlikeholdsplanlegging'), lv: { docs: 'read', insp: 'edit' } }); S.accOpen = true; draw(); return; }
+    if (a === 'wrdel' && S.accEdit) { var wi = +t.dataset.i, gone = S.accEdit.wr.r[wi]; if (!gone) return; var users = Object.keys(S.accEdit.wr.p).filter(function (e) { return S.accEdit.wr.p[e] === gone.id; });
+      if (users.length && !(await sure(L('Remove the role “' + gone.n + '”? ' + users.length + ' people have it – they go back to their team role.', 'Fjerne rollen «' + gone.n + '»? ' + users.length + ' har den – de går tilbake til rollen sin i teamet.')))) return;
+      S.accEdit.wr.r.splice(wi, 1); users.forEach(function (e) { delete S.accEdit.wr.p[e]; }); S.accOpen = true; draw(); return; }
     if (a === 'accstd') { if (S.accEdit) { S.accEdit.m = {}; S.accOpen = true; draw(); } return; }
     if (a === 'fopen') { var fr = S.recs[t.dataset.id]; if (fr && fr.d) openFile(fr.d); return; }
     if (a === 'fdel') { var fd = S.recs[t.dataset.id]; if (!fd || !(await sure(L('Delete this file for everyone?', 'Slette denne filen for alle?')))) return; if (await delRec(t.dataset.id, L('File: ', 'Fil: ') + (fd.d ? fd.d.name : ''))) draw(); return; }
@@ -2054,6 +2084,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (t.dataset.tick) return tick(t.dataset.tick, t.checked);
     if (t.dataset.accm && S.accEdit) { var am = t.dataset.accm.split(':'), ai = ROLES.indexOf(am[1]); S.accEdit.m[am[0]] = t.checked ? am[1] : ROLES[Math.min(3, ai + 1)]; S.accOpen = true; draw(); return; }
     if (t.dataset.acctr && S.accEdit) { if (t.value) S.accEdit.tr[t.dataset.acctr] = t.value; else delete S.accEdit.tr[t.dataset.acctr]; S.accOpen = true; draw(); return; }
+    if (t.dataset.wrl && S.accEdit) { var wl = t.dataset.wrl.split(':'), wr0 = S.accEdit.wr.r[+wl[0]]; if (wr0) { wr0.lv = wr0.lv || {}; if (t.value) wr0.lv[wl[1]] = t.value; else delete wr0.lv[wl[1]]; } S.accOpen = true; draw(); return; }
+    if (t.dataset.wrp && S.accEdit) { var wp = S.accEdit.wr.p; if (t.value === '__own') { var pre = wrOf(t.dataset.wrp, S.accEdit); wp[t.dataset.wrp] = { n: pre ? pre.n : '', lv: pre ? Object.assign({}, pre.lv) : {} }; } else if (t.value) wp[t.dataset.wrp] = t.value; else delete wp[t.dataset.wrp]; S.accOpen = true; draw(); return; }
+    if (t.dataset.wrpl && S.accEdit) { var pl = t.dataset.wrpl.split('|'), po = S.accEdit.wr.p[pl[0]]; if (po && typeof po === 'object') { po.lv = po.lv || {}; if (t.value) po.lv[pl[1]] = t.value; else delete po.lv[pl[1]]; } S.accOpen = true; draw(); return; }
+    if (t.dataset.wrn && S.accEdit) { var rn = S.accEdit.wr.r[+t.dataset.wrn]; if (rn) rn.n = t.value.trim().slice(0, 40) || rn.n; S.accOpen = true; draw(); return; }
+    if (t.dataset.wrpn && S.accEdit) { var pn = S.accEdit.wr.p[t.dataset.wrpn]; if (pn && typeof pn === 'object') pn.n = t.value.trim().slice(0, 40); S.accOpen = true; draw(); return; }
     if (t.dataset.accpp && S.accEdit) { var ap = t.dataset.accpp.split('|'), o = S.accEdit.pp[ap[0]] || (S.accEdit.pp[ap[0]] = {}); if (t.value) o[ap[1]] = t.value; else delete o[ap[1]]; if (!Object.keys(o).length) delete S.accEdit.pp[ap[0]]; S.accOpen = true; draw(); return; }
     if (t.hasAttribute('data-dtoff')) return dtabsSet(t.dataset.dtoff, t.checked);
     if (t.hasAttribute('data-pgoff')) return pageSet(t.dataset.pgoff, t.checked);

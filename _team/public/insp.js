@@ -175,7 +175,7 @@
   function stTag(d) { var q = stOf(d); return '<span class="stt ' + q[4] + '">' + esc(k(q[1], q[2])) + '</span>'; }
   function locked(r) { return !!(r && r.d && r.d.lk && r.d.lk.at); }
   function canUnlock(r) { return locked(r) && (r.d.lk.by === (H.me() || {}).email || H.admin()); }
-  function who(r, f) { var seen = {}, out = []; [r.d.by].concat(f.map(function (x) { return x.by; })).forEach(function (em) { if (em && !seen[em]) { seen[em] = 1; var n = H.realName(em); if (n) out.push(n); } }); return out; }
+  function who(r, f) { var seen = {}, out = []; [r.d.by].concat(f.map(function (x) { return x.by; })).forEach(function (em) { if (em && !seen[em]) { seen[em] = 1; var n = H.realName(em), wr = H.workRole ? H.workRole(em) : ''; if (n) out.push(wr ? n + ' (' + wr + ')' : n); } }); return out; }
   function siteOf(d) { return [d.bid ? k('ui.tb-bid-s', 'Building {v}', { v: d.bid }) : '', d.eid ? k('ui.tb-eid-s', 'Property {v}', { v: d.eid }) : ''].filter(Boolean).join(' · '); }
   function listHtml(old) {
     var all = H.list('insp').filter(isNew).sort(function (a, b) { return (b.d.date || '').localeCompare(a.d.date || ''); });
@@ -207,7 +207,7 @@
       (canUnlock(r) ? '<button type="button" class="dc-additem" role="menuitem" data-iunlock="' + esc(id) + '"><i class="bi bi-unlock"></i><span>' + esc(k('ui.tb-unlock', 'Unlock')) + '</span></button>' : '') +
       (can('delinsp', r) ? '<button type="button" class="dc-additem" role="menuitem" data-idel="' + esc(id) + '"><i class="bi bi-trash3"></i><span>' + esc(k('ui.tb-del', 'Delete the inspection')) + '</span></button>' : '') + '</span></span>';
     var head = '<div class="fdv-top"><button type="button" class="fdv-back" data-iback><i class="bi bi-chevron-left"></i> ' + esc(k('ui.ti-list', 'Inspections')) + '</button>' +
-      '<div class="fdv-title"><h2>' + esc(d.name) + '</h2><small>' + esc([d.no, siteOf(d), d.date ? fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ')) + '</small></div>' +
+      '<div class="fdv-title"><h2>' + esc(d.name) + '</h2><small>' + esc([d.no, siteOf(d), d.date ? fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ')) + '</small>' + (function () { var wh = who(r, finds(r.id)); return wh.length ? '<small class="t-iwho t-iwho2"><i class="bi bi-people"></i> ' + esc(wh.join(', ')) + '</small>' : ''; })() + '</div>' +
       '<span class="dc-verdict dc-v-' + q[3] + '">' + (lk ? '<i class="bi bi-lock-fill"></i> ' : '') + esc(k(q[1], q[2])) + '</span>' + menu + '</div>';
     var sub = { b: [siteOf(d) || d.address, k('ui.tb-s-b0', 'Fill in the building')], p: [f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length }), k('ui.tb-s-p0', 'Nothing yet')], r: [d.conclusion ? k('ui.tb-s-r1', 'Conclusion written') : '', k('ui.tb-s-r0', 'PDF and Excel')] };
     var nav = '<nav class="dc-fsteps" role="tablist" aria-label="' + esc(k('ui.dx-steps', 'Steps')) + '">' + STEPS.map(function (s, i) { var sm = sub[s[0]]; return '<button type="button" role="tab" aria-selected="' + (s[0] === step) + '" data-istep="' + s[0] + '"><b><span class="dc-fn">' + (i + 1) + '</span><span class="dc-fname">' + esc(k(s[1], s[2])) + '</span></b><small>' + esc((s[0] === 'p' ? (f.length ? sm[0] : '') : sm[0]) || sm[1]) + '</small></button>'; }).join('') + '</nav>';

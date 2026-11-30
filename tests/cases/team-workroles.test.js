@@ -1,0 +1,54 @@
+/* Work roles in Team (JP 2026-11-30 17:53–17:55): preset roles and a person's own role give an access level per area – Documentation
+   and Befaringer – checked by the Worker; a role on a project still wins, admins always have everything, and everyone sees who works where. Runs the real _team/worker.js with its storage in memory. Made-up data only. */
+const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
+const { check, done } = require('../lib/check');
+(async () => {
+  const tmp = path.join(__dirname, '..', '.tmp'); fs.mkdirSync(tmp, { recursive: true });
+  const copy = path.join(tmp, 'team-workroles-worker-' + process.pid + '.mjs'); fs.copyFileSync(path.join(__dirname, '..', '..', '_team', 'worker.js'), copy);
+  const mod = await import(pathToFileURL(copy).href);
+  const mem = new Map(), clone = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
+  const storage = { get: async k => clone(mem.get(k)), put: async (k, v) => { mem.set(k, clone(v)); }, delete: async k => mem.delete(k), deleteAll: async () => mem.clear(),
+    list: async ({ prefix = '' } = {}) => new Map([...mem.keys()].filter(k => k.startsWith(prefix)).sort().map(k => [k, clone(mem.get(k))])) };
+  const store = new mod.TeamStore({ storage, waitUntil: () => {} }, { ORIGIN: 'http://localhost' });
+  const OWNER = 'owner@x.no';
+  async function call(email, p, method = 'GET', body) {
+    const r = await store.fetch(new Request('https://team/api/' + p, { method, headers: { 'x-email': email, 'x-owner': OWNER, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }));
+    let j = null; try { j = await r.json(); } catch (e) {} return { s: r.status, j };
+  }
+  const B = { iv: 'aXZpdml2aXZpdml2', ct: 'Y3RjdGN0Y3RjdGN0' }, PUB = { kty: 'EC', crv: 'P-256', x: 'eA', y: 'eQ' };
+  /* someone's own list's id comes from their e-mail – the same sum as mineId() in the app and ownId() in the Worker */
+  const ownIdT = (k, email) => { const e = email.toLowerCase(); let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; for (let i = 0; i < e.length; i++) { a = Math.imul(a ^ e.charCodeAt(i), 0x01000193) >>> 0; b = Math.imul(b ^ e.charCodeAt(i), 0x5bd1e995) >>> 0; } return (k === 'lrn' ? 'ln' : k === 'here' ? 'hr' : 'mn') + ('0000000' + a.toString(16)).slice(-8) + ('0000000' + b.toString(16)).slice(-8); };
+  let seq = 0; const rid = k => k + 'made' + (++seq).toString().padStart(6, '0');
+  const rec = (k, g, extra) => Object.assign({ id: rid(k), k, e: 1, iv: B.iv, ct: B.ct, v: 0 }, g ? { g } : {}, extra || {});
+  /* the team: Kari (Can read) and Per (Can edit) – made-up people */
+  check((await call(OWNER, 'setup', 'POST', { name: 'Made-up team', me: { name: 'Owner', pub: PUB, priv: B, wrap: B } })).s === 200, 'the owner sets up the team');
+  for (const [em, role] of [['kari@x.no', 'read'], ['per@x.no', 'edit']]) {
+    const inv = await call(OWNER, 'invites', 'POST', { role, ttl: '1d', label: 'x' });
+    await call(em, 'join', 'POST', { code: inv.j.code, name: em.split('@')[0], pub: PUB, priv: B });
+    await call(OWNER, 'approve', 'POST', { email: em, role, keys: { 1: B } });
+  }
+  const res = (r) => r.j && r.j.results ? r.j.results[0] : {};
+  const ok = async (em, recs) => { const r = await call(em, 'batch', 'PUT', { recs }); return r.s === 200 && !res(r).error; };
+  /* before: Kari reads only */
+  check(!(await ok('kari@x.no', [rec('insp')])) && !(await ok('kari@x.no', [rec('dcl')])), 'Can read: no befaring and no Documentation line');
+  /* the admin makes two preset roles and gives Kari "Vedlikeholdsplanlegging" and Per his own role */
+  const sv = await call(OWNER, 'access', 'POST', { m: {}, wr: { r: [{ id: 'vp1', n: 'Vedlikeholdsplanlegging', lv: { docs: 'read', insp: 'edit' } }, { id: 'fdv1', n: 'FDV-team', lv: { docs: 'approve', insp: 'read' } }, { id: 'BAD!', n: 'x' }, { id: 'adm', n: 'Sneaky', lv: { docs: 'admin' } }],
+    p: { 'kari@x.no': 'vp1', 'per@x.no': { n: 'Tekniske anlegg', lv: { insp: 'read', docs: 'edit' } }, 'nobody@x.no': 'fdv1', 'owner@x.no': 'fdv1' } } });
+  check(sv.s === 200 && sv.j.wr.r.length === 3 && !sv.j.wr.r.some(r => r.id === 'BAD!') && !sv.j.wr.r.filter(r => r.id === 'adm')[0].lv.docs, 'work roles are saved – bad ids dropped, never an admin level ' + JSON.stringify(sv.j.wr.r));
+  check(!sv.j.wr.p['nobody@x.no'] && sv.j.wr.p['kari@x.no'] === 'vp1' && sv.j.wr.p['per@x.no'].n === 'Tekniske anlegg', 'only members get a work role; an own role keeps its name');
+  /* the role decides the level per area */
+  check(await ok('kari@x.no', [rec('insp')]) && await ok('kari@x.no', [rec('inf')]), 'Kari (Can read in the team) makes befaringer and findings through her work role');
+  check(!(await ok('kari@x.no', [rec('dcl')])), '… but stays Can read in Documentation');
+  check(!(await ok('per@x.no', [rec('insp')])), 'Per (Can edit in the team) only reads befaringer with his own role');
+  check(await ok('per@x.no', [rec('dcl')]), '… and edits in Documentation');
+  const cp = await call('kari@x.no', 'rec', 'PUT', Object.assign(rec('cfg'), { id: 'cfginspplaces' })), cq = await call('per@x.no', 'rec', 'PUT', Object.assign(rec('cfg'), { id: 'cfginspplaces' }));
+  check(cp.s === 200 && !(cp.j || {}).error && cq.s === 403, 'Kari may set the team’s places (inspns follows Befaringer) ' + JSON.stringify([cp, cq]));
+  /* a role set on one project still wins */
+  await call(OWNER, 'access', 'POST', { m: {}, pp: { 'kari@x.no': { gp0000001: 'read' } }, wr: { r: [{ id: 'vp1', n: 'Vedlikeholdsplanlegging', lv: { docs: 'read', insp: 'edit' } }], p: { 'kari@x.no': 'vp1' } } });
+  check(!(await ok('kari@x.no', [rec('insp', 'gp0000001')])) && await ok('kari@x.no', [rec('insp', 'gq0000002')]), 'a role on a project wins over the work role');
+  /* everyone sees who works where */
+  const kv = await call('per@x.no', 'access');
+  check(kv.j.wr && kv.j.wr.p['kari@x.no'] === 'vp1' && kv.j.wr.r[0].n === 'Vedlikeholdsplanlegging', 'a member sees the work roles');
+  check((await call('kari@x.no', 'access', 'POST', { wr: { r: [], p: {} } })).s === 403, 'only admins change work roles');
+  done();
+})().catch(e => { console.error(e); process.exit(1); });

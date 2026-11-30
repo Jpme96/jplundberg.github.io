@@ -167,6 +167,18 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => localStorage.setItem('team.lang', 'nb')); await pg.reload(); await until(pg, () => !!document.querySelector('.t-insp2 .rp-doc'), 20000);
   const no = await pg.evaluate(() => document.querySelector('.t-insp2').textContent);
   check(/Bygningsdeler/.test(no) && /Rapport/.test(no) && /Konklusjon/.test(no) && !/Worst grade|What should be done|No findings were recorded/.test(no), 'in Norwegian, the report too');
+  /* work roles (JP 17:53): the admin adds the usual ones in Roles, gives himself one; it shows in Members and on the befaring */
+  await pg.goto(T + '#team'); await until(pg, () => !!document.querySelector('[data-settab=roles]'), 20000);
+  await pg.evaluate(() => document.querySelector('[data-settab=roles]').click()); await until(pg, () => !!document.querySelector('[data-act=wrusual]'), 10000);
+  await pg.evaluate(() => document.querySelector('[data-act=wrusual]').click()); await until(pg, () => document.querySelectorAll('[data-wrn]').length === 2);
+  check(await pg.evaluate(() => [...document.querySelectorAll('[data-wrn]')].map(i => i.value).join() === 'FDV-team,Vedlikeholdsplanlegging'), 'Add the usual ones gives FDV-team and Vedlikeholdsplanlegging');
+  await pg.evaluate(() => { const s = document.querySelector('[data-wrp]'); s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await until(pg, () => !document.querySelector('[data-act=accsave]').disabled); await pg.evaluate(() => document.querySelector('[data-act=accsave]').click());
+  check(await until(pg, () => document.querySelector('[data-act=accsave]') && document.querySelector('[data-act=accsave]').disabled, 10000), 'the work roles are saved');
+  await pg.evaluate(() => document.querySelector('[data-settab=members]').click());
+  check(await until(pg, () => /FDV-team/.test((document.querySelector('.t-sheet .t-list') || {}).textContent || '')), 'Members shows the work role');
+  await pg.goto(T + '#in=' + id); await pg.reload();
+  check(await until(pg, () => /FDV-team/.test((document.querySelector('.t-insp2 .t-iwho2') || {}).textContent || ''), 20000), 'the befaring shows who works on it with the work role');
   /* locking: nothing can be changed, the one who locked (or an admin) opens it again (JP 17:53) */
   await pg.click('.t-insp2 [data-imenu]'); await until(pg, () => !!document.querySelector('.t-imenu .dc-addlist:not([hidden]) [data-ilock]'));
   await pg.click('.t-imenu [data-ilock]');
