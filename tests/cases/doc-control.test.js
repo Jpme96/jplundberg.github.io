@@ -419,7 +419,8 @@ fs.writeFileSync(zf, zip([['FDV/332 DV Sprinkleranlegg.pdf', '%PDF made up'], ['
     dt.items.add(new File([u], 'Made-up plan D.xlsx')); dt.items.add(new File([u], 'Made-up plan E.xlsx')); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }, book2.toString('base64'));
   check(await until(() => document.querySelectorAll('.dx-plans .dx-pli').length === 2 && !document.querySelector('.xv-note')), 'two plans added at once – listed, no viewer taking the screen');
   const plS = await p.evaluate(() => [...document.querySelectorAll('.dx-plans .dx-pli')].map(li => li.querySelector('.dx-pls').textContent.replace(/\s+/g, ' ')));
-  check(plS.every(x => /2 to fix/.test(x) && /4 to look at/.test(x) && /2 OK/.test(x) && /2 with no document type/.test(x)), 'each plan shows its summary in the list ' + JSON.stringify(plS));
+  check(plS.every(x => /2 to fix/.test(x) && /4 to look at/.test(x) && /2 OK/.test(x) && /2 with no document type/.test(x) && !/checklist/i.test(x) && !/Since the check/.test(x)), 'each plan shows its summary in the list – no note about the client checklist, no "since the check: 0 fixed, 0 new" (JP 2026-11-30) ' + JSON.stringify(plS));
+  check(await p.evaluate(() => !document.querySelector('.dx-plans .dc-help')), 'the plans box has no intro text (JP 2026-11-30)');
   await p.reload({ waitUntil: 'domcontentloaded' }); await sl(2500); await p.evaluate(() => PageTabs.show('doc')); await sl(300);
   await p.evaluate(() => document.querySelector('#wkDocCtl [data-dxtool="plan"]').click());
   check(await until(() => document.querySelectorAll('.dx-plans .dx-pli').length === 2), 'they are still there after a reload');
@@ -428,8 +429,15 @@ fs.writeFileSync(zf, zip([['FDV/332 DV Sprinkleranlegg.pdf', '%PDF made up'], ['
   await p.evaluate(() => { const c = document.querySelector('[data-xv="close"]'); if (c) c.click(); }); await sl(300);
   await p.evaluate(() => document.querySelector('[data-dxpldel]').click()); await sl(150);
   check(await p.evaluate(() => document.querySelectorAll('.dx-plans .dx-pli').length === 2), 'delete asks first');
-  await p.evaluate(() => document.querySelector('[data-dxpldel]').click());
-  check(await until(() => document.querySelectorAll('.dx-plans .dx-pli').length === 1), 'a second tap deletes it');
+  /* the row goes at once, before the save is back, and Undo puts it back (JP 2026-11-30 06:48: deleting looked slow) */
+  const gone = await p.evaluate(() => { window.__plUndo = null; const q = window.Quick || (window.Quick = {}), was = q.toast; q.toast = (h, u) => { window.__plUndo = u; if (was) was.call(q, h, u); };
+    document.querySelector('[data-dxpldel]').click(); return document.querySelectorAll('.dx-plans .dx-pli').length; });
+  check(gone === 1, 'a second tap deletes it at once ' + gone);
+  check(await p.evaluate(() => typeof window.__plUndo === 'function'), 'the message has Undo');
+  await sl(400); await p.evaluate(() => window.__plUndo());
+  check(await until(() => document.querySelectorAll('.dx-plans .dx-pli').length === 2), 'Undo puts the plan back');
+  await p.evaluate(() => document.querySelector('[data-dxpldel]').click()); await sl(150); await p.evaluate(() => document.querySelector('[data-dxpldel]').click());
+  check(await until(() => document.querySelectorAll('.dx-plans .dx-pli').length === 1), 'deleting again keeps it deleted');
   await p.evaluate(() => document.querySelector('#wkDocCtl [data-dxtool="plan"]').click()); await sl(200);
   /* Team is the home for document requirements (JP 2026-11-16): one file takes every list, the checklists and your project types;
      afterwards the card points to Team and new lists are made there */
