@@ -418,7 +418,15 @@
      Nothing is removed by itself and there is no "clean up all": a person looks at each group, may open the files, picks the one to keep
      and presses Remove – or Keep all. Removing only takes them out of this list and the .zip; the files on the computer are untouched. */
   function fingerprint(b) { try { return b.arrayBuffer().then(function (buf) { return crypto.subtle.digest('SHA-256', buf); }).then(function (d) { return [].map.call(new Uint8Array(d).slice(0, 16), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); } }
-  function dupGroups(pid) { var p = pid ? proj(pid) || { files: [] } : toolP(), by = {}; (p.files || []).forEach(function (f) { if (f.h && !(p.dupOk || {})[f.h]) (by[f.h] = by[f.h] || []).push(f); }); return Object.keys(by).filter(function (h) { return by[h].length > 1; }).map(function (h) { return by[h]; }); }
+  /* exact copies (the same bytes, f.h) and – unless only exact ones are asked for – files whose text is the same but whose file isn't (cc.fp from the PDF reading, JP 2026-11-30);
+     a group's key g.k is what "They are different" remembers (dupOk) and what the chosen file is kept under (dupPick); g.tx marks a same-text group */
+  function dupGroups(pid, exact) { var p = pid ? proj(pid) || { files: [] } : toolP(), ok = p.dupOk || {}, by = {}, out = [];
+    (p.files || []).forEach(function (f) { if (f.h && !ok[f.h]) (by[f.h] = by[f.h] || []).push(f); });
+    Object.keys(by).forEach(function (h) { if (by[h].length > 1) { var g = by[h]; g.k = h; out.push(g); } });
+    if (exact) return out;
+    var bt = {}; (p.files || []).forEach(function (f) { var fp = f.cc && f.cc.fp; if (fp && !ok['t:' + fp]) (bt[fp] = bt[fp] || []).push(f); });
+    Object.keys(bt).forEach(function (fp) { var g = bt[fp], hs = {}; g.forEach(function (f) { hs[f.h || f.id] = 1; }); if (Object.keys(hs).length < 2) return; g.k = 't:' + fp; g.tx = 1; out.push(g); });
+    return out; }
   function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB'; }
   /* a project's copies leave it (unlinked from their lines), with Undo; their team copies go after the Undo time */
   function dupRemove(pid, g, keep) { dupRemoveMany(pid, [[g, keep]]); }
@@ -439,8 +447,8 @@
     var close = function () { ov.remove(); document.removeEventListener('keydown', key, true); }, key = function (e) { if (e.key === 'Escape' && document.querySelector('.dx-dupov') && !document.querySelector('.dx-fv')) { e.stopPropagation(); close(); } };
     ov.__close = close;
     var render = function () {
-      ov.innerHTML = '<div class="dcn-sheet dx-dupsheet" role="dialog" aria-modal="true"><div class="dcn-shead"><b>' + esc(k('ui.dx-dup-t', 'Same content – group {i} of {n}', { i: gi + 1, n: G.length })) + '</b><button type="button" class="icon-btn" data-dupx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
-        '<p class="muted dc-help">' + esc(k(pid ? 'ui.dc-dup-help' : 'ui.dx-dup-help', pid ? 'These files have exactly the same content. Look at them, choose the one to keep, then remove the others from the project.' : 'These files have exactly the same content. Look at them, choose the one to keep, then remove the others from the list. The files on your computer are not touched.')) + '</p>' +
+      ov.innerHTML = '<div class="dcn-sheet dx-dupsheet" role="dialog" aria-modal="true"><div class="dcn-shead"><b>' + esc(g.tx ? k('ui.dx-dup-tt', 'Looks like the same document – group {i} of {n}', { i: gi + 1, n: G.length }) : k('ui.dx-dup-t', 'Same content – group {i} of {n}', { i: gi + 1, n: G.length })) + '</b><button type="button" class="icon-btn" data-dupx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
+        '<p class="muted dc-help">' + esc(g.tx ? k('ui.dx-dup-txhelp', 'These files have the same text but are not the same file – perhaps saved or scanned twice. Open them, choose the one to keep, or say they are different.') : k(pid ? 'ui.dc-dup-help' : 'ui.dx-dup-help', pid ? 'These files have exactly the same content. Look at them, choose the one to keep, then remove the others from the project.' : 'These files have exactly the same content. Look at them, choose the one to keep, then remove the others from the list. The files on your computer are not touched.')) + '</p>' +
         '<ul class="dx-duplist">' + g.map(function (f) { return '<li><label class="dx-dupk"><input type="radio" name="dupkeep" value="' + esc(f.id) + '"' + (f.id === keep ? ' checked' : '') + '><span><b data-noi18n>' + esc(f.name) + '</b><small>' + esc((f.dir ? f.dir + ' · ' : '') + kb(f.size)) + '</small></span><span class="stt ' + (f.id === keep ? 'stt-ok' : 'stt-soon') + '">' + esc(f.id === keep ? k('ui.dx-dup-keep', 'Keep') : k('ui.dx-dup-out', 'Removed from the list')) + '</span></label><button type="button" class="pill-btn sm ghost" data-dupview="' + esc(f.id) + '"><i class="bi bi-eye"></i> ' + esc(k('ui.dx-dup-open', 'Open')) + '</button></li>'; }).join('') + '</ul>' +
         '<div class="dx-dupbtns"><button type="button" class="pill-btn" data-duprm><i class="bi bi-trash3"></i> ' + esc(k('ui.dx-dup-rm', 'Remove the other {n}', { n: g.length - 1 })) + '</button><button type="button" class="pill-btn ghost" data-dupok>' + esc(k('ui.dx-dup-ok', 'They are different – keep all')) + '</button>' +
         (G.length > 1 ? '<span class="dx-dupnav"><button type="button" class="icon-btn" data-dupgo="-1" aria-label="' + esc(k('ui.dx-dup-prev', 'Previous group')) + '"' + (gi ? '' : ' disabled') + '><i class="bi bi-chevron-left"></i></button><button type="button" class="icon-btn" data-dupgo="1" aria-label="' + esc(k('ui.dx-dup-next', 'Next group')) + '"' + (gi < G.length - 1 ? '' : ' disabled') + '><i class="bi bi-chevron-right"></i></button></span>' : '') + '</div></div>';
@@ -453,7 +461,7 @@
       if ((t === ov && dn === ov) || t.closest('[data-dupx]')) { close(); return; }
       if ((b = t.closest('[data-dupview]'))) { var f = g.filter(function (x) { return x.id === b.dataset.dupview; })[0], N = naming(); if (f && N && N.view) { if (pid) getBlob(f.id).then(function (bl) { if (bl) N.view(bl, f.name); }); else N.view(TOOL.blobs[f.id], f.name); } return; }
       if ((b = t.closest('[data-dupgo]'))) { close(); dupPop(gi + +b.dataset.dupgo, pid); return; }
-      if (t.closest('[data-dupok]')) { if (pid) saveP(pid, function (p1) { (p1.dupOk = p1.dupOk || {})[g[0].h] = 1; }); else { var p0 = toolP(); (p0.dupOk = p0.dupOk || {})[g[0].h] = 1; } close(); draw(); if (dupGroups(pid).length) dupPop(gi, pid); return; }
+      if (t.closest('[data-dupok]')) { if (pid) saveP(pid, function (p1) { (p1.dupOk = p1.dupOk || {})[g.k] = 1; }); else { var p0 = toolP(); (p0.dupOk = p0.dupOk || {})[g.k] = 1; } close(); draw(); if (dupGroups(pid).length) dupPop(gi, pid); return; }
       if (t.closest('[data-duprm]') && pid) {   /* a project: the others leave the project (unlinked from their lines), with Undo */
         dupRemove(pid, g, keep);
         close(); draw(); if (dupGroups(pid).length) dupPop(gi, pid); return;
@@ -576,8 +584,9 @@
     zip: function (files) { return zipStore(files); },
     newProject: function (name) { var t = Fe.tools(), id = uid(); t.dctl = (t.dctl || []).concat([{ id: id, name: String(name || '').slice(0, 120), made: new Date().toISOString(), lines: [], files: [] }]); Fe.saveTools(t); return id; }
   };
-  function renDownload(only) {
+  function renDownload(only, asked) {
     var N = naming(), p = toolP(), F = only ? p.files.filter(function (f) { return only.indexOf(f.id) >= 0; }) : p.files, used = {};
+    if (!asked) return sameAsk(F.filter(function (f) { return TOOL.blobs[f.id]; }).map(function (f) { return N ? N.newName(p, f) : f.name; })).then(function (ok) { return ok ? renDownload(only, true) : null; });
     return Promise.all(F.map(function (f) { return Promise.resolve(TOOL.blobs[f.id]).then(function (b) { return b ? b.arrayBuffer() : null; }).then(function (buf) { if (!buf) return null; var n = N ? N.newName(p, f) : f.name, base = n, i = 2; while (used[n.toLowerCase()]) n = base.replace(/(\.[^.]+)?$/, ' (' + i++ + ')$1'); used[n.toLowerCase()] = 1; return [n, new Uint8Array(buf)]; }); }))
       .then(function (files) { files = files.filter(Boolean); var one = files.length === 1, blob = one ? new Blob([files[0][1]]) : zipStore(files), f = one ? new File([blob], files[0][0], { type: (F[0] && TOOL.blobs[F[0].id] && TOOL.blobs[F[0].id].type) || 'application/octet-stream' }) : new File([blob], k('ui.dx-ren-zip', 'Renamed files') + ' ' + today() + '.zip', { type: 'application/zip' }); if (window.FdvPdf && window.FdvPdf.share) window.FdvPdf.share(f); else { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); } toolUpDone(F); return f; });
   }
@@ -981,7 +990,7 @@
     return o;
   };
   function midName(n) { n = String(n || ''); var m = (window.innerWidth || 800) > 720 ? 64 : 30; return n.length > m ? n.slice(0, Math.round(m / 2) - 1) + '…' + n.slice(-Math.round(m / 2)) : n; }   /* the end shows ("… – Kopi.pdf" tells copies apart), shortened only as much as the width needs */
-  function dupBest(g) { var k0 = dupPick[g[0].h]; if (k0 && g.some(function (f) { return f.id === k0; })) return k0; return (g.filter(function (f) { return !(f.iss || []).length; })[0] || g[0]).id; }
+  function dupBest(g) { var k0 = dupPick[g.k]; if (k0 && g.some(function (f) { return f.id === k0; })) return k0; return (g.filter(function (f) { return !(f.iss || []).length; })[0] || g[0]).id; }
   function tidyPop(p, F, NW, BADF, DG) {
     if (DG.length) freshHad = true;
     if (freshStep === 1 && !DG.length) freshStep = 2;
@@ -996,12 +1005,12 @@
       '<button type="button" role="tab" data-dcstep="1" aria-selected="' + !two + '" class="' + (DG.length ? '' : 'ok') + '"><span class="dc-tsn">' + (DG.length ? '1' : '<i class="bi bi-check2"></i>') + '</span>' + esc(k('ui.dc-dups', 'Duplicates')) + '<small>' + esc(DG.length ? k('ui.dc-n-left', '{n} left', { n: DG.length }) : k('ui.dc-st-done', 'done')) + '</small></button>' +
       '<button type="button" role="tab" data-dcstep="2" aria-selected="' + two + '"><span class="dc-tsn">2</span>' + esc(k('ui.dc-give-names', 'Give names')) + '<small>' + esc(k('ui.dc-n-new', '{n} new', { n: NW.length })) + '</small></button></div>';
     if (!two) {
-      var rm = DG.reduce(function (a, g) { return a + g.length - 1; }, 0);
-      h += '<p class="muted dc-tdhelp">' + esc(k('ui.dc-same-help2', 'The same content under different names. The best one is chosen – change it if you want. Nothing is removed until you press Keep.')) + '</p>';
-      if (DG.length > 1) h += '<div class="dc-tdall"><i class="bi bi-magic"></i><span>' + esc(k('ui.dc-dup-all', 'Keep the chosen one in all {g} groups – removes {n} files', { g: DG.length, n: rm })) + '</span><button type="button" class="pill-btn" data-dcdupall>' + esc(k('ui.dc-dup-all-b', 'Keep the chosen ones')) + '</button></div>';
+      var DGx = DG.filter(function (g) { return !g.tx; }), rm = DGx.reduce(function (a, g) { return a + g.length - 1; }, 0);   /* the button at the top takes only exact copies – same text, different file is looked at one by one (JP 2026-11-30) */
+      h += '<p class="muted dc-tdhelp">' + esc(DGx.length < DG.length ? k('ui.dc-same-help3', 'The same content – or the same text – under different names. The best one is chosen – change it if you want. Nothing is removed until you press Keep.') : k('ui.dc-same-help2', 'The same content under different names. The best one is chosen – change it if you want. Nothing is removed until you press Keep.')) + '</p>';
+      if (DGx.length > 1) h += '<div class="dc-tdall"><i class="bi bi-magic"></i><span>' + esc(DGx.length < DG.length ? k('ui.dc-dup-allx', 'Keep the chosen one in the {g} groups of exact copies – removes {n} files', { g: DGx.length, n: rm }) : k('ui.dc-dup-all', 'Keep the chosen one in all {g} groups – removes {n} files', { g: DG.length, n: rm })) + '</span><button type="button" class="pill-btn" data-dcdupall>' + esc(k('ui.dc-dup-all-b', 'Keep the chosen ones')) + '</button></div>';
       h += DG.map(function (g, gi) { var kp = dupBest(g);
-        return '<div class="dc-tdg"><p class="dc-tdgh">' + esc(k('ui.dc-dup-gh', 'Group {i} of {n} · {m} of the same', { i: gi + 1, n: DG.length, m: g.length })) + '</p>' + g.map(function (f) { var on = f.id === kp, bad = (f.iss || []).length;
-          return '<label class="dc-tdr' + (on ? ' on' : '') + '"><input type="radio" name="dcdp' + gi + '" data-dcdpick="' + esc(f.h) + '|' + esc(f.id) + '"' + (on ? ' checked' : '') + '><span class="dc-tdn" title="' + esc(f.name) + '" data-noi18n>' + esc(midName(f.name)) + '</span><small class="tnum">' + esc(kb(f.size || 0)) + '</small>' +
+        return '<div class="dc-tdg' + (g.tx ? ' dc-tdtx' : '') + '"><p class="dc-tdgh">' + esc(k('ui.dc-dup-gh', 'Group {i} of {n} · {m} of the same', { i: gi + 1, n: DG.length, m: g.length })) + (g.tx ? ' <span class="stt stt-soon">' + esc(k('ui.dc-dup-tx', 'Looks like the same document')) + '</span> <small class="muted">' + esc(k('ui.dc-dup-txh', 'same text, different file')) + '</small>' : '') + '</p>' + g.map(function (f) { var on = f.id === kp, bad = (f.iss || []).length;
+          return '<label class="dc-tdr' + (on ? ' on' : '') + '"><input type="radio" name="dcdp' + gi + '" data-dcdpick="' + esc(g.k) + '|' + esc(f.id) + '"' + (on ? ' checked' : '') + '><span class="dc-tdn" title="' + esc(f.name) + '" data-noi18n>' + esc(midName(f.name)) + '</span><small class="tnum">' + esc(kb(f.size || 0)) + '</small>' +
             '<span class="stt ' + (bad ? 'stt-soon' : 'stt-ok') + '">' + esc(bad ? k('ui.dc-name-bad', 'Name problem') : k('ui.dc-name-ok', 'Name OK')) + '</span><span class="dc-tdw' + (on ? ' keep' : '') + '">' + esc(on ? k('ui.dc-dup-kept', 'Kept') : k('ui.dc-dup-goes', 'Removed')) + '</span>' +
             '<button type="button" class="icon-btn sm" data-dcdupview="' + esc(f.id) + '" aria-label="' + esc(k('ui.dx-dup-open', 'Open')) + '"><i class="bi bi-eye"></i></button></label>'; }).join('') +
           '<div class="dc-tdga"><button type="button" class="pill-btn sm ghost" data-dckeep="' + gi + '">' + esc(k('ui.dc-dup-keep1', 'Keep the chosen one · remove {n}', { n: g.length - 1 })) + '</button><button type="button" class="text-btn" data-dcdupok="' + gi + '">' + esc(k('ui.dx-dup-ok', 'They are different – keep all')) + '</button></div></div>'; }).join('');
@@ -1081,7 +1090,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '3045cf2919';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = 'b7705265c1';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1207,7 +1216,12 @@
       ['xl/worksheets/sheet1.xml', sheet]]);
   }
   function dlOut(file) { if (window.FdvPdf && window.FdvPdf.share) window.FdvPdf.share(file); else { var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); } }
-  function dlRun(p, keys, btn) {
+  /* two files with the same name: asked before the download, which would otherwise quietly give the second one "(2)" (JP 2026-11-30) */
+  function sameAsk(names) { var c = {}, n = 0; names.forEach(function (x) { var q = String(x || '').toLowerCase(); if (q) c[q] = (c[q] || 0) + 1; }); Object.keys(c).forEach(function (q) { if (c[q] > 1) n += c[q]; });
+    if (!n || !(window.Ask && window.Ask.confirm)) return Promise.resolve(true);
+    return window.Ask.confirm(k('ui.dx-same-ask', '{n} files have the same name. Fix them first?', { n: n }), { ok: k('ui.dx-same-dl', 'Download anyway – the other gets “(2)”'), cancel: k('ui.dx-same-show', 'Show the files') }); }
+  function dlRun(p, keys, btn, asked) {
+    if (keys.indexOf('files') >= 0 && !asked) return sameAsk(dlFiles(p).map(function (f) { return newNameOf(p, f); })).then(function (ok) { if (ok) return dlRun(p, keys, btn, true); });
     if (btn) { btn.disabled = true; btn._t = btn.textContent; btn.textContent = k('ui.dc-dl-making', 'Making the files …'); }
     var done = function () { if (btn) { btn.disabled = false; btn.textContent = btn._t; } };
     return Promise.all(keys.map(function (x) { return dlPart(p, x).catch(function () { return []; }); })).then(function (parts) {
@@ -2437,10 +2451,10 @@
     if ((sb = e.target.closest('[data-dclinkopen]'))) { linkOpen = sb.dataset.dclinkopen; draw(); var ls = document.querySelector('select[data-dcflink="' + linkOpen + '"]'); if (ls) { ls.focus(); try { ls.showPicker && ls.showPicker(); } catch (er) {} } return; }
     if ((sb = e.target.closest('[data-dcfreshopen]'))) { freshPop = sb.dataset.dcfreshopen; freshF = sb.dataset.dcff || 'new'; freshStep = sb.classList.contains('dc-freshline') ? 1 : 2; freshHad = false; draw(); return; }
     if (freshPop && (sb = e.target.closest('.dc-freshov [data-dcstep]'))) { freshStep = +sb.dataset.dcstep; draw(); var sh = document.querySelector('.dc-freshsheet'); if (sh) sh.scrollTop = 0; return; }
-    if (freshPop && e.target.closest('[data-dcdupall]')) { var GA = dupGroups(freshPop); dupRemoveMany(freshPop, GA.map(function (g) { return [g, dupBest(g)]; })); draw(); return; }
+    if (freshPop && e.target.closest('[data-dcdupall]')) { var GA = dupGroups(freshPop, true); dupRemoveMany(freshPop, GA.map(function (g) { return [g, dupBest(g)]; })); draw(); return; }
     if (freshPop && (sb = e.target.closest('.dc-freshov [data-dcff]'))) { freshF = sb.dataset.dcff; draw(); return; }
     if (freshPop && (sb = e.target.closest('[data-dckeep]'))) { var kg = dupGroups(freshPop)[+sb.dataset.dckeep]; if (kg) dupRemoveMany(freshPop, [[kg, dupBest(kg)]]); draw(); return; }
-    if (freshPop && (sb = e.target.closest('[data-dcdupok]'))) { var og = dupGroups(freshPop)[+sb.dataset.dcdupok], opid = freshPop; if (og) saveP(opid, function (p1) { (p1.dupOk = p1.dupOk || {})[og[0].h] = 1; }); draw(); return; }
+    if (freshPop && (sb = e.target.closest('[data-dcdupok]'))) { var og = dupGroups(freshPop)[+sb.dataset.dcdupok], opid = freshPop; if (og) saveP(opid, function (p1) { (p1.dupOk = p1.dupOk || {})[og.k] = 1; }); draw(); return; }
     if (freshPop && (sb = e.target.closest('[data-dcdupview]'))) { var vf = ((proj(freshPop) || {}).files || []).filter(function (x) { return x.id === sb.dataset.dcdupview; })[0], NV = naming(); if (vf && NV && NV.view) getBlob(vf.id).then(function (bl) { if (bl) NV.view(bl, vf.name); else if (HOST && vf.tf) teamBlob(vf.id).then(function (b2) { if (b2) NV.view(b2, vf.name); }); }); return; }
     if (e.target.closest('[data-dcfreshlater]') || (e.target.matches && e.target.matches('[data-dcfreshov]'))) { freshPop = null; draw(); return; }
     if ((sb = e.target.closest('[data-dcsel]'))) { SEL = SEL.k === sb.dataset.dcsel ? { k: '', ids: {} } : { k: sb.dataset.dcsel, ids: {} }; if (SEL.k) { openLine = null; rpen = false; } draw(); return; }

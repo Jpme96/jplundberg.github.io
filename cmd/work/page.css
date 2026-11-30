@@ -1198,6 +1198,15 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dcn-hd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .dcn-hd b { color: var(--text); font-weight: 600; }
 /* drawing or document (2026-11-29): asked on the card when the PDF might be a drawing; after a switch, the way back */
+.dcn-ver { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 8px 0 2px; padding: 8px 12px; border-radius: var(--r-ctl, 10px); background: rgba(var(--blue-rgb), .1); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.dcn-ver .text-btn { padding: 0; font: inherit; text-decoration: underline; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.dcn-clash { margin: 10px 0 2px; padding: 10px 12px; border-radius: var(--r-ctl, 10px); background: rgba(var(--danger-rgb), .08); display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }   /* the same name as another file (JP 2026-11-30) */
+.dcn-clash p { margin: 0; }
+.dcn-clw { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); font-size: 14px; }
+.dcn-clw .text-btn { color: inherit; text-decoration: underline; padding: 0; font: inherit; overflow-wrap: anywhere; text-align: left; }
+.dcn-clo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.dcn-clo .pill-btn { max-width: 100%; white-space: normal; text-align: left; }
+.dcn-clh { font-size: 12px; }
 .dcn-kdq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 2px; padding: 10px 12px; border-radius: var(--r-ctl, 10px); background: rgba(var(--blue-rgb), .1); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .dcn-kdq > i { color: var(--blue); }
 .dcn-kdq > span:first-of-type { flex: 1 1 200px; min-width: 0; }
