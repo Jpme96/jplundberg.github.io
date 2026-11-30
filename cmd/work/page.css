@@ -1235,6 +1235,12 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dx-dwgpv img { max-width: 100%; max-height: calc(var(--tvh, 1vh) * 50); background: #fff; border-radius: 8px; }
 .dx-dwgask { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .dx-dwg canvas { touch-action: none; }
+.dx-dwg, .dx-dwg canvas { outline: none; box-shadow: none; }
+.dcn-th { flex: none; width: 56px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; display: grid; place-items: center; overflow: hidden; cursor: pointer; color: #555; }
+.dcn-th img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.dcn-th.on img { animation: dcnThIn .2s ease-out; }
+@keyframes dcnThIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dcn-th.on img { animation: none; } }
 .dx-dwgz { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; align-items: center; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.92); box-shadow: 0 1px 6px rgba(0,0,0,.18); z-index: 2; }
 .dx-dwgz .icon-btn, .dx-dwgz .pill-btn { color: #222; }
 /* only the drawing: the viewer's command line, edit toolbar, notices and axis icon are hidden – Team only looks at drawings */

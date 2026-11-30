@@ -571,6 +571,25 @@
           fh = new DataView(new ArrayBuffer(14)); fh.setUint8(0, 66); fh.setUint8(1, 77); fh.setUint32(2, 14 + x.byteLength, true); fh.setUint32(10, 14 + hs + pal, true);
           return URL.createObjectURL(new Blob([fh.buffer, x], { type: 'image/bmp' })); }); }); }).catch(function () { return null; });
   }
+  /* the drawing's own small picture on its card (JP 2026-11-30 13:22): read once per file on this device, kept in memory only
+     (a few kB as a data URL), drawn into the card where it is shown – never saved in the project */
+  var TH = {};
+  function thLoad(fid) {
+    if (TH[fid] !== undefined) return; TH[fid] = 0;
+    var none = function () { TH[fid] = null; [].forEach.call(document.querySelectorAll('[data-dcnth="' + fid + '"]'), function (n) { n.outerHTML = '<i class="bi bi-rulers" aria-hidden="true"></i>'; }); };
+    getBlob(fid).then(function (bl) { return bl ? bl.slice(0, 6).text().then(function (sig) { return /^AC10\d\d$/.test(sig) ? dwgPrev(bl) : null; }) : null; }).then(function (u) {
+      if (!u) { none(); return; }
+      var im = new Image(); im.onload = function () { try { var sc = Math.min(1, 160 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); TH[fid] = c.toDataURL('image/jpeg', .8); } catch (e) { none(); }
+        URL.revokeObjectURL(u); if (TH[fid]) [].forEach.call(document.querySelectorAll('[data-dcnth="' + fid + '"]'), function (n) { n.innerHTML = thImg(fid); n.classList.add('on'); }); };
+      im.onerror = function () { none(); URL.revokeObjectURL(u); }; im.src = u;
+    }).catch(none);
+  }
+  function thImg(fid) { return '<img src="' + TH[fid] + '" alt="">'; }
+  function thHtml(f) {
+    if (f.nf || ext(f.orig || f.name) !== '.dwg') return ''; thLoad(f.id); if (TH[f.id] === null) return '';
+    return '<button type="button" class="dcn-th' + (TH[f.id] ? ' on' : '') + '" data-dcnth="' + esc(f.id) + '" data-dcview="' + esc(f.id) + '" aria-label="' + esc(k('ui.dcn-open', 'Open')) + '">' + (TH[f.id] ? thImg(f.id) : '<i class="bi bi-rulers" aria-hidden="true"></i>') + '</button>';
+  }
   function dwgPhone() { try { return matchMedia('(pointer: coarse)').matches && innerWidth < 700 && !window.DwgView && localStorage.getItem('dc.dwgok') !== '1'; } catch (e) { return false; } }
   function dwgShow(ov, body, blob, name, opt) {
     var pv = null, pvImg = function () { return pv ? '<p class="dx-dwgpv"><img src="' + pv + '" alt=""></p>' : ''; };
@@ -582,7 +601,7 @@
         var box = document.createElement('div'); box.className = 'dx-dwg'; body.appendChild(box);
         return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail(); if (done) return; done = true;
           [].forEach.call(body.querySelectorAll(':scope > p.muted, :scope > .dx-dwgpv'), function (w) { w.remove(); }); box.classList.add('on'); try { localStorage.setItem('dc.dwgok', '1'); } catch (e) {}
-          setTimeout(function () { if (box.isConnected && window.DwgView) window.DwgView.fit(); }, 250);   /* the whole drawing in view once the box has its final size (JP 11:46: it started half outside) */
+          [250, 900].forEach(function (ms) { setTimeout(function () { if (box.isConnected && window.DwgView) window.DwgView.fit(); }, ms); });   /* the whole drawing in view once the box has its final size (JP 11:46: it started half outside) */
           /* zoom buttons and "Whole drawing" (JP 2026-11-30 11:44: the wheel alone was hard to steer) */
           box.insertAdjacentHTML('beforeend', '<div class="dx-dwgz"><button type="button" class="icon-btn" data-dxdz="out" aria-label="' + esc(k('ui.zoom-out', 'Zoom out')) + '"><i class="bi bi-dash-lg"></i></button><button type="button" class="pill-btn sm ghost" data-dxdz="fit">' + esc(k('ui.dx-fv-dwgfit', 'Whole drawing')) + '</button><button type="button" class="icon-btn" data-dxdz="in" aria-label="' + esc(k('ui.zoom-in', 'Zoom in')) + '"><i class="bi bi-plus-lg"></i></button></div>');
           box.querySelector('.dx-dwgz').addEventListener('click', function (e) { var q = e.target.closest('[data-dxdz]'), D = window.DwgView; if (!q || !D) return; var a = q.dataset.dxdz; if (a === 'fit') D.fit(); else D.zoom(a === 'in' ? 1.6 : 1 / 1.6); }); });
@@ -979,7 +998,7 @@
     if (gaps.length && lvl === 'ok') lvl = 'warn';
     var cl = clashOf(p, f); if (cl) lvl = 'warn';
     var stt = sttOf(f, b, cl);
-    var head = headLine || '<div class="dcn-head"><i class="bi bi-' + (kd === 'photo' ? 'image' : kd === 'drawing' ? 'rulers' : 'file-earmark-text') + '" aria-hidden="true"></i><span class="dcn-hn"><b data-noi18n>' + esc(f.name) + '</b><small>' + esc(kd === 'photo' ? k('ui.dcn-k-photo', 'Photo') : kd === 'drawing' ? k('ui.dcn-k-drawing', 'Drawing') : k('ui.dcn-k-doc', 'Document')) + (f.orig && f.orig !== f.name ? ' · <span data-noi18n>' + esc(k('ui.dcn-sent-as', 'Sent as: {n}', { n: f.orig })) + '</span>' : '') + '</small></span>' + stt +
+    var thH = thHtml(f), head = headLine || '<div class="dcn-head">' + (thH || '<i class="bi bi-' + (kd === 'photo' ? 'image' : kd === 'drawing' ? 'rulers' : 'file-earmark-text') + '" aria-hidden="true"></i>') + '<span class="dcn-hn"><b data-noi18n>' + esc(f.name) + '</b><small>' + esc(kd === 'photo' ? k('ui.dcn-k-photo', 'Photo') : kd === 'drawing' ? k('ui.dcn-k-drawing', 'Drawing') : k('ui.dcn-k-doc', 'Document')) + (f.orig && f.orig !== f.name ? ' · <span data-noi18n>' + esc(k('ui.dcn-sent-as', 'Sent as: {n}', { n: f.orig })) + '</span>' : '') + '</small></span>' + stt +
       (f.nf ? '' : '<button type="button" class="pill-btn sm ghost dcn-open" data-dcview="' + esc(f.id) + '"><i class="bi bi-eye"></i> ' + esc(k('ui.dcn-open', 'Open')) + '</button>') +
       '<button type="button" class="icon-btn sm dcn-hdel" data-dcfdel="' + esc(f.id) + '" aria-label="' + esc(k('ui.delete', 'Delete')) + '"><i class="bi bi-trash3"></i></button></div>';   /* the bin at the top, beside Open (JP 2026-11-29) */
     var code = f.p.code ? f.p.code + ' ' + (codeName(f.p.code) || '') : '', seen = {};
@@ -1017,6 +1036,9 @@
   function verHtml(p, f) { var v = verOf(p, f); return v ? '<p class="dcn-ver"><i class="bi bi-intersect" aria-hidden="true"></i> <span>' + esc(k('ui.dcn-ver', 'New version of')) + ' <button type="button" class="text-btn" data-dcnfgo="' + esc(v.id) + '" data-noi18n>' + esc(v.name) + '</button>?</span> <span class="muted">' + esc(k('ui.dcn-ver-h', 'Almost the same text')) + '</span></p>' : ''; }
   /* the same name as another file: say which, and offer what tells them apart – from the PDF reading, never put in by itself (JP 2026-11-30) */
   function clashHtml(p, f, cl, r) {
+    /* the very same file (same bytes) – naming it differently is not the answer (JP 2026-11-30 13:22) */
+    if (f.h && cl.h && f.h === cl.h && !(p.dupOk || {})[f.h]) return '<div class="dcn-clash dcn-same" role="group"><p class="dcn-clw"><i class="bi bi-files" aria-hidden="true"></i> <span>' + esc(k('ui.dcn-same-1', 'This is the same file as')) + ' <button type="button" class="text-btn" data-dcnfgo="' + esc(cl.id) + '" data-noi18n>' + esc(cl.name) + '</button> – ' + esc(k('ui.dcn-same-2', 'keep one of them.')) + '</span></p>' +
+      '<p class="dcn-clo"><button type="button" class="pill-btn sm ghost" data-dcfdel="' + esc(f.id) + '"><i class="bi bi-trash3"></i> ' + esc(k('ui.dcn-same-rm', 'Remove this copy')) + '</button></p><p class="dcn-clh muted">' + esc(k('ui.dcn-same-h', 'The Duplicates step removes all the copies in one go.')) + '</p></div>';
     var ks = {}; r.parts.forEach(function (q) { ks[q.k] = 1; }); var cc = f.cc || {}, oc = cl.cc || {}, cur0 = String(nval(p, f, { k: 'desc' }) || '').toLowerCase().trim(), o = [];
     var b = function (kind, lab, v) { o.push('<button type="button" class="pill-btn sm ghost" data-dcncl="' + esc(f.id + '|' + kind) + '">' + esc(lab) + (v ? ' <b data-noi18n>' + esc(v) + '</b>' : '') + '</button>'); };
     if (ks.desc && cc.h && cc.h.toLowerCase().trim() !== cur0 && cc.h !== oc.h) b('h', k('ui.dcn-cl-h', 'Headline:'), cc.h);
