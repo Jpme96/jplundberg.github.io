@@ -455,7 +455,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ['approve', 'Approved / Not approved', 'Godkjent / Ikke godkjent', 'approve'],
     ['types', 'Own project types', 'Egne prosjekttyper', 'admin'], ['rules', 'Client checklists and naming rules', 'Sjekklister og navneregler', 'admin'],
     ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin'],
-    ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin']];
+    ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin'], ['inspns', 'Own building parts and places in inspections', 'Egne bygningsdeler og steder i befaringer', 'edit']];
   S.acc = { m: {}, pp: {}, tr: {} };
   async function loadAccess() { try { var j = await api('access'); S.acc = { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {} }; } catch (e) {} }
   /* what decides which records the server sends you: your role, your project roles and team access */
@@ -615,7 +615,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'e51e2a5de3f7';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'a734f4a34538';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();

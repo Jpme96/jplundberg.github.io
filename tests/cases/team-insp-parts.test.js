@@ -1,0 +1,135 @@
+/* Befaring step 2 – the building parts (JP 2026-11-30 16:26–18:09, plan claude/plan-befaring-forhandsliste-2026-11-30.md): the list from the
+   last condition survey (one line per NS code, rows about the flats left out) or from the NS picker 2–7 with the team's own parts; each
+   part unchanged / changed / not examined; findings numbered per code; a finding names its cause, the cause gets a finding, is lifted to
+   the priority of what it causes and lists what it leads to; "Leads to …" from the cause's side; several photos; new places for the team.
+   Made-up data only. */
+const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs'); const http = require('http'); const os = require('os');
+const puppeteer = require('puppeteer');
+const { check, done } = require('../lib/check');
+const sl = ms => new Promise(r => setTimeout(r, ms));
+const TPORT = (+process.env.PORT || 8770) + 660, T = 'http://localhost:' + TPORT + '/';
+const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
+process.on('exit', () => srv.kill());
+function raw(p) { return new Promise(res => { http.get(T.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
+async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return true; await sl(150); } return false; }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tip-'));
+const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsbeskrivelse;Bygg nr.;Byggnavn;Tiltaksbeskr.',
+  '200.000;Bygning generelt;3;3;Ø - Økonomi;2021-02-15;Baderommene i leilighetene lekker – made-up.;10001;Madeup blokk;Våtromsrehab',
+  '217.000;Drenering;2;2;Ø - Økonomi;2021-02-23;Drenering fra byggeår – made-up.;10001;Madeup blokk;Kontroll',
+  '231.000;Bærende yttervegger;2;2;Ø - Økonomi;2021-02-23;Fukt nederst på kjellervegg – made-up.;10001;Madeup blokk;Utbedring',
+  '235.000;Utvendig kledning og overflate;2;1;E - Estetikk;2021-02-23;Malingsflass – made-up.;10001;Madeup blokk;Maling',
+  '235.000;Utvendig kledning og overflate;1;1;E - Estetikk;2021-02-24;Sålebenk med avskalling – made-up.;10001;Madeup blokk;Reparasjon',
+  '2341.000;Utvendige vinduer;2;2;S - Sikkerhet;2021-02-23;Råte i karm – made-up.;10001;Madeup blokk;Importert fra Excel',
+  '412.000;Jording for elkraftinstallasjoner;IU;2;S - Sikkerhet;2020-10-01;Bod låst – made-up.;10001;Madeup blokk;Importert fra Excel'].join('\n');
+(async () => {
+  for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
+  const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const pg = await b.newPage(); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
+  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const ck = sel => pg.evaluate(s => { const e = document.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); }, sel);
+  const setSel = (sel, v) => pg.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
+  const recs = () => pg.evaluate(() => Object.values(window.__team.recs).filter(r => !r.del && r.d).map(r => ({ id: r.id, k: r.k, d: r.d })));
+  await pg.setCookie({ name: 'who', value: 'owner%40x.no', domain: 'localhost', path: '/' });
+  await pg.evaluateOnNewDocument(() => { if (!localStorage.getItem('team.lang')) localStorage.setItem('team.lang', 'en'); });
+  await pg.goto(T); await pg.waitForSelector('form[data-form=setup]');
+  await pg.type('input[name=name]', 'Kari'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
+  await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
+  await pg.goto(T + '#insp'); await until(pg, () => !!document.querySelector('.t-insp2 [data-inew]'), 15000);
+  await ck('.t-insp2 [data-inew]'); await until(pg, () => !!document.querySelector('form[data-iform]'));
+  await pg.type('form[data-iform] input[name=name]', 'Madeup blokk');
+  await ck('form[data-iform] button[type=submit]'); await until(pg, () => !!document.querySelector('.t-insp2 .fdv-title h2'));
+  const pi = await pg.evaluate(() => location.hash.slice(4));
+  await ck('[data-istep="p"]');
+  check(await until(pg, () => !!document.querySelector('.t-ichoose [data-iximp]') && !!document.querySelector('.t-ichoose [data-ipick]')), 'step 2 starts with a choice: the last condition survey or NS 3451');
+  /* the last condition survey */
+  const csv = path.join(tmp, 'survey.csv'); fs.writeFileSync(csv, CSV);
+  await (await pg.$('.t-ichoose input[data-iximp]')).uploadFile(csv);
+  check(await until(pg, () => !!document.querySelector('[data-ixgo]')), 'the file is read and shown before anything is made');
+  const pv = await pg.evaluate(() => document.querySelector('.t-sheet').innerText);
+  check(/Rows in the file\s*7/.test(pv) && /first row per code\)\s*5/.test(pv) && /2021/.test(pv), 'it says 7 rows → 5 building parts, last assessed 2021 ' + JSON.stringify(pv.slice(0, 200)));
+  check(await pg.evaluate(() => document.querySelectorAll('[data-ixkeep]').length === 1 && /200/.test(document.querySelector('.t-ixflat').textContent)), 'the row about the flats is left out (the common areas only)');
+  await ck('[data-ixkeep]'); check(await until(pg, () => /\(6 building parts\)/.test(document.querySelector('[data-ixgo]').textContent)), '… ticking it takes it in'); await ck('[data-ixkeep]');
+  await until(pg, () => /\(5 building parts\)/.test(document.querySelector('[data-ixgo]').textContent));
+  await ck('[data-ixgo]');
+  check(await until(pg, () => document.querySelectorAll('.t-iparts .kit-main').length === 5), 'the list has the five building parts');
+  const L1 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1] + '|' + x.innerText.replace(/\s+/g, ' ')));
+  check(/^217\|.*Drenering.*Not checked.*TG 2/.test(L1[0]) && /^2341/.test(L1[2]) && /^412\|.*TG IU/.test(L1[4]) && await pg.evaluate(() => [...document.querySelectorAll('.fdv-body h3.fdv-h')].map(h => h.textContent.charAt(0)).join('') === '24'), 'in NS order, grouped 2 and 4, each with last time’s TG ' + JSON.stringify(L1));
+  let st = await recs(); let ins = st.find(r => r.id === pi);
+  check(ins.d.bid === '10001' && ins.d.bname === 'Madeup blokk' && ins.d.src && ins.d.src.rows === 7 && ins.d.parts.find(p => p.c === '235').last.more.length === 1, 'the building number and name come from the file; the second 235 row is kept under “Last time”');
+  /* a part: last time, today, a finding with its cause */
+  await ck('[data-ipart$=":231"]');
+  check(await until(pg, () => /Last time \(2021\)/.test(document.querySelector('.t-ilastbox').textContent) && !!document.querySelector('.t-ilastd')), 'the part shows last time with the old text folded away');
+  await ck('[data-ips$=":231:chg"]');
+  check(await until(pg, () => !!document.querySelector('form[data-ifform]')), '“Changed / new finding” opens a new finding');
+  check(await pg.evaluate(() => { const f = document.querySelector('form[data-ifform]'); return f.tg.value === '2' && f.kg.value === '2' && f.kt.value === 'cost' && /231\.000/.test(document.querySelector('.t-sheet h2').textContent); }), 'it starts from last time’s grades and is numbered 231.000');
+  check(await pg.evaluate(() => { const o = [...document.querySelectorAll('form[data-ifform] select[name=cz] optgroup')]; return o[0] && /Usual/.test(o[0].label) && o[0].querySelector('option').value === '217'; }), 'the usual causes come first (217 Drainage for an outer wall)');
+  await pg.select('form[data-ifform] select[name=tg]', '3');
+  await pg.type('form[data-ifform] textarea[name=text]', 'Avskalling og saltutslag – made-up.');
+  await pg.select('form[data-ifform] select[name=cz]', '217'); await pg.select('form[data-ifform] select[name=pl]', 'Kjeller');
+  await pg.type('form[data-ifform] input[name=cost]', '35000'); await ck('form[data-ifform] [data-ilife="1"]'); await ck('form[data-ifform] [data-ilife="1"]');
+  const png = path.join(tmp, 'a.png'), png2 = path.join(tmp, 'b.png');
+  const mk = c => pg.evaluate(c => { const v = document.createElement('canvas'); v.width = 600; v.height = 800; const x = v.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 600, 800); return v.toDataURL('image/png').split(',')[1]; }, c);
+  fs.writeFileSync(png, Buffer.from(await mk('#3a7'), 'base64')); fs.writeFileSync(png2, Buffer.from(await mk('#a37'), 'base64'));
+  await (await pg.$('form[data-ifform] input[name=photo2]')).uploadFile(png, png2);
+  await ck('form[data-ifform] button[type=submit]');
+  check(await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 1, 20000), 'the finding is saved on the part');
+  st = await recs(); const f231 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '231'), f217 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '217');
+  check(f231 && f231.d.seq === 0 && f231.d.cz === '217' && f231.d.pl === 'Kjeller' && f231.d.cost === 35000 && f231.d.life === 2 && f231.d.photos.length === 2 && f231.d.photos.every(p => p.pf && p.pf.fid), 'the finding keeps its number, cause, place, cost, remaining life and two photos ' + JSON.stringify(f231 && Object.assign({}, f231.d, { photos: (f231.d.photos || []).length })));
+  check(f217 && f217.d.atp === 'exam' && /231\.000/.test(f217.d.text), 'the cause gets a finding of its own (closer examination)');
+  check(await until(pg, () => /\+1/.test((document.querySelector('.t-ifpn') || {}).textContent || '')), 'the row shows the first photo and “+1”');
+  check(await pg.evaluate(() => /Immediate action/.test(document.querySelector('.t-if').textContent) && /Caused by 217/.test(document.querySelector('.t-if').textContent)), 'TG3 × KG2 is suggested Immediate action; the row says it is damage from 217');
+  st = await recs(); ins = st.find(r => r.id === pi);
+  check(ins.d.ps['231'].st === 'chg' && ins.d.st === 'go', 'the part is marked changed and the inspection in progress');
+  /* the next finding on the same part is 231.001 */
+  await ck('[data-ifind][data-icode="231"]'); await until(pg, () => !!document.querySelector('form[data-ifform]'));
+  check(await pg.evaluate(() => /231\.001/.test(document.querySelector('.t-sheet h2').textContent)), 'the next finding on 231 is 231.001');
+  await pg.type('form[data-ifform] textarea[name=text]', 'Riss i murpuss – made-up.');
+  await setSel('form[data-ifform] select[name=pl]', '__new'); await pg.type('form[data-ifform] input[name=plnew]', 'Oppgang C');
+  await ck('form[data-ifform] button[type=submit]'); await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 2, 15000);
+  check(await until(pg, () => { const r = window.__team.recs.cfginspplaces; return r && r.d && r.d.l.indexOf('Oppgang C') >= 0; }, 8000), 'a new place is added to the team’s list of places');
+  /* the cause's side */
+  await ck('.t-ifz');
+  check(await until(pg, () => /217/.test(document.querySelector('.t-iph').textContent) && /Leads to – fixed after 217/.test(document.querySelector('.t-idrives').textContent) && /231\.000/.test(document.querySelector('.t-idrives').textContent)), 'the cause lists what it leads to');
+  check(await pg.evaluate(() => /Lifted – the cause of TG3 on 231/.test(document.querySelector('.t-if').textContent) && /Immediate action/.test(document.querySelector('.t-if').textContent)), 'the cause is lifted to the priority of what it causes');
+  await setSel('[data-ilead]', '235');
+  check(await until(pg, () => document.querySelectorAll('.t-idrv').length === 2, 10000), '“Leads to …” links 235 from the cause’s side');
+  st = await recs(); const f235 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '235');
+  check(f235 && f235.d.cz === '217', '… 235 gets a finding caused by 217');
+  const unl = await pg.evaluate(() => [...document.querySelectorAll('.t-idrv')].find(x => /235/.test(x.textContent)).querySelector('[data-iunlink]').dataset.iunlink);
+  await ck('[data-iunlink="' + unl + '"]');
+  check(await until(pg, () => document.querySelectorAll('.t-idrv').length === 1, 8000), 'a link can be removed again');
+  /* not examined, with why */
+  await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
+  await ck('[data-ipart$=":412"]'); await until(pg, () => !!document.querySelector('[data-ips$=":412:iu"]'));
+  await ck('[data-ips$=":412:iu"]'); await until(pg, () => !!document.querySelector('[data-iwhy]'));
+  await setSel('[data-iwhy]', 'locked');
+  await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.ps && x.d.ps['412']); return r && r.d.ps['412'].why === 'locked'; }, 8000);
+  await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
+  check(await pg.evaluate(() => /Not examined – Locked/.test([...document.querySelectorAll('.t-iparts .kit-main')].find(x => /:412$/.test(x.dataset.ipart)).textContent)), 'the list shows “Not examined – Locked”');
+  check(await pg.evaluate(() => /4 of 5 building parts checked · 4 findings/.test(document.querySelector('.fdv-body').textContent)), 'the progress line counts what has been checked');
+  /* the NS picker 2–7 and an own building part */
+  await ck('[data-ipick]'); check(await until(pg, () => document.querySelectorAll('.t-imain').length === 6), 'the picker has the main groups 2–7');
+  await ck('[data-ipm="7"]'); check(await until(pg, () => /71/.test(document.querySelector('.t-ipick').textContent) && !/\b23\b/.test(document.querySelector('.t-ipick').textContent)), 'choosing 7 shows its groups');
+  await ck('[data-ipm="2"]'); await until(pg, () => !!document.querySelector('[data-ipg="26"]')); await ck('[data-ipg="26"]');
+  await until(pg, () => !!document.querySelector('[data-ileaf$=":262"]')); await ck('[data-ileaf$=":262"]');
+  await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && r.d.parts.some(p => p.c === '262'); }, 8000);
+  check(await pg.evaluate(() => document.querySelector('[data-ileaf$=":231"]') === null || document.querySelector('[data-ileaf$=":231"]').disabled), 'parts from the Excel are ticked and kept');
+  await pg.type('form[data-iownns] input[name=c]', '391'); await pg.type('form[data-iownns] input[name=n]', 'Lyskasser'); await ck('form[data-iownns] button[type=submit]');
+  check(await until(pg, () => /must start with 2/.test(document.querySelector('[data-iownerr]').textContent)), 'an own code must start with the main group’s digit');
+  await pg.evaluate(() => { document.querySelector('form[data-iownns] input[name=c]').value = '291'; }); await ck('form[data-iownns] button[type=submit]');
+  check(await until(pg, () => { const r = window.__team.recs.cfginspns; return r && r.d && r.d.c['291'] === 'Lyskasser'; }, 8000), 'an own building part is kept for the team');
+  await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('.t-iparts'));
+  const L2 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1]));
+  check(L2.join() === '217,231,2341,235,262,291,412', 'the list has the picked and own parts in order ' + L2.join());
+  /* nothing wider than the phone, words in Norwegian */
+  const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.dc-fsteps'); }).map(e => e.className).slice(0, 5));
+  check(!wide.length, 'nothing is wider than the phone ' + JSON.stringify(wide));
+  await pg.evaluate(() => localStorage.setItem('team.lang', 'nb')); await pg.reload(); await until(pg, () => !!document.querySelector('.t-iparts'), 20000);
+  const no = await pg.evaluate(() => document.querySelector('.t-insp2').textContent);
+  check(/Bygningsdeler/.test(no) && /Ikke undersøkt – Låst/.test(no) && /Årsak/.test(no) && /Følgeskade/.test(no) && !/undefined|NaN|\bnull\b/.test(no), 'in Norwegian, without undefined/NaN/null');
+  /* the server only has ciphertext */
+  const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs); });
+  check(!/Lyskasser|Oppgang C|Drenering|saltutslag/.test(srvRec), 'the server has no readable building parts, places or findings');
+  check(!errs.length, 'no page errors ' + errs.join(' | '));
+  await b.close(); done();
+})().catch(e => { console.error(e); check(false, String(e)); done(); });

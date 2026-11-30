@@ -96,7 +96,7 @@
     var nl = function (t) { return esc(t).replace(/\n/g, '<br>'); }, n4 = 0, nx = function () { return '4.' + (++n4) + ' '; }, n1 = 1, n1x = function () { return '1.' + (++n1) + ' '; };
     /* photos are numbered in the order they appear in the main report and shown in appendix 4.1 */
     var fno = {}; f.forEach(function (x, i) { fno[x.id] = i + 1; });   /* findings numbered in the order of the main report */
-    var ph = [], phn = {}; if (RP.photos) f.forEach(function (x) { if (x.photo) { ph.push(x); phn[x.id] = ph.length; } });
+    var ph = [], phn = {}; if (RP.photos) f.forEach(function (x) { photosOf(x).forEach(function (q, j) { ph.push(Object.assign({}, x, { photo: q.ph })); if (!j) phn[x.id] = ph.length; }); });
     var mains = NS.filter(function (q) { return q[0].length === 1; }).map(function (q) { return q[0]; }).concat(['']);
     var grid = mains.map(function (m) { var xs = f.filter(function (x) { return (x.code || '').slice(0, 1) === m; }); return xs.length ? '<tr><td>' + esc(m ? m + ' ' + nsName(m) : I18N.k('ui.ns-no-code', '– No code –')) + '</td>' + ['3', '2', '1', '0', 'iu'].map(function (t) { var n = xs.filter(function (x) { return String(x.tg) === t; }).length; return '<td class="n">' + (n || '') + '</td>'; }).join('') + '</tr>' : ''; }).join('');
     var secs = [], seen = {};
@@ -208,20 +208,147 @@
     var body = (lk ? '<div class="dc-fverd dc-v-ne t-ilocked"><b><i class="bi bi-lock-fill"></i> ' + esc(k('ui.tb-locked-h', 'Locked')) + '</b><small>' + esc(k('ui.tb-locked-by', 'Locked by {n} {d} – nothing can be changed.', { n: H.realName(d.lk.by) || d.lk.by || '', d: fmt(new Date(d.lk.at).toISOString().slice(0, 10)) })) + '</small>' + (canUnlock(r) ? '<div class="dc-facts"><button type="button" class="pill-btn ghost" data-iunlock="' + esc(id) + '"><i class="bi bi-unlock"></i> ' + esc(k('ui.tb-unlock', 'Unlock')) + '</button></div>' : '') + '</div>' : '') +
       (!lk && d.ul && d.ul.at ? '<p class="muted dc-help t-iul"><i class="bi bi-unlock"></i> ' + esc(k('ui.tb-unlocked-by', 'Unlocked by {n} {d}', { n: H.realName(d.ul.by) || d.ul.by || '', d: fmt(new Date(d.ul.at).toISOString().slice(0, 10)) })) + '</p>' : '');
     if (step === 'b') body += buildingHtml(r, ed) + fnext('p', k('ui.tb-next-p', 'Next: building parts'));
-    else if (step === 'p') body += findingsHtml(r, f, ed) + fnext('r', k('ui.tb-next-r', 'Next: report'));
+    else if (step === 'p') body += findingsHtml(r, f, ed) + (IS.pick === id || (IS.part && IS.part.id === id) ? '' : fnext('r', k('ui.tb-next-r', 'Next: report')));
     else body += conclusionHtml(r, ed) + reportHtml(r);
     return '<div class="dc-host t-insp2"><section class="card kit-card kit-wide dc-card t-icard"><div class="fdv-page dc-page dc-flow" data-insp="' + esc(id) + '">' + head + nav + '<div class="fdv-body">' + body + '</div></div></section></div>';
   }
   function fnext(s, label) { return '<div class="dc-fnext"><button type="button" class="pill-btn" data-istep="' + s + '">' + esc(label) + ' <i class="bi bi-chevron-right"></i></button></div>'; }
+  /* ---------- step 2 – the building parts by NS 3451 (JP 2026-11-30 16:26–18:09, plan claude/plan-befaring-forhandsliste-2026-11-30.md) ----------
+     The list comes from the last condition survey (Excel: one line per NS code, the first row of each code) or from the NS picker
+     (main groups 2–7 → two-digit groups → parts), plus the team's own parts. Each part is gone through in order: unchanged, changed
+     (findings) or not examined (with why). Findings are numbered per code (235.000, 235.001 …); a finding can name the part that
+     causes it (cz) – the cause is lifted to at least the priority of what it causes, and the plan puts it first. */
+  var NS3 = { '211': 'Klargjøring av tomt', '212': 'Byggegrop', '213': 'Grunnforsterkning', '214': 'Støttekonstruksjoner', '215': 'Pelefundamentering', '216': 'Direkte fundamentering', '217': 'Drenering',
+    '221': 'Rammer', '222': 'Søyler', '223': 'Bjelker', '224': 'Avstivende konstruksjoner', '225': 'Brannbeskyttelse av bærende konstruksjoner',
+    '231': 'Bærende yttervegger', '232': 'Ikke-bærende yttervegger', '233': 'Glassfasader', '234': 'Vinduer, dører, porter', '2341': 'Utvendige vinduer', '2342': 'Dører i yttervegger', '235': 'Utvendig kledning og overflate', '236': 'Innvendig overflate på yttervegg', '237': 'Solavskjerming',
+    '241': 'Bærende innervegger', '242': 'Ikke-bærende innervegger', '243': 'Systemvegger, glassfelt', '244': 'Vinduer, dører, foldevegger', '2442': 'Innvendige dører', '245': 'Skjørt', '246': 'Kledning og overflate',
+    '251': 'Frittbærende dekker', '252': 'Gulv på grunn', '253': 'Oppforet gulv, påstøp', '254': 'Gulvsystemer', '255': 'Gulvoverflate', '256': 'Faste himlinger og overflatebehandling', '257': 'Systemhimlinger',
+    '261': 'Primærkonstruksjon for yttertak', '262': 'Taktekning', '263': 'Glasstak, overlys, takluker', '264': 'Takoppbygg', '265': 'Gesimser, takrenner og nedløp', '266': 'Himling og innvendig overflate',
+    '271': 'Murte piper og ildsteder', '272': 'Monteringsferdige ildsteder', '273': 'Kjøkkeninnredning', '274': 'Innredning og garnityr for våtrom', '275': 'Skap og reoler', '277': 'Skilt og tavler',
+    '281': 'Innvendige trapper', '282': 'Utvendige trapper', '283': 'Ramper', '284': 'Balkonger og verandaer', '286': 'Baldakiner og skjermtak', '287': 'Rekkverk, håndlister og avskjerminger',
+    '311': 'Bunnledninger for sanitærinstallasjoner', '312': 'Ledningsnett for sanitærinstallasjoner', '315': 'Utstyr for sanitærinstallasjoner', '322': 'Ledningsnett for varmeinstallasjoner',
+    '332': 'Installasjon for brannslokking med sprinkler', '362': 'Kanalnett for luftbehandling',
+    '411': 'Systemer for kabelføring', '412': 'Jording for elkraftinstallasjoner', '432': 'Installasjoner for hovedfordeling', '433': 'Elkraftfordeling til alminnelig forbruk', '442': 'Belysningsutstyr', '443': 'Nødlys',
+    '544': 'Brannalarm', '621': 'Heiser',
+    '711': 'Grovplanert terreng', '721': 'Støttemurer og andre murer', '731': 'Utendørs vann og avløp', '761': 'Veier', '762': 'Plasser' };
+  /* the usual causes of damage on a part (first in "What causes it?") */
+  var USUAL = { '231': ['217', '265', '711'], '235': ['2341', '265', '262'], '236': ['2341', '231'], '246': ['217', '231', '312'], '252': ['217', '311'], '255': ['252', '312'], '256': ['262', '312'], '261': ['262', '265'], '2341': ['262', '265'], '281': ['2342'], '282': ['711'], '711': ['217'], '312': ['311'] };
+  function nsTeam() { var r = H.recs().cfginspns; return r && !r.del && r.d && r.d.c && typeof r.d.c === 'object' ? r.d.c : {}; }
+  function partName(code, d) { code = String(code || ''); var p = d && (d.parts || []).filter(function (x) { return x.c === code; })[0]; if (p && p.n) return p.n; var t = nsTeam()[code]; if (t) return t; if (NS3[code]) return NS3[code]; return nsName(code); }
+  function partsOf(r, f) {
+    var d = r.d, seen = {}, out = [];
+    (d.parts || []).forEach(function (p) { if (p && p.c && !seen[p.c]) { seen[p.c] = 1; out.push(p); } });
+    (f || []).forEach(function (x) { var c = String(x.code || ''); if (!seen[c]) { seen[c] = 1; out.push({ c: c, src: 'f' }); } });
+    return out.sort(function (a, b) { return !a.c ? 1 : !b.c ? -1 : a.c < b.c ? -1 : a.c > b.c ? 1 : 0; });
+  }
+  function seqOf(x) { return String(x.code || '') + '.' + ('00' + (+x.seq || 0)).slice(-3); }
+  function findsOf(f, c) { return f.filter(function (x) { return String(x.code || '') === c; }).sort(function (a, b) { return (+a.seq || 0) - (+b.seq || 0) || (a.at || 0) - (b.at || 0); }); }
+  function nextSeq(f, c) { return findsOf(f, c).reduce(function (a, x) { return Math.max(a, (+x.seq || 0) + 1); }, 0); }
+  function pstate(d, c) { return ((d.ps || {})[c]) || {}; }
+  /* priority: suggested from TG × KG (≥6 now, 4–5 within a year, 2–3 1–3 years, 1 3–5 years, 0 watch), or chosen; a cause gets at least what it causes */
+  var PRI = ['now', 'y1', 'y3', 'y5', 'y10', 'watch'];
+  function priName(p) { return { now: k('ui.tb-p-now', 'Immediate action'), y1: k('ui.tb-p-y1', 'Within 1 year'), y3: k('ui.tb-p-y3', '1–3 years'), y5: k('ui.tb-p-y5', '3–5 years'), y10: k('ui.tb-p-y10', '5–10 years'), watch: k('ui.tb-p-watch', 'Keep an eye on') }[p] || ''; }
+  function priSug(x) { if (x.tg === 'iu' || x.tg === '' || x.tg == null || x.kg === '' || x.kg == null) return null; var s = (+x.tg) * (+x.kg); return s >= 6 ? 'now' : s >= 4 ? 'y1' : s >= 2 ? 'y3' : s >= 1 ? 'y5' : 'watch'; }
+  function priOwn(x) { if (x.pri !== undefined) return PRI.indexOf(x.pri) >= 0 ? x.pri : null; return { now: 'now', y1: 'y1', y5: 'y5', y10: 'y10' }[x.when] || null; }
+  function priOf(x, f, depth) {
+    var own0 = priOwn(x); if (own0) return { p: own0, own: true };
+    var p = priSug(x), up = null; if ((depth || 0) > 4) return { p: p };
+    (f || []).forEach(function (g) { if (g.id === x.id || !g.cz || String(g.cz) !== String(x.code || '')) return; var e = priOf(g, f, (depth || 0) + 1); if (e.p && (p == null || PRI.indexOf(e.p) < PRI.indexOf(p))) { p = e.p; up = g; } });
+    return { p: p, up: up };
+  }
+  function priTag(e) { if (!e || !e.p) return ''; var c = { now: 'stt-bad', y1: 'stt-cmt', y3: 'stt-soon', y5: 'stt-plan', y10: 'stt-plan', watch: 'stt-na' }[e.p]; return '<span class="stt ' + c + '">' + esc(priName(e.p)) + '</span>'; }
+  var ACTT = function () { return [['maint', k('ui.tb-a-maint', 'Maintenance')], ['fix', k('ui.tb-a-fix', 'Repair')], ['repl', k('ui.tb-a-repl', 'Replace')], ['upg', k('ui.tb-a-upg', 'Upgrade')], ['exam', k('ui.tb-a-exam', 'Closer examination')]]; };
+  var EVL = function () { return [['', k('ui.tb-ev-0', 'No')], ['1', k('ui.tb-ev-1', 'Every year')], ['2', k('ui.tb-ev-2', 'Every 2–3 years')], ['5', k('ui.tb-ev-5', 'Every 5 years')]]; };
+  var WHYL = function () { return [['locked', k('ui.tb-why-locked', 'Locked')], ['access', k('ui.tb-why-access', 'Not accessible')], ['ground', k('ui.tb-why-ground', 'Only seen from the ground')], ['other', k('ui.tb-why-other', 'Other')]]; };
+  var KTL = function () { return [['safety', 'S – ' + ktName('safety')], ['health', 'H – ' + ktName('health')], ['env', 'M – ' + ktName('env')], ['cost', 'Ø – ' + ktName('cost')], ['look', 'E – ' + ktName('look')], ['order', 'P – ' + k('ui.tb-kt-order', 'Order from the authorities')], ['uu', 'U – ' + k('ui.tb-kt-uu', 'Universal design')]]; };
+  function ktText(v) { var q = KTL().filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : v === 'use' ? ktName('use') : ''; }
+  /* places – the team's list (yours to set, JP 18:08) and the building's own; only the common areas (JP 18:07) */
+  var PL0 = ['Trapperom', 'Oppgang', 'Kjeller', 'Loft', 'Tekniske rom', 'Vaskeri', 'Sykkelbod', 'Barnevognbod', 'Boder', 'Fasade', 'Tak', 'Utomhus'];
+  function placesTeam() { var r = H.recs().cfginspplaces; return r && !r.del && r.d && Array.isArray(r.d.l) ? r.d.l : PL0; }
+  function placesOf(d) { var a = Array.isArray(d.pl) ? d.pl : [], out = a.slice(); placesTeam().forEach(function (p) { if (out.indexOf(p) < 0) out.push(p); }); return out; }
+  function photosOf(x) { var l = Array.isArray(x.photos) ? x.photos.filter(function (p) { return p && p.ph; }) : []; if (!l.length && x.photo) l = [{ ph: x.photo, pf: x.pf || null, pq: x.pq }]; return l; }
+  function causeLine(x, d) { return x.cz ? k('ui.tb-sym', 'Caused by {c} – fixed after the cause', { c: x.cz + ' ' + partName(x.cz, d) }) : ''; }
+  function drives(f, c) { return f.filter(function (g) { return g.cz && String(g.cz) === String(c); }); }
   function findingsHtml(r, f, ed) {
-    var out = ed ? '<p class="t-inew"><button type="button" class="t-btn" data-ifind="' + esc(r.id) + '">' + H.ic('plus') + esc(k('ui.add-finding', 'Add finding')) + '</button></p>' : '';
-    if (!f.length) return out + '<p class="t-empty">' + esc(k('ui.ti-nofind', 'No findings yet. Add one for each thing you see – with its grade, what should be done and a photo.')) + '</p>';
-    return out + '<ul class="t-ifl">' + f.map(function (x, i) {
-      var sub = [x.part, x.kg !== '' && x.kg != null && KG[x.kg] ? KG[x.kg][0] : '', x.when ? whenName(x.when) : '', +x.cost ? nf.format(+x.cost) + ' kr' : ''].filter(Boolean).join(' · ');
-      return '<li class="t-if"><span class="t-ifn">' + (i + 1) + '</span>' + (x.photo ? '<button type="button" class="t-ifph" data-iphoto="' + esc(x.id) + '" aria-label="' + esc(k('ui.photo', 'Photo')) + '"><img data-iph="' + esc(x.photo) + '" alt=""></button>' : '') +
-        '<span class="grow"><span class="t-ifh">' + tgChip(x.tg) + ' <b>' + esc(x.code ? nsLabel(x.code) : k('ui.ns-no-code', '– No code –')) + '</b></span><span class="t-ift">' + esc(x.text) + '</span>' + (x.action ? '<small>' + esc(k('ui.action-2', 'Action')) + ': ' + esc(x.action) + '</small>' : '') + (sub ? '<small>' + esc(sub) + '</small>' : '') + (x.pq ? '<small class="t-ifq">' + esc(k('ui.ti-phwait', 'The photo waits for signal')) + '</small>' : '') + '</span>' +
-        (ed ? '<span class="t-ifa"><button type="button" class="t-icon" data-ifind="' + esc(r.id) + '" data-fid="' + esc(x.id) + '" aria-label="' + esc(k('ui.edit-finding', 'Edit finding')) + '">' + H.ic('pen') + '</button><button type="button" class="t-icon" data-ifdel="' + esc(x.id) + '" aria-label="' + esc(k('ui.ti-rmf', 'Remove finding')) + '">' + H.ic('x') + '</button></span>' : '') + '</li>';
+    if (IS.pick === r.id && ed) return pickerHtml(r);
+    var parts = partsOf(r, f);
+    if (IS.part && IS.part.id === r.id && parts.some(function (p) { return p.c === IS.part.c; })) return partHtml(r, f, ed, IS.part.c, parts);
+    if (!parts.length) return ed ? '<p class="muted dc-help">' + esc(k('ui.tb-choose', 'How do you want to make the list of what to look at?')) + '</p><div class="dx-tools t-ichoose">' +
+      '<label class="dx-tool"><i class="bi bi-file-earmark-spreadsheet"></i><span><b>' + esc(k('ui.tb-from-x', 'From the last condition survey')) + '</b><small>' + esc(k('ui.tb-from-x-s', 'Excel – one line per NS code, with the TG, KG and what was said last time')) + '</small></span><input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label>' +
+      '<button type="button" class="dx-tool" data-ipick="' + esc(r.id) + '"><i class="bi bi-list-check"></i><span><b>' + esc(k('ui.tb-from-ns', 'Start from NS 3451')) + '</b><small>' + esc(k('ui.tb-from-ns-s', 'Choose the building parts yourself – for a first inspection')) + '</small></span></button></div>'
+      : '<p class="empty kit-empty">' + esc(k('ui.tb-s-p0', 'Nothing yet')) + '</p>';
+    var d = r.d, done = parts.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length;
+    var out = '<div class="t-iprog"><span style="width:' + Math.round(done / parts.length * 100) + '%"></span></div><p class="muted dc-help">' + esc(k('ui.tb-prog', '{a} of {b} building parts checked · {n} findings', { a: done, b: parts.length, n: f.length })) + (d.src && d.src.n ? ' · ' + esc(k('ui.tb-src', 'From {n}', { n: d.src.n })) : '') + '</p>';
+    var groups = {}; parts.forEach(function (p) { var g = p.c ? p.c.charAt(0) : ''; (groups[g] = groups[g] || []).push(p); });
+    Object.keys(groups).sort(function (a, b) { return !a ? 1 : !b ? -1 : a < b ? -1 : 1; }).forEach(function (g) {
+      out += '<h3 class="fdv-h">' + esc(g ? g + ' ' + nsName(g) : k('ui.ns-no-code', '– No code –')) + '</h3><ul class="kit-list dx-list t-iparts">' + groups[g].map(function (p) {
+        var fs = findsOf(f, p.c), st = pstate(d, p.c).st || (fs.length ? 'chg' : ''), isC = drives(f, p.c).length, isS = fs.some(function (x) { return x.cz; });
+        var tag = { ok: ['stt-ok', k('ui.tb-ps-ok', 'Unchanged')], chg: ['stt-soon', k('ui.tb-ps-chg', 'Changed')], iu: ['stt-na', k('ui.tb-ps-iu', 'Not examined')] }[st] || ['stt-na', k('ui.tb-ps-0', 'Not checked')];
+        return '<li class="kit-item dx-row"><button type="button" class="kit-main" data-ipart="' + esc(r.id) + ':' + esc(p.c || '~') + '"><span class="t-icode">' + esc(p.c || '–') + '</span><span class="kit-x"><b>' + esc(p.c ? partName(p.c, d) : k('ui.ns-no-code', '– No code –')) + '</b><span class="t-itags"><span class="stt ' + tag[0] + '">' + esc(tag[1]) + (st === 'iu' && pstate(d, p.c).why ? ' – ' + esc(whyName(pstate(d, p.c).why)) : '') + '</span>' +
+          (fs.length ? '<span class="stt stt-na">' + esc(fs.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: fs.length })) + '</span>' : '') + (isC ? '<span class="stt stt-cmt">' + esc(k('ui.tb-cause', 'Cause')) + '</span>' : '') + (isS ? '<span class="stt stt-na">' + esc(k('ui.tb-symt', 'Damage from another part')) + '</span>' : '') + '</span></span>' +
+          '<span class="t-ilast">' + (p.last && p.last.tg !== undefined && p.last.tg !== '' ? tgChip(p.last.tg) : '<span class="stt stt-na">' + esc(k('ui.tb-new', 'New')) + '</span>') + '</span><i class="bi bi-chevron-right fdv-go"></i></button></li>';
+      }).join('') + '</ul>';
+    });
+    if (ed) out += '<div class="dc-facts t-iaddp"><button type="button" class="pill-btn ghost" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addpart', 'Add building part (NS 3451)')) + '</button>' +
+      '<label class="pill-btn ghost dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>';
+    return out;
+  }
+  function whyName(v) { var q = WHYL().filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : ''; }
+  function partHtml(r, f, ed, c, parts) {
+    var d = r.d, p = parts.filter(function (x) { return x.c === c; })[0] || { c: c }, fs = findsOf(f, c), ps = pstate(d, c), st = ps.st || (fs.length ? 'chg' : '');
+    var i = parts.indexOf(p), nx = parts[i + 1];
+    var out = '<button type="button" class="text-btn t-iback2" data-ipart="' + esc(r.id) + ':"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph"><span class="t-icode">' + esc(c || '–') + '</span> ' + esc(c ? partName(c, d) : k('ui.ns-no-code', '– No code –')) + '</h3>';
+    if (p.last) out += '<div class="t-ilastbox"><p class="fdv-h">' + esc(k('ui.tb-last', 'Last time')) + (p.last.dt ? ' (' + esc(String(p.last.dt).slice(0, 4)) + ')' : '') + '</p><div class="t-itags">' + (p.last.tg !== '' && p.last.tg != null ? tgChip(p.last.tg) : '') + (p.last.kg !== '' && p.last.kg != null ? '<span class="stt stt-na">KG ' + esc(p.last.kg) + '</span>' : '') + (p.last.kt ? '<span class="stt stt-na">' + esc(ktText(p.last.kt)) + '</span>' : '') + '</div>' +
+      (p.last.t || (p.last.more || []).length ? '<details class="t-ilastd"><summary>' + esc(k('ui.tb-last-show', 'Show what was said')) + '</summary>' + (p.last.t ? '<p>' + esc(p.last.t) + '</p>' : '') + (p.last.a ? '<p><b>' + esc(k('ui.action-2', 'Action')) + ':</b> ' + esc(p.last.a) + '</p>' : '') + (p.last.more || []).map(function (m) { return '<p class="t-ilmore">' + (m.tg !== '' && m.tg != null ? tgChip(m.tg) + ' ' : '') + esc(m.t || '') + '</p>'; }).join('') + '</details>' : '') + '</div>';
+    if (c) out += '<p class="fdv-h">' + esc(k('ui.tb-today', 'Today')) + '</p><div class="dc-facts t-ips" role="group">' + [['ok', k('ui.tb-ps-ok', 'Unchanged')], ['chg', k('ui.tb-ps-chg2', 'Changed / new finding')], ['iu', k('ui.tb-ps-iu', 'Not examined')]].map(function (q) { return '<button type="button" class="pill-btn ghost' + (st === q[0] ? ' on' : '') + '" aria-pressed="' + (st === q[0]) + '"' + (ed ? ' data-ips="' + esc(r.id) + ':' + esc(c) + ':' + q[0] + '"' : ' disabled') + '>' + esc(q[1]) + '</button>'; }).join('') + '</div>' +
+      (st === 'iu' ? '<label class="t-lbl t-iwhy">' + esc(k('ui.tb-why', 'Why not examined')) + '<select' + (ed ? ' data-iwhy="' + esc(r.id) + ':' + esc(c) + '"' : ' disabled') + '><option value="">' + esc(k('ui.ti-notset', '– Not set –')) + '</option>' + WHYL().map(function (q) { return '<option value="' + q[0] + '"' + (ps.why === q[0] ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select></label>' : '');
+    var dr = drives(f, c);
+    if (dr.length) out += '<div class="t-idrives"><p class="fdv-h">' + esc(k('ui.tb-leads', 'Leads to – fixed after {c}', { c: c })) + '</p>' + dr.map(function (g) { return '<div class="t-idrv"><button type="button" class="text-btn" data-ipart="' + esc(r.id) + ':' + esc(g.code || '~') + '">' + esc(seqOf(g) + ' ' + partName(g.code, d)) + ' ' + (g.tg !== undefined ? '(TG' + esc(g.tg === 'iu' ? ' IU' : g.tg) + ')' : '') + ' ›</button>' + (ed ? '<button type="button" class="icon-btn sm" data-iunlink="' + esc(g.id) + '" aria-label="' + esc(k('ui.tb-unlink', 'Remove the link')) + '"><i class="bi bi-x-lg"></i></button>' : '') + '</div>'; }).join('') + '</div>';
+    if (ed && c) out += '<label class="t-lbl t-ilead">' + esc(k('ui.tb-leadq', 'Is this the cause of damage somewhere else?')) + '<select data-ilead="' + esc(r.id) + ':' + esc(c) + '"><option value="">' + esc(k('ui.tb-leadpick', '+ Leads to …')) + '</option>' + causeOpts(d, parts, c, '', true) + '</select><small>' + esc(k('ui.tb-lead-s', 'Choose the part that got the damage. It becomes damage from {c}, and {c} is fixed first.', { c: c })) + '</small></label>';
+    out += '<p class="fdv-h">' + esc(k('ui.tb-findings', 'Findings')) + '</p>' + (fs.length ? '<ul class="t-ifl">' + fs.map(function (x) { return findRow(r, f, x, ed); }).join('') + '</ul>' : '');
+    if (ed) out += '<div class="dc-facts"><button type="button" class="pill-btn" data-ifind="' + esc(r.id) + '" data-icode="' + esc(c) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-newf', 'New finding on {c} ({s})', { c: c || '–', s: seqOf({ code: c, seq: nextSeq(f, c) }) })) + '</button></div>';
+    if (nx) out += '<div class="dc-fnext"><button type="button" class="pill-btn" data-ipart="' + esc(r.id) + ':' + esc(nx.c || '~') + '">' + esc(k('ui.tb-nextpart', 'Next: {c}', { c: (nx.c ? nx.c + ' ' : '') + (nx.c ? partName(nx.c, d) : '') })) + ' <i class="bi bi-chevron-right"></i></button></div>';
+    else out += '<div class="dc-fnext"><button type="button" class="pill-btn" data-istep="r">' + esc(k('ui.tb-next-r', 'Next: report')) + ' <i class="bi bi-chevron-right"></i></button></div>';
+    return out;
+  }
+  function findRow(r, f, x, ed) {
+    var e = priOf(x, f), ph = photosOf(x), sub = [x.pl ? x.pl + (x.fl ? ', ' + x.fl : '') : x.part, x.kg !== '' && x.kg != null && KG[x.kg] ? KG[x.kg][0] : '', x.kt ? ktText(x.kt) : '', +x.cost ? nf.format(+x.cost) + ' kr ' + k('ui.tb-exvat', 'excl. VAT') : '', x.life !== undefined && x.life !== '' ? k('ui.tb-life-n', 'Remaining life {n} years', { n: x.life }) : ''].filter(Boolean).join(' · ');
+    return '<li class="t-if"><span class="t-ifn">' + esc(seqOf(x)) + '</span>' + (ph.length ? '<button type="button" class="t-ifph" data-iphoto="' + esc(x.id) + '" aria-label="' + esc(k('ui.photo', 'Photo')) + '"><img data-iph="' + esc(ph[0].ph) + '" alt="">' + (ph.length > 1 ? '<span class="t-ifpn">+' + (ph.length - 1) + '</span>' : '') + '</button>' : '') +
+      '<span class="grow"><span class="t-ifh">' + tgChip(x.tg) + priTag(e) + '</span><span class="t-ift">' + esc(x.text) + '</span>' +
+      (x.cz ? '<button type="button" class="text-btn t-ifz" data-ipart="' + esc(r.id) + ':' + esc(x.cz) + '">' + esc(causeLine(x, r.d)) + ' ›</button>' : '') + (e.up ? '<small class="t-ifup">' + esc(k('ui.tb-lifted', 'Lifted – the cause of TG{t} on {c}', { t: e.up.tg, c: e.up.code })) + '</small>' : '') +
+      (x.action || x.atp ? '<small>' + esc(k('ui.action-2', 'Action')) + ': ' + esc([x.atp ? (ACTT().filter(function (q) { return q[0] === x.atp; })[0] || [0, ''])[1] : '', x.action].filter(Boolean).join(' – ')) + '</small>' : '') + (x.ev ? '<small>' + esc(k('ui.tb-ev-line', 'Repeated {e} until the cause is fixed', { e: (EVL().filter(function (q) { return q[0] === x.ev; })[0] || [0, ''])[1].toLowerCase() })) + '</small>' : '') +
+      (sub ? '<small>' + esc(sub) + '</small>' : '') + ((x.tags || []).length ? '<span class="t-itags">' + x.tags.map(function (t) { return '<span class="stt stt-na">' + esc(t) + '</span>'; }).join('') + '</span>' : '') + (ph.some(function (p) { return p.pq; }) || x.pq ? '<small class="t-ifq">' + esc(k('ui.ti-phwait', 'The photo waits for signal')) + '</small>' : '') + '</span>' +
+      (ed ? '<span class="t-ifa"><button type="button" class="t-icon" data-ifind="' + esc(r.id) + '" data-fid="' + esc(x.id) + '" aria-label="' + esc(k('ui.edit-finding', 'Edit finding')) + '">' + H.ic('pen') + '</button><button type="button" class="t-icon" data-ifdel="' + esc(x.id) + '" aria-label="' + esc(k('ui.ti-rmf', 'Remove finding')) + '">' + H.ic('x') + '</button></span>' : '') + '</li>';
+  }
+  /* the cause list: the usual causes for this part first, then the parts on the list, then the rest of NS 3451 */
+  function causeOpts(d, parts, c, cur, noUsualMark) {
+    var u = (USUAL[c] || []).filter(function (x) { return x !== c; }), seen = {}, out = '';
+    var opt = function (code, pre) { if (!code || code === c || seen[code]) return ''; seen[code] = 1; return '<option value="' + esc(code) + '"' + (code === cur ? ' selected' : '') + '>' + esc((pre || '') + code + ' ' + partName(code, d)) + '</option>'; };
+    if (u.length) out += '<optgroup label="' + esc(k('ui.tb-usual', 'Usual causes')) + '">' + u.map(function (x) { return opt(x, ''); }).join('') + '</optgroup>';
+    var onList = parts.map(function (p) { return p.c; }).filter(Boolean);
+    var a = onList.map(function (x) { return opt(x); }).join(''); if (a) out += '<optgroup label="' + esc(k('ui.tb-onlist', 'On this inspection')) + '">' + a + '</optgroup>';
+    var b = Object.keys(NS3).concat(Object.keys(nsTeam())).sort().map(function (x) { return opt(x); }).join(''); if (b) out += '<optgroup label="NS 3451">' + b + '</optgroup>';
+    if (cur && !seen[cur]) out += opt(cur);
+    return out;
+  }
+  /* the picker: 2–7, then the two-digit groups, then the parts (JP 17:01); own parts beside NS (JP 17:04–17:06) */
+  function pickerHtml(r) {
+    var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
+    var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
+    var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
+    var out = '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>' +
+      '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>';
+    var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });
+    out += '<p class="fdv-h">' + esc(m + ' ' + nsName(m)) + '</p><ul class="t-ipick">' + subs.map(function (s2) {
+      var ls = leaves.filter(function (c) { return c.length > 2 && c.slice(0, 2) === s2 && !team[c]; }), n = ls.filter(function (c) { return on[c]; }).length + (on[s2] ? 1 : 0), open = g0 === s2;
+      return '<li><button type="button" class="t-ipg" aria-expanded="' + open + '" data-ipg="' + s2 + '"><i class="bi bi-chevron-' + (open ? 'down' : 'right') + '"></i><span class="t-icode">' + s2 + '</span><span class="grow">' + esc(nsName(s2)) + '</span>' + (n ? '<span class="stt stt-plan">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' : '') + '</button>' +
+        (open ? '<ul class="t-ileaves">' + [s2].concat(ls).map(function (c) { var x = on[c], imp = x === 'x'; return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (x ? ' checked' : '') + (imp ? ' disabled' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(c.length === 2 ? k('ui.tb-whole', 'The whole group') : partName(c, d)) + '</span>' + (imp ? '<small>' + esc(k('ui.tb-fromx', 'from Excel')) + '</small>' : '') + '</label></li>'; }).join('') + '</ul>' : '') + '</li>';
     }).join('') + '</ul>';
+    var mine = Object.keys(team).filter(function (c) { return c.charAt(0) === m; }).sort();
+    if (mine.length) out += '<p class="fdv-h">' + esc(k('ui.tb-own-in', 'Own in {g}', { g: m + ' ' + nsName(m) })) + '</p><ul class="t-ileaves t-iown">' + mine.map(function (c) { return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (on[c] ? ' checked' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c]) + '</span><span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span></label></li>'; }).join('') + '</ul>';
+    if (H.canG('inspns', gOf(r))) out += '<form class="t-iownf" data-iownns="' + esc(r.id) + '"><p class="fdv-h">' + esc(k('ui.tb-own-add', '+ Own building part in {g}', { g: m + ' ' + nsName(m) })) + '</p><div class="t-iownrow"><input name="c" inputmode="numeric" maxlength="6" placeholder="' + esc(m + '…') + '" aria-label="' + esc(k('ui.tb-own-code', 'Code')) + '"><input name="n" maxlength="80" placeholder="' + esc(k('ui.tb-own-name-ph', 'Name, e.g. Light wells')) + '" aria-label="' + esc(k('ui.tb-own-name', 'Name')) + '"></div><p class="t-err" data-iownerr></p><button type="submit" class="pill-btn ghost">' + esc(k('ui.tb-own-go', 'Add and choose')) + '</button><small class="muted">' + esc(k('ui.tb-own-s', 'Kept in the team’s own building parts, so it is there next time too.')) + '</small></form>';
+    var n = (d.parts || []).length;
+    return out + '<div class="dc-fnext"><button type="button" class="pill-btn" data-ipickx="' + esc(r.id) + '">' + esc(k('ui.tb-pick-done', 'Done · {n} chosen', { n: n })) + '</button></div>';
   }
   function kv(rows) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="fdv-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : ''; }
   /* step 1 – the building: the cover photo, the same numbers as a project (byggnummer, eiendomsnummer – JP 18:09), the inspection and the documents it rests on */
@@ -310,7 +437,7 @@
       var x = allFinds()[im.dataset.rph]; if (!x) return; photoBlob(x).then(function (b) { if (!b) return; var id = im.dataset.rph; PH[id] = PH[id] || URL.createObjectURL(b); im.src = PH[id]; });
     });
   }
-  function allFinds() { var m = {}; H.list('inf').forEach(function (r) { if (r.d.photo) m[r.d.photo] = Object.assign({ id: r.id }, r.d); }); H.list('insp').forEach(function (r) { var cv = r.d && r.d.cv; if (cv && cv.ph && !m[cv.ph]) m[cv.ph] = { id: r.id, photo: cv.ph, pf: cv.pf }; }); return m; }   /* the cover photos too */
+  function allFinds() { var m = {}; H.list('inf').forEach(function (r) { photosOf(r.d).forEach(function (q) { m[q.ph] = Object.assign({ id: r.id }, r.d, { photo: q.ph, pf: q.pf, pq: q.pq }); }); }); H.list('insp').forEach(function (r) { var cv = r.d && r.d.cv; if (cv && cv.ph && !m[cv.ph]) m[cv.ph] = { id: r.id, photo: cv.ph, pf: cv.pf }; }); return m; }   /* the cover photos too */
   /* send what waited: each photo, then its finding gets the file */
   var flushing = false;
   function flush() {
@@ -319,7 +446,7 @@
       return q.reduce(function (pr, e) { return pr.then(function (left) {
         if (e.ci) { var rc = rec(e.ci); if (!rc) return left; return H.send(e.b, e.g || '').then(function (c) { var dc = JSON.parse(JSON.stringify(rc.d)); if (!dc.cv || dc.cv.ph !== e.ph) return left; dc.cv.pf = { fid: c.fid, n: c.n, e: c.e }; delete dc.cv.pq; return H.put('insp', e.ci, dc, e.g || '').then(function () { return left; }); }, function () { return left.concat([e]); }); }   /* a cover photo that waited */
         var r = rec(e.fi) || H.recs()[e.fi]; if (!r || r.del || !r.d) return left;
-        return H.send(e.b, e.g || '').then(function (c) { var d = Object.assign({}, r.d, { pf: { fid: c.fid, n: c.n, e: c.e } }); delete d.pq; return H.put('inf', e.fi, d, e.g || '').then(function () { return left; }); }, function () { return left.concat([e]); });
+        return H.send(e.b, e.g || '').then(function (c) { var d = JSON.parse(JSON.stringify(r.d)), pf = { fid: c.fid, n: c.n, e: c.e }; if (Array.isArray(d.photos) && d.photos.some(function (q) { return q.ph === e.ph; })) d.photos = d.photos.map(function (q) { return q.ph === e.ph ? { ph: q.ph, pf: pf } : q; }); else { d.pf = pf; delete d.pq; } return H.put('inf', e.fi, d, e.g || '').then(function () { return left; }); }, function () { return left.concat([e]); });   /* several photos per finding (JP 17:53) */
       }); }, Promise.resolve([])).then(function (left) { return qSet(left).then(function () { if (left.length !== q.length) H.draw(); }); });
     }).catch(function () {}).then(function () { flushing = false; });
   }
@@ -403,36 +530,131 @@
     H.sheet('<h2>' + esc(k('ui.fdv-conclusion', 'Conclusion')) + '</h2><form class="t-form" data-icon="' + esc(id) + '">' + inp('conclusion', k('ui.ti-con-l', 'Your overall assessment – the state of the building and what matters most'), r.d.conclusion, { area: 1, rows: 8 }) + '<div class="t-irow"><button class="t-btn" type="submit">' + esc(k('ui.save', 'Save')) + '</button></div></form>', 't-isheet');
   }
   var TGL = function () { return [['3', 'TG 3 – ' + tgName('3')], ['2', 'TG 2 – ' + tgName('2')], ['1', 'TG 1 – ' + tgName('1')], ['0', 'TG 0 – ' + tgName('0')], ['iu', 'TG IU – ' + tgName('iu')]]; };
-  function codeList() { var o = own(), L0 = NS.filter(function (q) { return q[0].length === 2; }).map(function (q) { return [q[0], q[0] + ' ' + nsName(q[0])]; }); Object.keys(o).filter(function (c) { return c.length >= 3; }).sort().forEach(function (c) { L0.push([c, c + ' ' + o[c]]); }); return L0.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }); }
-  function findSheet(pi, fid) {
-    var r = rec(pi); if (!r) return; var x = fid ? finds(pi).filter(function (y) { return y.id === fid; })[0] || {} : { tg: '2' };
-    var cl = codeList(), known = cl.some(function (q) { return q[0] === x.code; });
-    H.sheet('<h2>' + esc(fid ? k('ui.edit-finding', 'Edit finding') : k('ui.add-finding', 'Add finding')) + '</h2><form class="t-form t-ifform" data-ifform="' + esc(pi) + '" data-fid="' + esc(fid || '') + '">' +
-      '<div class="t-igrid"><label class="t-lbl">' + esc(k('ui.building-part-ns-3451', 'Building part (NS 3451)')) + sel('code', cl.concat(x.code && !known ? [[x.code, x.code + ' ' + nsName(x.code)]] : []), x.code || '', k('ui.ns-no-code', '– No code –')) + '</label>' +
-      inp('code3', k('ui.ti-code3', 'Or type a code (e.g. 263)'), '', { num: 1 }) + inp('part', k('ui.ti-part', 'Where / which part'), x.part, { ph: k('ui.ti-part-ph', 'E.g. bathroom 2nd floor, north wall') }) +
-      '<label class="t-lbl">' + esc(k('ui.ti-tg', 'Condition grade (TG)')) + sel('tg', TGL(), x.tg || '2') + '</label>' +
+  /* the finding: dropdowns for most of it (JP 16:55), several photos (JP 17:53), cost without VAT */
+  function findSheet(pi, fid, code) {
+    var r = rec(pi); if (!r || locked(r)) return; var f = finds(pi), x = fid ? f.filter(function (y) { return y.id === fid; })[0] || {} : { code: code || '', tg: '' };
+    var parts = partsOf(r, f), c = String(x.code || code || ''), p = parts.filter(function (q) { return q.c === c; })[0], d = r.d;
+    if (!fid && p && p.last && p.last.tg !== '' && p.last.tg != null) { x.tg = String(p.last.tg); if (p.last.kg !== '' && p.last.kg != null) x.kg = String(p.last.kg); if (p.last.kt) x.kt = p.last.kt; }
+    if (!fid && x.tg === '') x.tg = '2';
+    var pl = placesOf(d), curPl = x.pl || ''; if (curPl && pl.indexOf(curPl) < 0) pl = [curPl].concat(pl);
+    var sug = priSug(x), tags = {}; H.list('inf').forEach(function (q) { (q.d.tags || []).forEach(function (t) { tags[t] = 1; }); });
+    var ph = photosOf(x);
+    H.sheet('<h2>' + esc((fid ? k('ui.edit-finding', 'Edit finding') : k('ui.add-finding', 'Add finding')) + ' · ' + (fid ? seqOf(x) : seqOf({ code: c, seq: nextSeq(f, c) }))) + '</h2><p class="t-small">' + esc(c ? c + ' ' + partName(c, d) : k('ui.ns-no-code', '– No code –')) + '</p><form class="t-form t-ifform" data-ifform="' + esc(pi) + '" data-fid="' + esc(fid || '') + '" data-code="' + esc(c) + '">' +
+      '<div class="t-igrid"><label class="t-lbl">' + esc(k('ui.ti-tg', 'Condition grade (TG)')) + sel('tg', TGL(), x.tg) + '</label>' +
       '<label class="t-lbl">' + esc(k('ui.ti-kg', 'Consequence grade (KG)')) + sel('kg', [['3', kgName(3)], ['2', kgName(2)], ['1', kgName(1)], ['0', kgName(0)]], x.kg, k('ui.ti-notset', '– Not set –')) + '</label>' +
-      '<label class="t-lbl">' + esc(k('ui.consequence-for', 'Consequence for')) + sel('kt', ['safety', 'health', 'env', 'cost', 'use', 'look'].map(function (q) { return [q, ktName(q)]; }), x.kt, k('ui.ti-notset', '– Not set –')) + '</label></div>' +
-      inp('text', k('ui.ti-seen', 'What was seen'), x.text, { area: 1, rows: 3 }) + inp('cause', k('ui.cause', 'Cause'), x.cause) + inp('action', k('ui.action-2', 'Action'), x.action) +
-      '<div class="t-igrid"><label class="t-lbl">' + esc(k('ui.when', 'When')) + sel('when', ['now', 'y1', 'y5', 'y10'].map(function (q) { return [q, whenName(q)]; }), x.when, k('ui.ti-notset', '– Not set –')) + '</label>' + inp('cost', k('ui.ti-cost', 'Cost estimate (kr)'), x.cost, { num: 1 }) + '</div>' +
-      '<label class="t-lbl t-iphl">' + esc(k('ui.photo', 'Photo')) + (x.photo ? '<span class="t-iphnow"><img data-iph="' + esc(x.photo) + '" alt=""><small>' + esc(k('ui.ti-phkeep', 'A new photo replaces this one')) + '</small></span>' : '') + '<input type="file" name="photo" accept="image/*"></label>' +
+      '<label class="t-lbl">' + esc(k('ui.tb-kt', 'Consequence type')) + sel('kt', KTL().concat(x.kt === 'use' ? [['use', ktName('use')]] : []), x.kt, k('ui.ti-notset', '– Not set –')) + '</label>' +
+      '<label class="t-lbl">' + esc(k('ui.tb-where', 'Where')) + '<select name="pl"><option value="">' + esc(k('ui.ti-notset', '– Not set –')) + '</option>' + pl.map(function (q) { return '<option' + (q === curPl ? ' selected' : '') + '>' + esc(q) + '</option>'; }).join('') + (H.canG('inspns', gOf(r)) ? '<option value="__new">' + esc(k('ui.tb-pl-new', '+ New place …')) + '</option>' : '') + '</select><input name="plnew" maxlength="60" placeholder="' + esc(k('ui.tb-pl-new-ph', 'The new place, e.g. Oppgang C')) + '" hidden></label>' +
+      inp('fl', k('ui.tb-floor', 'Floor'), x.fl, { ph: k('ui.tb-floor-ph', 'e.g. 3rd floor') }) + '</div>' +
+      inp('text', k('ui.ti-seen', 'What was seen'), x.text, { area: 1, rows: 3 }) +
+      '<label class="t-lbl">' + esc(k('ui.tb-causeq', 'What is the cause?')) + '<select name="cz"><option value="">' + esc(k('ui.tb-nocause', 'No known cause')) + '</option>' + causeOpts(d, parts, c, x.cz || '') + '</select><small>' + esc(k('ui.tb-cause-s', 'Damage from another part is fixed after that part – a finding there is made if it has none.')) + '</small></label>' +
+      '<div class="t-igrid"><label class="t-lbl">' + esc(k('ui.tb-pri', 'Priority')) + '<select name="pri"><option value="">' + esc(k('ui.tb-auto', 'Auto') + (sug ? ' – ' + priName(sug) + ' (TG × KG)' : '')) + '</option>' + PRI.map(function (q) { return '<option value="' + q + '"' + (priOwn(x) === q ? ' selected' : '') + '>' + esc(priName(q)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="t-lbl">' + esc(k('ui.tb-at', 'Kind of action')) + sel('atp', ACTT(), x.atp, k('ui.ti-notset', '– Not set –')) + '</label></div>' +
+      inp('action', k('ui.action-2', 'Action'), x.action) +
+      '<div class="t-igrid"><label class="t-lbl">' + esc(k('ui.tb-life', 'Remaining life (years)')) + '<span class="t-istep"><button type="button" class="icon-btn sm" data-ilife="-1" aria-label="−">−</button><input name="life" inputmode="numeric" maxlength="3" value="' + esc(x.life === undefined ? '' : x.life) + '" placeholder="' + esc(k('ui.tb-life-ph', 'years')) + '"><button type="button" class="icon-btn sm" data-ilife="1" aria-label="+">+</button></span></label>' +
+      '<label class="t-lbl">' + esc(k('ui.tb-ev', 'Repeated maintenance')) + sel('ev', EVL(), x.ev || '') + '</label>' + inp('cost', k('ui.tb-cost', 'Cost (kr, excl. VAT)'), x.cost, { num: 1 }) + '</div>' +
+      '<label class="t-lbl">' + esc(k('ui.tb-tags', 'Tags')) + '<input name="tags" maxlength="200" value="' + esc((x.tags || []).join(', ')) + '" placeholder="' + esc(k('ui.tb-tags-ph', 'Separate with commas, e.g. Våtromsrehab')) + '">' + (Object.keys(tags).length ? '<span class="t-itags">' + Object.keys(tags).sort().slice(0, 20).map(function (t) { return '<button type="button" class="stt stt-na t-itagb" data-itag="' + esc(t) + '">+ ' + esc(t) + '</button>'; }).join('') + '</span>' : '') + '</label>' +
+      '<div class="t-lbl t-iphl"><span>' + esc(k('ui.tb-photos', 'Photos')) + '</span>' + (ph.length ? '<span class="t-iphs">' + ph.map(function (q) { return '<span class="t-iphk"><img data-iph="' + esc(q.ph) + '" alt=""><label class="t-iphx"><input type="checkbox" name="rmph" value="' + esc(q.ph) + '"> ' + esc(k('ui.tb-ph-rm', 'Remove')) + '</label></span>'; }).join('') + '</span>' : '') +
+      '<span class="dc-facts"><label class="pill-btn ghost dc-file"><i class="bi bi-camera"></i> ' + esc(k('ui.tb-cover-cam', 'Take photo')) + '<input type="file" name="photo" accept="image/*" capture="environment" multiple hidden></label><label class="pill-btn ghost dc-file"><i class="bi bi-images"></i> ' + esc(k('ui.tb-ph-pick', 'Choose photos')) + '<input type="file" name="photo2" accept="image/*" multiple hidden></label></span><small data-iphn></small></div>' +
       '<div class="t-irow"><button class="t-btn" type="submit">' + esc(k('ui.save', 'Save')) + '</button></div></form>', 't-isheet');
     fill(document.querySelector('.t-sheet'));
   }
+  function addPhotos(files, g, fi, list) {
+    return [].slice.call(files || []).slice(0, 12).reduce(function (pr, file) { return pr.then(function () {
+      return shrink(file).then(function (b) { var ph = uid('ph'); PHP[ph] = Promise.resolve(b);
+        return H.send(b, g).then(function (c) { list.push({ ph: ph, pf: { fid: c.fid, n: c.n, e: c.e } }); },
+          function () { list.push({ ph: ph, pf: null, pq: 1 }); return qGet().then(function (q) { return qSet(q.concat([{ ph: ph, fi: fi, g: g, b: b }])); }); });   /* no signal: the photo waits on this phone */
+      }, function () { H.toast(k('ui.ti-phbad', 'That photo could not be read.')); });
+    }); }, Promise.resolve());
+  }
   function saveFind(f) {
-    var pi = f.dataset.ifform, fid = f.dataset.fid, r = rec(pi); if (!r) return;
+    var pi = f.dataset.ifform, fid = f.dataset.fid, r = rec(pi); if (!r || locked(r)) return;
     var text = f.text.value.trim(); if (!text) { f.text.focus(); f.text.classList.add('t-need'); return; }
-    var old = fid ? (H.recs()[fid] || {}).d || {} : {}, g = gOf(r);
-    var c3 = String(f.code3.value || '').replace(/\D/g, '').slice(0, 4), cost = parseFloat(String(f.cost.value || '').replace(/\s/g, '').replace(',', '.'));
-    var d = Object.assign({}, old, { pi: pi, code: c3 || f.code.value, part: f.part.value.trim().slice(0, 160), tg: f.tg.value, kg: f.kg.value, kt: f.kt.value, text: text.slice(0, 2000), cause: f.cause.value.trim().slice(0, 400), action: f.action.value.trim().slice(0, 400), when: f.when.value, cost: isFinite(cost) && cost > 0 ? Math.round(cost) : '', at: old.at || Date.now() });
-    var file = f.photo.files && f.photo.files[0], id = fid || uid('if');
+    var old = fid ? (H.recs()[fid] || {}).d || {} : {}, g = gOf(r), all = finds(pi), code = f.dataset.code || '';
+    var cost = parseFloat(String(f.cost.value || '').replace(/\s/g, '').replace(',', '.')), life = parseInt(String(f.life.value || '').replace(/\D/g, ''), 10);
+    var plv = f.pl.value === '__new' ? String(f.plnew.value || '').trim().slice(0, 60) : f.pl.value;
+    var d = Object.assign({}, old, { pi: pi, code: code, seq: fid ? (+old.seq || 0) : nextSeq(all, code), tg: f.tg.value, kg: f.kg.value, kt: f.kt.value, pl: plv, fl: f.fl.value.trim().slice(0, 40), text: text.slice(0, 2000), cz: f.cz.value, pri: f.pri.value || null, atp: f.atp.value, action: f.action.value.trim().slice(0, 400), life: isFinite(life) ? Math.min(life, 200) : '', ev: f.ev.value, cost: isFinite(cost) && cost > 0 ? Math.round(cost) : '', tags: f.tags.value.split(',').map(function (t) { return t.trim().slice(0, 40); }).filter(Boolean).slice(0, 12), at: old.at || Date.now() });
+    delete d.when;
+    var rm = [].slice.call(f.querySelectorAll('input[name=rmph]:checked')).map(function (i) { return i.value; });
+    var keep = photosOf(old).filter(function (q) { return rm.indexOf(q.ph) < 0; }), gone = photosOf(old).filter(function (q) { return rm.indexOf(q.ph) >= 0; });
+    delete d.photo; delete d.pf; delete d.pq;
+    var id = fid || uid('if'), list = keep.slice();
     H.busy(f, true);
-    var go = file ? shrink(file).then(function (b) {
-      var ph = uid('ph');
-      return H.send(b, g).then(function (c) { d.photo = ph; d.pf = { fid: c.fid, n: c.n, e: c.e }; delete d.pq; PHP[ph] = Promise.resolve(b); },
-        function () { d.photo = ph; d.pf = null; d.pq = 1; PHP[ph] = Promise.resolve(b); return qGet().then(function (q) { return qSet(q.concat([{ ph: ph, fi: id, g: g, b: b }])); }); });   /* no signal: the photo waits on this phone */
-    }, function () { H.toast(k('ui.ti-phbad', 'That photo could not be read.')); }) : Promise.resolve();
-    go.then(function () { return H.put('inf', id, d, g); }).then(function (ok) { H.busy(f, false); if (ok) { H.closeSheet(); H.draw(); } });
+    addPhotos([].slice.call(f.photo.files || []).concat([].slice.call(f.photo2.files || [])), g, id, list).then(function () {
+      d.photos = list;
+      return H.put('inf', id, d, g);
+    }).then(function (ok) {
+      H.busy(f, false); if (!ok) return;
+      gone.forEach(function (q) { if (q.pf && !coverUses(q.ph)) H.fdel(q.pf); });
+      H.closeSheet(); H.draw();   /* the finding shows at once, also without signal */
+      var jobs = [];
+      if (f.pl.value === '__new' && plv && H.canG('inspns', g)) { var L0 = placesTeam(); if (L0.indexOf(plv) < 0) jobs.push(H.put('cfg', 'cfginspplaces', { l: L0.concat([plv]) }, '')); }
+      jobs.push(patch(pi, function (dd) { dd.ps = dd.ps || {}; dd.ps[code] = Object.assign({}, dd.ps[code] || {}, { st: 'chg' }); if (d.cz) { addPart(dd, d.cz); } if (dd.st === '' || dd.st == null) dd.st = 'go'; }));
+      if (d.cz && !finds(pi).some(function (y) { return String(y.code || '') === d.cz; })) jobs.push(H.put('inf', uid('if'), { pi: pi, code: d.cz, seq: 0, tg: lastTg(r, d.cz), kg: '', text: k('ui.tb-mayb', 'Possible cause of damage on {c}. To be checked.', { c: seqOf(d) }), atp: 'exam', photos: [], at: Date.now() }, g));
+      return Promise.all(jobs).then(function () { H.draw(); });
+    });
+  }
+  function coverUses(ph) { return H.list('insp').some(function (q) { return q.d && q.d.cv && q.d.cv.ph === ph; }); }
+  function lastTg(r, c) { var p = (r.d.parts || []).filter(function (x) { return x.c === c; })[0]; return p && p.last && p.last.tg !== '' && p.last.tg != null ? String(p.last.tg) : '2'; }
+  function addPart(d, c, src, extra) { d.parts = Array.isArray(d.parts) ? d.parts : []; var p = d.parts.filter(function (x) { return x.c === c; })[0]; if (!p) { p = Object.assign({ c: c, src: src || 'ns' }, extra || {}); d.parts.push(p); } else if (extra) Object.assign(p, extra); return p; }
+  /* "Leads to …" from the cause's side (JP 16:56): the damaged part gets a finding caused by this one (or its free finding is linked) */
+  function leadTo(pi, c, target) {
+    var r = rec(pi); if (!r || locked(r) || !target || target === c) return; var g = gOf(r), all = finds(pi), jobs = [];
+    var free = findsOf(all, target).filter(function (y) { return !y.cz; })[0];
+    if (free) { var dv = Object.assign({}, (H.recs()[free.id] || {}).d, { cz: c }); jobs.push(H.put('inf', free.id, dv, g)); }
+    else jobs.push(H.put('inf', uid('if'), { pi: pi, code: target, seq: nextSeq(all, target), tg: lastTg(r, target), kg: '', cz: c, text: k('ui.tb-symtext', 'Damage from {c}. Describe the damage.', { c: c + ' ' + partName(c, r.d) }), atp: 'maint', photos: [], at: Date.now() }, g));
+    if (!findsOf(all, c).length) jobs.push(H.put('inf', uid('if'), { pi: pi, code: c, seq: 0, tg: lastTg(r, c), kg: '', text: k('ui.tb-causetext', 'Cause of damage on {c}.', { c: target }), atp: 'fix', photos: [], at: Date.now() }, g));
+    Promise.all(jobs).then(function () { return patch(pi, function (d) { addPart(d, target); d.ps = d.ps || {}; d.ps[c] = Object.assign({}, d.ps[c] || {}, { st: 'chg' }); d.ps[target] = Object.assign({}, d.ps[target] || {}, { st: (d.ps[target] || {}).st || 'chg' }); }); });
+  }
+  /* the last condition survey from Excel: one line per NS code (the first row of each code), the other rows under "Last time";
+     rows about the flats are left out unless ticked – a befaring covers the common areas only (JP 18:07) */
+  var XCOL = { c: /^(anlegg\s*nr\.?|ns(\s*3451)?|kode|bygningsdel\s*(nr|kode)|nr\.?)$/i, n: /^(anleggsnavn|bygningsdel|navn)$/i, tg: /^(tilstandsgrad|tg)$/i, kg: /^(kg|konsekvensgrad)$/i, kt: /^(kt|konsekvenstype)$/i, dt: /dato/i, t: /^(tilstandsbeskr|beskrivelse)/i, a: /^tiltak/i, bno: /^bygg\s*nr/i, bname: /^byggnavn/i, cost: /kostnad|bel[øo]p/i };
+  var FLAT = /\bleilighet|\bv[åa]trom|\bbaderom|\bbad(ene|et)?\b|\bkj[øo]kken|\bboligseksjon/i;
+  function ktOfX(v) { var c = String(v || '').trim().charAt(0).toUpperCase(); return { S: 'safety', H: 'health', M: 'env', 'Ø': 'cost', O: 'cost', E: 'look', P: 'order', U: 'uu' }[c] || ''; }
+  function parseSurvey(rows) {
+    var hi = -1, col = {};
+    for (var i = 0; i < Math.min(rows.length, 15) && hi < 0; i++) { var m = {}; (rows[i] || []).forEach(function (v, j) { v = String(v || '').trim(); Object.keys(XCOL).forEach(function (key) { if (m[key] == null && XCOL[key].test(v)) m[key] = j; }); }); if (m.c != null && (m.tg != null || m.n != null)) { hi = i; col = m; } }
+    if (hi < 0) return null;
+    var out = [], v = function (row, key) { return col[key] == null ? '' : String(row[col[key]] == null ? '' : row[col[key]]).trim(); };
+    rows.slice(hi + 1).forEach(function (row) {
+      if (!row || !row.length) return; var raw = v(row, 'c'); if (!raw) return;
+      var c = raw.replace(/\s/g, '').split(/[.,]/)[0].replace(/\D/g, '').slice(0, 6); if (!c) return;
+      var tg = v(row, 'tg').toLowerCase(); tg = /^iu/.test(tg) ? 'iu' : /^[0-3]$/.test(tg) ? tg : '';
+      var kg = v(row, 'kg'); kg = /^[0-3]$/.test(kg) ? kg : '';
+      var dt = v(row, 'dt'); if (/^\d{5}(\.\d+)?$/.test(dt)) { var dd = new Date(Math.round((+dt - 25569) * 864e5)); dt = isNaN(dd) ? '' : dd.toISOString().slice(0, 10); } else dt = (dt.match(/\d{4}-\d{2}-\d{2}/) || [''])[0] || ((dt.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/) || []).slice(1).reverse().map(function (x) { return ('0' + x).slice(-2); }).join('-').replace(/^0(\d{4})/, '$1'));
+      var cost = parseFloat(v(row, 'cost').replace(/\s/g, '').replace(',', '.'));
+      var t = v(row, 't');
+      out.push({ c: c, n: v(row, 'n'), tg: tg, kg: kg, kt: ktOfX(v(row, 'kt')), dt: dt, t: t.slice(0, 2000), a: v(row, 'a').replace(/^Importert fra Excel$/i, '').slice(0, 600), bno: v(row, 'bno'), bname: v(row, 'bname'), cost: isFinite(cost) && cost > 0 ? Math.round(cost) : 0, flat: FLAT.test(t) });
+    });
+    return out;
+  }
+  function importSurvey(pi, file) {
+    var r = rec(pi); if (!r || locked(r)) return; var X = window.DocCtl || {};
+    var isX = /\.xls[xm]$/i.test(file.name);
+    (isX && X.readBook ? file.arrayBuffer().then(X.readBook) : file.text().then(function (t) { var sep = /;/.test(t.split('\n')[0]) ? ';' : /\t/.test(t) ? '\t' : ','; return [{ rows: t.replace(/^﻿/, '').split(/\r?\n/).map(function (l) { return l.split(sep).map(function (c) { return c.replace(/^"|"$/g, ''); }); }) }]; })).then(function (sheets) {
+      var rows = null; (sheets || []).some(function (s) { rows = parseSurvey(s.rows || []); return rows && rows.length; });
+      if (!rows || !rows.length) { H.toast(k('ui.tb-x-none', 'No NS codes found – the file needs a column for the code (Anlegg nr / NS) and one for the condition grade or the name.')); return; }
+      IS.xi = { pi: pi, name: file.name, rows: rows, keep: {} }; xiSheet();
+    }, function () { H.toast(k('ui.tb-docs-bad', 'That file could not be read.')); });
+  }
+  function xiGroups(x) { var by = {}, order = []; x.rows.forEach(function (q, i) { if (q.flat && !x.keep[i]) return; if (!by[q.c]) { by[q.c] = []; order.push(q.c); } by[q.c].push(q); }); return order.map(function (c) { return [c, by[c]]; }); }
+  function xiSheet() {
+    var x = IS.xi; if (!x) return; var gs = xiGroups(x), flats = x.rows.map(function (q, i) { return [q, i]; }).filter(function (z) { return z[0].flat; });
+    var yrs = x.rows.map(function (q) { return q.dt.slice(0, 4); }).filter(Boolean).sort(), yr = yrs[yrs.length - 1] || '';
+    H.sheet('<h2>' + esc(k('ui.tb-x-h', 'The last condition survey')) + '</h2><p class="t-small">' + esc(x.name) + '</p>' +
+      '<table class="fdv-kv"><tr><th>' + esc(k('ui.tb-x-rows', 'Rows in the file')) + '</th><td>' + x.rows.length + '</td></tr><tr><th>' + esc(k('ui.tb-x-parts', 'Building parts (the first row per code)')) + '</th><td>' + gs.length + '</td></tr>' + (yr ? '<tr><th>' + esc(k('ui.tb-x-last', 'Last assessed')) + '</th><td>' + esc(yr) + '</td></tr>' : '') + '</table>' +
+      (flats.length ? '<p class="fdv-h">' + esc(k('ui.tb-x-flats', 'About the flats – left out')) + '</p><p class="muted dc-help">' + esc(k('ui.tb-x-flats-s', 'The inspection covers the common areas. Tick a row to take it in anyway.')) + '</p><ul class="t-ixflat">' + flats.map(function (z) { return '<li><label class="t-ileaf"><input type="checkbox" data-ixkeep="' + z[1] + '"' + (x.keep[z[1]] ? ' checked' : '') + '><span class="t-icode">' + esc(z[0].c) + '</span><span class="grow">' + esc((z[0].n ? z[0].n + ' – ' : '') + z[0].t.slice(0, 120)) + '</span></label></li>'; }).join('') + '</ul>' : '') +
+      '<div class="t-irow"><button class="t-btn" type="button" data-ixgo>' + esc(k('ui.tb-x-go', 'Make the list ({n} building parts)', { n: gs.length })) + '</button></div>', 't-isheet');
+  }
+  function xiGo() {
+    var x = IS.xi; if (!x) return; var gs = xiGroups(x), r = rec(x.pi); if (!r) return;
+    var yrs = x.rows.map(function (q) { return q.dt.slice(0, 4); }).filter(Boolean).sort();
+    H.closeSheet(); IS.xi = null;
+    patch(x.pi, function (d) {
+      gs.forEach(function (gq) { var c = gq[0], q0 = gq[1][0]; addPart(d, c, 'x', { n: q0.n || '', last: { tg: q0.tg, kg: q0.kg, kt: q0.kt, t: q0.t, a: q0.a, dt: q0.dt, cost: q0.cost || 0, more: gq[1].slice(1, 8).map(function (q) { return { tg: q.tg, t: q.t.slice(0, 600), a: q.a.slice(0, 300), dt: q.dt }; }) } }); });
+      var b0 = x.rows.filter(function (q) { return q.bno || q.bname; })[0]; if (b0) { if (!d.bid && b0.bno) d.bid = b0.bno; if (!d.bname && b0.bname) d.bname = b0.bname; }
+      d.src = { n: String(x.name).slice(0, 120), at: Date.now(), rows: x.rows.length, yr: yrs[yrs.length - 1] || '' };
+      if (!d.st) d.st = 'go';
+    }).then(function (ok) { if (ok) H.toast(k('ui.tb-x-done', '{n} building parts on the list', { n: gs.length })); });
   }
   /* ---------- the PDF ---------- */
   function makePdf(id) {
@@ -448,10 +670,10 @@
     var t = e.target, b;
     if (!H) return;
     var mo = document.querySelector('.t-imenu .dc-addlist:not([hidden])'); if (mo && !t.closest('.t-imenu')) { IS.menu = ''; mo.hidden = true; var mb = document.querySelector('.t-imenu [data-imenu]'); if (mb) mb.setAttribute('aria-expanded', 'false'); }   /* a tap elsewhere closes ⋯ */
-    if ((b = t.closest('[data-iopen]'))) { location.hash = '#in=' + b.dataset.iopen; return; }
+    if ((b = t.closest('[data-iopen]'))) { IS.part = null; IS.pick = ''; location.hash = '#in=' + b.dataset.iopen; return; }
     if ((b = t.closest('[data-iback]'))) { IS.menu = ''; location.hash = '#insp'; return; }
     if ((b = t.closest('[data-imenu]'))) { var pid0 = (b.closest('[data-insp]') || {}).dataset; pid0 = pid0 && pid0.insp; IS.menu = IS.menu === pid0 ? '' : pid0; var lst = b.parentNode.querySelector('.dc-addlist'); if (lst) lst.hidden = IS.menu !== pid0; b.setAttribute('aria-expanded', String(IS.menu === pid0)); return; }
-    if ((b = t.closest('[data-istep]'))) { IS.tab = b.dataset.istep; IS.menu = ''; try { sessionStorage.setItem('team.inspTab', IS.tab); } catch (x) {} H.draw(); window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-istep]'))) { IS.tab = b.dataset.istep; IS.menu = ''; IS.pick = ''; IS.part = null; try { sessionStorage.setItem('team.inspTab', IS.tab); } catch (x) {} H.draw(); window.scrollTo(0, 0); return; }
     if ((b = t.closest('[data-ist]'))) { var sq = b.dataset.ist.split(':'); IS.menu = ''; patch(sq[0], function (d) { if (d.lk && d.lk.at) return false; d.st = sq[1]; }); return; }
     if ((b = t.closest('[data-ilock]'))) { IS.menu = ''; var lid = b.dataset.ilock; patch(lid, function (d) { d.lk = { by: H.me().email, at: Date.now() }; }).then(function (ok) { if (ok) H.toast(k('ui.tb-locked-t', 'Locked – nothing can be changed until it is unlocked.')); }); return; }
     if ((b = t.closest('[data-iunlock]'))) { IS.menu = ''; var ur = rec(b.dataset.iunlock); if (!ur || !canUnlock(ur)) return; patch(ur.id, function (d) { delete d.lk; d.ul = { by: H.me().email, at: Date.now() }; }); return; }
@@ -463,7 +685,17 @@
     if ((b = t.closest('[data-inew]'))) { editSheet(''); return; }
     if ((b = t.closest('[data-iedit]'))) { editSheet(b.dataset.iedit); return; }
     if ((b = t.closest('button[data-icon]'))) { conSheet(b.dataset.icon); return; }
-    if ((b = t.closest('[data-ifind]'))) { findSheet(b.dataset.ifind, b.dataset.fid || ''); return; }
+    if ((b = t.closest('[data-ifind]'))) { findSheet(b.dataset.ifind, b.dataset.fid || '', b.dataset.icode || ''); return; }
+    if ((b = t.closest('[data-ipart]'))) { var pv = b.dataset.ipart, pi0 = pv.indexOf(':'), pc = pv.slice(pi0 + 1); IS.part = pc === '' ? null : { id: pv.slice(0, pi0), c: pc === '~' ? '' : pc }; H.draw(); window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-ipick]'))) { IS.pick = b.dataset.ipick; IS.part = null; H.draw(); window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-ipickx]'))) { IS.pick = ''; H.draw(); window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-ipm]'))) { IS.pm = b.dataset.ipm; IS.pg = ''; H.draw(); return; }
+    if ((b = t.closest('[data-ipg]'))) { IS.pg = IS.pg === b.dataset.ipg ? '' : b.dataset.ipg; H.draw(); return; }
+    if ((b = t.closest('[data-ips]'))) { var sq2 = b.dataset.ips.split(':'); patch(sq2[0], function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; var o = d.ps[sq2[1]] || {}; d.ps[sq2[1]] = Object.assign({}, o, { st: sq2[2] }); if (sq2[2] !== 'iu') delete d.ps[sq2[1]].why; if (!d.st) d.st = 'go'; }).then(function () { if (sq2[2] === 'chg' && !findsOf(finds(sq2[0]), sq2[1]).length) findSheet(sq2[0], '', sq2[1]); }); return; }
+    if ((b = t.closest('[data-iunlink]'))) { var ul0 = H.recs()[b.dataset.iunlink]; if (!ul0 || !ul0.d) return; var pr0 = rec(ul0.d.pi); if (!pr0 || locked(pr0)) return; var dv0 = Object.assign({}, ul0.d, { cz: '' }); H.put('inf', ul0.id, dv0, gOf(pr0)).then(function () { H.draw(); }); return; }
+    if ((b = t.closest('[data-ixgo]'))) { xiGo(); return; }
+    if ((b = t.closest('[data-ilife]'))) { var lf0 = b.closest('form').life, lv = parseInt(lf0.value, 10); lv = (isFinite(lv) ? lv : 0) + (+b.dataset.ilife); lf0.value = String(Math.max(0, Math.min(200, lv))); return; }
+    if ((b = t.closest('[data-itag]'))) { var ti = b.closest('form').tags, cur = ti.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (cur.indexOf(b.dataset.itag) < 0) cur.push(b.dataset.itag); ti.value = cur.join(', '); return; }
     if ((b = t.closest('[data-iphoto]'))) { var x = (H.recs()[b.dataset.iphoto] || {}).d; if (x) photoBlob(x).then(function (bl) { if (bl) H.view(new File([bl], (x.code || 'photo') + '.jpg', { type: 'image/jpeg' }), partLabel(x)); }); return; }
     if ((b = t.closest('[data-ipdf]'))) { makePdf(b.dataset.ipdf); return; }
     if ((b = t.closest('[data-ifdel]'))) { var fr = H.recs()[b.dataset.ifdel]; if (!fr || !fr.d) return; var keep = Object.assign({}, fr.d), pr = rec(fr.d.pi), g0 = gOf(pr);
@@ -484,6 +716,13 @@
     if (t.matches('[data-idocup]')) { docsUp(t.dataset.idocup, t.files); t.value = ''; return; }
     if (t.matches('[data-idoclist]')) { var lf = t.files && t.files[0]; if (lf) docsList(t.dataset.idoclist, lf); t.value = ''; return; }
     if (t.matches('form[data-iform] select[name=pid]')) { fromProject(t.form); return; }
+    if (t.matches('form[data-ifform] select[name=pl]')) { t.form.plnew.hidden = t.value !== '__new'; if (t.value === '__new') t.form.plnew.focus(); return; }
+    if (t.matches('form[data-ifform] input[type=file]')) { var nph = [].slice.call(t.form.photo.files || []).length + [].slice.call(t.form.photo2.files || []).length, sm0 = t.form.querySelector('[data-iphn]'); if (sm0) sm0.textContent = nph ? k('ui.tb-ph-n', '{n} new photos are added when you save', { n: nph }) : ''; return; }
+    if (t.matches('[data-ileaf]')) { var lq = t.dataset.ileaf.split(':'), lon = t.checked; patch(lq[0], function (d) { if (d.lk && d.lk.at) return false; if (lon) addPart(d, lq[1], nsTeam()[lq[1]] ? 'own' : 'ns'); else d.parts = (d.parts || []).filter(function (x) { return x.c !== lq[1] || x.src === 'x'; }); }); return; }
+    if (t.matches('[data-iwhy]')) { var wq = t.dataset.iwhy.split(':'), wv = t.value; patch(wq[0], function (d) { d.ps = d.ps || {}; d.ps[wq[1]] = Object.assign({}, d.ps[wq[1]] || {}, { st: 'iu', why: wv }); }); return; }
+    if (t.matches('[data-ilead]')) { var lq2 = t.dataset.ilead.split(':'), tv = t.value; if (tv) leadTo(lq2[0], lq2[1], tv); return; }
+    if (t.matches('[data-iximp]')) { var xf = t.files && t.files[0]; if (xf) importSurvey(t.dataset.iximp, xf); t.value = ''; return; }
+    if (t.matches('[data-ixkeep]')) { if (IS.xi) { IS.xi.keep[t.dataset.ixkeep] = t.checked; xiSheet(); } return; }
     if (t.matches('[data-irph]')) { RP.photos = t.checked; H.draw(); return; }
   });
   document.addEventListener('input', function (e) { var t = e.target; if (!H || !t.matches || !t.matches('[data-icovy]')) return; var im = t.closest('.t-icover'); im = im && im.querySelector('img'); if (im) im.style.objectPosition = '50% ' + t.value + '%'; });   /* the cover follows the slider while you drag */
@@ -491,6 +730,11 @@
     var f = e.target; if (!H || !f.matches) return;
     if (f.matches('[data-iform]')) { e.preventDefault(); saveEdit(f); return; }
     if (f.matches('[data-ifform]')) { e.preventDefault(); saveFind(f); return; }
+    if (f.matches('[data-iownns]')) { e.preventDefault(); var oc = String(f.c.value || '').replace(/\D/g, ''), on0 = String(f.n.value || '').trim().slice(0, 80), er = f.querySelector('[data-iownerr]'), m0 = IS.pm || '2', T0 = nsTeam();
+      var bad = !oc || !on0 ? k('ui.tb-own-e1', 'Write both a code and a name.') : oc.charAt(0) !== m0 ? k('ui.tb-own-e2', 'The code must start with {g}.', { g: m0 }) : oc.length < 2 ? k('ui.tb-own-e3', 'At least two digits, e.g. {g}9.', { g: m0 }) : (NS3[oc] || T0[oc] || NS.some(function (q) { return q[0] === oc; })) ? k('ui.tb-own-e4', '{c} is already there.', { c: oc }) : '';
+      if (bad) { er.textContent = bad; return; }
+      var nc = Object.assign({}, T0); nc[oc] = on0; H.busy(f, true);
+      H.put('cfg', 'cfginspns', { c: nc }, '').then(function (ok) { H.busy(f, false); if (!ok) return; patch(f.dataset.iownns, function (d) { addPart(d, oc, 'own'); }); }); return; }
     if (f.matches('form[data-icon]')) { e.preventDefault(); var r = rec(f.dataset.icon); if (!r) return; H.busy(f, true); H.put('insp', r.id, Object.assign({}, r.d, { conclusion: f.conclusion.value.trim().slice(0, 8000) }), gOf(r)).then(function (ok) { H.busy(f, false); if (ok) { H.closeSheet(); H.draw(); } }); return; }
     if (f.matches('[data-irev]')) { e.preventDefault(); var r2 = rec(f.dataset.irev); var tx = f.text.value.trim(); if (!r2 || !tx) return; H.busy(f, true); var d2 = Object.assign({}, r2.d, { revs: revs(r2.d).concat([{ id: uid('rv'), n: nextRev(r2.d), date: today(), text: tx.slice(0, 160) }]) }); H.put('insp', r2.id, d2, gOf(r2)).then(function () { H.busy(f, false); H.draw(); }); return; }
   }, true);

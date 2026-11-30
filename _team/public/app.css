@@ -516,7 +516,7 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-ifilt label { flex: none; }
 .t-ifilt .t-n { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; margin-left: 2px; }
 .t-itags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.t-itags .stt i { font-size: 11px; }
+.t-itags .stt i { font-size: 12px; }
 .t-iwho { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .t-iwho i { margin-right: 3px; }
 .t-insp2 .dc-verdict i { margin-right: 3px; }
@@ -544,3 +544,70 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-idocn { text-align: left; }
 .rp-cover-ph { margin: 14px 0 12px; }
 .rp-cover-ph img { width: 100%; aspect-ratio: 4 / 3; max-height: 92mm; object-fit: cover; border-radius: 4px; display: block; }
+/* step 2 – the building parts (NS 3451): the list, one part, the picker 2–7 (JP 2026-11-30) */
+.t-iprog { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin: 2px 0 6px; }
+.t-iprog span { display: block; height: 100%; background: var(--acc); border-radius: 3px; }
+.t-icode { flex: none; min-width: 42px; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--head); }
+.t-iparts .kit-main { align-items: center; }
+.t-ilast { flex: none; margin-left: 6px; }
+.t-iback2 { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; font-size: 15px; }
+.t-iph { display: flex; align-items: baseline; gap: 8px; font-size: 20px; line-height: 1.25; margin: 2px 0 12px; color: var(--head); overflow-wrap: anywhere; }
+.t-iph .t-icode { font-size: 20px; min-width: 0; }
+.t-ilastbox { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--card2); margin-bottom: 14px; }
+.t-ilastbox .fdv-h { margin-top: 0; }
+.t-ilastd { margin-top: 8px; font-size: 14px; }
+.t-ilastd summary { cursor: pointer; color: var(--acc); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.t-ilastd p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.t-ilmore { color: var(--muted); }
+.t-ips { flex-wrap: wrap; }
+.t-ips .pill-btn.on { background: var(--acc-soft); border-color: var(--acc); color: var(--acc); }
+.t-iwhy, .t-ilead { margin-top: 10px; max-width: 520px; }
+.t-ilead small { color: var(--muted); font-size: 13px; }
+.t-idrives { border: 1px solid var(--warn-soft); background: color-mix(in srgb, var(--warn-soft) 40%, transparent); border-radius: 16px; padding: 10px 14px; margin: 14px 0; }
+.t-idrives .fdv-h { margin-top: 0; }
+.t-idrv { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.t-idrv .text-btn { text-align: left; overflow-wrap: anywhere; }
+.t-ifz { color: var(--warn) !important; }
+.t-ifup { color: var(--bad) !important; }
+.t-ifph { position: relative; }
+.t-ifpn { position: absolute; right: 3px; bottom: 3px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 0 6px; }
+.t-imains { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+@media (min-width: 700px) { .t-imains { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.t-imain { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 60px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); cursor: pointer; }
+.t-imain b { font-size: 20px; line-height: 1; }
+.t-imain small { font-size: 12px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+.t-imain.on { border-color: var(--acc); background: var(--acc-soft); }
+.t-imain.on b, .t-imain.on small { color: var(--acc); }
+.t-ipick { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); }
+.t-ipick > li { border-top: 1px solid var(--line); }
+.t-ipick > li:first-child { border-top: 0; }
+.t-ipg { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font-size: 15px; }
+.t-ipg .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.t-ileaves { list-style: none; margin: 0; padding: 0; background: var(--card2); }
+.t-iown { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+.t-ileaf { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px 6px 38px; border-top: 1px solid var(--line); font-size: 15px; cursor: pointer; }
+.t-iown .t-ileaf { padding-left: 14px; }
+.t-ileaves > li:first-child .t-ileaf { border-top: 0; }
+.t-ileaf .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.t-ileaf small { color: var(--muted); font-size: 12px; }
+.t-iownf { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
+.t-iownf .fdv-h { margin: 0; }
+.t-iownrow { display: flex; gap: 8px; }
+.t-iownrow input[name=c] { flex: 0 0 96px; }
+.t-iownf .pill-btn { align-self: flex-start; }
+.t-iownf small { font-size: 13px; }
+.t-istep { display: flex; align-items: center; gap: 6px; }
+.t-istep input { text-align: center; }
+.t-istep .icon-btn { flex: none; width: 44px; height: 44px; font-size: 20px; }
+.t-itagb { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+.t-iphs { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-iphk { display: flex; flex-direction: column; gap: 4px; width: 104px; }
+.t-iphk img { width: 104px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--card2); }
+.t-iphx { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-height: 32px; }
+.t-ixflat { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.t-ixflat .t-ileaf { padding-left: 14px; }
+.t-ixflat li:first-child .t-ileaf { border-top: 0; }
+.t-ichoose { display: grid; gap: 10px; }
+.t-ichoose .dx-tool { cursor: pointer; }
+.t-iaddp { margin-top: 14px; flex-wrap: wrap; }
+.t-if .t-ifz { font-size: 13px; text-align: left; padding: 0; min-height: 32px; font-weight: 500; }
