@@ -558,15 +558,40 @@
   function dwgLib() { if (window.DwgView) return Promise.resolve(window.DwgView); if (DWGL) return DWGL;
     DWGL = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = dwgBase() + 'dwg-view.js'; s.onload = function () { if (window.DwgView) res(window.DwgView); else { DWGL = null; rej(); } }; s.onerror = function () { DWGL = null; rej(); }; document.head.appendChild(s); });
     return DWGL; }
+  /* the small picture AutoCAD keeps inside a DWG (R13 and later: its address at 0x0D, a sentinel, then entries – 2 = BMP without its file header, 6 = PNG); null when there is none */
+  function dwgPrev(blob) {
+    var u8 = function (a, b) { return blob.slice(a, b).arrayBuffer().then(function (x) { return new DataView(x); }); };
+    return u8(0, 0x11).then(function (h) { var a = h.getUint32(0x0D, true); if (!a || a + 21 > blob.size) return null;
+      return u8(a, a + 21 + 9 * 8).then(function (d) { if (d.getUint32(0, true) !== 0x076D251F) return null; var n = Math.min(d.getUint8(20), 8), best = null;
+        for (var i = 0; i < n; i++) { var o = 21 + 9 * i; if (o + 9 > d.byteLength) break; var c = d.getUint8(o), st = d.getUint32(o + 1, true), ln = d.getUint32(o + 5, true);
+          if ((c === 6 || c === 2) && ln > 40 && st + ln <= blob.size && ln < 8e6 && (!best || c === 6)) best = { c: c, st: st, ln: ln }; }
+        if (!best) return null; var part = blob.slice(best.st, best.st + best.ln);
+        if (best.c === 6) return URL.createObjectURL(new Blob([part], { type: 'image/png' }));
+        return part.arrayBuffer().then(function (x) { var v = new DataView(x), hs = v.getUint32(0, true), bits = v.getUint16(14, true), used = hs >= 36 ? v.getUint32(32, true) : 0, pal = (used || (bits <= 8 ? 1 << bits : 0)) * 4,
+          fh = new DataView(new ArrayBuffer(14)); fh.setUint8(0, 66); fh.setUint8(1, 77); fh.setUint32(2, 14 + x.byteLength, true); fh.setUint32(10, 14 + hs + pal, true);
+          return URL.createObjectURL(new Blob([fh.buffer, x], { type: 'image/bmp' })); }); }); }).catch(function () { return null; });
+  }
+  function dwgPhone() { try { return matchMedia('(pointer: coarse)').matches && innerWidth < 700 && !window.DwgView && localStorage.getItem('dc.dwgok') !== '1'; } catch (e) { return false; } }
   function dwgShow(ov, body, blob, name, opt) {
-    var done = false, fail = function () { if (done || !ov.isConnected) return; done = true; if (window.DwgView) window.DwgView.close();
-      body.innerHTML = '<p class="muted">' + esc(k('ui.dx-fv-dwgbad', 'This drawing could not be shown here – download it and open it in AutoCAD.')) + '</p>' + (opt.twin ? '<p><button type="button" class="pill-btn sm" data-dxfvtwin><i class="bi bi-file-earmark-pdf"></i> ' + esc(k('ui.dx-fv-twin', 'Show the PDF version')) + '</button></p>' : ''); };
-    var t = setTimeout(fail, 60000);
-    blob.slice(0, 6).text().then(function (sig) { if (!/^AC10\d\d$/.test(sig)) { clearTimeout(t); fail(); return; }   /* not a DWG at all (every DWG starts with AC10xx): said at once */
-    return Promise.all([dwgLib(), blob.arrayBuffer()]).then(function (z) { if (!ov.isConnected) return;
-      var box = document.createElement('div'); box.className = 'dx-dwg'; body.appendChild(box);
-      return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail(); if (done) return; done = true; var w = body.querySelector(':scope > p.muted'); if (w) w.remove(); box.classList.add('on'); });
-    }); }).catch(function () { clearTimeout(t); fail(); });
+    var pv = null, pvImg = function () { return pv ? '<p class="dx-dwgpv"><img src="' + pv + '" alt=""></p>' : ''; };
+    var twinB = function () { return opt.twin ? '<button type="button" class="pill-btn sm' + (arguments[0] ? ' ghost' : '') + '" data-dxfvtwin><i class="bi bi-file-earmark-pdf"></i> ' + esc(k('ui.dx-fv-twin', 'Show the PDF version')) + '</button>' : ''; };
+    var done = false, t = 0, fail = function () { if (done || !ov.isConnected) return; done = true; if (window.DwgView) window.DwgView.close();
+      body.innerHTML = '<p class="muted">' + esc(k('ui.dx-fv-dwgbad', 'This drawing could not be shown here – download it and open it in AutoCAD.')) + '</p>' + pvImg() + (opt.twin ? '<p>' + twinB() + '</p>' : ''); };
+    var go = function () { t = setTimeout(fail, 60000);
+      return Promise.all([dwgLib(), blob.arrayBuffer()]).then(function (z) { if (!ov.isConnected) return;
+        var box = document.createElement('div'); box.className = 'dx-dwg'; body.appendChild(box);
+        return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail(); if (done) return; done = true;
+          [].forEach.call(body.querySelectorAll(':scope > p.muted, :scope > .dx-dwgpv'), function (w) { w.remove(); }); box.classList.add('on'); try { localStorage.setItem('dc.dwgok', '1'); } catch (e) {} });
+      }).catch(function () { clearTimeout(t); fail(); }); };
+    blob.slice(0, 6).text().then(function (sig) { if (!/^AC10\d\d$/.test(sig)) { fail(); return; }   /* not a DWG at all (every DWG starts with AC10xx): said at once */
+      return dwgPrev(blob).then(function (u) { pv = u; if (!ov.isConnected || done) return;
+        if (pv) { ov.__pv = pv; body.insertAdjacentHTML('beforeend', pvImg()); }
+        /* a phone that has never opened a drawing: show the small picture first and ask before the viewer's ~15 MB (JP 2026-11-30) */
+        if (dwgPhone()) { var w = body.querySelector(':scope > p.muted'); if (w) w.textContent = k('ui.dx-fv-dwgphone', 'Opening the drawing downloads about 15 MB the first time.');
+          body.insertAdjacentHTML('beforeend', '<p class="dx-dwgask"><button type="button" class="pill-btn sm" data-dxdwgo><i class="bi bi-rulers"></i> ' + esc(k('ui.dx-fv-dwgopen', 'Open the drawing')) + '</button> ' + twinB(1) + '</p>');
+          body.querySelector('[data-dxdwgo]').addEventListener('click', function () { var q = body.querySelector('.dx-dwgask'); if (q) q.remove(); var m = body.querySelector(':scope > p.muted'); if (m) m.textContent = k('ui.dx-fv-dwgload', 'Opening the drawing … (the first time takes a little longer)'); go(); });
+          return; }
+        return go(); }); }).catch(function () { clearTimeout(t); fail(); });
   }
   function view(blob, name, opt) {
     opt = opt || {};   /* opt.sub: a small line under the name; opt.share: a Share button when the device can share files (Team's files, JP 2026-11-25) */
@@ -579,7 +604,7 @@
       '<button type="button" class="icon-btn" data-dxfvx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></span></div>' +
       '<div class="dx-fvzb" hidden><button type="button" class="icon-btn" data-dxz="out" aria-label="' + esc(k('ui.zoom-out', 'Zoom out')) + '"><i class="bi bi-dash-lg"></i></button><button type="button" class="pill-btn sm ghost" data-dxz="fit" data-dxzl>100%</button><button type="button" class="icon-btn" data-dxz="in" aria-label="' + esc(k('ui.zoom-in', 'Zoom in')) + '"><i class="bi bi-plus-lg"></i></button></div><div class="dx-fvb">' +
       (img ? '<img src="' + url + '" alt="">' : pdf || txt || dwg ? '<p class="muted">' + esc(dwg ? k('ui.dx-fv-dwgload', 'Opening the drawing … (the first time takes a little longer)') : k('ui.dx-fv-loading', 'Opening …')) + '</p>' : '<p class="muted">' + esc(k('ui.dx-fv-none', 'No preview for this kind of file – download it to open it.')) + '</p>') + '</div></div>';
-    var close = function () { if (dwg && window.DwgView) window.DwgView.close(); ov.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', ek, true); document.documentElement.classList.remove('dcn-modal'); };
+    var close = function () { if (dwg && window.DwgView) window.DwgView.close(); if (ov.__pv) URL.revokeObjectURL(ov.__pv); ov.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', ek, true); document.documentElement.classList.remove('dcn-modal'); };
     ov.__close = close;
     var ek = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     var dn = null; ov.addEventListener('pointerdown', function (e) { dn = e.target; });
