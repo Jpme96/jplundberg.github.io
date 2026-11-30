@@ -4953,5 +4953,7 @@ I18N.add({
   "ui.tb-notset": ["Not set", "Ikke satt"],
   "ui.tb-addit": ["Add", "Legg til"],
   "ui.tb-rmf-q": ["Remove finding {s}? Its photos go with it.", "Fjerne funn {s}? Bildene følger med."],
-  "ui.tb-st-set": ["Set to In progress", "Sett til Pågående"]
+  "ui.tb-st-set": ["Set to In progress", "Sett til Pågående"],
+  "ui.ti-delq2": ["Delete the inspection “{n}” with its findings and photos? You can undo it right after.", "Slette befaringen «{n}» med funn og bilder? Du kan angre rett etterpå."],
+  "ui.ti-deleted": ["Inspection deleted", "Befaringen er slettet"]
 });

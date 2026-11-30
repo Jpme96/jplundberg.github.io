@@ -617,11 +617,11 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-irph { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 .t-irsrc { display: none !important; }
 .t-ipages { display: flex; flex-direction: column; align-items: center; gap: 14px; background: var(--card2); border-radius: 16px; padding: 14px; margin-top: 10px; }
-.t-ipages.t-iold .t-ipg { opacity: .55; }
-.t-ipg { margin: 0; width: 100%; max-width: 794px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity .2s; }
-.t-ipgb { display: block; width: 100%; padding: 0; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); cursor: zoom-in; aspect-ratio: 210 / 297; overflow: hidden; }
-.t-ipgb img { display: block; width: 100%; height: auto; }
-.t-ipg figcaption { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.t-ipages.t-iold .t-ipage { opacity: .55; }
+.t-ipage { margin: 0; width: 100%; max-width: 794px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity .2s; }
+.t-ipageb { display: block; width: 100%; padding: 0; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); cursor: zoom-in; aspect-ratio: 210 / 297; overflow: hidden; }
+.t-ipageb img { display: block; width: 100%; height: auto; }
+.t-ipage figcaption { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .t-ipwait { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
 .t-ipupd { position: sticky; top: 8px; z-index: 1; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
 .t-ixl .kit-ic b { font-size: 15px; }

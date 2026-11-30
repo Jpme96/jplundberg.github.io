@@ -110,17 +110,24 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   /* the NS picker 2–7 and an own building part */
   await ck('[data-ipick]'); check(await until(pg, () => document.querySelectorAll('.t-imain').length === 6), 'the picker has the main groups 2–7');
   await ck('[data-ipm="7"]'); check(await until(pg, () => /71/.test(document.querySelector('.t-ipick').textContent) && !/\b23\b/.test(document.querySelector('.t-ipick').textContent)), 'choosing 7 shows its groups');
+  /* JP 21:24 "the NS was lacking": every two-digit group has its three-digit parts, and the group rows keep their look (a class of the A4 pages once took it) */
+  await ck('[data-ipm="3"]'); await until(pg, () => !!document.querySelector('[data-ipg="36"]')); await ck('[data-ipg="36"]');
+  check(await until(pg, () => document.querySelectorAll('[data-ileaf*=":36"]').length >= 8), 'group 36 has its parts (361–369) ' + await pg.evaluate(() => document.querySelectorAll('[data-ileaf*=":36"]').length));
+  check(await pg.evaluate(() => getComputedStyle(document.querySelector('button.t-ipg')).flexDirection === 'row'), 'the group rows in the picker keep their look');
+  await ck('[data-ipm="5"]'); await until(pg, () => !!document.querySelector('[data-ipg="54"]')); await ck('[data-ipg="54"]');
+  check(await until(pg, () => /Brannalarm/.test(document.querySelector('.t-ipick').textContent) && /Adgangskontroll/.test(document.querySelector('.t-ipick').textContent)), 'alarm parts are there (541 Brannalarm, 542 Adgangskontroll)');
+  await pg.evaluate(() => { const o = document.querySelector('[data-ipg][aria-expanded="true"]'); if (o) o.click(); });
   await ck('[data-ipm="2"]'); await until(pg, () => !!document.querySelector('[data-ipg="26"]')); await ck('[data-ipg="26"]');
   await until(pg, () => !!document.querySelector('[data-ileaf$=":262"]')); await ck('[data-ileaf$=":262"]');
   await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && r.d.parts.some(p => p.c === '262'); }, 8000);
   check(await pg.evaluate(() => document.querySelector('[data-ileaf$=":231"]') === null || document.querySelector('[data-ileaf$=":231"]').disabled), 'parts from the Excel are ticked and kept');
   await pg.type('form[data-iownns] input[name=c]', '391'); await pg.type('form[data-iownns] input[name=n]', 'Lyskasser'); await ck('form[data-iownns] button[type=submit]');
   check(await until(pg, () => /must start with 2/.test(document.querySelector('[data-iownerr]').textContent)), 'an own code must start with the main group’s digit');
-  await pg.evaluate(() => { document.querySelector('form[data-iownns] input[name=c]').value = '291'; }); await ck('form[data-iownns] button[type=submit]');
-  check(await until(pg, () => { const r = window.__team.recs.cfginspns; return r && r.d && r.d.c['291'] === 'Lyskasser'; }, 8000), 'an own building part is kept for the team');
+  await pg.evaluate(() => { document.querySelector('form[data-iownns] input[name=c]').value = '298'; }); await ck('form[data-iownns] button[type=submit]');
+  check(await until(pg, () => { const r = window.__team.recs.cfginspns; return r && r.d && r.d.c['298'] === 'Lyskasser'; }, 8000), 'an own building part is kept for the team');
   await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   const L2 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1]));
-  check(L2.join() === '217,231,2341,235,262,291,412', 'the list has the picked and own parts in order ' + L2.join());
+  check(L2.join() === '217,231,2341,235,262,298,412', 'the list has the picked and own parts in order ' + L2.join());
   /* nothing wider than the phone, words in Norwegian */
   const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.dc-fsteps'); }).map(e => e.className).slice(0, 5));
   check(!wide.length, 'nothing is wider than the phone ' + JSON.stringify(wide));

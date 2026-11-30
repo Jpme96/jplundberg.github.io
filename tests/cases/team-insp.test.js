@@ -122,8 +122,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(rp.ph === 3 && await until(pg, () => [...document.querySelectorAll('.t-insp2 .rp-doc img[data-rph]')].every(i => i.naturalWidth > 10), 15000), 'the report shows both photos and the cover');
   if (process.env.SHOT) { await sl(800); await pg.screenshot({ path: '/tmp/ti-rep.png' }); await pg.setViewport({ width: 1400, height: 900 }); await sl(800); await pg.screenshot({ path: '/tmp/ti-rep-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(800); await pg.screenshot({ path: '/tmp/ti-list-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(800); }
   /* the preview is the PDF itself: real A4 pages (JP 17:37) */
-  check(await until(pg, () => { const i = [...document.querySelectorAll('.t-ipages:not(.t-iold) .t-ipg img')]; return i.length && i.every(x => x.naturalWidth > 10); }, 60000), 'the report shows real A4 pages');
-  const a4 = await pg.evaluate(() => { const i = document.querySelector('.t-ipg img'); return i.naturalHeight / i.naturalWidth; });
+  check(await until(pg, () => { const i = [...document.querySelectorAll('.t-ipages:not(.t-iold) .t-ipage img')]; return i.length && i.every(x => x.naturalWidth > 10); }, 60000), 'the report shows real A4 pages');
+  const a4 = await pg.evaluate(() => { const i = document.querySelector('.t-ipage img'); return i.naturalHeight / i.naturalWidth; });
   check(Math.abs(a4 - 297 / 210) < .03, 'the pages are A4 ' + a4.toFixed(3));
   if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('.t-irtabs').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-pages.png' }); await pg.evaluate(() => document.querySelector('[data-idlm]').click()); await sl(300); await pg.screenshot({ path: '/tmp/ti-dl.png' }); await pg.evaluate(() => document.querySelector('[data-idlm]').click()); }
   await pg.evaluate(() => document.querySelector('[data-ipview]').click());
@@ -199,6 +199,16 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => !!document.querySelector('.ask-ov, [role=alertdialog], .t-ask, dialog[open]'), 5000), 'deleting the befaring asks first');
   await pg.evaluate(() => { const bs = [...document.querySelectorAll('button')].filter(x => x.offsetParent && /^(Slett|Delete)$/.test(x.textContent.trim())); bs[bs.length - 1].click(); });
   check(await until(pg, () => location.hash === '#insp' && !Object.values(window.__team.recs).some(r => (r.k === 'insp' || r.k === 'inf') && !r.del), 15000), 'the befaring and its findings are gone');
+  /* Angre after deleting (JP 21:24): the befaring comes back with its findings, then it is deleted again */
+  const nInf = () => pg.evaluate(() => Object.values(window.__team.recs).filter(r => r.k === 'inf' && !r.del).length);
+  check(await until(pg, () => { const b = document.querySelector('#toast.on button'); return !!b && /Angre|Undo/.test(b.textContent); }, 3000), 'deleting a befaring offers Angre');
+  await pg.evaluate(() => document.querySelector('#toast.on button').click());
+  check(await until(pg, () => Object.values(window.__team.recs).some(r => r.k === 'insp' && !r.del && r.d && r.d.name === 'Madeupveien 3') && Object.values(window.__team.recs).filter(r => r.k === 'inf' && !r.del).length >= 2, 10000), 'Angre brings the befaring and its findings back ' + await nInf());
+  await pg.evaluate(id => { location.hash = '#in=' + id; }, id); await until(pg, () => !!document.querySelector('.t-insp2 [data-imenu]'), 10000);
+  await pg.evaluate(() => document.querySelector('.t-insp2 [data-imenu]').click()); await until(pg, () => !!document.querySelector('.t-imenu [data-idel]'));
+  await pg.evaluate(() => document.querySelector('.t-imenu [data-idel]').click()); await until(pg, () => !!document.querySelector('.ask-ok'), 5000);
+  await pg.evaluate(() => document.querySelector('.ask-ok').click());
+  check(await until(pg, () => location.hash === '#insp' && !Object.values(window.__team.recs).some(r => (r.k === 'insp' || r.k === 'inf') && !r.del), 15000), '… and deleting it again removes it');
   await pg.evaluate(id => { location.hash = '#in=' + id; }, id);
   check(await until(pg, () => /finnes ikke \(lenger\)|not here \(any more\)/.test(document.querySelector('#app').textContent) && !!document.querySelector('#app a[href="#insp"]'), 8000), 'an old link to a deleted befaring says so and leads back');
   await pg.evaluate(() => { location.hash = '#insp'; });
@@ -245,7 +255,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => !!document.querySelector('.ask-no'), 3000) && (await nF()) === n0, 'removing a finding asks first');
   await pg.keyboard.press('Escape'); await sl(500);
   check((await nF()) === n0, '… and saying no keeps it');
-  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ipg img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ipg').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ipg')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ipage img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ipage').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ipage')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
 
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
