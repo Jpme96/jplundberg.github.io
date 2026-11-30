@@ -4461,6 +4461,8 @@ I18N.add({
   "ui.dx-fv-dwgload": ["Opening the drawing … (the first time takes a little longer)", "Åpner tegningen … (første gang tar litt lenger tid)"],
   "ui.dx-fv-dwgbad": ["This drawing could not be shown here – download it and open it in AutoCAD.", "Tegningen kunne ikke vises her – last den ned og åpne den i AutoCAD."],
   "ui.dx-fv-twin": ["Show the PDF version", "Vis PDF-versjonen"],
+  "ui.dx-fv-dwgphone": ["Opening the drawing downloads about 15 MB the first time.", "Å åpne tegningen laster ned omtrent 15 MB første gang."],
+  "ui.dx-fv-dwgopen": ["Open the drawing", "Åpne tegningen"],
   "ui.dcn-ver": ["New version of", "Ny versjon av"],
   "ui.dcn-ver-h": ["Almost the same text", "Nesten lik tekst"],
   "ui.dcn-same-st": ["Same name", "Samme navn"],

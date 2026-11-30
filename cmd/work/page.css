@@ -1230,5 +1230,9 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dx-dwg.on { opacity: 1; }
 .dx-dwg canvas { outline: none; cursor: grab; }
 .dx-dwg canvas:active { cursor: grabbing; }
+.dx-dwgpv { margin: 8px 0; text-align: center; }
+.dx-dwgpv img { max-width: 100%; max-height: calc(var(--tvh, 1vh) * 50); background: #fff; border-radius: 8px; }
+.dx-dwgask { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.dx-dwg canvas { touch-action: none; }
 /* only the drawing: the viewer's command line, edit toolbar, notices and axis icon are hidden – Team only looks at drawings */
 .dx-dwg .ml-cli-container, .dx-dwg .ml-ui-shortcut-toolbar-shell, .dx-dwg .ml-ui-notification-center, .dx-dwg .ml-ucs-icon { display: none !important; }

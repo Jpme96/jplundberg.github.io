@@ -48,6 +48,18 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   check((await loaded()).length === 0, 'the DWG viewer is not loaded before a drawing is opened ' + JSON.stringify(await loaded()));
   const ids = await pg.evaluate(() => { const o = {}; DocHost.Fe.tools().dctl[0].files.forEach(f => { o[f.name] = f.id; }); return o; });
   const openF = (id) => pg.evaluate((id) => { const b = [...document.querySelectorAll('[data-dcview="' + id + '"]')].find(x => x.offsetParent); if (b) { b.click(); return true; } return false; }, id);
+  /* a phone that has never opened a drawing: the drawing's own small picture at once, and the ~15 MB viewer only after "Open the drawing" (JP 2026-11-30) */
+  await pg.setViewport({ width: 400, height: 860 });
+  await pg.evaluate(() => { window.__mm = window.matchMedia; window.matchMedia = q => /coarse/.test(q) ? { matches: true } : window.__mm(q); });
+  check(await openF(ids['example_2018.dwg']), 'the DWG has an Open button on a phone');
+  check(await until(pg, () => { const i = document.querySelector('.dx-fv .dx-dwgpv img'); return !!(i && i.naturalWidth > 10); }, 10000), 'a phone shows the picture kept inside the DWG at once');
+  check(await pg.evaluate(() => !!document.querySelector('.dx-fv [data-dxdwgo]')), 'a phone asks before the viewer is downloaded');
+  await sl(800); check((await loaded()).length === 0, 'nothing of the viewer is downloaded until asked ' + JSON.stringify(await loaded()));
+  await pg.click('.dx-fv [data-dxdwgo]');
+  check(await until(pg, () => !!document.querySelector('.dx-fv .dx-dwg.on canvas') && !document.querySelector('.dx-fv .dx-dwgpv'), 90000), '“Open the drawing” opens it, and the small picture makes room');
+  check(await pg.evaluate(() => getComputedStyle(document.querySelector('.dx-fv .dx-dwg canvas')).touchAction === 'none'), 'one finger moves the drawing, not the page');
+  await pg.keyboard.press('Escape'); await sl(800);
+  await pg.evaluate(() => { window.matchMedia = window.__mm; }); await pg.setViewport({ width: 1400, height: 900 });
   check(await openF(ids['example_2018.dwg']), 'the DWG has an Open button');
   const shown = await until(pg, () => !!document.querySelector('.dx-fv .dx-dwg.on canvas'), 90000);
   const st = await pg.evaluate(() => { const c = document.querySelector('.dx-fv .dx-dwg canvas'); return { canvas: !!c, w: c ? c.width : 0, h: c ? c.height : 0, msg: (document.querySelector('.dx-fv .dx-fvb') || {}).innerText || '' }; });
