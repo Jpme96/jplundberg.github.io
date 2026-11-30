@@ -33,6 +33,7 @@ fs.writeFileSync(lone, '%PDF made up 4');
   await p.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(300);
   check(await p.evaluate(() => { const o = document.querySelector('#wkDocCtl .dx-tov'); return !!o && getComputedStyle(o).position === 'fixed' && !!o.querySelector('.dx-ren'); }), 'a tool opens in a popup over the list, not in the page (JP 2026-11-17 20:11)');
   await (await p.$('input[data-dxrenf]')).uploadFile(zf, lone); await sl(2500);
+  check(await p.evaluate(() => document.documentElement.classList.contains('dcn-modal')), 'after adding files the page behind the tool stays still (it lost its lock for a moment and jumped – JP 2026-11-30 15:35)');
   /* a file opens in a popup (JP 2026-11-17 08:07): R(/name/) opens it and gives its full row */
   /* CI only (2026-11-21): a slow runner sometimes loses an async evaluate ("Promise was collected") while the list
      redraws – try such a step again once the page has settled (the helper R is set up again first) */
@@ -68,7 +69,7 @@ fs.writeFileSync(lone, '%PDF made up 4');
   check(await p.evaluate(async () => /^11621-/.test((await R(/Rørplan sprinkler/)).querySelector('.dcn-sug code').textContent)), 'the building number for drawings is filled in once for all of them');
   /* and it can be changed again afterwards (JP 2026-11-23: "my building locked itself, I cannot change it") – once set it is on the
      "Shared by all the files" line, Change opens it (JP 2026-11-24), and the file's card no longer asks for it */
-  const bn = await p.evaluate(async () => { const inRow = !!(await R(/Rørplan sprinkler/)).querySelector('[data-dcnbid]'); document.querySelectorAll('[data-dcnfx]').forEach(x => x.click()); await new Promise(r => setTimeout(r, 200));
+  const bn = await p.evaluate(async () => { const inRow = !!(await R(/Rørplan sprinkler/)).querySelector('[data-dcnpvf$=":bno"]'); document.querySelectorAll('[data-dcnfx]').forEach(x => x.click()); await new Promise(r => setTimeout(r, 200));
     const line = document.querySelector('.dx-ren .dcn-shared'), txt = line ? line.textContent : ''; if (!line) return { box: false, inRow };
     line.querySelector('[data-dcnpvo]').click(); await new Promise(r => setTimeout(r, 250)); const b = document.querySelector('.dx-ren .dcn-pvbox [data-dcnbid]'); if (!b) return { box: false, inRow, txt };
     const was = b.value; b.value = '22222'; b.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 250));

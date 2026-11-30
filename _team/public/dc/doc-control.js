@@ -1094,7 +1094,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '5ca254ba45';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = 'd9457cad21';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1351,7 +1351,7 @@
     FXIN = []; FXSW = [];
     pKids(el, tmp);
     var fin = FXIN, fsw = FXSW; FXIN = FXSW = null;
-    if (fxOn() && fin.length + fsw.length <= 40) { fin.forEach(function (n) { if (n.isConnected && !n.matches(PPOP) && !n.querySelector(PPOP)) fxGo(n, 'fx-in'); }); fsw.forEach(function (n) { if (n.isConnected) fxGo(n, 'fx-sw'); }); }
+    if (fxOn() && fin.length + fsw.length <= 40) { fin.forEach(function (n) { if (n.isConnected && !n.matches(PPOP) && !n.querySelector(PPOP) && n.offsetHeight <= 140) fxGo(n, 'fx-in'); });   /* rows and lines only – a whole new box fading in looked like the page blinking (JP 2026-11-30 15:35) */ fsw.forEach(function (n) { if (n.isConnected) fxGo(n, 'fx-sw'); }); }
     el.querySelectorAll('input, textarea, select').forEach(function (c) {
       if (c.tagName === 'SELECT') { var d = -1; [].forEach.call(c.options, function (o, i) { if (c.multiple) o.selected = o.defaultSelected; else if (o.defaultSelected && d < 0) d = i; }); if (!c.multiple && c.options.length && c.selectedIndex !== (d < 0 ? 0 : d)) c.selectedIndex = d < 0 ? 0 : d; }
       else if (c.type === 'checkbox' || c.type === 'radio') { if (c.checked !== c.defaultChecked) c.checked = c.defaultChecked; }

@@ -66,6 +66,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   check(r1.v === '07' && /-P-07\b/.test(r1.name), 'your own number goes into the name, two digits ' + JSON.stringify({ v: r1.v, has: /-P-07/.test(r1.name) }));
   await setRun(''); const r2 = await runOf();
   check(r2.v === '03', 'emptied: back to the title block\'s number ' + JSON.stringify({ v: r2.v }));
+  /* the building number on a card is that file's own (JP 2026-11-30 15:35: it went on to the next drawing), and typing never moves the card */
+  const bnoTop = () => pg.evaluate(() => { const i = document.querySelector('.dcn-fpop:not(.ov-ghost) input[data-dcnpvf$=":bno"]'), j = document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcnv$=":floor"]'); return i && j ? [Math.round(i.getBoundingClientRect().top), Math.round(j.getBoundingClientRect().top)] : null; });
+  const t0 = await bnoTop();
+  await pg.evaluate(() => { const i = document.querySelector('.dcn-fpop:not(.ov-ghost) input[data-dcnpvf$=":bno"]'); i.value = '1004'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(900);
+  const t1 = await bnoTop(), nm = await pg.evaluate(() => (document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card') || {}).textContent || '');
+  check(t0 && t1 && t0[0] === t1[0] && Math.abs(t1[0] - t1[1]) < 30 && /1004-H02-A-/.test(nm), 'the building number goes into this name, and the field stays where it was, level with the others ' + JSON.stringify([t0, t1]));
+  const shared = await pg.evaluate(() => { const t = DocHost.Fe.tools(); const p = (t.dctl || [])[0]; return p ? p.bid || '' : null; });
+  check(shared === '' || shared == null, 'it is not made the building number of every file ' + JSON.stringify(shared));
   await pg.click('.dcn-fpop:not(.ov-ghost) [data-dcnkdw$=":doc"]'); await sl(900);
   const a2 = await pg.evaluate(() => (document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcnk]') || {}).value);
   check(a2 === 'doc', '"It is a document" takes it back – and it stays that way ' + a2); await shut();

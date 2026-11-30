@@ -180,7 +180,8 @@
     var v = f.nv || {}, d = drawn(f), x;
     switch (part.k) {
       case 'code': return f.p && f.p.code || ''; case 'type': return f.p && f.p.abbr || ''; case 'typename': return catName(f.p && f.p.abbr) || ownMean(p, 'type', f.p && f.p.abbr);
-      case 'proj': return p.no || ''; case 'bno': return p.bid || ''; case 'unit': return p.pid || ''; case 'pname': return p.pname || '';
+      case 'proj': return p.no || ''; case 'unit': return p.pid || ''; case 'pname': return p.pname || '';
+      case 'bno': x = v.bno; return x != null && x !== '' ? x : p.bid || '';   /* a drawing's own building number first, else the one shared by all the files (JP 2026-11-30 15:35: 1004 and 1005 in one delivery) */
       case 'contractor': return v.contractor != null ? v.contractor : p.who || '';
       case 'desc': return noLabel(v.desc != null ? v.desc : descClean(f.p && f.p.text || ''));
       case 'floor': case 'disc': case 'dtype': var dp = (f.cc && f.cc.dp) || {}; return v[part.k] != null ? v[part.k] : d[part.k] || (part.k === 'disc' ? dp.disc || guessDisc(f.p && f.p.code) : part.k === 'dtype' ? guessDtype(f.orig || f.name) || dp.dtype || '' : part.k === 'floor' ? dp.floor || (fkind(f) === 'photo' ? lastFloor() : '') : '');   /* the title block's values (2026-11-29) are offered like the others */
@@ -575,7 +576,7 @@
   }
   /* the drawing's own small picture on its card (JP 2026-11-30 13:22): read once per file on this device, kept in memory only
      (a few kB as a data URL), drawn into the card where it is shown – never saved in the project */
-  var TH = {};
+  var TH = {}, DWGW = 0;
   function thLoad(fid) {
     if (TH[fid] !== undefined) return; TH[fid] = 0;
     var none = function () { TH[fid] = null; [].forEach.call(document.querySelectorAll('[data-dcnth="' + fid + '"]'), function (n) { n.outerHTML = '<i class="bi bi-rulers" aria-hidden="true"></i>'; }); };
@@ -593,9 +594,11 @@
   }
   function thImg(fid) { return '<img src="' + TH[fid] + '" alt="">'; }
   function thHtml(f) {
-    if (f.nf || ext(f.orig || f.name) !== '.dwg') return ''; thLoad(f.id); if (TH[f.id] === null) return '';
+    if (f.nf || ext(f.orig || f.name) !== '.dwg') return ''; thLoad(f.id); if (!dwgPhone() && !window.DwgView && !DWGW) { DWGW = 1; setTimeout(function () { dwgLib().catch(function () {}); }, 1500); }   /* the viewer is made ready while you look at the card, so Open is quick */ if (TH[f.id] === null) return '';
     return '<button type="button" class="dcn-th' + (TH[f.id] ? ' on' : '') + '" data-dcnth="' + esc(f.id) + '" data-dcview="' + esc(f.id) + '" aria-label="' + esc(k('ui.dcn-open', 'Open')) + '">' + (TH[f.id] ? thImg(f.id) : '<i class="bi bi-rulers" aria-hidden="true"></i>') + '</button>';
   }
+  /* "the first time takes a little longer" only the first time (JP 2026-11-30 15:35) */
+  function dwgLoadTxt() { var seen = false; try { seen = localStorage.getItem('dc.dwgok') === '1'; } catch (e) {} return seen ? k('ui.dx-fv-dwgload2', 'Opening the drawing …') : k('ui.dx-fv-dwgload', 'Opening the drawing … (the first time takes a little longer)'); }
   function dwgPhone() { try { return matchMedia('(pointer: coarse)').matches && innerWidth < 700 && !window.DwgView && localStorage.getItem('dc.dwgok') !== '1'; } catch (e) { return false; } }
   function dwgShow(ov, body, blob, name, opt) {
     var pv = null, pvImg = function () { return pv ? '<p class="dx-dwgpv"><img src="' + pv + '" alt=""></p>' : ''; };
@@ -619,7 +622,7 @@
         /* a phone that has never opened a drawing: show the small picture first and ask before the viewer's ~15 MB (JP 2026-11-30) */
         if (dwgPhone()) { var w = body.querySelector(':scope > p.muted'); if (w) w.textContent = k('ui.dx-fv-dwgphone', 'Opening the drawing downloads about 15 MB the first time.');
           body.insertAdjacentHTML('beforeend', '<p class="dx-dwgask"><button type="button" class="pill-btn sm" data-dxdwgo><i class="bi bi-rulers"></i> ' + esc(k('ui.dx-fv-dwgopen', 'Open the drawing')) + '</button> ' + twinB(1) + '</p>');
-          body.querySelector('[data-dxdwgo]').addEventListener('click', function () { var q = body.querySelector('.dx-dwgask'); if (q) q.remove(); var m = body.querySelector(':scope > p.muted'); if (m) m.textContent = k('ui.dx-fv-dwgload', 'Opening the drawing … (the first time takes a little longer)'); go(); });
+          body.querySelector('[data-dxdwgo]').addEventListener('click', function () { var q = body.querySelector('.dx-dwgask'); if (q) q.remove(); var m = body.querySelector(':scope > p.muted'); if (m) m.textContent = dwgLoadTxt(); go(); });
           return; }
         return go(); }); }).catch(function () { clearTimeout(t); fail(); });
   }
@@ -633,7 +636,7 @@
     ov.innerHTML = '<div class="dcn-sheet dx-fvs" role="dialog" aria-modal="true" aria-label="' + esc(name) + '"><div class="dcn-shead"><span class="dx-fvt"><b data-noi18n>' + esc(name) + '</b>' + (opt.sub ? '<small class="muted" data-noi18n>' + esc(opt.sub) + '</small>' : '') + '</span><span class="dcn-b">' + (canShare ? '<button type="button" class="pill-btn sm ghost" data-dxfvsh><i class="bi bi-box-arrow-up"></i> ' + esc(k('ui.dx-fv-share', 'Share')) + '</button>' : '') + '<a class="pill-btn sm ghost" href="' + url + '" download="' + esc(name) + '"><i class="bi bi-download"></i> ' + esc(k('ui.download', 'Download')) + '</a>' +
       '<button type="button" class="icon-btn" data-dxfvx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></span></div>' +
       '<div class="dx-fvzb" hidden><button type="button" class="icon-btn" data-dxz="out" aria-label="' + esc(k('ui.zoom-out', 'Zoom out')) + '"><i class="bi bi-dash-lg"></i></button><button type="button" class="pill-btn sm ghost" data-dxz="fit" data-dxzl>100%</button><button type="button" class="icon-btn" data-dxz="in" aria-label="' + esc(k('ui.zoom-in', 'Zoom in')) + '"><i class="bi bi-plus-lg"></i></button></div><div class="dx-fvb">' +
-      (img ? '<img src="' + url + '" alt="">' : pdf || txt || dwg ? '<p class="muted">' + esc(dwg ? k('ui.dx-fv-dwgload', 'Opening the drawing … (the first time takes a little longer)') : k('ui.dx-fv-loading', 'Opening …')) + '</p>' : '<p class="muted">' + esc(k('ui.dx-fv-none', 'No preview for this kind of file – download it to open it.')) + '</p>') + '</div></div>';
+      (img ? '<img src="' + url + '" alt="">' : pdf || txt || dwg ? '<p class="muted">' + esc(dwg ? dwgLoadTxt() : k('ui.dx-fv-loading', 'Opening …')) + '</p>' : '<p class="muted">' + esc(k('ui.dx-fv-none', 'No preview for this kind of file – download it to open it.')) + '</p>') + '</div></div>';
     var close = function () { if (dwg && window.DwgView) window.DwgView.close(); if (ov.__pv) URL.revokeObjectURL(ov.__pv); ov.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', ek, true); document.documentElement.classList.remove('dcn-modal'); };
     ov.__close = close;
     var ek = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -1026,7 +1029,7 @@
     if (f.sg && (f.sg.c || (f.sg.t && kd === 'doc'))) h += '<p class="dcn-why"><i class="bi bi-lightbulb"></i> ' + esc([f.sg.c ? k('ui.dcn-code', 'NS 3451 code') + ': ' + f.sg.c : '', f.sg.t && kd === 'doc' ? k('ui.dcn-type', 'Document type') + ': ' + f.sg.t : ''].filter(Boolean).join(' · ')) + '</p>';
     var hs = '';
     /* a project value (building, property, project) the name uses stays in the file's popup too – a change here is for all the files (JP 2026-11-26 10:17: the building vanished from the popup once it was set) */
-    r.parts.forEach(function (q) { if (PV[q.k]) hs += pvField(p, q.k, true, !!p[PV[q.k][0]], true); });
+    r.parts.forEach(function (q) { if (PV[q.k]) hs += q.k === 'bno' ? pvFile(p, f, 'bno') : pvField(p, q.k, true, true, true); });   /* the note under a field is always there, so typing never moves the card */
     r.parts.forEach(function (q) { if (NPART[q.k] && NPART[q.k][2] && !seen[q.k]) { seen[q.k] = 1; hs += nfield(p, f, q.k, b.miss.indexOf(q.k) >= 0); } });
     if (seen.desc) hs += hdOffer(p, f, cl);
     if (hs) h += '<div class="dcn-s dcn-part"><p class="dcn-sec">' + esc(k('ui.dcn-sec-parts', 'Name parts')) + '</p>' + hs + '</div>';
@@ -1193,7 +1196,7 @@
     F.forEach(function (x) { var same = L.filter(function (y) { return kindOf(y) === kindOf(x) && y.firstElementChild && x.firstElementChild; })[0];
       if (same) { L.splice(L.indexOf(same), 1); same.classList.add('ov-still'); same.replaceChild(x.firstElementChild, same.firstElementChild); x.remove(); keepTone(T0, same); }
       else { x.classList.add('dcn-lifted'); document.body.appendChild(x); keepTone(T0, x); } });
-    L.forEach(function (x) { x.remove(); }); document.documentElement.classList.toggle('dcn-modal', !!document.querySelector('body > .dcn-ov.dcn-lifted')); }, 0); }
+    L.forEach(function (x) { x.remove(); }); document.documentElement.classList.toggle('dcn-modal', !!document.querySelector('body > .dcn-ov.dcn-lifted, .dx-tov:not(.ov-ghost), .dcn-ov:not(.ov-ghost)')); }, 0); }   /* the tool's own popup counts too – dropping the class under it brought the page's scrollbar back for a moment and the whole page jumped (JP 2026-11-30 15:35) */
   function editor(p, r) {
     var b = exName(p, r), seg = function (attr, list, cur) { return '<span class="dcn-seg" role="group">' + list.map(function (x) { return '<button type="button" ' + attr + '="' + esc(x[0]) + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>'; }).join('') + '</span>'; };
     var h = '<div class="dcn-ed2"><label class="dcn-fl"><span>' + esc(k('ui.dcn-rname', 'Rule name')) + '</span><input data-dcnr="n" value="' + esc(r.n) + '" maxlength="60"></label>' +
@@ -1221,6 +1224,13 @@
   }
   var PV = { bno: ['bid', 'ui.dx-bno', 'Building number (for drawings)', 'ui.dx-bno-ph', 'e.g. 11621', 'numeric'], unit: ['pid', 'ui.dx-pid', 'Property ID', 'ui.dx-pid-ph', 'e.g. 3-1234', ''],
     pname: ['pname', 'ui.dx-pname', 'Property name', 'ui.dx-pname-ph', 'e.g. Made-up school', ''], proj: ['no', 'ui.dx-pno', 'Project number', 'ui.dx-pno-ph', 'e.g. P-123', ''] };
+  /* on a file's card a project value is this file's own (JP 2026-11-30 15:35: a building number typed for one drawing went on to the next);
+     empty = the shared value from the top. The note under it is always there, so typing never moves the card */
+  function pvFile(p, f, key) {
+    var d = PV[key], own = (f.nv || {})[key], sh = p[d[0]] || '', v = own != null && own !== '' ? own : sh;
+    return '<label class="dcn-fl dcn-bno"><span>' + esc(k(d[1], d[2])) + '</span><input data-dcnpvf="' + esc(f.id) + ':' + key + '" value="' + esc(v) + '" maxlength="60"' + (d[5] ? ' inputmode="' + d[5] + '"' : '') + ' placeholder="' + esc(sh || k(d[3], d[4])) + '"' + (!v ? ' class="dcn-need"' : '') + '>' +
+      '<small>' + esc(own != null && own !== '' && own !== sh ? k('ui.dcn-pv-own', 'Only this file') : sh ? k('ui.dcn-pv-sh', 'Shared by the files – a change here is only for this one') : k('ui.dcn-pv-one', 'For this file')) + '</small></label>';
+  }
   function pvField(p, key, needed, big, inFile) {
     var d = PV[key], v = p[d[0]] || '';
     return '<label class="dcn-fl dcn-bno"><span>' + esc(k(d[1], d[2])) + '</span><input data-dcnpv="' + d[0] + '"' + (key === 'bno' ? ' data-dcnbid' : '') + ' value="' + esc(v) + '" maxlength="60"' + (d[5] ? ' inputmode="' + d[5] + '"' : '') + ' placeholder="' + esc(k(d[3], d[4])) + '"' + (needed && !v ? ' class="dcn-need"' : '') + '>' +
@@ -1440,6 +1450,7 @@
       if ((fid = t.dataset.dcntype)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.p.abbr = v; if (f.sg) delete f.sg.t; learnT(f, v); relink(p, f); }); draw(); return; }
       if ((fid = t.dataset.dcnk)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (f) f.nk = v; }); draw(); return; }
       if (t.dataset.dcnv) { var a = t.dataset.dcnv.split(':'); if (a[1] === 'floor' && v) try { localStorage.setItem('dcn.floor', v); } catch (e) {} saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === a[0]; })[0]; if (f) { f.nv = f.nv || {}; if (a[1] === 'run') { var rn = String(v).replace(/\D/g, '').slice(0, 4); if (rn) f.nv.run = rn; else delete f.nv.run; } else f.nv[a[1]] = v.slice(0, 80); } }); draw(); return; }
+      if (t.dataset.dcnpvf) { var pq = t.dataset.dcnpvf.split(':'); saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === pq[0]; })[0]; if (!f) return; f.nv = f.nv || {}; var nv = v.trim().slice(0, 60); if (!nv || nv === (p[PV[pq[1]][0]] || '')) delete f.nv[pq[1]]; else f.nv[pq[1]] = nv; if (!nv && !p[PV[pq[1]][0]]) delete f.nv[pq[1]]; }); draw(); return; }
       if (t.dataset.dcnpv) { var pf = t.dataset.dcnpv; saveP(cur(), function (p) { p[pf] = v.trim().slice(0, 60); }); if (document.activeElement === t) t.blur(); draw(); return; }
       if (t.dataset.dcnuseK) { saveP(cur(), function (p) { p.nuse = Object.assign({}, p.nuse); p.nuse[t.dataset.dcnuseK] = v; }); draw(); return; }
       if (t.dataset.dcnr) { ruleEdit(function (r) { r[t.dataset.dcnr] = t.dataset.dcnr === 'n' ? v.slice(0, 60) || r.n : v; }); return; }
