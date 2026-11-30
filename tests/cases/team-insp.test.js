@@ -226,6 +226,24 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => document.querySelector('.t-insp2 [data-imenu]').click()); await until(pg, () => !!document.querySelector('.t-imenu .dc-addlist:not([hidden])'));
   await pg.keyboard.press('Escape');
   check(await until(pg, () => !document.querySelector('.t-imenu .dc-addlist:not([hidden])'), 3000), 'Esc closes the ⋯ menu');
+  /* JP 20:37 – the audit's suggestions: the offer to set In progress, empty numbers shown, the cost with spaces, removing asks first, the cover's colour field */
+  check(await pg.evaluate(() => !!document.querySelector('.t-istnote [data-ist$=":go"]')), 'a befaring with findings that is “Not started” offers “Sett til Pågående”');
+  await pg.evaluate(() => document.querySelector('.t-istnote [data-ist]').click());
+  check(await until(pg, () => !document.querySelector('.t-istnote') && /Pågående/.test(document.querySelector('.t-insp2 .dc-verdict').textContent), 8000), '… which sets it, and the offer goes');
+  await pg.evaluate(() => document.querySelector('[data-istep="b"]').click());
+  check(await until(pg, () => { const t = [...document.querySelectorAll('.t-insp2 .fdv-kv tr')].map(r => r.textContent); return t.some(x => /Bygningsnummer.*Ikke satt.*Legg til/.test(x)) && t.some(x => /Eiendomsnummer.*Ikke satt/.test(x)); }), 'empty building and property numbers are shown with “Legg til”');
+  await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(300);
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('[data-ipart]')].find(x => /Yttervegger|23/.test(x.textContent)); b.click(); }); await until(pg, () => !!document.querySelector('[data-ifind][data-fid]'));
+  await pg.evaluate(() => document.querySelector('[data-ifind][data-fid]').click()); await until(pg, () => !!document.querySelector('.t-ifform input[name=cost]'));
+  check(await pg.evaluate(() => /^25\s000$/.test(document.querySelector('.t-ifform input[name=cost]').value)), 'the cost is shown with a space for thousands ' + await pg.evaluate(() => JSON.stringify(document.querySelector('.t-ifform input[name=cost]').value)));
+  await pg.keyboard.press('Escape'); await until(pg, () => !document.querySelector('.t-sheetbg:not(.ov-ghost)'));
+  const nF = () => pg.evaluate(() => document.querySelectorAll('[data-ifdel]').length);
+  const n0 = await nF(); await pg.evaluate(() => document.querySelector('[data-ifdel]').click());
+  check(await until(pg, () => !!document.querySelector('.ask-no'), 3000) && (await nF()) === n0, 'removing a finding asks first');
+  await pg.keyboard.press('Escape'); await sl(500);
+  check((await nF()) === n0, '… and saying no keeps it');
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ipg img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ipg').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ipg')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
+
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); check(false, String(e)); done(); });

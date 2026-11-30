@@ -640,7 +640,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '81504992ee01';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '829926b1d40b';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1527,7 +1527,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     fr.onload = function () {
       var j = null; try { j = JSON.parse(fr.result); } catch (x) {}
       if (j && j.team === 'insp' && typeof j.html === 'string' && j.r) { importInsp(j); return; }
-      if (j && j.team === 'insp2' && Array.isArray(j.list)) { toast(L('Importing …', 'Importerer …')); inspReady().then(function () { return j.list.reduce(function (p, x) { return p.then(function () { return window.TeamInsp.importCmd(x); }); }, Promise.resolve()); }).then(function () { location.hash = '#insp'; toast(L('Imported: ', 'Importert: ') + j.list.length + ' ' + L('inspections', 'befaringer')); }); return; }   /* befaringer moved from /cmd with their findings and photos (2026-11-30) */
+      if (j && j.team === 'insp2' && Array.isArray(j.list)) { toast(L('Importing …', 'Importerer …')); inspReady().then(function () { return j.list.reduce(function (p, x) { return p.then(function () { return window.TeamInsp.importCmd(x); }); }, Promise.resolve()); }).then(function () { location.hash = '#insp'; toast(L('Imported: ', 'Importert: ') + j.list.length + ' ' + (j.list.length === 1 ? L('inspection', 'befaring') : L('inspections', 'befaringer'))); }); return; }   /* befaringer moved from /cmd with their findings and photos (2026-11-30) */
       if (j && j.team === 'dcbundle' && Array.isArray(j.krav)) { importBundle(j); return; }
       if (!j || (j.team !== 'dctl' && j.team !== 'dckrav') || !j.p || typeof j.p.name !== 'string' || !Array.isArray(j.p.lines)) { toast(L('That is not a project file from /cmd.', 'Det er ikke en prosjektfil fra /cmd.')); return; }
       var key = j.team;   /* dctl = a Document control project, dckrav = a Document requirements list */

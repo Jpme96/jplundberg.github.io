@@ -4948,5 +4948,10 @@ I18N.add({
   "ui.tb-notns": ["Other codes – not in NS 3451", "Andre koder – ikke i NS 3451"],
   "ui.tb-notns1": ["Not an NS 3451 code – change it on the finding", "Ikke en NS 3451-kode – endre den på funnet"],
   "ui.tb-xl-2one": ["1 row – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost", "1 rad – én per funn, med bilde, årsak, fører til, tiltak, prioritet, restlevetid og kostnad"],
-  "ui.tb-xl-4one": ["1 photo, in the same 4:3 frame as the report", "1 bilde, i samme 4:3-ramme som rapporten"]
+  "ui.tb-xl-4one": ["1 photo, in the same 4:3 frame as the report", "1 bilde, i samme 4:3-ramme som rapporten"],
+  "ui.tb-st-offer": ["This inspection has findings but is still “Not started”.", "Befaringen har funn, men står fortsatt som «Ikke startet»."],
+  "ui.tb-notset": ["Not set", "Ikke satt"],
+  "ui.tb-addit": ["Add", "Legg til"],
+  "ui.tb-rmf-q": ["Remove finding {s}? Its photos go with it.", "Fjerne funn {s}? Bildene følger med."],
+  "ui.tb-st-set": ["Set to In progress", "Sett til Pågående"]
 });
