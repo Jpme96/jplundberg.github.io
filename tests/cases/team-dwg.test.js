@@ -65,6 +65,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   const st = await pg.evaluate(() => { const c = document.querySelector('.dx-fv .dx-dwg canvas'); return { canvas: !!c, w: c ? c.width : 0, h: c ? c.height : 0, msg: (document.querySelector('.dx-fv .dx-fvb') || {}).innerText || '' }; });
   check(shown && st.w > 100 && st.h > 100, 'a DWG opens in the viewer and is drawn on the device ' + JSON.stringify(st));
   check((await loaded()).some(n => /dwg-view\.js/.test(n)), 'the viewer is loaded once a drawing is opened ' + JSON.stringify(await loaded()));
+  check(await pg.evaluate(() => { const b = document.querySelector('.dx-fv .dx-fvb'), d = b.querySelector('.dx-dwg').getBoundingClientRect(), r = b.getBoundingClientRect(); return b.scrollHeight <= b.clientHeight + 1 && d.bottom <= r.bottom + 1; }), 'the drawing fits the popup – no scrolling, nothing below the edge');
   // Viewing, not editing (JP 2026-11-30 11:22): white paper, a left-button drag moves the drawing, zoom has an end.
   const s0 = await pg.evaluate(() => window.DwgView.state());
   check(s0 && s0.bg === 0xffffff && s0.mode === 1, 'the drawing is on white paper and the left button moves it ' + JSON.stringify(s0));
