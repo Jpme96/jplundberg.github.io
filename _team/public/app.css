@@ -463,3 +463,5 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .dx-dwgpv img { max-width: 100%; max-height: calc(var(--tvh, 1vh) * 50); background: #fff; border-radius: 8px; }
 .dx-dwgask { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .dx-dwg canvas { touch-action: none; }
+.dx-dwgz { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; align-items: center; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.92); box-shadow: 0 1px 6px rgba(0,0,0,.18); z-index: 2; }
+.dx-dwgz .icon-btn, .dx-dwgz .pill-btn { color: #222; }

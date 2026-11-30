@@ -862,6 +862,7 @@ window.DC_NB = {
 "ui.dx-from-empty": "Tom – jeg krysser av selv",
 "ui.dx-fv-bad": "Kunne ikke vise denne PDF-en – last den ned for å åpne den.",
 "ui.dx-fv-dwgbad": "Tegningen kunne ikke vises her – last den ned og åpne den i AutoCAD.",
+"ui.dx-fv-dwgfit": "Hele tegningen",
 "ui.dx-fv-dwgload": "Åpner tegningen … (første gang tar litt lenger tid)",
 "ui.dx-fv-dwgopen": "Åpne tegningen",
 "ui.dx-fv-dwgphone": "Å åpne tegningen laster ned omtrent 15 MB første gang.",
