@@ -44,13 +44,13 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   /* the last condition survey */
   const csv = path.join(tmp, 'survey.csv'); fs.writeFileSync(csv, CSV);
   await (await pg.$('.t-ichoose input[data-iximp]')).uploadFile(csv);
-  check(await until(pg, () => !!document.querySelector('[data-ixgo]')), 'the file is read and shown before anything is made');
+  check(await until(pg, () => !!document.querySelector('[data-ixgo=""]')), 'the file is read and shown before anything is made');
   const pv = await pg.evaluate(() => document.querySelector('.t-sheet').innerText);
   check(/Rows in the file\s*7/.test(pv) && /first row per code\)\s*5/.test(pv) && /2021/.test(pv), 'it says 7 rows → 5 building parts, last assessed 2021 ' + JSON.stringify(pv.slice(0, 200)));
   check(await pg.evaluate(() => document.querySelectorAll('[data-ixkeep]').length === 1 && /200/.test(document.querySelector('.t-ixflat').textContent)), 'the row about the flats is left out (the common areas only)');
-  await ck('[data-ixkeep]'); check(await until(pg, () => /\(6 building parts\)/.test(document.querySelector('[data-ixgo]').textContent)), '… ticking it takes it in'); await ck('[data-ixkeep]');
-  await until(pg, () => /\(5 building parts\)/.test(document.querySelector('[data-ixgo]').textContent));
-  await ck('[data-ixgo]');
+  await ck('[data-ixkeep]'); check(await until(pg, () => /\(6 building parts\)/.test(document.querySelector('[data-ixgo=""]').textContent)), '… ticking it takes it in'); await ck('[data-ixkeep]');
+  await until(pg, () => /\(5 building parts\)/.test(document.querySelector('[data-ixgo=""]').textContent));
+  await ck('[data-ixgo=""]');
   check(await until(pg, () => document.querySelectorAll('.t-iparts .kit-main').length === 5), 'the list has the five building parts');
   const L1 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1] + '|' + x.innerText.replace(/\s+/g, ' ')));
   check(/^217\|.*Drenering.*Not checked.*TG 2/.test(L1[0]) && /^2341/.test(L1[2]) && /^412\|.*TG IU/.test(L1[4]) && await pg.evaluate(() => [...document.querySelectorAll('.fdv-body h3.fdv-h')].map(h => h.textContent.charAt(0)).join('') === '24'), 'in NS order, grouped 2 and 4, each with last time’s TG ' + JSON.stringify(L1));

@@ -2,6 +2,13 @@
    on a phone-sized screen; the findings are records of their own; a photo taken without signal waits and is sent when the line is back;
    the report has the findings, the photo and the team's name, in Norwegian too; deleting asks first. Made-up data only. */
 const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs'); const http = require('http'); const os = require('os');
+
+const zlib = require('zlib');
+function unzip(buf, namesOnly) { const out = {}; let e = buf.length - 22; while (e > 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; let p = buf.readUInt32LE(e + 16); const n = buf.readUInt16LE(e + 10);
+  for (let i = 0; i < n; i++) { const m = buf.readUInt16LE(p + 10), cs = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42), name = buf.slice(p + 46, p + 46 + nl).toString();
+    if (!namesOnly) { const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28), raw = buf.slice(ds, ds + cs), d = m === 8 ? zlib.inflateRawSync(raw) : raw; out[name] = /\.(xml|rels)$/.test(name) ? d.toString('utf8') : d; } else out[name] = 1; p += 46 + nl + xl + cl; }
+  return out; }
+function jpegSize(b) { let i = 2; while (b && i < b.length) { if (b[i] !== 0xff) return null; const t = b[i + 1], l = b.readUInt16BE(i + 2); if (t >= 0xc0 && t <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + l; } return null; }
 const puppeteer = require('puppeteer');
 const { check, done } = require('../lib/check');
 const sl = ms => new Promise(r => setTimeout(r, ms));
@@ -114,13 +121,44 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(/Fukt i gulvet/.test(rp.t) && /Sprekk/.test(rp.t) && rp.tg3 && /Madeup Bygg Team/.test(rp.t) && /45/.test(rp.t) && /middels stand/.test(rp.t), 'the report has the findings, the grades, the cost, the conclusion and the team\'s name');
   check(rp.ph === 3 && await until(pg, () => [...document.querySelectorAll('.t-insp2 .rp-doc img[data-rph]')].every(i => i.naturalWidth > 10), 15000), 'the report shows both photos and the cover');
   if (process.env.SHOT) { await sl(800); await pg.screenshot({ path: '/tmp/ti-rep.png' }); await pg.setViewport({ width: 1400, height: 900 }); await sl(800); await pg.screenshot({ path: '/tmp/ti-rep-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(800); await pg.screenshot({ path: '/tmp/ti-list-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(800); }
-  /* the PDF is made on the device, with the photos */
-  await pg.click('[data-ipdf]');
-  check(await until(pg, () => !!document.getElementById('ppView'), 60000), 'Make PDF shows the PDF');
+  /* the preview is the PDF itself: real A4 pages (JP 17:37) */
+  check(await until(pg, () => { const i = [...document.querySelectorAll('.t-ipages:not(.t-iold) .t-ipg img')]; return i.length && i.every(x => x.naturalWidth > 10); }, 60000), 'the report shows real A4 pages');
+  const a4 = await pg.evaluate(() => { const i = document.querySelector('.t-ipg img'); return i.naturalHeight / i.naturalWidth; });
+  check(Math.abs(a4 - 297 / 210) < .03, 'the pages are A4 ' + a4.toFixed(3));
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('.t-irtabs').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-pages.png' }); await pg.evaluate(() => document.querySelector('[data-idlm]').click()); await sl(300); await pg.screenshot({ path: '/tmp/ti-dl.png' }); await pg.evaluate(() => document.querySelector('[data-idlm]').click()); }
+  await pg.evaluate(() => document.querySelector('[data-ipview]').click());
+  check(await until(pg, () => !!document.getElementById('ppView'), 20000), 'tapping a page opens the PDF');
   const pdfInfo = await pg.evaluate(() => (document.querySelector('#ppView small') || {}).textContent || '');
   check(/\d+ pages/.test(pdfInfo), 'the PDF has pages ' + JSON.stringify(pdfInfo));
   if (process.env.SHOT) await pg.screenshot({ path: '/tmp/ti-pdf.png' });
   await pg.evaluate(() => { const v = document.getElementById('ppView'); if (v) v.remove(); });
+  /* the download menu like a project's: Excel with photos */
+  await pg.evaluate(() => { window.__got = []; window.PagedPdf.share = f => { window.__got.push(f); }; document.querySelector('[data-idlm]').click(); });
+  check(await until(pg, () => !!document.querySelector('.t-idlm .dc-addlist:not([hidden]) [data-idlall]')), 'Download opens its menu with All in one');
+  await pg.evaluate(() => { const c = document.querySelector('[data-idls="pdf"]'); c.click(); });
+  check(await pg.evaluate(() => /\(1\)/.test(document.querySelector('[data-idlgo]').textContent)), 'the chosen count follows the ticks');
+  await pg.evaluate(() => document.querySelector('[data-idlgo]').click());
+  check(await until(pg, () => window.__got.length === 1, 60000), 'the Excel is made');
+  const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return { name: f.name, b64: btoa(s) }; });
+  if (process.env.XOUT) fs.writeFileSync(process.env.XOUT, Buffer.from(xb.b64, 'base64'));
+  const zf = unzip(Buffer.from(xb.b64, 'base64'));
+  const wb = zf['xl/workbook.xml'] || '', dash = zf['xl/worksheets/sheet1.xml'] || '', parts = zf['xl/worksheets/sheet2.xml'] || '';
+  check(/\.xlsx$/.test(xb.name) && /Dashboard/.test(wb) && /Building parts/.test(wb) && /Summary/.test(wb) && /Photos/.test(wb), 'the Excel has Dashboard, Building parts, Summary and Photos ' + xb.name);
+  check(/Fukt i gulvet/.test(parts) && /COUNTIF/.test(dash) && /SUMIFS/.test(dash), 'Building parts has the findings and the Dashboard works from them');
+  const charts = Object.keys(zf).filter(n => /^xl\/charts\/chart\d+\.xml$/.test(n));
+  check(charts.length >= 2 && charts.every(n => /<c:numCache>/.test(zf[n]) && /<c:strCache>/.test(zf[n])), 'the charts carry their values (shown on a phone) ' + charts.length);
+  check(Object.keys(zf).filter(n => /^xl\/media\/p\d+\.jpeg$/.test(n)).length === 2 && Object.keys(zf).some(n => /^xl\/media\/t\d+\.jpeg$/.test(n)), 'the photos are inside the Excel');
+  const jp = zf[Object.keys(zf).find(n => /^xl\/media\/p\d+\.jpeg$/.test(n))], jw = jpegSize(jp);
+  check(jw && jw[0] * 3 === jw[1] * 4, 'each photo is cropped to 4:3 ' + JSON.stringify(jw));
+  check(!/undefined|NaN|>null</.test(Object.values(zf).filter(v => typeof v === 'string').join('')), 'no undefined/NaN/null in the Excel');
+  /* All in one = one .zip with the PDF and the Excel */
+  await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); });
+  await until(pg, () => !!document.querySelector('.t-idlm .dc-addlist:not([hidden]) [data-idlall]'));
+  await pg.evaluate(() => document.querySelector('[data-idlall]').click());
+  check(await until(pg, () => window.__got.length === 1, 90000), 'All in one gives one file');
+  const zb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return { name: f.name, b64: btoa(s) }; });
+  const zn = Object.keys(unzip(Buffer.from(zb.b64, 'base64'), true));
+  check(/\.zip$/.test(zb.name) && zn.some(n => /\.pdf$/.test(n)) && zn.some(n => /\.xlsx$/.test(n)), 'the .zip has the PDF and the Excel ' + JSON.stringify(zn));
   check(!/undefined|NaN|\bnull\b/.test(rp.t), 'no undefined/NaN/null in the report');
   /* nothing wider than the phone */
   const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.rp-doc table, .rp-doc figure, .dc-fsteps, .t-ifilt'); }).map(e => e.className).slice(0, 5));

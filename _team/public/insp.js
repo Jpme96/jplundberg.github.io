@@ -36,7 +36,7 @@
   function levelName(l) { return { 1: I18N.k('ui.level-1', 'Level 1 – general, visual'), 2: I18N.k('ui.level-2', 'Level 2 – more detailed, simple measurements'), 3: I18N.k('ui.level-3', 'Level 3 – thorough, special examinations') }[l] || ''; }
   function opts(list, sel, first) { return (first ? '<option value="">' + esc(first) + '</option>' : '') + list.map(function (q) { return '<option value="' + q[0] + '"' + (String(q[0]) === String(sel == null ? '' : sel) ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join(''); }
   /* order: by code (no code last), then worst first */
-  function byCode(a, b) { var x = a.code || '~', y = b.code || '~'; return x < y ? -1 : x > y ? 1 : (String(b.tg) > String(a.tg) ? 1 : -1); }
+  function byCode(a, b) { var x = a.code || '~', y = b.code || '~'; return x < y ? -1 : x > y ? 1 : ((+a.seq || 0) - (+b.seq || 0) || (String(b.tg) > String(a.tg) ? 1 : -1)); }
   function BTYPES() { return [['', I18N.k('ui.fdv-btype-none', '– Not set –')], ['house', I18N.k('ui.fdv-bt-house', 'Detached house')], ['semi', I18N.k('ui.fdv-bt-semi', 'Semi-detached or terraced house')], ['flat', I18N.k('ui.fdv-bt-flat', 'Apartment building')], ['cabin', I18N.k('ui.fdv-bt-cabin', 'Cabin or holiday home')],
     ['office', I18N.k('ui.fdv-bt-office', 'Office or commercial')], ['school', I18N.k('ui.fdv-bt-school', 'School or kindergarten')], ['care', I18N.k('ui.fdv-bt-care', 'Health or care building')], ['industry', I18N.k('ui.fdv-bt-industry', 'Industry or warehouse')], ['other', I18N.k('ui.fdv-bt-other', 'Other')]]; }
   function btName(k) { var q = BTYPES().filter(function (x) { return x[0] === k; })[0]; return q && k ? q[1] : ''; }
@@ -67,21 +67,22 @@
     var withC = f.filter(function (x) { return +x.cost > 0; }), noC = f.filter(function (x) { return (x.tg === '2' || x.tg === '3') && !(+x.cost > 0); }).length;
     if (!cost) return noC ? '<p class="rp-small">' + esc(I18N.k('ui.fdv-no-costs', 'No cost estimates yet – {n} findings with TG 2–3 have none.', { n: noC })) + '</p>' : '';
     var kr = function (n) { return nf.format(Math.round(n)) + ' kr'; }, sum = function (fn) { return withC.filter(fn).reduce(function (a, x) { return a + +x.cost; }, 0); };
-    var soon = sum(function (x) { return x.when === 'now' || x.when === 'y1'; }), hi = sum(function (x) { return prio(x) === 3; });
+    var pp = function (x) { return (priOf(x, f) || {}).p; };
+    var soon = sum(function (x) { var q = pp(x); return q === 'now' || q === 'y1'; }), hi = sum(function (x) { return pp(x) === 'now'; });
     var row = function (lab, v) { return v ? '<tr><td>' + esc(lab) + '</td><td class="n">' + kr(v) + '</td><td class="n">' + Math.round(v / cost * 100) + ' %</td></tr>' : ''; };
-    var when = [['now', 'now'], ['y1', 'y1'], ['y5', 'y5'], ['y10', 'y10']].map(function (q) { return row(whenName(q[0]), sum(function (x) { return x.when === q[0]; })); }).join('') + row(I18N.k('ui.fdv-when-unset', 'Not set'), sum(function (x) { return !x.when; }));
-    var pri = [3, 2, 1, 0].map(function (p) { return row(prioName(p), sum(function (x) { return prio(x) === p; })); }).join('') + row(I18N.k('ui.fdv-prio-unset', 'No KG set'), sum(function (x) { return prio(x) == null; }));
+    var when = '';
+    var pri = PRI.map(function (q) { return row(priName(q), sum(function (x) { return pp(x) === q; })); }).join('') + row(I18N.k('ui.fdv-prio-unset', 'No KG set'), sum(function (x) { return !pp(x); }));
     var grp = NS.filter(function (q) { return q[0].length === 1; }).map(function (q) { return row(q[0] + ' ' + nsName(q[0]), sum(function (x) { return (x.code || '')[0] === q[0]; })); }).join('') + row(I18N.k('ui.ns-no-code', '– No code –'), sum(function (x) { return !x.code; }));
     var head = function (t) { return '<table class="rp-ctab"><thead><tr><th>' + esc(t) + '</th><th class="n">kr</th><th class="n">%</th></tr></thead><tbody>'; };
-    return '<h3>' + esc(I18N.k('ui.fdv-cost-summary', 'Cost summary')) + '</h3><p class="rp-p">' + esc([I18N.k('ui.fdv-cost-l1', 'Estimated cost of the measures: {t} in total.', { t: kr(cost) }), soon ? I18N.k('ui.fdv-cost-l2', '{s} of it now or within a year.', { s: kr(soon) }) : '', hi ? I18N.k('ui.fdv-cost-l3', '{h} for high-priority findings.', { h: kr(hi) }) : '', withC.length === 1 ? I18N.k('ui.fdv-cost-l4a', 'One finding carries an estimate.') : I18N.k('ui.fdv-cost-l4', '{n} findings carry an estimate.', { n: withC.length })].filter(Boolean).join(' '))   /* no "0 kr now" parts */ +
+    return '<h3>' + esc(I18N.k('ui.fdv-cost-summary', 'Cost summary')) + '</h3><p class="rp-p">' + esc([I18N.k('ui.fdv-cost-l1', 'Estimated cost of the measures: {t} in total.', { t: kr(cost) }), soon ? I18N.k('ui.fdv-cost-l2', '{s} of it now or within a year.', { s: kr(soon) }) : '', hi ? I18N.k('ui.tb-cost-l3', '{h} of it as immediate action.', { h: kr(hi) }) : '', withC.length === 1 ? I18N.k('ui.fdv-cost-l4a', 'One finding carries an estimate.') : I18N.k('ui.fdv-cost-l4', '{n} findings carry an estimate.', { n: withC.length })].filter(Boolean).join(' '))   /* no "0 kr now" parts */ +
       (noC ? ' ' + esc(I18N.k('ui.fdv-cost-missing', '{n} findings with TG 2–3 have no estimate yet.', { n: noC })) : '') + '</p>' +
-      (function () { var n = function (h) { return (h.match(/<tr>/g) || []).length; }, t = [[I18N.k('ui.when', 'When'), when], [I18N.k('ui.priority', 'Priority'), pri], [I18N.k('ui.building-part-ns-3451', 'Building part (NS 3451)'), grp]].filter(function (q) { return n(q[1]) >= 2; });   /* a table with one row says nothing the sentence doesn't */
+      (function () { var n = function (h) { return (h.match(/<tr>/g) || []).length; }, t = [[I18N.k('ui.priority', 'Priority'), pri], [I18N.k('ui.building-part-ns-3451', 'Building part (NS 3451)'), grp]].filter(function (q) { return n(q[1]) >= 2; });   /* a table with one row says nothing the sentence doesn't */
         return t.length ? '<div class="rp-ctabs">' + t.map(function (q) { return head(q[0]) + q[1] + '</tbody></table>'; }).join('') : '<div>'; })() + '</div>' +
-      '<p class="rp-cost">' + esc(I18N.k('ui.total-cost-estimate', 'Total cost estimate')) + ': <b>' + kr(cost) + '</b></p><p class="rp-small">' + esc(I18N.k('ui.fdv-cost-note', 'Estimates are rough and meant for planning; get prices before ordering work.')) + '</p>';
+      '<p class="rp-cost">' + esc(I18N.k('ui.total-cost-estimate', 'Total cost estimate')) + ': <b>' + kr(cost) + '</b> ' + esc(I18N.k('ui.tb-exvat', 'excl. VAT')) + '</p><p class="rp-small">' + esc(I18N.k('ui.fdv-cost-note', 'Estimates are rough and meant for planning; get prices before ordering work.')) + '</p>';
   }
   /* the report after NS 3424's order: 1 the assignment, 2 the conclusion, 3 the main report (by NS 3451 code), 4 appendices (photos, grades) */
   /* the report's own, muted colours (JP 2026-11-14: the bright app colours looked childish on paper) – the app keeps its own */
-  var RC = { 3: '#8f2d2d', 2: '#9a6418', 1: '#3d5a80', 0: '#4a7356', iu: '#6b7280' }, RP_PRIO = { 3: '#8f2d2d', 2: '#9a6418', 1: '#3d5a80', 0: '#4a7356' };
+  var RC = { 3: '#8f2d2d', 2: '#9a6418', 1: '#3d5a80', 0: '#4a7356', iu: '#6b7280' }, RP_PRIO = { 3: '#8f2d2d', 2: '#9a6418', 1: '#3d5a80', 0: '#4a7356' }, RPC = { now: '#8f2d2d', y1: '#a4521a', y3: '#9a6418', y5: '#3d5a80', y10: '#3d5a80', watch: '#6b7280' };
   function report(r) { return tr(report0(r)); }
   function tr(h) { return String(h).replace(/data-t="(ui\.[\w.-]+)">([^<]*)</g, function (m, key, en) { return 'data-t="' + key + '">' + esc(k(key, en)) + '<'; }); }
   function report0(r) {
@@ -90,12 +91,13 @@
     var worst = ['3', '2', '1', '0'].filter(function (t) { return by(t).length; })[0];
     var tgb = function (t) { return '<span class="rp-tg" style="--c:' + RC[t] + '">' + TG[t][0] + '</span>'; };
     var kgb = function (x) { return x.kg != null && x.kg !== '' && KG[x.kg] ? '<span class="rp-tg rp-kg" style="--c:' + RC[x.kg] + '">' + KG[x.kg][0] + '</span>' : ''; };
-    var prb = function (x) { var p = prio(x); return p == null ? '–' : '<span class="rp-pr" style="--c:' + RP_PRIO[p] + '">' + esc(prioName(p)) + '</span>'; };
-    var todo = f.filter(function (x) { return x.tg === '3' || x.tg === '2'; }).sort(function (a, b) { var pa = prio(a), pb = prio(b); pa = pa == null ? -1 : pa; pb = pb == null ? -1 : pb; return pb - pa || (String(b.tg) > String(a.tg) ? 1 : String(b.tg) < String(a.tg) ? -1 : byCode(a, b)); });
+    var prb = function (x) { var e = priOf(x, f); return !e.p ? '–' : '<span class="rp-pr" style="--c:' + RPC[e.p] + '">' + esc(priName(e.p)) + '</span>'; };
+    var pI = function (x) { var e = priOf(x, f); return e.p ? PRI.indexOf(e.p) : 99; };
+    var todo = f.filter(function (x) { var e = priOf(x, f); return e.p && e.p !== 'watch' && (x.tg === '3' || x.tg === '2' || e.own || e.up || drives(f, x.code).length); }).sort(function (a, b) { return pI(a) - pI(b) || (a.cz ? 1 : 0) - (b.cz ? 1 : 0) || byCode(a, b); });   /* the action plan: by priority, the cause before its damage */
     var cost = f.reduce(function (a, x) { return a + (+x.cost || 0); }, 0), dt = esc(fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }));
     var nl = function (t) { return esc(t).replace(/\n/g, '<br>'); }, n4 = 0, nx = function () { return '4.' + (++n4) + ' '; }, n1 = 1, n1x = function () { return '1.' + (++n1) + ' '; };
     /* photos are numbered in the order they appear in the main report and shown in appendix 4.1 */
-    var fno = {}; f.forEach(function (x, i) { fno[x.id] = i + 1; });   /* findings numbered in the order of the main report */
+    var fno = {}; f.forEach(function (x, i) { fno[x.id] = x.code ? seqOf(x) : String(i + 1); });   /* findings are named by their code and number (235.000) */
     var ph = [], phn = {}; if (RP.photos) f.forEach(function (x) { photosOf(x).forEach(function (q, j) { ph.push(Object.assign({}, x, { photo: q.ph })); if (!j) phn[x.id] = ph.length; }); });
     var mains = NS.filter(function (q) { return q[0].length === 1; }).map(function (q) { return q[0]; }).concat(['']);
     var grid = mains.map(function (m) { var xs = f.filter(function (x) { return (x.code || '').slice(0, 1) === m; }); return xs.length ? '<tr><td>' + esc(m ? m + ' ' + nsName(m) : I18N.k('ui.ns-no-code', '– No code –')) + '</td>' + ['3', '2', '1', '0', 'iu'].map(function (t) { var n = xs.filter(function (x) { return String(x.tg) === t; }).length; return '<td class="n">' + (n || '') + '</td>'; }).join('') + '</tr>' : ''; }).join('');
@@ -104,13 +106,13 @@
     /* 1 – the assignment */
     var who = [me.name, me.role].filter(Boolean).join(', ');
     var a1 = [[L('ui.fdv-no', 'Report no.'), r.no], [L('ui.client', 'Client'), r.client], [L('ui.address', 'Address'), r.address], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), [who, me.employer].filter(Boolean).join(' · ')],
-      [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.fdv-present', 'Present'), r.present], [L('ui.fdv-weather', 'Weather'), wxName(r.weather)]].filter(function (q) { return q[1]; });
+      [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.tb-scope', 'Scope'), I18N.k('ui.tb-scope-v', 'The common areas')], [L('ui.fdv-present', 'Present'), r.present], [L('ui.fdv-weather', 'Weather'), wxName(r.weather)]].filter(function (q) { return q[1]; });
     var b1 = [[L('ui.tb-bid', 'Building number'), r.bid], [L('ui.tb-bname', 'Building name'), r.bname], [L('ui.tb-eid', 'Property number'), r.eid], [L('ui.tb-ename', 'Property name'), r.ename], [L('ui.fdv-btype', 'Type of building'), btName(r.btype)], [L('ui.tb-bta', 'Gross area (BTA)'), r.bta ? nf.format(+r.bta) + ' m²' : ''], [L('ui.fdv-built', 'Year built'), r.built], [L('ui.fdv-renov', 'Last renovated'), r.renov], [L('ui.fdv-area', 'Usable area (BRA)'), r.area ? nf.format(+r.area) + ' m²' : ''], [L('ui.fdv-floors', 'Floors'), r.floors],
       [L('ui.fdv-structure', 'Load-bearing structure'), r.structure], [L('ui.fdv-found', 'Foundation'), r.found], [L('ui.fdv-roofc', 'Roof covering'), r.roofc], [L('ui.fdv-heat', 'Heating and ventilation'), r.heat], [L('ui.fdv-gnr', 'Gnr/bnr'), r.gnr], [L('ui.fdv-owner', 'Owner'), r.owner]].filter(function (q) { return q[1] !== '' && q[1] != null; });
     var h = '<div class="rp-cover"><header class="rp-head"><div><p class="rp-kick">' + L('ui.fdv-condition-report', 'Condition survey report') + (r.no ? ' · ' + esc(I18N.k('ui.fdv-report-no', 'Report no. {n}', { n: r.no })) : '') + (curRev(r) ? ' · Rev. ' + esc(curRev(r).n) : '') + '</p><h1>' + esc(r.building || 'Inspection') + '</h1>' +
       (r.address ? '<p class="rp-addr">' + esc(r.address) + '</p>' : '') + (r.bid || r.eid ? '<p class="rp-addr">' + esc([r.bid ? I18N.k('ui.tb-bid-s', 'Building {v}', { v: r.bid }) : '', r.eid ? I18N.k('ui.tb-eid-s', 'Property {v}', { v: r.eid }) : ''].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>' +
       (worst ? '<div class="rp-worst" style="--c:' + RC[worst] + '"><small data-t="ui.worst-grade">Worst grade</small><b>' + TG[worst][0] + '</b></div>' : '') + '</header>' +
-      (r.cv && r.cv.ph ? '<figure class="rp-cover-ph"><img class="rp-ph" data-rph="' + esc(r.cv.ph) + '" alt="" style="object-position:50% ' + (isFinite(+r.cv.y) ? +r.cv.y : 50) + '%"></figure>' : '') + '<table class="rp-cvt">' + [[L('ui.client', 'Client'), r.client], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.fdv-no', 'Report no.'), r.no], [L('ui.fdv-revision', 'Revision'), curRev(r) ? 'Rev. ' + curRev(r).n + ' – ' + fmt(curRev(r).date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), who], [L('ui.company', 'Company'), me.employer], [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)]].filter(function (q) { return q[1]; }).map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
+      (r.cv && r.cv.ph ? '<figure class="rp-cover-ph"><img class="rp-ph" data-rph="' + esc(r.cv.ph) + '" alt="" style="object-position:50% ' + (isFinite(+r.cv.y) ? +r.cv.y : 50) + '%"></figure>' : '') + '<table class="rp-cvt">' + [[L('ui.client', 'Client'), r.client], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.fdv-no', 'Report no.'), r.no], [L('ui.fdv-revision', 'Revision'), curRev(r) ? 'Rev. ' + curRev(r).n + ' – ' + fmt(curRev(r).date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), who], [L('ui.company', 'Company'), me.employer], [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.tb-scope', 'Scope'), I18N.k('ui.tb-scope-v', 'The common areas')], [L('ui.tb-src-h', 'Based on'), r.fromx ? I18N.k('ui.tb-fx', 'From the condition survey {y} – not inspected now', { y: r.fromx }) : '']].filter(function (q) { return q[1]; }).map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
       '<p class="rp-std">' + L('ui.fdv-std-line', 'Building parts after NS 3451, condition and consequence grades after NS 3424.') + '</p>' +
       (revs(r).length ? '<h2 class="rp-toch">' + L('ui.fdv-revisions', 'Revisions') + '</h2><table class="rp-grid rp-revt"><thead><tr><th>Rev.</th><th>' + L('ui.date', 'Date') + '</th><th>' + L('ui.fdv-rev-change', 'What changed') + '</th></tr></thead><tbody>' + revs(r).map(function (v) { return '<tr><td>' + esc(v.n) + '</td><td>' + esc(fmt(v.date, { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td data-noi18n>' + esc(v.text || '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
       '<h2 class="rp-toch">' + L('ui.fdv-contents', 'Contents') + '</h2><ol class="rp-toc"><li>' + L('ui.fdv-s1', 'Assignment') + '</li><li>' + L('ui.fdv-s2', 'Conclusion') + '</li><li>' + L('ui.fdv-s3', 'Main report') + '</li><li>' + L('ui.fdv-s4', 'Appendices') + '</li></ol></div>' +
@@ -123,24 +125,28 @@
         }).join('') + '</table>' +
         '<h3>' + n1x() + L('ui.consequence-grades', 'Consequence grades') + '</h3><table class="rp-legend">' + ['0', '1', '2', '3'].map(function (k) {
           return '<tr><td>' + kgb({ kg: k }) + '</td><td>' + esc({ 0: I18N.k('ui.kg0-long', 'No consequences.'), 1: I18N.k('ui.kg1-long', 'Small consequences.'), 2: I18N.k('ui.kg2-long', 'Medium consequences.'), 3: I18N.k('ui.kg3-long', 'Large consequences – for safety, health, the environment, function or cost.') }[k]) + '</td></tr>';
-        }).join('') + '</table><p class="rp-small">' + L('ui.prio-explained', 'Priority is worked out from TG × KG: 6 or more high, 3–5 medium, 1–2 low.') + '</p>' + '</section>' +
+        }).join('') + '</table><p class="rp-small">' + L('ui.tb-prio-expl', 'Priority is suggested from TG × KG – 6 or more immediate action, 4–5 within a year, 2–3 in 1–3 years, 1 in 3–5 years, 0 keep an eye on – and can be set by whoever assessed it. A part that causes damage elsewhere gets at least the priority of that damage.') + '</p>' + '</section>' +
       /* 2 – the conclusion */
       '<section class="rp-sec"><h2>2 ' + L('ui.fdv-s2', 'Conclusion') + '</h2>' +
         (r.conclusion ? '<p class="rp-p rp-concl" data-noi18n>' + nl(r.conclusion) + '</p>' : '<p class="rp-p rp-muted">' + L('ui.fdv-no-conclusion', 'No conclusion written yet – add it with Conclusion above or in the inspection.') + '</p>') +
         '<h3>' + L('ui.fdv-findings-by-grade', 'Findings by condition grade') + '</h3><table class="rp-tgt"><thead><tr>' + ['3', '2', '1', '0', 'iu'].map(function (t) { return '<th>' + tgb(t) + '</th>'; }).join('') + '<th>' + L('ui.fdv-total', 'Total') + '</th></tr></thead><tbody><tr>' +
           ['3', '2', '1', '0', 'iu'].map(function (t) { return '<td><b>' + by(t).length + '</b><small>' + esc(tgName(t)) + '</small></td>'; }).join('') + '<td><b>' + f.length + '</b><small>' + L('ui.fdv-findings', 'findings') + '</small></td></tr></tbody></table>' +
         chartParts(f) + chartMatrix(f) +
-        (todo.length ? '<h3 data-t="ui.what-should-be-done">What should be done</h3><table class="rp-todo"><thead><tr><th>' + L('ui.fdv-nr', 'No.') + '</th><th data-t="ui.grade">Grade</th><th>' + L('ui.priority', 'Priority') + '</th><th data-t="ui.building-part">Building part</th><th data-t="ui.finding">Finding</th><th data-t="ui.action-2">Action</th><th>' + L('ui.when', 'When') + '</th></tr></thead><tbody>' + todo.map(function (x) {
-          return '<tr><td class="rp-no">' + fno[x.id] + '</td><td class="rp-grs">' + tgb(x.tg) + kgb(x) + '</td><td>' + prb(x) + '</td><td data-noi18n>' + esc(partLabel(x)) + '</td><td data-noi18n>' + esc(x.text) + '</td><td data-noi18n>' + esc(x.action || '–') + (x.cost ? '<br><small>' + nf.format(+x.cost) + ' kr</small>' : '') + '</td><td>' + esc(whenName(x.when) || '–') + '</td></tr>';
+        (todo.length ? '<h3>' + L('ui.tb-plan', 'Action plan') + '</h3><p class="rp-small">' + L('ui.tb-plan-s', 'By priority. A cause comes before the damage it leads to.') + '</p><table class="rp-todo"><thead><tr><th>' + L('ui.fdv-nr', 'No.') + '</th><th data-t="ui.grade">Grade</th><th>' + L('ui.priority', 'Priority') + '</th><th data-t="ui.building-part">Building part</th><th data-t="ui.action-2">Action</th><th>' + L('ui.tb-life-h', 'Remaining life') + '</th></tr></thead><tbody>' + todo.map(function (x) {
+          var e = priOf(x, f);
+          return '<tr><td class="rp-no">' + esc(fno[x.id]) + '</td><td class="rp-grs">' + tgb(x.tg) + kgb(x) + '</td><td>' + prb(x) + (e.up ? '<br><small>' + esc(I18N.k('ui.tb-lifted', 'Lifted – the cause of TG{t} on {c}', { t: e.up.tg, c: e.up.code })) + '</small>' : '') + '</td><td data-noi18n>' + esc(partLabel(x)) + (x.cz ? '<br><small>' + esc(causeLine(x, r)) + '</small>' : '') + '</td><td data-noi18n>' + esc([x.atp ? (ACTT().filter(function (q) { return q[0] === x.atp; })[0] || [0, ''])[1] : '', x.action].filter(Boolean).join(' – ') || '–') + (x.cost ? '<br><small>' + nf.format(+x.cost) + ' kr ' + esc(I18N.k('ui.tb-exvat', 'excl. VAT')) + '</small>' : '') + '</td><td>' + esc(x.life !== '' && x.life != null ? (+x.life ? I18N.k('ui.tb-years', '{n} years', { n: x.life }) : I18N.k('ui.tb-now', 'Now')) : '–') + '</td></tr>';
         }).join('') + '</tbody></table>' : '') +
+        (function () { var cz = []; f.forEach(function (x) { if (x.cz && cz.indexOf(x.cz) < 0) cz.push(x.cz); }); return cz.length ? '<h3>' + L('ui.tb-together', 'Done together – the cause first') + '</h3>' + cz.map(function (c) { return '<p class="rp-p rp-tog"><b>' + esc(c + ' ' + partName(c, r)) + ' →</b> ' + esc(drives(f, c).map(function (g) { return seqOf(g) + ' ' + partName(g.code, r) + ' (TG' + (g.tg === 'iu' ? ' IU' : g.tg) + ')' + (g.ev ? ' – ' + I18N.k('ui.tb-ev-line', 'Repeated {e} until the cause is fixed', { e: (EVL().filter(function (q) { return q[0] === g.ev; })[0] || [0, ''])[1].toLowerCase() }) : ''); }).join(', ')) + '</p>'; }).join('') : ''; })() +
+        (function () { var iu = (r.parts || []).filter(function (p) { return ((r.ps || {})[p.c] || {}).st === 'iu'; }); return iu.length ? '<h3>' + L('ui.tb-ps-iu', 'Not examined') + '</h3><ul class="rp-p">' + iu.map(function (p) { var w = ((r.ps || {})[p.c] || {}).why; return '<li data-noi18n>' + esc(p.c + ' ' + partName(p.c, r) + (w ? ' – ' + whyName(w) : '')) + '</li>'; }).join('') + '</ul>' : ''; })() +
         costSummary(f, cost) + '</section>' +
       /* 3 – the main report: one sub-section per two-digit code */
       '<section class="rp-sec rp-newpage"><h2>3 ' + L('ui.fdv-s3', 'Main report') + '</h2><p class="rp-small">' + L('ui.findings-by-ns-3451', 'Findings by building part (NS 3451)') + '</p>' + (secs.length ? secs.map(function (k, si) {
         return '<section class="rp-part"><h3>3.' + (si + 1) + ' ' + esc(k ? nsLabel(k) : I18N.k('ui.ns-no-code', '– No code –')) + '</h3>' + f.filter(function (x) { return (x.code ? x.code.slice(0, 2) : '') === k; }).map(function (x) {
-          var sub = [x.code && x.code.length > 2 ? nsLabel(x.code) : '', x.part].filter(Boolean).join(' · ');
-          var mt = [x.kt ? I18N.k('ui.consequence-for', 'Consequence for') + ': ' + ktName(x.kt) : '', x.when ? I18N.k('ui.when', 'When') + ': ' + whenName(x.when) : '', x.cost ? nf.format(+x.cost) + ' kr' : ''].filter(Boolean).join(' · ');
-          return '<div class="rp-f"><div class="rp-gr"><span class="rp-no">' + esc(I18N.k('ui.fdv-finding-n', 'Finding {n}', { n: fno[x.id] })) + '</span><span class="rp-grs">' + tgb(x.tg) + kgb(x) + '</span>' + (prio(x) != null ? prb(x) : '') + '</div><div class="rp-ft" data-noi18n>' + (sub ? '<p class="rp-where">' + esc(sub) + '</p>' : '') + '<p>' + esc(x.text) + '</p>' +
-            (x.cause ? '<p class="rp-act">' + L('ui.cause', 'Cause') + ': ' + esc(x.cause) + '</p>' : '') + (x.action ? '<p class="rp-act">' + L('ui.action-2', 'Action') + ': ' + esc(x.action) + '</p>' : '') + (mt ? '<p class="rp-act">' + esc(mt) + '</p>' : '') +
+          var sub = [x.code && x.code.length > 2 ? x.code + ' ' + partName(x.code, r) : '', x.pl ? x.pl + (x.fl ? ', ' + x.fl : '') : x.part].filter(Boolean).join(' · '), e = priOf(x, f), dr = drives(f, x.code || '-');
+          var mt = [x.kt ? I18N.k('ui.consequence-for', 'Consequence for') + ': ' + ktText(x.kt) : '', x.life !== '' && x.life != null ? I18N.k('ui.tb-life-n', 'Remaining life {n} years', { n: x.life }) : '', x.ev ? (EVL().filter(function (q) { return q[0] === x.ev; })[0] || [0, ''])[1] : '', x.cost ? nf.format(+x.cost) + ' kr ' + I18N.k('ui.tb-exvat', 'excl. VAT') : '', x.fx ? I18N.k('ui.tb-fx', 'From the condition survey {y} – not inspected now', { y: x.fx }) : ''].filter(Boolean).join(' · ');
+          return '<div class="rp-f"><div class="rp-gr"><span class="rp-no">' + esc(fno[x.id]) + '</span><span class="rp-grs">' + tgb(x.tg) + kgb(x) + '</span>' + (e.p ? prb(x) : '') + '</div><div class="rp-ft" data-noi18n>' + (sub ? '<p class="rp-where">' + esc(sub) + '</p>' : '') + '<p>' + esc(x.text) + '</p>' +
+            (x.cz ? '<p class="rp-act rp-cz">' + esc(causeLine(x, r)) + '</p>' : '') + (dr.length ? '<p class="rp-act rp-cz">' + esc(I18N.k('ui.tb-leads2', 'Leads to {l} – fixed first', { l: dr.map(function (g) { return seqOf(g); }).join(', ') })) + '</p>' : '') + (e.up ? '<p class="rp-act rp-cz">' + esc(I18N.k('ui.tb-lifted', 'Lifted – the cause of TG{t} on {c}', { t: e.up.tg, c: e.up.code })) + '</p>' : '') +
+            (x.cause ? '<p class="rp-act">' + L('ui.cause', 'Cause') + ': ' + esc(x.cause) + '</p>' : '') + (x.action || x.atp ? '<p class="rp-act">' + L('ui.action-2', 'Action') + ': ' + esc([x.atp ? (ACTT().filter(function (q) { return q[0] === x.atp; })[0] || [0, ''])[1] : '', x.action].filter(Boolean).join(' – ')) + '</p>' : '') + (mt ? '<p class="rp-act">' + esc(mt) + '</p>' : '') +
             (phn[x.id] ? '<p class="rp-act rp-phref">' + esc(I18N.k('ui.fdv-see-photo', 'See photo {n}', { n: phn[x.id] })) + '</p>' : '') + '</div></div>';
         }).join('') + '</section>';
       }).join('') : '<p data-t="ui.no-findings-were-recorded">No findings were recorded.</p>') +
@@ -403,12 +409,97 @@
     if (ed) out += '<form class="t-form t-irev" data-irev="' + esc(r.id) + '"><label class="t-lbl">' + esc(k('ui.ti-revnew', 'New revision {n} – what changed', { n: nextRev(d) })) + '<input name="text" maxlength="160" required></label><button class="t-btn" type="submit">' + esc(k('ui.ti-revadd', 'Add the revision')) + '</button></form>';
     return out;
   }
-  var RPC = { key: '', html: '' };
+  var RPC = { key: '', html: '' }, PV = { id: '', sig: '', imgs: null, file: null, busy: '', err: '' };
+  /* step 3 – the report, laid out like a project's report step: the download menu on the right, Rapport | Excel, and the real A4 pages –
+     the preview is the PDF itself (its page pictures), so what you see is what you get (JP 17:15–17:37) */
   function reportHtml(r) {
-    var x = full(r), sig = JSON.stringify([x, RP.photos, nb()]);
+    var x = full(r), sig = JSON.stringify([x, RP.photos, nb(), H.teamName()]);
     if (RPC.key !== sig) { RPC.key = sig; RPC.html = report(x); }
-    return '<div class="t-irep t-noprint"><label class="t-small"><input type="checkbox" data-irph' + (RP.photos ? ' checked' : '') + '> ' + esc(k('ui.ti-rpph', 'Photos in the report')) + '</label><button type="button" class="t-btn" data-ipdf="' + esc(r.id) + '">' + esc(k('ui.fdv-make-pdf', 'Make PDF')) + '</button></div>' +
-      '<article class="rp-doc rp-inline dc-host t-insp">' + RPC.html + '</article>';
+    var tab = IS.rtab === 'x' ? 'x' : 'p';
+    var out = '<div class="fdv-rbar dc-rbar t-irbar t-noprint"><label class="t-small t-irph"><input type="checkbox" data-irph' + (RP.photos ? ' checked' : '') + '> ' + esc(k('ui.ti-rpph', 'Photos in the report')) + '</label><span class="spacer"></span>' + dlMenu(r) + '</div>' +
+      '<div class="dc-pvtabs t-irtabs" role="tablist">' + [['p', k('ui.tb-s-r', 'Report')], ['x', 'Excel']].map(function (q) { return '<button type="button" role="tab" aria-selected="' + (tab === q[0]) + '" data-irtab="' + q[0] + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>';
+    if (tab === 'x') return out + xlInfo(x) + '<article class="rp-doc rp-inline dc-host t-insp t-irsrc" aria-hidden="true">' + RPC.html + '</article>';
+    var fresh = PV.id === r.id && PV.sig === sig && PV.imgs;
+    if (!fresh && PV.want !== sig && !PV.busy) { PV.want = sig; setTimeout(function () { previewNow(r.id, sig); }, 300); }
+    var imgs = PV.id === r.id && PV.imgs ? PV.imgs : null;
+    out += '<div class="t-ipages' + (fresh ? '' : ' t-iold') + '">' + (imgs ? '' : '<p class="t-ipwait">' + esc(PV.err && PV.err === sig ? k('ui.fdv-pdf-failed', 'The PDF could not be made – check the connection the first time (the PDF tool is fetched once).') : k('ui.tb-pv-making', 'Making the A4 pages …')) + '</p>') +
+      (imgs && !fresh ? '<p class="t-ipwait t-ipupd">' + esc(k('ui.tb-pv-upd', 'Updating …')) + '</p>' : '') +
+      (imgs || []).map(function (u, i) { return '<figure class="t-ipg"><button type="button" class="t-ipgb" data-ipview aria-label="' + esc(k('ui.tb-pv-page', 'Page {n} of {m}', { n: i + 1, m: imgs.length })) + '"><img src="' + u + '" alt=""></button><figcaption>' + esc(k('ui.tb-pv-page', 'Page {n} of {m}', { n: i + 1, m: imgs.length })) + '</figcaption></figure>'; }).join('') + '</div>';
+    return out + '<article class="rp-doc rp-inline dc-host t-insp t-irsrc" aria-hidden="true">' + RPC.html + '</article>';
+  }
+  function xlInfo(x) {
+    var n = (x.findings || []).length, ph = (x.findings || []).reduce(function (a, y) { return a + photosOf(y).length; }, 0);
+    return '<ul class="kit-list dx-list t-ixl">' + [['1', k('ui.tx-dash', 'Dashboard'), k('ui.tb-xl-1', 'Key numbers, condition grade and priority per main group, the most important actions, done together, cost per NS code – with charts')], ['2', k('ui.tx-parts', 'Building parts'), k('ui.tb-xl-2', '{n} rows – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost', { n: n })], ['3', k('ui.tx-sum', 'Summary'), k('ui.tb-xl-3', 'The conclusion, per main group, done together, the action plan, not examined, the documents')], ['4', k('ui.tb-photos', 'Photos'), k('ui.tb-xl-4', '{n} photos, each in the same 4:3 frame', { n: ph })]].map(function (q) {
+      return '<li class="kit-item dx-row"><span class="kit-main"><span class="kit-ic" style="--c:var(--ok)"><b>' + q[0] + '</b></span><span class="kit-x"><b>' + esc(q[1]) + '</b><small>' + esc(q[2]) + '</small></span></span></li>'; }).join('') + '</ul><p class="muted dc-help">' + esc(k('ui.tb-xl-note', 'The numbers on the Dashboard are worked out from Building parts, so they follow if someone changes a row in Excel.')) + '</p>';
+  }
+  function dlMenu(r) {
+    var sel = IS.dls || { pdf: 1, x: 1 }, n = (sel.pdf ? 1 : 0) + (sel.x ? 1 : 0), open = IS.dlm === r.id;
+    var it = function (key, icon, label, sub) { return '<label class="dc-dlit"><input type="checkbox" data-idls="' + key + '"' + (sel[key] ? ' checked' : '') + '><i class="bi bi-' + icon + '"></i><span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span></label>'; };
+    return '<span class="dc-addm dc-dlm t-idlm"><button type="button" class="pill-btn" data-idlm="' + esc(r.id) + '" aria-expanded="' + open + '"><i class="bi bi-download"></i> ' + esc(k('ui.dc-dl', 'Download')) + ' <i class="bi bi-chevron-down"></i></button>' +
+      '<span class="dc-addlist dc-dllist" role="menu"' + (open ? '' : ' hidden') + '><span class="dc-dlall"><i class="bi bi-box-seam"></i><span><b>' + esc(k('ui.tb-dl-all', 'All in one')) + '</b><small>' + esc(k('ui.tb-dl-all-s', 'The report (PDF) and the Excel with photos in one .zip')) + '</small></span><button type="button" class="pill-btn sm" data-idlall="' + esc(r.id) + '"><span>' + esc(k('ui.dc-dl', 'Download')) + '</span></button></span>' +
+      '<small class="dc-dlor">' + esc(k('ui.dc-dl-or', '… or choose yourself:')) + '</small>' + it('pdf', 'file-earmark-pdf', k('ui.tb-s-r', 'Report'), k('ui.tb-dl-pdf-s', 'PDF, A4 – what you see below')) + it('x', 'file-earmark-excel', k('ui.tb-dl-x', 'Excel with photos'), k('ui.tb-dl-x-s', 'Dashboard, Building parts, Summary and Photos')) +
+      '<span class="dc-dlgo"><button type="button" class="pill-btn ghost" data-idlgo="' + esc(r.id) + '"' + (n ? '' : ' disabled') + '>' + esc(k('ui.dc-dl-go', 'Download the chosen ({n})', { n: n })) + '</button></span></span></span>';
+  }
+  /* every photo in one 4:3 frame, cropped to fill (JP 17:28) – from the middle, or where the cover's slider says */
+  function crop(blob, w, h, y) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), u = URL.createObjectURL(blob);
+      img.onload = function () { var sw = img.width, sh = img.height, tr = w / h, cw, ch, cx, cy; if (sw / sh > tr) { ch = sh; cw = sh * tr; cx = (sw - cw) / 2; cy = 0; } else { cw = sw; ch = sw / tr; cx = 0; cy = (sh - ch) * (y == null ? .5 : y / 100); }
+        var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, cx, cy, cw, ch, 0, 0, w, h); URL.revokeObjectURL(u); c.toBlob(function (b) { b ? res(b) : rej(new Error('crop')); }, 'image/jpeg', .85); };
+      img.onerror = function () { URL.revokeObjectURL(u); rej(new Error('crop')); }; img.src = u;
+    });
+  }
+  function names(x) { var me = meOf(x); return { foot: [me.name, me.employer, x.no ? k('ui.fdv-report-no', 'Report no. {n}', { n: x.no }) + (curRev(x) ? ' Rev. ' + curRev(x).n : '') : '', x.name].filter(Boolean).join(' · '), base: ((x.no ? x.no + ' ' : '') + k('ui.fdv-file-name', 'Condition report') + ' ' + (x.name || '')).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() }; }
+  function buildPdf(id) {
+    var r = rec(id); if (!r) return Promise.reject(new Error('gone')); var x = full(r), nm = names(x), map = allFinds(), cy = {};
+    if (x.cv && x.cv.ph) cy[x.cv.ph] = isFinite(+x.cv.y) ? +x.cv.y : 50;
+    window.PagedPdf.photo = function (ph) { return photoBlob(map[ph]).then(function (b) { return b ? crop(b, 1200, 900, cy[ph]).catch(function () { return b; }) : b; }); };
+    return window.FdvPdf.html(report(x), nm.foot, nm.base + '.pdf');
+  }
+  /* the PDF's own page pictures laid on a whole A4 sheet the way the PDF does it (14 mm margins, the line and the footer with the page number) */
+  function a4(file) {
+    var imgs = file._imgs || [], foot = String(file._foot || '').replace(/\u00ad/g, ''), P = 1240 / 210;
+    return imgs.reduce(function (pr, u, i) { return pr.then(function (out) { return new Promise(function (ok) {
+      var im = new Image(); im.onload = function () {
+        var c = document.createElement('canvas'); c.width = 1240; c.height = 1754; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(im, 14 * P, 14 * P, 182 * P, im.height / im.width * 182 * P);
+        g.strokeStyle = 'rgb(213,218,224)'; g.lineWidth = .2 * P; g.beginPath(); g.moveTo(14 * P, 284 * P); g.lineTo(196 * P, 284 * P); g.stroke();
+        g.fillStyle = 'rgb(110,118,128)'; g.font = Math.round(2.65 * P) + 'px Helvetica, Arial, sans-serif'; g.textBaseline = 'alphabetic';
+        var ft = foot; while (ft && g.measureText(ft).width > 160 * P) ft = ft.slice(0, -2); g.textAlign = 'left'; g.fillText(ft, 14 * P, 288.5 * P);
+        g.textAlign = 'right'; g.fillText((i + 1) + ' / ' + imgs.length, 196 * P, 288.5 * P);
+        out.push(c.toDataURL('image/jpeg', .82)); ok(out); };
+      im.onerror = function () { ok(out); }; im.src = u; }); }); }, Promise.resolve([]));
+  }
+  function previewNow(id, sig) {
+    if (PV.busy || !rec(id) || !window.FdvPdf) return; if (stepOf() !== 'r' || IS.rtab === 'x') { PV.want = ''; return; }
+    PV.busy = sig;
+    buildPdf(id).then(function (file) { return a4(file).then(function (imgs) { PV = { id: id, sig: sig, imgs: imgs, file: file, busy: '', err: '', want: '' }; }); }, function () { PV.busy = ''; PV.err = sig; if (PV.want !== sig) PV.want = ''; }).then(function () { if (document.querySelector('.t-ipages')) H.draw(); });
+  }
+  function makePdf(id) {
+    var r = rec(id); if (!r) return Promise.resolve(null); var sig = JSON.stringify([full(r), RP.photos, nb(), H.teamName()]);
+    if (PV.id === id && PV.sig === sig && PV.file) return Promise.resolve(PV.file);
+    H.toast(k('ui.fdv-making-pdf', 'Making the PDF …'));
+    return buildPdf(id).then(function (file) { var tt = document.getElementById('toast'); if (tt) tt.classList.remove('on'); return a4(file).then(function (imgs) { PV = { id: id, sig: sig, imgs: imgs, file: file, busy: '', err: '' }; return file; }); }, function () { H.toast(k('ui.fdv-pdf-failed', 'The PDF could not be made – check the connection the first time (the PDF tool is fetched once).')); return null; });
+  }
+  /* the Excel: made on the device by insp-x.js (loaded the first time), photos cropped to 4:3 in two sizes */
+  function makeXlsx(id) {
+    var r = rec(id); if (!r) return Promise.resolve(null); var x = full(r), f = x.findings, nm = names(x), map = {};
+    H.toast(k('ui.tb-xl-making', 'Making the Excel …'));
+    return (window.InspX ? Promise.resolve() : H.load('/insp-x.js')).then(function () {
+      return f.reduce(function (p, y) { return p.then(function () { return photosOf(y).reduce(function (p2, q) { return p2.then(function () { return photoBlob(Object.assign({}, y, { photo: q.ph, pf: q.pf })).then(function (b) { if (!b) return; return Promise.all([crop(b, 720, 540), crop(b, 240, 180)]).then(function (bb) { return Promise.all(bb.map(function (z) { return z.arrayBuffer(); })); }).then(function (ab) { (map[y.id] = map[y.id] || []).push({ big: new Uint8Array(ab[0]), thumb: new Uint8Array(ab[1]) }); }); }).catch(function () {}); }); }, Promise.resolve()); }); }, Promise.resolve());
+    }).then(function () {
+      var P = { priOf: priOf, priName: priName, PRI: PRI, seqOf: seqOf, partName: partName, nsName: nsName, drives: drives, ktText: ktText, whyName: whyName, actName: function (v) { return (ACTT().filter(function (q) { return q[0] === v; })[0] || [0, ''])[1]; }, evName: function (v) { return (EVL().filter(function (q) { return q[0] === v; })[0] || [0, ''])[1]; }, dkName: dkName };
+      return window.InspX.build({ d: x, f: f, ph: map, ctx: P, team: H.teamName(), accent: H.accent(), nb: nb(), date: fmt(x.date, { day: 'numeric', month: 'long', year: 'numeric' }), foot: nm.foot, XZ: (window.DocCtl || {}).XZ });
+    }).then(function (b) { var tt = document.getElementById('toast'); if (tt) tt.classList.remove('on'); return new File([b], nm.base + '.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }, function (e) { try { console.warn('[insp] xlsx', e); } catch (x2) {} H.toast(k('ui.tb-xl-fail', 'The Excel could not be made.')); return null; });
+  }
+  function download(id, what) {
+    var r = rec(id); if (!r) return; var nm = names(full(r));
+    var jobs = [what.pdf ? makePdf(id) : null, what.x ? makeXlsx(id) : null].filter(Boolean);
+    Promise.all(jobs).then(function (files) {
+      files = files.filter(Boolean); if (!files.length) return;
+      if (files.length === 1 && !what.zip) { window.PagedPdf.share(files[0]); return; }
+      return Promise.all(files.map(function (fl) { return fl.arrayBuffer().then(function (ab) { return { name: fl.name, text: new Uint8Array(ab) }; }); })).then(function (es) { return window.DocCtl.XZ.packAll(es); }).then(function (z) { window.PagedPdf.share(new File([z], nm.base + '.zip', { type: 'application/zip' })); });
+    });
   }
   /* the person on the report: who made the befaring, in the team's name (JP 2026-11-30: the team's name at the top) */
   function meOf(r) { return { name: r.by ? H.realName(r.by) : '', role: '', employer: H.teamName(), email: '', phone: '' }; }
@@ -643,9 +734,9 @@
     H.sheet('<h2>' + esc(k('ui.tb-x-h', 'The last condition survey')) + '</h2><p class="t-small">' + esc(x.name) + '</p>' +
       '<table class="fdv-kv"><tr><th>' + esc(k('ui.tb-x-rows', 'Rows in the file')) + '</th><td>' + x.rows.length + '</td></tr><tr><th>' + esc(k('ui.tb-x-parts', 'Building parts (the first row per code)')) + '</th><td>' + gs.length + '</td></tr>' + (yr ? '<tr><th>' + esc(k('ui.tb-x-last', 'Last assessed')) + '</th><td>' + esc(yr) + '</td></tr>' : '') + '</table>' +
       (flats.length ? '<p class="fdv-h">' + esc(k('ui.tb-x-flats', 'About the flats – left out')) + '</p><p class="muted dc-help">' + esc(k('ui.tb-x-flats-s', 'The inspection covers the common areas. Tick a row to take it in anyway.')) + '</p><ul class="t-ixflat">' + flats.map(function (z) { return '<li><label class="t-ileaf"><input type="checkbox" data-ixkeep="' + z[1] + '"' + (x.keep[z[1]] ? ' checked' : '') + '><span class="t-icode">' + esc(z[0].c) + '</span><span class="grow">' + esc((z[0].n ? z[0].n + ' – ' : '') + z[0].t.slice(0, 120)) + '</span></label></li>'; }).join('') + '</ul>' : '') +
-      '<div class="t-irow"><button class="t-btn" type="button" data-ixgo>' + esc(k('ui.tb-x-go', 'Make the list ({n} building parts)', { n: gs.length })) + '</button></div>', 't-isheet');
+      '<div class="t-irow t-ixbtns"><button class="t-btn ghost" type="button" data-ixgo="rep">' + esc(k('ui.tb-x-rep', 'Make a report from the file')) + '</button><button class="t-btn" type="button" data-ixgo>' + esc(k('ui.tb-x-go', 'Make the list ({n} building parts)', { n: gs.length })) + '</button></div><p class="t-small">' + esc(k('ui.tb-x-rep-s', 'A report from the file takes every row in as a finding, marked as not inspected now – ready for the report at once.')) + '</p>', 't-isheet');
   }
-  function xiGo() {
+  function xiGo(asRep) {
     var x = IS.xi; if (!x) return; var gs = xiGroups(x), r = rec(x.pi); if (!r) return;
     var yrs = x.rows.map(function (q) { return q.dt.slice(0, 4); }).filter(Boolean).sort();
     H.closeSheet(); IS.xi = null;
@@ -653,18 +744,17 @@
       gs.forEach(function (gq) { var c = gq[0], q0 = gq[1][0]; addPart(d, c, 'x', { n: q0.n || '', last: { tg: q0.tg, kg: q0.kg, kt: q0.kt, t: q0.t, a: q0.a, dt: q0.dt, cost: q0.cost || 0, more: gq[1].slice(1, 8).map(function (q) { return { tg: q.tg, t: q.t.slice(0, 600), a: q.a.slice(0, 300), dt: q.dt }; }) } }); });
       var b0 = x.rows.filter(function (q) { return q.bno || q.bname; })[0]; if (b0) { if (!d.bid && b0.bno) d.bid = b0.bno; if (!d.bname && b0.bname) d.bname = b0.bname; }
       d.src = { n: String(x.name).slice(0, 120), at: Date.now(), rows: x.rows.length, yr: yrs[yrs.length - 1] || '' };
+      if (asRep) { d.fromx = yrs[yrs.length - 1] || ''; d.ps = d.ps || {}; gs.forEach(function (gq) { d.ps[gq[0]] = Object.assign({}, d.ps[gq[0]] || {}, { st: 'chg' }); }); }
       if (!d.st) d.st = 'go';
-    }).then(function (ok) { if (ok) H.toast(k('ui.tb-x-done', '{n} building parts on the list', { n: gs.length })); });
+    }).then(function (ok) {
+      if (!ok) return; if (!asRep) { H.toast(k('ui.tb-x-done', '{n} building parts on the list', { n: gs.length })); return; }
+      /* a report straight from the file (JP 17:53): every row a finding, marked as from the survey and not inspected now */
+      var g = gOf(r), all = finds(x.pi), seq = {}, jobs = [], yr = yrs[yrs.length - 1] || '';
+      gs.forEach(function (gq) { gq[1].forEach(function (q) { var n0 = seq[q.c] != null ? seq[q.c] : nextSeq(all, q.c); seq[q.c] = n0 + 1; jobs.push(H.put('inf', uid('if'), { pi: x.pi, code: q.c, seq: n0, tg: q.tg, kg: q.kg, kt: q.kt, text: q.t || q.n || '', action: q.a || '', cost: q.cost || '', fx: (q.dt || '').slice(0, 4) || yr, photos: [], at: Date.now() }, g)); }); });
+      return Promise.all(jobs).then(function () { IS.tab = 'r'; H.toast(k('ui.tb-x-repdone', 'The report is made from {n} rows', { n: jobs.length })); H.draw(); });
+    });
   }
   /* ---------- the PDF ---------- */
-  function makePdf(id) {
-    var r = rec(id); if (!r) return; var x = full(r), me = meOf(r.d);
-    var foot = [me.name, me.employer, x.no ? k('ui.fdv-report-no', 'Report no. {n}', { n: x.no }) + (curRev(x) ? ' Rev. ' + curRev(x).n : '') : '', x.name].filter(Boolean).join(' · ');
-    var name = ((x.no ? x.no + ' ' : '') + k('ui.fdv-file-name', 'Condition report') + ' ' + (x.name || '')).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() + '.pdf';
-    var map = allFinds(); window.PagedPdf.photo = function (ph) { return photoBlob(map[ph]); };
-    H.toast(k('ui.fdv-making-pdf', 'Making the PDF …'));
-    return window.FdvPdf.html(report(x), foot, name).then(function (file) { var tt = document.getElementById('toast'); if (tt) tt.classList.remove('on'); window.PagedPdf.view(file); }, function () { H.toast(k('ui.fdv-pdf-failed', 'The PDF could not be made – check the connection the first time (the PDF tool is fetched once).')); });
-  }
   /* ---------- taps ---------- */
   document.addEventListener('click', function (e) {
     var t = e.target, b;
@@ -693,11 +783,17 @@
     if ((b = t.closest('[data-ipg]'))) { IS.pg = IS.pg === b.dataset.ipg ? '' : b.dataset.ipg; H.draw(); return; }
     if ((b = t.closest('[data-ips]'))) { var sq2 = b.dataset.ips.split(':'); patch(sq2[0], function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; var o = d.ps[sq2[1]] || {}; d.ps[sq2[1]] = Object.assign({}, o, { st: sq2[2] }); if (sq2[2] !== 'iu') delete d.ps[sq2[1]].why; if (!d.st) d.st = 'go'; }).then(function () { if (sq2[2] === 'chg' && !findsOf(finds(sq2[0]), sq2[1]).length) findSheet(sq2[0], '', sq2[1]); }); return; }
     if ((b = t.closest('[data-iunlink]'))) { var ul0 = H.recs()[b.dataset.iunlink]; if (!ul0 || !ul0.d) return; var pr0 = rec(ul0.d.pi); if (!pr0 || locked(pr0)) return; var dv0 = Object.assign({}, ul0.d, { cz: '' }); H.put('inf', ul0.id, dv0, gOf(pr0)).then(function () { H.draw(); }); return; }
-    if ((b = t.closest('[data-ixgo]'))) { xiGo(); return; }
+    if ((b = t.closest('[data-ixgo]'))) { xiGo(b.dataset.ixgo === 'rep'); return; }
     if ((b = t.closest('[data-ilife]'))) { var lf0 = b.closest('form').life, lv = parseInt(lf0.value, 10); lv = (isFinite(lv) ? lv : 0) + (+b.dataset.ilife); lf0.value = String(Math.max(0, Math.min(200, lv))); return; }
     if ((b = t.closest('[data-itag]'))) { var ti = b.closest('form').tags, cur = ti.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (cur.indexOf(b.dataset.itag) < 0) cur.push(b.dataset.itag); ti.value = cur.join(', '); return; }
     if ((b = t.closest('[data-iphoto]'))) { var x = (H.recs()[b.dataset.iphoto] || {}).d; if (x) photoBlob(x).then(function (bl) { if (bl) H.view(new File([bl], (x.code || 'photo') + '.jpg', { type: 'image/jpeg' }), partLabel(x)); }); return; }
-    if ((b = t.closest('[data-ipdf]'))) { makePdf(b.dataset.ipdf); return; }
+    if ((b = t.closest('[data-ipdf]'))) { makePdf(b.dataset.ipdf).then(function (fl) { if (fl) window.PagedPdf.view(fl); }); return; }
+    var dm = document.querySelector('.t-idlm .dc-addlist:not([hidden])'); if (dm && !t.closest('.t-idlm')) { IS.dlm = ''; dm.hidden = true; }
+    if ((b = t.closest('[data-idlm]'))) { IS.dlm = IS.dlm === b.dataset.idlm ? '' : b.dataset.idlm; var dl0 = b.parentNode.querySelector('.dc-addlist'); if (dl0) dl0.hidden = IS.dlm !== b.dataset.idlm; b.setAttribute('aria-expanded', String(IS.dlm === b.dataset.idlm)); return; }
+    if ((b = t.closest('[data-idlall]'))) { IS.dlm = ''; download(b.dataset.idlall, { pdf: 1, x: 1, zip: 1 }); H.draw(); return; }
+    if ((b = t.closest('[data-idlgo]'))) { IS.dlm = ''; download(b.dataset.idlgo, IS.dls || { pdf: 1, x: 1 }); H.draw(); return; }
+    if ((b = t.closest('[data-irtab]'))) { IS.rtab = b.dataset.irtab; H.draw(); return; }
+    if ((b = t.closest('[data-ipview]'))) { if (PV.file) window.PagedPdf.view(PV.file); return; }
     if ((b = t.closest('[data-ifdel]'))) { var fr = H.recs()[b.dataset.ifdel]; if (!fr || !fr.d) return; var keep = Object.assign({}, fr.d), pr = rec(fr.d.pi), g0 = gOf(pr);
       H.del(fr.id).then(function (ok) { if (!ok) return; H.draw(); H.undo(k('ui.ti-frm', 'Finding removed'), function () { H.put('inf', fr.id, keep, g0).then(function () { H.draw(); }); }); }); return; }
     if ((b = t.closest('[data-idel]'))) { var ir = rec(b.dataset.idel); if (!ir) return;
@@ -724,6 +820,7 @@
     if (t.matches('[data-iximp]')) { var xf = t.files && t.files[0]; if (xf) importSurvey(t.dataset.iximp, xf); t.value = ''; return; }
     if (t.matches('[data-ixkeep]')) { if (IS.xi) { IS.xi.keep[t.dataset.ixkeep] = t.checked; xiSheet(); } return; }
     if (t.matches('[data-irph]')) { RP.photos = t.checked; H.draw(); return; }
+    if (t.matches('[data-idls]')) { IS.dls = Object.assign({ pdf: 1, x: 1 }, IS.dls || {}); IS.dls[t.dataset.idls] = t.checked ? 1 : 0; var gb = t.closest('.dc-dllist').querySelector('[data-idlgo]'), nn = (IS.dls.pdf ? 1 : 0) + (IS.dls.x ? 1 : 0); gb.disabled = !nn; gb.textContent = k('ui.dc-dl-go', 'Download the chosen ({n})', { n: nn }); return; }
   });
   document.addEventListener('input', function (e) { var t = e.target; if (!H || !t.matches || !t.matches('[data-icovy]')) return; var im = t.closest('.t-icover'); im = im && im.querySelector('img'); if (im) im.style.objectPosition = '50% ' + t.value + '%'; });   /* the cover follows the slider while you drag */
   document.addEventListener('submit', function (e) {

@@ -63,6 +63,7 @@ put('ns.js', NOTE % 'life-pages.js (the NS 3451 table)' + 'window.NS3451 = ' + m
 
 # the Norwegian words the two files use
 insp = rd(os.path.join(HERE, 'public', 'insp.js'))   # Team's own Befaring (2026-11-30) – its words come from the same list
+insp += rd(os.path.join(HERE, 'public', 'insp-x.js')) if os.path.exists(os.path.join(HERE, 'public', 'insp-x.js')) else ''   # + its Excel (2026-11-30 evening)
 src = dc + dn + pdf + xv + fd
 keys = sorted(set(re.findall(r"""'(ui\.[a-z0-9.-]+)'""", src + insp) + re.findall(r'data-t="(ui\.[a-z0-9.-]+)"', src + insp)))   # every text name in the two files (also those passed around in tables)
 wtxt = rd(os.path.join(CMD, 'words', 'ui.nb.js'))
