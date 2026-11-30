@@ -6,8 +6,8 @@
    on the device, after NS 3424's order (moved from cmd's Work → Befaring). Loaded by app.js the first time a befaring is shown. */
 (function () {
   'use strict';
-  var H = null, IS = { tab: 'f', edit: '', busy: 0 }, PH = {}, PHP = {};
-  try { IS.tab = sessionStorage.getItem('team.inspTab') || 'f'; } catch (e) {}
+  var H = null, IS = { tab: 'b', edit: '', busy: 0, flt: 'all', menu: '' }, PH = {}, PHP = {};
+  try { IS.tab = sessionStorage.getItem('team.inspTab') || 'b'; IS.flt = sessionStorage.getItem('team.inspFlt') || 'all'; } catch (e) {}
   function k(key, en, o) { return window.I18N ? window.I18N.k(key, en, o) : en; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nb() { return !!(window.I18N && window.I18N.lang === 'nb'); }
@@ -104,19 +104,20 @@
     /* 1 – the assignment */
     var who = [me.name, me.role].filter(Boolean).join(', ');
     var a1 = [[L('ui.fdv-no', 'Report no.'), r.no], [L('ui.client', 'Client'), r.client], [L('ui.address', 'Address'), r.address], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), [who, me.employer].filter(Boolean).join(' · ')],
-      [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.fdv-present', 'Present'), r.present], [L('ui.fdv-weather', 'Weather'), r.weather]].filter(function (q) { return q[1]; });
-    var b1 = [[L('ui.fdv-btype', 'Type of building'), btName(r.btype)], [L('ui.fdv-built', 'Year built'), r.built], [L('ui.fdv-renov', 'Last renovated'), r.renov], [L('ui.fdv-area', 'Usable area (BRA)'), r.area ? nf.format(+r.area) + ' m²' : ''], [L('ui.fdv-floors', 'Floors'), r.floors],
+      [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.fdv-present', 'Present'), r.present], [L('ui.fdv-weather', 'Weather'), wxName(r.weather)]].filter(function (q) { return q[1]; });
+    var b1 = [[L('ui.tb-bid', 'Building number'), r.bid], [L('ui.tb-bname', 'Building name'), r.bname], [L('ui.tb-eid', 'Property number'), r.eid], [L('ui.tb-ename', 'Property name'), r.ename], [L('ui.fdv-btype', 'Type of building'), btName(r.btype)], [L('ui.tb-bta', 'Gross area (BTA)'), r.bta ? nf.format(+r.bta) + ' m²' : ''], [L('ui.fdv-built', 'Year built'), r.built], [L('ui.fdv-renov', 'Last renovated'), r.renov], [L('ui.fdv-area', 'Usable area (BRA)'), r.area ? nf.format(+r.area) + ' m²' : ''], [L('ui.fdv-floors', 'Floors'), r.floors],
       [L('ui.fdv-structure', 'Load-bearing structure'), r.structure], [L('ui.fdv-found', 'Foundation'), r.found], [L('ui.fdv-roofc', 'Roof covering'), r.roofc], [L('ui.fdv-heat', 'Heating and ventilation'), r.heat], [L('ui.fdv-gnr', 'Gnr/bnr'), r.gnr], [L('ui.fdv-owner', 'Owner'), r.owner]].filter(function (q) { return q[1] !== '' && q[1] != null; });
     var h = '<div class="rp-cover"><header class="rp-head"><div><p class="rp-kick">' + L('ui.fdv-condition-report', 'Condition survey report') + (r.no ? ' · ' + esc(I18N.k('ui.fdv-report-no', 'Report no. {n}', { n: r.no })) : '') + (curRev(r) ? ' · Rev. ' + esc(curRev(r).n) : '') + '</p><h1>' + esc(r.building || 'Inspection') + '</h1>' +
-      (r.address ? '<p class="rp-addr">' + esc(r.address) + '</p>' : '') + '</div>' +
+      (r.address ? '<p class="rp-addr">' + esc(r.address) + '</p>' : '') + (r.bid || r.eid ? '<p class="rp-addr">' + esc([r.bid ? I18N.k('ui.tb-bid-s', 'Building {v}', { v: r.bid }) : '', r.eid ? I18N.k('ui.tb-eid-s', 'Property {v}', { v: r.eid }) : ''].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>' +
       (worst ? '<div class="rp-worst" style="--c:' + RC[worst] + '"><small data-t="ui.worst-grade">Worst grade</small><b>' + TG[worst][0] + '</b></div>' : '') + '</header>' +
-      '<table class="rp-cvt">' + [[L('ui.client', 'Client'), r.client], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.fdv-no', 'Report no.'), r.no], [L('ui.fdv-revision', 'Revision'), curRev(r) ? 'Rev. ' + curRev(r).n + ' – ' + fmt(curRev(r).date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), who], [L('ui.company', 'Company'), me.employer], [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)]].filter(function (q) { return q[1]; }).map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
+      (r.cv && r.cv.ph ? '<figure class="rp-cover-ph"><img class="rp-ph" data-rph="' + esc(r.cv.ph) + '" alt="" style="object-position:50% ' + (isFinite(+r.cv.y) ? +r.cv.y : 50) + '%"></figure>' : '') + '<table class="rp-cvt">' + [[L('ui.client', 'Client'), r.client], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.fdv-no', 'Report no.'), r.no], [L('ui.fdv-revision', 'Revision'), curRev(r) ? 'Rev. ' + curRev(r).n + ' – ' + fmt(curRev(r).date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), who], [L('ui.company', 'Company'), me.employer], [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)]].filter(function (q) { return q[1]; }).map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
       '<p class="rp-std">' + L('ui.fdv-std-line', 'Building parts after NS 3451, condition and consequence grades after NS 3424.') + '</p>' +
       (revs(r).length ? '<h2 class="rp-toch">' + L('ui.fdv-revisions', 'Revisions') + '</h2><table class="rp-grid rp-revt"><thead><tr><th>Rev.</th><th>' + L('ui.date', 'Date') + '</th><th>' + L('ui.fdv-rev-change', 'What changed') + '</th></tr></thead><tbody>' + revs(r).map(function (v) { return '<tr><td>' + esc(v.n) + '</td><td>' + esc(fmt(v.date, { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td data-noi18n>' + esc(v.text || '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
       '<h2 class="rp-toch">' + L('ui.fdv-contents', 'Contents') + '</h2><ol class="rp-toc"><li>' + L('ui.fdv-s1', 'Assignment') + '</li><li>' + L('ui.fdv-s2', 'Conclusion') + '</li><li>' + L('ui.fdv-s3', 'Main report') + '</li><li>' + L('ui.fdv-s4', 'Appendices') + '</li></ol></div>' +
       '<section class="rp-sec"><h2>1 ' + L('ui.fdv-s1', 'Assignment') + '</h2><h3>1.1 ' + L('ui.fdv-the-inspection', 'The inspection') + '</h3><table class="rp-meta rp-kv">' + a1.map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
         (b1.length || r.bnotes ? '<h3>' + n1x() + L('ui.fdv-the-building', 'The building') + '</h3>' + (b1.length ? '<table class="rp-meta rp-kv">' + b1.map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : '') + (r.bnotes ? '<p class="rp-p" data-noi18n>' + nl(r.bnotes) + '</p>' : '') : '') +
         [['ui.fdv-purpose', 'Purpose and scope', r.purpose], ['ui.fdv-background', 'Background', r.intro], ['ui.fdv-limits', 'Not examined', r.limits], ['ui.fdv-docs', 'Documents received', r.docs]].filter(function (q) { return q[2]; }).map(function (q) { return '<h3>' + n1x() + L(q[0], q[1]) + '</h3><p class="rp-p" data-noi18n>' + nl(q[2]) + '</p>'; }).join('') +
+        (docsOf(r).length ? '<h3>' + n1x() + L('ui.tb-docs', 'Documents it rests on') + '</h3><table class="rp-grid"><thead><tr><th>' + L('ui.tb-dk-doc', 'Document') + '</th><th>' + L('ui.tb-dk', 'Kind') + '</th><th>' + L('ui.tb-dk-ok', 'Read') + '</th></tr></thead><tbody>' + docsOf(r).map(function (x) { return '<tr><td data-noi18n>' + esc(x.n) + '</td><td>' + esc(dkName(x.k)) + '</td><td>' + esc(x.ok ? I18N.k('ui.yes', 'Yes') : I18N.k('ui.no', 'No')) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         '<h3>' + n1x() + L('ui.condition-grades', 'Condition grades') + '</h3><p class="rp-p">' + L('ui.fdv-grades-intro', 'Each finding is given a condition grade (TG) for what was seen, and a consequence grade (KG) for what it can lead to, after NS 3424.') + '</p><table class="rp-legend">' + ['0', '1', '2', '3', 'iu'].map(function (t) {
           return '<tr><td>' + tgb(t) + '</td><td>' + esc({ 0: I18N.k('ui.tg0-long', 'No symptoms – no signs of wear or damage.'), 1: I18N.k('ui.tg1-long', 'Small symptoms – normal wear, some maintenance may be needed.'), 2: I18N.k('ui.tg2-long', 'Medium symptoms – clear wear or damage, should be followed up.'), 3: I18N.k('ui.tg3-long', 'Large symptoms – serious damage or risk, needs action.'), iu: I18N.k('ui.tgiu-long', 'Not examined (no access).') }[t]) + '</td></tr>';
         }).join('') + '</table>' +
@@ -162,31 +163,56 @@
   function worstOf(f) { return ['3', '2', '1', '0'].filter(function (t) { return f.some(function (x) { return String(x.tg) === t; }); })[0]; }
   function nextNo() { var y = String(new Date().getFullYear()), hi = 0; H.list('insp').forEach(function (r) { var m = String(r.d.no || '').match(/^(\d{4})-(\d+)$/); if (m && m[1] === y) hi = Math.max(hi, +m[2]); }); return y + '-' + ('00' + (hi + 1)).slice(-3); }
   function tgChip(t) { return t != null && TG[t] ? '<span class="stt ' + ({ 0: 'stt-ok', 1: 'stt-plan', 2: 'stt-soon', 3: 'stt-bad', iu: 'stt-na' })[t] + '">' + TG[t][0] + '</span>' : ''; }
-  /* ---------- the list (Dokumentasjon → Befaringer) ---------- */
+  /* ---------- the list: its own menu item, Befaringer (JP 2026-11-30 17:34), an overview with status (17:53) ---------- */
+  var ST = [['', 'ui.tb-st-0', 'Not started', 'ne', 'stt-na'], ['go', 'ui.tb-st-go', 'In progress', 'wa', 'stt-soon'], ['done', 'ui.tb-st-done', 'Completed', 'ok', 'stt-ok']];
+  function stOf(d) { return ST.filter(function (q) { return q[0] === ((d && d.st) || ''); })[0] || ST[0]; }
+  function stTag(d) { var q = stOf(d); return '<span class="stt ' + q[4] + '">' + esc(k(q[1], q[2])) + '</span>'; }
+  function locked(r) { return !!(r && r.d && r.d.lk && r.d.lk.at); }
+  function canUnlock(r) { return locked(r) && (r.d.lk.by === (H.me() || {}).email || H.admin()); }
+  function who(r, f) { var seen = {}, out = []; [r.d.by].concat(f.map(function (x) { return x.by; })).forEach(function (em) { if (em && !seen[em]) { seen[em] = 1; var n = H.realName(em); if (n) out.push(n); } }); return out; }
+  function siteOf(d) { return [d.bid ? k('ui.tb-bid-s', 'Building {v}', { v: d.bid }) : '', d.eid ? k('ui.tb-eid-s', 'Property {v}', { v: d.eid }) : ''].filter(Boolean).join(' · '); }
   function listHtml(old) {
-    var mine = H.list('insp').filter(isNew).sort(function (a, b) { return (b.d.date || '').localeCompare(a.d.date || ''); });
-    var head = H.canG('insp', '') ? '<p class="t-inew"><button type="button" class="t-btn" data-inew>' + H.ic('plus') + esc(k('ui.ti-new', 'New inspection')) + '</button></p>' : '';
-    var rows = mine.map(function (r) { var f = finds(r.id), w = worstOf(f), pn = r.d.pid ? H.projName(r.d.pid) : '';
-      return '<li><a class="t-row" href="#in=' + esc(r.id) + '"><span class="grow"><span>' + esc(r.d.name) + '</span><small>' + esc([r.d.no, r.d.date ? fmt(r.d.date) : '', r.d.address, pn, k('ui.ti-nf', '{n} findings', { n: f.length })].filter(Boolean).join(' · ')) + '</small></span>' + tgChip(w) + '</a></li>'; }).join('');
-    return head + (rows || old ? '<ul class="t-list">' + rows + (old || '') + '</ul>' : '<p class="t-empty">' + esc(k('ui.ti-empty', 'No inspections yet. Walk a building, note each finding with its condition grade (TG) and a photo – the report and PDF are made for you.')) + '</p>');
+    var all = H.list('insp').filter(isNew).sort(function (a, b) { return (b.d.date || '').localeCompare(a.d.date || ''); });
+    var n = function (st) { return all.filter(function (r) { return (r.d.st || '') === st; }).length; };
+    var flt = ST.some(function (q) { return q[0] === IS.flt; }) ? IS.flt : 'all', mine = flt === 'all' ? all : all.filter(function (r) { return (r.d.st || '') === flt; });
+    var out = '<div class="card-head"><h2 class="dc-h2-tab"><i class="bi bi-clipboard2-check"></i> ' + esc(k('ui.ti-list', 'Inspections')) + '</h2>' + (H.canG('insp', '') ? '<div class="head-actions"><button type="button" class="pill-btn" data-inew><i class="bi bi-plus-lg"></i> ' + esc(k('ui.ti-new', 'New inspection')) + '</button></div>' : '') + '</div>';
+    if (all.length) out += '<div class="t-pick t-ifilt t-noprint" role="group" aria-label="' + esc(k('ui.tb-filter', 'Show')) + '">' + [['all', k('ui.tb-all', 'All'), all.length]].concat(ST.map(function (q) { return [q[0] || 'none', k(q[1], q[2]), n(q[0])]; })).map(function (q) { var v = q[0] === 'none' ? '' : q[0], on = q[0] === 'all' ? flt === 'all' : flt === v; return '<label><input type="radio" name="iflt" data-iflt="' + q[0] + '"' + (on ? ' checked' : '') + '>' + esc(q[1]) + ' <span class="t-n">' + q[2] + '</span></label>'; }).join('') + '</div>';
+    var rows = mine.map(function (r) { var f = finds(r.id), w = worstOf(f), t3 = f.filter(function (x) { return String(x.tg) === '3'; }).length, pn = r.d.pid ? H.projName(r.d.pid) : '', wh = who(r, f);
+      return '<li class="kit-item dx-row t-irow2"><button type="button" class="kit-main" data-iopen="' + esc(r.id) + '"><span class="kit-ic" style="--c:var(--acc)"><i class="bi bi-clipboard2-check"></i></span>' +
+        '<span class="kit-x"><b>' + esc(r.d.name) + '</b><small>' + esc([r.d.no, siteOf(r.d), r.d.date ? fmt(r.d.date) : '', pn].filter(Boolean).join(' · ')) + '</small>' +
+        '<span class="t-itags">' + stTag(r.d) + (locked(r) ? '<span class="stt stt-na"><i class="bi bi-lock-fill"></i> ' + esc(k('ui.tb-locked', 'Locked')) + '</span>' : '') + '<span class="stt stt-na">' + esc(f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length })) + '</span>' + (t3 ? '<span class="stt stt-bad">' + t3 + ' TG3</span>' : w ? tgChip(w) : '') + '</span>' +
+        (wh.length ? '<small class="t-iwho"><i class="bi bi-people"></i> ' + esc(wh.join(', ')) + '</small>' : '') + '</span><i class="bi bi-chevron-right fdv-go"></i></button></li>'; }).join('');
+    if (rows) out += '<ul class="kit-list dx-list">' + rows + '</ul>';
+    else if (all.length) out += '<p class="empty kit-empty">' + esc(k('ui.tb-none-st', 'None with this status.')) + '</p>';
+    else out += '<p class="empty kit-empty">' + esc(k('ui.tb-empty', 'No inspections yet. Start with the building, then go through its parts by NS 3451 – from the last condition survey or from the list – and the report is made for you.')) + '</p>';
+    if (old) out += '<p class="t-h">' + esc(k('ui.tb-old', 'Reports sent from /cmd')) + '</p><ul class="t-list">' + old + '</ul>';
+    return '<div class="dc-host t-insp2"><section class="card kit-card kit-wide dc-card t-icard">' + out + '</section></div>';
   }
-  /* ---------- one befaring ---------- */
-  var TABS = [['f', 'ui.ti-t-f', 'Findings'], ['b', 'ui.ti-t-b', 'Building'], ['c', 'ui.ti-t-c', 'Conclusion'], ['r', 'ui.ti-t-r', 'Report']];
+  /* ---------- one befaring: laid out like a project in Documentation – back, title, status, ⋯, the steps (JP 17:11 / 17:37) ---------- */
+  var STEPS = [['b', 'ui.tb-s-b', 'Building'], ['p', 'ui.tb-s-p', 'Building parts'], ['r', 'ui.tb-s-r', 'Report']];
+  function stepOf() { return { f: 'p', c: 'r' }[IS.tab] || (STEPS.some(function (s) { return s[0] === IS.tab; }) ? IS.tab : 'b'); }
   function view(id) {
-    var r = rec(id); if (!r) return '<p class="t-empty">' + esc(k('ui.ti-gone', 'This inspection is not here (any more).')) + '</p>';
-    var d = r.d, f = finds(id), ed = can('insp', r), pn = d.pid ? H.projName(d.pid) : '';
-    var out = '<div class="t-top t-noprint"><a class="t-back" href="#docs">' + H.ic('back') + esc(k('ui.ti-list', 'Inspections')) + '</a><span class="t-topr">' +
-      (ed ? '<button class="t-btn ghost sm" type="button" data-iedit="' + esc(id) + '">' + esc(k('ui.ti-edit', 'Edit')) + '</button>' : '') +
-      (can('delinsp', r) ? '<button class="t-btn ghost sm" type="button" data-idel="' + esc(id) + '">' + esc(k('ui.delete', 'Delete')) + '</button>' : '') + '</span></div>';
-    out += '<div class="t-ihead"><p class="t-kick">' + esc(k('ui.ti-kick', 'Inspection')) + (d.no ? ' · ' + esc(d.no) : '') + '</p><h1>' + esc(d.name) + '</h1><p class="t-small">' + esc([d.date ? fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' }) : '', d.address, pn, d.level ? 'NS 3424 ' + k('ui.level-n', 'level {n}', { n: d.level }) : ''].filter(Boolean).join(' · ')) + '</p></div>';
-    var tab = TABS.some(function (t) { return t[0] === IS.tab; }) ? IS.tab : 'f';
-    out += '<div class="t-pick t-itabs t-noprint" role="group">' + TABS.map(function (t) { return '<label><input type="radio" name="itab" data-itab="' + t[0] + '"' + (tab === t[0] ? ' checked' : '') + '>' + esc(k(t[1], t[2])) + (t[0] === 'f' ? ' <span class="t-n">' + f.length + '</span>' : '') + '</label>'; }).join('') + '</div>';
-    if (tab === 'f') out += findingsHtml(r, f, ed);
-    else if (tab === 'b') out += buildingHtml(r, ed);
-    else if (tab === 'c') out += conclusionHtml(r, ed);
-    else out += reportHtml(r);
-    return '<div class="t-insp2 dc-host" data-insp="' + esc(id) + '">' + out + '</div>';
+    var r = rec(id); if (!r) return '<div class="dc-host t-insp2"><section class="card kit-card kit-wide dc-card t-icard"><p class="empty kit-empty">' + esc(k('ui.ti-gone', 'This inspection is not here (any more).')) + '</p></section></div>';
+    var d = r.d, f = finds(id), lk = locked(r), ed = can('insp', r) && !lk, step = stepOf(), q = stOf(d);
+    var menu = '<span class="dc-addm dc-pmenu t-imenu"><button type="button" class="icon-btn sm" data-imenu aria-expanded="' + (IS.menu === id) + '" aria-label="' + esc(k('ui.ti-kick', 'Inspection')) + '"><i class="bi bi-three-dots"></i></button><span class="dc-addlist" role="menu"' + (IS.menu === id ? '' : ' hidden') + '>' +
+      (ed ? '<button type="button" class="dc-additem" role="menuitem" data-iedit="' + esc(id) + '"><i class="bi bi-pencil"></i><span>' + esc(k('ui.ti-edit-h', 'Edit the inspection')) + '<small>' + esc(k('ui.tb-edit-s', 'Name, numbers, the building, date')) + '</small></span></button>' : '') +
+      (can('insp', r) && !lk ? ST.map(function (s) { return '<button type="button" class="dc-additem" role="menuitemradio" aria-checked="' + (s[0] === (d.st || '')) + '" data-ist="' + esc(id) + ':' + s[0] + '"><i class="bi bi-' + (s[0] === (d.st || '') ? 'check-circle' : 'circle') + '"></i><span>' + esc(k(s[1], s[2])) + '</span></button>'; }).join('') : '') +
+      (can('insp', r) && !lk ? '<button type="button" class="dc-additem" role="menuitem" data-ilock="' + esc(id) + '"><i class="bi bi-lock"></i><span>' + esc(k('ui.tb-lock', 'Lock')) + '<small>' + esc(k('ui.tb-lock-s', 'Nothing can be changed – the report stays as it is')) + '</small></span></button>' : '') +
+      (canUnlock(r) ? '<button type="button" class="dc-additem" role="menuitem" data-iunlock="' + esc(id) + '"><i class="bi bi-unlock"></i><span>' + esc(k('ui.tb-unlock', 'Unlock')) + '</span></button>' : '') +
+      (can('delinsp', r) ? '<button type="button" class="dc-additem" role="menuitem" data-idel="' + esc(id) + '"><i class="bi bi-trash3"></i><span>' + esc(k('ui.tb-del', 'Delete the inspection')) + '</span></button>' : '') + '</span></span>';
+    var head = '<div class="fdv-top"><button type="button" class="fdv-back" data-iback><i class="bi bi-chevron-left"></i> ' + esc(k('ui.ti-list', 'Inspections')) + '</button>' +
+      '<div class="fdv-title"><h2>' + esc(d.name) + '</h2><small>' + esc([d.no, siteOf(d), d.date ? fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ')) + '</small></div>' +
+      '<span class="dc-verdict dc-v-' + q[3] + '">' + (lk ? '<i class="bi bi-lock-fill"></i> ' : '') + esc(k(q[1], q[2])) + '</span>' + menu + '</div>';
+    var sub = { b: [siteOf(d) || d.address, k('ui.tb-s-b0', 'Fill in the building')], p: [f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length }), k('ui.tb-s-p0', 'Nothing yet')], r: [d.conclusion ? k('ui.tb-s-r1', 'Conclusion written') : '', k('ui.tb-s-r0', 'PDF and Excel')] };
+    var nav = '<nav class="dc-fsteps" role="tablist" aria-label="' + esc(k('ui.dx-steps', 'Steps')) + '">' + STEPS.map(function (s, i) { var sm = sub[s[0]]; return '<button type="button" role="tab" aria-selected="' + (s[0] === step) + '" data-istep="' + s[0] + '"><b><span class="dc-fn">' + (i + 1) + '</span><span class="dc-fname">' + esc(k(s[1], s[2])) + '</span></b><small>' + esc((s[0] === 'p' ? (f.length ? sm[0] : '') : sm[0]) || sm[1]) + '</small></button>'; }).join('') + '</nav>';
+    var body = (lk ? '<div class="dc-fverd dc-v-ne t-ilocked"><b><i class="bi bi-lock-fill"></i> ' + esc(k('ui.tb-locked-h', 'Locked')) + '</b><small>' + esc(k('ui.tb-locked-by', 'Locked by {n} {d} – nothing can be changed.', { n: H.realName(d.lk.by) || d.lk.by || '', d: fmt(new Date(d.lk.at).toISOString().slice(0, 10)) })) + '</small>' + (canUnlock(r) ? '<div class="dc-facts"><button type="button" class="pill-btn ghost" data-iunlock="' + esc(id) + '"><i class="bi bi-unlock"></i> ' + esc(k('ui.tb-unlock', 'Unlock')) + '</button></div>' : '') + '</div>' : '') +
+      (!lk && d.ul && d.ul.at ? '<p class="muted dc-help t-iul"><i class="bi bi-unlock"></i> ' + esc(k('ui.tb-unlocked-by', 'Unlocked by {n} {d}', { n: H.realName(d.ul.by) || d.ul.by || '', d: fmt(new Date(d.ul.at).toISOString().slice(0, 10)) })) + '</p>' : '');
+    if (step === 'b') body += buildingHtml(r, ed) + fnext('p', k('ui.tb-next-p', 'Next: building parts'));
+    else if (step === 'p') body += findingsHtml(r, f, ed) + fnext('r', k('ui.tb-next-r', 'Next: report'));
+    else body += conclusionHtml(r, ed) + reportHtml(r);
+    return '<div class="dc-host t-insp2"><section class="card kit-card kit-wide dc-card t-icard"><div class="fdv-page dc-page dc-flow" data-insp="' + esc(id) + '">' + head + nav + '<div class="fdv-body">' + body + '</div></div></section></div>';
   }
+  function fnext(s, label) { return '<div class="dc-fnext"><button type="button" class="pill-btn" data-istep="' + s + '">' + esc(label) + ' <i class="bi bi-chevron-right"></i></button></div>'; }
   function findingsHtml(r, f, ed) {
     var out = ed ? '<p class="t-inew"><button type="button" class="t-btn" data-ifind="' + esc(r.id) + '">' + H.ic('plus') + esc(k('ui.add-finding', 'Add finding')) + '</button></p>' : '';
     if (!f.length) return out + '<p class="t-empty">' + esc(k('ui.ti-nofind', 'No findings yet. Add one for each thing you see – with its grade, what should be done and a photo.')) + '</p>';
@@ -197,13 +223,51 @@
         (ed ? '<span class="t-ifa"><button type="button" class="t-icon" data-ifind="' + esc(r.id) + '" data-fid="' + esc(x.id) + '" aria-label="' + esc(k('ui.edit-finding', 'Edit finding')) + '">' + H.ic('pen') + '</button><button type="button" class="t-icon" data-ifdel="' + esc(x.id) + '" aria-label="' + esc(k('ui.ti-rmf', 'Remove finding')) + '">' + H.ic('x') + '</button></span>' : '') + '</li>';
     }).join('') + '</ul>';
   }
-  function kv(rows) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="t-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : ''; }
+  function kv(rows) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="fdv-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : ''; }
+  /* step 1 – the building: the cover photo, the same numbers as a project (byggnummer, eiendomsnummer – JP 18:09), the inspection and the documents it rests on */
+  var WX = function () { return [['', k('ui.ti-notset', '– Not set –')], ['dry', k('ui.tb-wx-dry', 'Dry')], ['sun', k('ui.tb-wx-sun', 'Sunny')], ['cloud', k('ui.tb-wx-cloud', 'Overcast')], ['rain', k('ui.tb-wx-rain', 'Rain')], ['snow', k('ui.tb-wx-snow', 'Snow')], ['frost', k('ui.tb-wx-frost', 'Frost')]]; };
+  function wxName(v) { var q = WX().filter(function (x) { return x[0] === v; })[0]; return q && v ? q[1] : v || ''; }
+  var DK = function () { return [['dwg', k('ui.tb-dk-dwg', 'Drawings')], ['fdv', 'FDV'], ['prev', k('ui.tb-dk-prev', 'Earlier report')], ['fire', k('ui.tb-dk-fire', 'Fire')], ['el', k('ui.tb-dk-el', 'Electrical')], ['vvs', k('ui.tb-dk-vvs', 'Plumbing and ventilation')], ['other', k('ui.tb-dk-other', 'Other')]]; };
+  function dkName(v) { var q = DK().filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : ''; }
+  function dkGuess(n) { n = String(n || '').toLowerCase(); return /tegn|plan|snitt|fasade|\.dwg|drawing/.test(n) ? 'dwg' : /fdv/.test(n) ? 'fdv' : /tilstand|analyse|rapport|report/.test(n) ? 'prev' : /brann|fire/.test(n) ? 'fire' : /elektr|\bel\b|samsvar/.test(n) ? 'el' : /vvs|ventil|r[øo]r|sanit/.test(n) ? 'vvs' : 'other'; }
+  function docsOf(d) { return Array.isArray(d.dl) ? d.dl : []; }
+  function coverHtml(r, ed) {
+    var cv = r.d.cv && r.d.cv.ph ? r.d.cv : null, y = cv && isFinite(+cv.y) ? +cv.y : 50;
+    var pics = finds(r.id).filter(function (x) { return x.photo; });
+    return '<h3 class="fdv-h">' + esc(k('ui.tb-cover', 'Cover photo')) + '</h3><div class="t-icover">' +
+      (cv ? '<span class="t-icovf"><img data-iph="' + esc(cv.ph) + '" alt="" style="object-position:50% ' + y + '%"></span>' : '<span class="t-icovf t-icov0"><small>' + esc(k('ui.tb-cover0', 'No photo – the cover shows the address on a coloured field')) + '</small></span>') +
+      (ed ? '<div class="dc-facts"><label class="pill-btn ghost dc-file"><i class="bi bi-camera"></i> ' + esc(k('ui.tb-cover-cam', 'Take photo')) + '<input type="file" accept="image/*" capture="environment" data-icover="' + esc(r.id) + '" hidden></label>' +
+        '<label class="pill-btn ghost dc-file"><i class="bi bi-image"></i> ' + esc(k('ui.tb-cover-pick', 'Choose photo')) + '<input type="file" accept="image/*" data-icover="' + esc(r.id) + '" hidden></label>' +
+        (pics.length ? '<button type="button" class="pill-btn ghost" data-icovfrom="' + esc(r.id) + '"><i class="bi bi-images"></i> ' + esc(k('ui.tb-cover-from', 'From the inspection')) + '</button>' : '') +
+        (cv ? '<button type="button" class="text-btn" data-icovrm="' + esc(r.id) + '"><i class="bi bi-x-lg"></i> ' + esc(k('ui.tb-cover-rm', 'Remove')) + '</button>' : '') + '</div>' +
+        (cv ? '<label class="t-lbl t-icovy">' + esc(k('ui.tb-cover-y', 'What shows – drag up or down')) + '<input type="range" min="0" max="100" step="1" value="' + y + '" data-icovy="' + esc(r.id) + '"></label>' : '') : '') + '</div>';
+  }
+  function docsHtml(r, ed) {
+    var L = docsOf(r.d);
+    var rows = L.map(function (x) {
+      return '<li class="t-idoc"><span class="grow">' + (x.pf ? '<button type="button" class="text-btn t-idocn" data-idocopen="' + esc(r.id) + ':' + esc(x.id) + '"><i class="bi bi-file-earmark-text"></i> ' + esc(x.n) + '</button>' : '<span class="t-idocn">' + esc(x.n) + '</span>') + '</span>' +
+        (ed ? '<select data-idock="' + esc(r.id) + ':' + esc(x.id) + '" aria-label="' + esc(k('ui.tb-dk', 'Kind')) + '">' + DK().map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === x.k ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select>' +
+          '<label class="t-idocok"><input type="checkbox" data-idocok="' + esc(r.id) + ':' + esc(x.id) + '"' + (x.ok ? ' checked' : '') + '> ' + esc(k('ui.tb-dk-ok', 'Read')) + '</label>' +
+          '<button type="button" class="icon-btn sm" data-idocrm="' + esc(r.id) + ':' + esc(x.id) + '" aria-label="' + esc(k('ui.tb-dk-rm', 'Remove {n}', { n: x.n })) + '"><i class="bi bi-x-lg"></i></button>'
+          : '<span class="stt stt-na">' + esc(dkName(x.k)) + '</span><span class="stt ' + (x.ok ? 'stt-ok' : 'stt-na') + '">' + esc(x.ok ? k('ui.tb-dk-ok', 'Read') : k('ui.tb-dk-no', 'Not read')) + '</span>') + '</li>';
+    }).join('');
+    return '<h3 class="fdv-h">' + esc(k('ui.tb-docs', 'Documents it rests on')) + ' <small class="t-iopt">' + esc(k('ui.tb-opt', 'Optional')) + '</small></h3>' +
+      (rows ? '<ul class="t-idocs">' + rows + '</ul>' + '<p class="muted dc-help">' + esc(k('ui.tb-docs-n', '{n} documents · {a} read', { n: L.length, a: L.filter(function (x) { return x.ok; }).length })) + '</p>' : '<p class="muted dc-help">' + esc(k('ui.tb-docs0', 'Drawings, FDV, earlier reports – what the inspection is based on. They are listed in the report.')) + '</p>') +
+      (r.d.docs ? '<p class="t-ipre">' + esc(r.d.docs) + '</p>' : '') +
+      (ed ? '<div class="dc-facts"><label class="pill-btn ghost dc-file"><i class="bi bi-upload"></i> ' + esc(k('ui.tb-docs-up', 'Upload files')) + '<input type="file" multiple data-idocup="' + esc(r.id) + '" hidden></label>' +
+        '<label class="pill-btn ghost dc-file"><i class="bi bi-list-ul"></i> ' + esc(k('ui.tb-docs-list', 'Document list')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-idoclist="' + esc(r.id) + '" hidden></label></div>' : '');
+  }
   function buildingHtml(r, ed) {
-    var d = r.d, out = '<p class="t-h">' + esc(k('ui.fdv-the-inspection', 'The inspection')) + '</p>' + kv([[k('ui.fdv-no', 'Report no.'), d.no], [k('ui.client', 'Client'), d.client], [k('ui.address', 'Address'), d.address], [k('ui.date', 'Date'), fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' })], [k('ui.survey-level', 'Survey level (NS 3424)'), levelName(d.level || 1)], [k('ui.fdv-present', 'Present'), d.present], [k('ui.fdv-weather', 'Weather'), d.weather], [k('ui.ti-by', 'Done by'), d.by ? H.realName(d.by) : '']]);
-    var b = kv([[k('ui.fdv-btype', 'Type of building'), btName(d.btype)], [k('ui.fdv-built', 'Year built'), d.built], [k('ui.fdv-renov', 'Last renovated'), d.renov], [k('ui.fdv-area', 'Usable area (BRA)'), d.area ? nf.format(+d.area) + ' m²' : ''], [k('ui.fdv-floors', 'Floors'), d.floors], [k('ui.fdv-structure', 'Load-bearing structure'), d.structure], [k('ui.fdv-found', 'Foundation'), d.found], [k('ui.fdv-roofc', 'Roof covering'), d.roofc], [k('ui.fdv-heat', 'Heating and ventilation'), d.heat], [k('ui.fdv-gnr', 'Gnr/bnr'), d.gnr], [k('ui.fdv-owner', 'Owner'), d.owner]]);
-    out += '<p class="t-h">' + esc(k('ui.fdv-the-building', 'The building')) + '</p>' + (b || '<p class="t-small">' + esc(k('ui.ti-nob', 'Nothing about the building yet.')) + '</p>');
-    [['ui.fdv-bnotes', 'About the building', d.bnotes], ['ui.fdv-purpose', 'Purpose and scope', d.purpose], ['ui.fdv-limits', 'Not examined', d.limits], ['ui.fdv-docs', 'Documents received', d.docs], ['ui.notes', 'Notes', d.notes]].forEach(function (q) { if (q[2]) out += '<p class="t-h">' + esc(k(q[0], q[1])) + '</p><p class="t-ipre">' + esc(q[2]) + '</p>'; });
-    return out + (ed ? '<p><button type="button" class="t-btn ghost" data-iedit="' + esc(r.id) + '">' + esc(k('ui.ti-edit', 'Edit')) + '</button></p>' : '');
+    var d = r.d, pn = d.pid ? H.projName(d.pid) : '';
+    var bl = kv([[k('ui.tb-bid', 'Building number'), d.bid], [k('ui.tb-bname', 'Building name'), d.bname], [k('ui.tb-eid', 'Property number'), d.eid], [k('ui.tb-ename', 'Property name'), d.ename], [k('ui.fdv-gnr', 'Gnr/bnr'), d.gnr], [k('ui.address', 'Address'), d.address],
+      [k('ui.fdv-btype', 'Type of building'), btName(d.btype)], [k('ui.fdv-built', 'Year built'), d.built], [k('ui.fdv-renov', 'Last renovated'), d.renov], [k('ui.tb-bta', 'Gross area (BTA)'), d.bta ? nf.format(+d.bta) + ' m²' : ''], [k('ui.fdv-area', 'Usable area (BRA)'), d.area ? nf.format(+d.area) + ' m²' : ''], [k('ui.fdv-floors', 'Floors'), d.floors],
+      [k('ui.fdv-structure', 'Load-bearing structure'), d.structure], [k('ui.fdv-found', 'Foundation'), d.found], [k('ui.fdv-roofc', 'Roof covering'), d.roofc], [k('ui.fdv-heat', 'Heating and ventilation'), d.heat], [k('ui.fdv-owner', 'Owner'), d.owner]]);
+    var il = kv([[k('ui.fdv-no', 'Report no.'), d.no], [k('ui.date', 'Date'), fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' })], [k('ui.survey-level', 'Survey level (NS 3424)'), levelName(d.level || 1)], [k('ui.tb-scope', 'Scope'), k('ui.tb-scope-v', 'The common areas')], [k('ui.client', 'Client'), d.client], [k('ui.fdv-present', 'Present'), d.present], [k('ui.fdv-weather', 'Weather'), wxName(d.weather)], [k('ui.ti-by', 'Done by'), d.by ? H.realName(d.by) : ''], [k('ui.ti-proj', 'Project (optional)').replace(/ \(.*\)$/, ''), pn]]);
+    var out = coverHtml(r, ed) + '<h3 class="fdv-h">' + esc(k('ui.fdv-the-building', 'The building')) + '</h3>' + (bl || '<p class="muted dc-help">' + esc(k('ui.ti-nob', 'Nothing about the building yet.')) + '</p>') +
+      '<h3 class="fdv-h">' + esc(k('ui.fdv-the-inspection', 'The inspection')) + '</h3>' + il;
+    [['ui.fdv-bnotes', 'About the building', d.bnotes], ['ui.fdv-purpose', 'Purpose and scope', d.purpose], ['ui.fdv-limits', 'Not examined', d.limits], ['ui.notes', 'Notes', d.notes]].forEach(function (q) { if (q[2]) out += '<h3 class="fdv-h">' + esc(k(q[0], q[1])) + '</h3><p class="t-ipre">' + esc(q[2]) + '</p>'; });
+    if (ed) out += '<div class="fdv-acts"><button type="button" class="pill-btn ghost" data-iedit="' + esc(r.id) + '"><i class="bi bi-pencil"></i> ' + esc(k('ui.tb-edit-b', 'Edit the building and the inspection')) + '</button></div>';
+    return out + docsHtml(r, ed);
   }
   function conclusionHtml(r, ed) {
     var d = r.d, out = '<p class="t-h">' + esc(k('ui.fdv-conclusion', 'Conclusion')) + '</p>' + (d.conclusion ? '<p class="t-ipre">' + esc(d.conclusion) + '</p>' : '<p class="t-small">' + esc(k('ui.ti-nocon', 'No conclusion yet – your overall assessment: the state of the building and what matters most.')) + '</p>') +
@@ -246,13 +310,14 @@
       var x = allFinds()[im.dataset.rph]; if (!x) return; photoBlob(x).then(function (b) { if (!b) return; var id = im.dataset.rph; PH[id] = PH[id] || URL.createObjectURL(b); im.src = PH[id]; });
     });
   }
-  function allFinds() { var m = {}; H.list('inf').forEach(function (r) { if (r.d.photo) m[r.d.photo] = Object.assign({ id: r.id }, r.d); }); return m; }
+  function allFinds() { var m = {}; H.list('inf').forEach(function (r) { if (r.d.photo) m[r.d.photo] = Object.assign({ id: r.id }, r.d); }); H.list('insp').forEach(function (r) { var cv = r.d && r.d.cv; if (cv && cv.ph && !m[cv.ph]) m[cv.ph] = { id: r.id, photo: cv.ph, pf: cv.pf }; }); return m; }   /* the cover photos too */
   /* send what waited: each photo, then its finding gets the file */
   var flushing = false;
   function flush() {
     if (flushing || !navigator.onLine) return Promise.resolve(); flushing = true;
     return qGet().then(function (q) {
       return q.reduce(function (pr, e) { return pr.then(function (left) {
+        if (e.ci) { var rc = rec(e.ci); if (!rc) return left; return H.send(e.b, e.g || '').then(function (c) { var dc = JSON.parse(JSON.stringify(rc.d)); if (!dc.cv || dc.cv.ph !== e.ph) return left; dc.cv.pf = { fid: c.fid, n: c.n, e: c.e }; delete dc.cv.pq; return H.put('insp', e.ci, dc, e.g || '').then(function () { return left; }); }, function () { return left.concat([e]); }); }   /* a cover photo that waited */
         var r = rec(e.fi) || H.recs()[e.fi]; if (!r || r.del || !r.d) return left;
         return H.send(e.b, e.g || '').then(function (c) { var d = Object.assign({}, r.d, { pf: { fid: c.fid, n: c.n, e: c.e } }); delete d.pq; return H.put('inf', e.fi, d, e.g || '').then(function () { return left; }); }, function () { return left.concat([e]); });
       }); }, Promise.resolve([])).then(function (left) { return qSet(left).then(function () { if (left.length !== q.length) H.draw(); }); });
@@ -265,29 +330,73 @@
   function editSheet(id) {
     var r = id ? rec(id) : null, d = r ? r.d : { no: nextNo(), date: today(), level: '1' };
     var pick = H.projects(), pdis = r && r.d.pid;
+    var wx = WX(); if (d.weather && !wx.some(function (q) { return q[0] === d.weather; })) wx.push([d.weather, d.weather]);
     H.sheet('<h2>' + esc(r ? k('ui.ti-edit-h', 'Edit the inspection') : k('ui.ti-new', 'New inspection')) + '</h2><form class="t-form t-iform" data-iform="' + esc(id || '') + '">' +
       inp('name', k('ui.ti-bld', 'Building'), d.name, { req: 1, ph: k('ui.ti-bld-ph', 'Building or property, e.g. Storgata 12') }) +
-      '<label class="t-lbl">' + esc(k('ui.ti-proj', 'Project (optional)')) + '<select name="pid"' + (pdis ? ' disabled' : '') + '><option value="">' + esc(k('ui.ti-noproj', 'No project – the whole team')) + '</option>' + pick.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === d.pid ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>' + (pdis ? '<small>' + esc(k('ui.ti-projfix', 'Who sees it follows this project.')) + '</small>' : '<small>' + esc(k('ui.ti-projhelp', 'With a project, only those with access to it see the inspection.')) + '</small>') + '</label>' +
-      '<p class="t-h">' + esc(k('ui.fdv-the-inspection', 'The inspection')) + '</p><div class="t-igrid">' +
-      inp('no', k('ui.fdv-no', 'Report no.'), d.no) + inp('date', k('ui.date', 'Date'), d.date, { type: 'date', req: 1 }) + inp('address', k('ui.address', 'Address'), d.address) + inp('client', k('ui.client', 'Client'), d.client) +
-      '<label class="t-lbl">' + esc(k('ui.survey-level', 'Survey level (NS 3424)')) + sel('level', [['1', levelName(1)], ['2', levelName(2)], ['3', levelName(3)]], d.level || '1') + '</label>' +
-      inp('present', k('ui.fdv-present', 'Present'), d.present) + inp('weather', k('ui.fdv-weather', 'Weather'), d.weather) + '</div>' +
+      '<label class="t-lbl">' + esc(k('ui.ti-proj', 'Project (optional)')) + '<select name="pid"' + (pdis ? ' disabled' : '') + '><option value="">' + esc(k('ui.ti-noproj', 'No project – the whole team')) + '</option>' + pick.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === d.pid ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>' + (pdis ? '<small>' + esc(k('ui.ti-projfix', 'Who sees it follows this project.')) + '</small>' : '<small>' + esc(k('ui.tb-projhelp', 'With a project, only those with access to it see the inspection – and its building and property numbers are filled in.')) + '</small>') + '</label>' +
       '<p class="t-h">' + esc(k('ui.fdv-the-building', 'The building')) + '</p><div class="t-igrid">' +
-      '<label class="t-lbl">' + esc(k('ui.fdv-btype', 'Type of building')) + sel('btype', BTYPES(), d.btype || '') + '</label>' + inp('built', k('ui.fdv-built', 'Year built'), d.built, { num: 1 }) + inp('renov', k('ui.fdv-renov', 'Last renovated'), d.renov) + inp('area', k('ui.fdv-area', 'Usable area (BRA)'), d.area, { num: 1 }) +
-      inp('floors', k('ui.fdv-floors', 'Floors'), d.floors) + inp('structure', k('ui.fdv-structure', 'Load-bearing structure'), d.structure) + inp('found', k('ui.fdv-found', 'Foundation'), d.found) + inp('roofc', k('ui.fdv-roofc', 'Roof covering'), d.roofc) +
-      inp('heat', k('ui.fdv-heat', 'Heating and ventilation'), d.heat) + inp('gnr', k('ui.fdv-gnr', 'Gnr/bnr'), d.gnr) + inp('owner', k('ui.fdv-owner', 'Owner'), d.owner) + '</div>' +
-      inp('bnotes', k('ui.fdv-bnotes', 'About the building'), d.bnotes, { area: 1, rows: 2 }) + inp('purpose', k('ui.fdv-purpose', 'Purpose and scope'), d.purpose, { area: 1, rows: 2 }) + inp('limits', k('ui.fdv-limits', 'Not examined'), d.limits, { area: 1, rows: 2 }) + inp('docs', k('ui.fdv-docs', 'Documents received'), d.docs, { area: 1, rows: 2 }) + inp('notes', k('ui.notes', 'Notes'), d.notes, { area: 1, rows: 2 }) +
+      inp('bid', k('ui.tb-bid', 'Building number'), d.bid, { num: 1 }) + inp('bname', k('ui.tb-bname', 'Building name'), d.bname) + inp('eid', k('ui.tb-eid', 'Property number'), d.eid) + inp('ename', k('ui.tb-ename', 'Property name'), d.ename) +
+      inp('gnr', k('ui.fdv-gnr', 'Gnr/bnr'), d.gnr) + inp('address', k('ui.address', 'Address'), d.address) +
+      '<label class="t-lbl">' + esc(k('ui.fdv-btype', 'Type of building')) + sel('btype', BTYPES(), d.btype || '') + '</label>' + inp('built', k('ui.fdv-built', 'Year built'), d.built, { num: 1 }) + inp('renov', k('ui.fdv-renov', 'Last renovated'), d.renov) +
+      inp('bta', k('ui.tb-bta', 'Gross area (BTA)'), d.bta, { num: 1 }) + inp('area', k('ui.fdv-area', 'Usable area (BRA)'), d.area, { num: 1 }) + inp('floors', k('ui.fdv-floors', 'Floors'), d.floors) +
+      inp('structure', k('ui.fdv-structure', 'Load-bearing structure'), d.structure) + inp('found', k('ui.fdv-found', 'Foundation'), d.found) + inp('roofc', k('ui.fdv-roofc', 'Roof covering'), d.roofc) + inp('heat', k('ui.fdv-heat', 'Heating and ventilation'), d.heat) + inp('owner', k('ui.fdv-owner', 'Owner'), d.owner) + '</div>' +
+      '<p class="t-h">' + esc(k('ui.fdv-the-inspection', 'The inspection')) + '</p><div class="t-igrid">' +
+      inp('no', k('ui.fdv-no', 'Report no.'), d.no) + inp('date', k('ui.date', 'Date'), d.date, { type: 'date', req: 1 }) + inp('client', k('ui.client', 'Client'), d.client) +
+      '<label class="t-lbl">' + esc(k('ui.survey-level', 'Survey level (NS 3424)')) + sel('level', [['1', levelName(1)], ['2', levelName(2)], ['3', levelName(3)]], d.level || '1') + '</label>' +
+      inp('present', k('ui.fdv-present', 'Present'), d.present) + '<label class="t-lbl">' + esc(k('ui.fdv-weather', 'Weather')) + sel('weather', wx, d.weather || '') + '</label></div>' +
+      inp('bnotes', k('ui.fdv-bnotes', 'About the building'), d.bnotes, { area: 1, rows: 2 }) + inp('purpose', k('ui.fdv-purpose', 'Purpose and scope'), d.purpose, { area: 1, rows: 2, ph: k('ui.tb-purpose-ph', 'The common areas of the building …') }) + inp('limits', k('ui.fdv-limits', 'Not examined'), d.limits, { area: 1, rows: 2 }) + inp('notes', k('ui.notes', 'Notes'), d.notes, { area: 1, rows: 2 }) +
       '<div class="t-irow"><button class="t-btn" type="submit">' + esc(k('ui.save', 'Save')) + '</button></div></form>', 't-isheet');
   }
-  var FK = ['name', 'no', 'date', 'address', 'client', 'level', 'present', 'weather', 'btype', 'built', 'renov', 'area', 'floors', 'structure', 'found', 'roofc', 'heat', 'gnr', 'owner', 'bnotes', 'purpose', 'limits', 'docs', 'notes'];
+  var FK = ['name', 'no', 'date', 'address', 'client', 'level', 'present', 'weather', 'btype', 'built', 'renov', 'bta', 'area', 'floors', 'structure', 'found', 'roofc', 'heat', 'gnr', 'owner', 'bnotes', 'purpose', 'limits', 'docs', 'notes', 'bid', 'bname', 'eid', 'ename'];
   function saveEdit(f) {
-    var id = f.dataset.iform, r = id ? rec(id) : null, d = Object.assign({}, r ? r.d : { v: 2, by: H.me().email, revs: [] });
+    var id = f.dataset.iform, r = id ? rec(id) : null, d = Object.assign({}, r ? r.d : { v: 2, by: H.me().email, revs: [], st: '' });
+    if (r && locked(r)) return;
     FK.forEach(function (x) { if (f[x]) d[x] = String(f[x].value || '').trim().slice(0, /notes|purpose|limits|docs/.test(x) ? 4000 : 200); });
     if (!d.name) return; if (!r || !r.d.pid) d.pid = f.pid ? f.pid.value : '';
     var nid = id || uid('in'), g = d.pid ? H.gOfPid(d.pid) : '';
     if (!H.canG('insp', g)) { H.toast(k('ui.ti-noacc', 'Your role does not allow this.')); return; }
     H.busy(f, true);
-    H.put('insp', nid, d, g).then(function (ok) { if (!ok) { H.busy(f, false); return; } H.closeSheet(); if (!id) { IS.tab = 'f'; location.hash = '#in=' + nid; } else H.draw(); });
+    H.put('insp', nid, d, g).then(function (ok) { if (!ok) { H.busy(f, false); return; } H.closeSheet(); if (!id) { IS.tab = 'b'; location.hash = '#in=' + nid; } else H.draw(); });
+  }
+  /* a project chosen in the form fills in its building and property numbers (only the empty fields) */
+  function fromProject(f) {
+    var p = H.projects().filter(function (x) { return x.id === f.pid.value; })[0]; if (!p) return;
+    [['bid', p.bid], ['bname', p.bname], ['eid', p.eid], ['ename', p.ename], ['no', ''], ['name', p.bname || p.name]].forEach(function (q) { if (q[1] && f[q[0]] && !String(f[q[0]].value || '').trim()) f[q[0]].value = q[1]; });
+  }
+  /* saving a befaring's own fields (status, lock, cover, documents) – the record as it is now plus the change */
+  function patch(id, fn) { var r = rec(id); if (!r) return Promise.resolve(false); var d = JSON.parse(JSON.stringify(r.d)); if (fn(d) === false) return Promise.resolve(false); return H.put('insp', id, d, gOf(r)).then(function (ok) { H.draw(); return ok; }); }
+  function setCover(id, file) {
+    var r = rec(id); if (!r || locked(r) || !can('insp', r)) return; var g = gOf(r);
+    shrink(file).then(function (b) {
+      var ph = uid('ph'); PHP[ph] = Promise.resolve(b);
+      return H.send(b, g).then(function (c) { return patch(id, function (d) { d.cv = { ph: ph, pf: { fid: c.fid, n: c.n, e: c.e }, y: 50 }; }); },
+        function () { return qGet().then(function (q) { return qSet(q.concat([{ ph: ph, ci: id, g: g, b: b }])); }).then(function () { return patch(id, function (d) { d.cv = { ph: ph, pf: null, pq: 1, y: 50 }; }); }); });
+    }, function () { H.toast(k('ui.ti-phbad', 'That photo could not be read.')); });
+  }
+  function coverFrom(id) {
+    var r = rec(id); if (!r) return; var pics = finds(id).filter(function (x) { return x.photo; });
+    H.sheet('<h2>' + esc(k('ui.tb-cover-from-h', 'A photo from the inspection')) + '</h2><div class="t-icovpick">' + pics.map(function (x) { return '<button type="button" data-icovuse="' + esc(id) + ':' + esc(x.id) + '"><img data-iph="' + esc(x.photo) + '" alt=""><small>' + esc(x.code ? nsLabel(x.code) : x.text || '') + '</small></button>'; }).join('') + '</div>', 't-isheet');
+    fill(document.querySelector('.t-sheet'));
+  }
+  function docsUp(id, files) {
+    var r = rec(id); if (!r || locked(r)) return; var g = gOf(r), list = [].slice.call(files || []).slice(0, 40);
+    if (!list.length) return; if (!navigator.onLine) { H.toast(k('ui.tb-docs-off', 'Documents need signal – try again when you are online.')); return; }
+    H.toast(k('ui.tb-docs-sending', 'Sending {n} …', { n: list.length }));
+    list.reduce(function (p, fl) { return p.then(function (acc) { return H.send(fl, g).then(function (c) { acc.push({ id: uid('dl'), n: String(fl.name).slice(0, 200), k: dkGuess(fl.name), ok: false, pf: { fid: c.fid, n: c.n, e: c.e }, ty: fl.type || '', sz: fl.size || 0 }); return acc; }, function () { return acc; }); }); }, Promise.resolve([])).then(function (add) {
+      if (!add.length) { H.toast(k('ui.tb-docs-fail', 'The files could not be sent.')); return; }
+      patch(id, function (d) { d.dl = docsOf(d).concat(add); });
+    });
+  }
+  function docsList(id, file) {
+    var r = rec(id); if (!r || locked(r)) return; var X = window.DocCtl || {};
+    var isX = /\.xls[xm]$/i.test(file.name);
+    (isX && X.readBook ? file.arrayBuffer().then(X.readBook) : file.text().then(function (t) { return [{ rows: t.replace(/^﻿/, '').split(/\r?\n/).map(function (l) { return l.split(/[;\t]/); }) }]; })).then(function (sheets) {
+      var seen = {}, out = [];
+      docsOf(r.d).forEach(function (x) { seen[x.n.toLowerCase()] = 1; });
+      (sheets[0] ? sheets[0].rows : []).forEach(function (row, i) { var c = (row || []).map(function (v) { return String(v || '').trim(); }).filter(function (v) { return v && !/^\d+([.,]\d+)?$/.test(v); })[0]; if (!c || (i === 0 && /^(dokument|navn|tittel|name|title|document)/i.test(c))) return; var key = c.toLowerCase(); if (seen[key]) return; seen[key] = 1; out.push({ id: uid('dl'), n: c.slice(0, 200), k: dkGuess(c), ok: false }); });
+      if (!out.length) { H.toast(k('ui.tb-docs-none', 'No document names found in that file – one name per row.')); return; }
+      patch(id, function (d) { d.dl = docsOf(d).concat(out.slice(0, 300)); }).then(function () { H.toast(k('ui.tb-docs-added', '{n} documents added', { n: Math.min(out.length, 300) })); });
+    }, function () { H.toast(k('ui.tb-docs-bad', 'That file could not be read.')); });
   }
   function conSheet(id) {
     var r = rec(id); if (!r) return;
@@ -338,6 +447,19 @@
   document.addEventListener('click', function (e) {
     var t = e.target, b;
     if (!H) return;
+    var mo = document.querySelector('.t-imenu .dc-addlist:not([hidden])'); if (mo && !t.closest('.t-imenu')) { IS.menu = ''; mo.hidden = true; var mb = document.querySelector('.t-imenu [data-imenu]'); if (mb) mb.setAttribute('aria-expanded', 'false'); }   /* a tap elsewhere closes ⋯ */
+    if ((b = t.closest('[data-iopen]'))) { location.hash = '#in=' + b.dataset.iopen; return; }
+    if ((b = t.closest('[data-iback]'))) { IS.menu = ''; location.hash = '#insp'; return; }
+    if ((b = t.closest('[data-imenu]'))) { var pid0 = (b.closest('[data-insp]') || {}).dataset; pid0 = pid0 && pid0.insp; IS.menu = IS.menu === pid0 ? '' : pid0; var lst = b.parentNode.querySelector('.dc-addlist'); if (lst) lst.hidden = IS.menu !== pid0; b.setAttribute('aria-expanded', String(IS.menu === pid0)); return; }
+    if ((b = t.closest('[data-istep]'))) { IS.tab = b.dataset.istep; IS.menu = ''; try { sessionStorage.setItem('team.inspTab', IS.tab); } catch (x) {} H.draw(); window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-ist]'))) { var sq = b.dataset.ist.split(':'); IS.menu = ''; patch(sq[0], function (d) { if (d.lk && d.lk.at) return false; d.st = sq[1]; }); return; }
+    if ((b = t.closest('[data-ilock]'))) { IS.menu = ''; var lid = b.dataset.ilock; patch(lid, function (d) { d.lk = { by: H.me().email, at: Date.now() }; }).then(function (ok) { if (ok) H.toast(k('ui.tb-locked-t', 'Locked – nothing can be changed until it is unlocked.')); }); return; }
+    if ((b = t.closest('[data-iunlock]'))) { IS.menu = ''; var ur = rec(b.dataset.iunlock); if (!ur || !canUnlock(ur)) return; patch(ur.id, function (d) { delete d.lk; d.ul = { by: H.me().email, at: Date.now() }; }); return; }
+    if ((b = t.closest('[data-icovfrom]'))) { coverFrom(b.dataset.icovfrom); return; }
+    if ((b = t.closest('[data-icovuse]'))) { var cu = b.dataset.icovuse.split(':'), cx = finds(cu[0]).filter(function (y) { return y.id === cu[1]; })[0]; if (!cx) return; H.closeSheet(); patch(cu[0], function (d) { d.cv = { ph: cx.photo, pf: cx.pf || null, y: 50, fi: cx.id }; }); return; }
+    if ((b = t.closest('[data-icovrm]'))) { var cr = rec(b.dataset.icovrm); if (!cr || !cr.d.cv) return; var keepC = cr.d.cv; patch(cr.id, function (d) { delete d.cv; }).then(function (ok) { if (!ok) return; var back0 = false; H.undo(k('ui.tb-cover-gone', 'Cover photo removed'), function () { back0 = true; patch(cr.id, function (d) { d.cv = keepC; }); }); setTimeout(function () { if (!back0 && keepC.pf && !keepC.fi) H.fdel(keepC.pf); }, 12000); }); return; }
+    if ((b = t.closest('[data-idocopen]'))) { var dq = b.dataset.idocopen.split(':'), dr = rec(dq[0]), dx = dr && docsOf(dr.d).filter(function (y) { return y.id === dq[1]; })[0]; if (!dx || !dx.pf) return; H.getFile({ fid: dx.pf.fid, n: dx.pf.n, e: dx.pf.e, name: dx.n, type: dx.ty || '' }).then(function (bl) { H.view(bl instanceof File ? bl : new File([bl], dx.n, { type: dx.ty || bl.type || '' }), dkName(dx.k)); }, function () { H.toast(k('ui.tb-docs-bad', 'That file could not be read.')); }); return; }
+    if ((b = t.closest('[data-idocrm]'))) { var rq = b.dataset.idocrm.split(':'), rr0 = rec(rq[0]); if (!rr0) return; var gone = docsOf(rr0.d).filter(function (y) { return y.id === rq[1]; })[0]; if (!gone) return; patch(rq[0], function (d) { d.dl = docsOf(d).filter(function (y) { return y.id !== rq[1]; }); }).then(function (ok) { if (!ok) return; var back1 = false; H.undo(k('ui.tb-dk-gone', 'Document removed'), function () { back1 = true; patch(rq[0], function (d) { d.dl = docsOf(d).concat([gone]); }); }); setTimeout(function () { if (!back1 && gone.pf) H.fdel(gone.pf); }, 12000); }); return; }
     if ((b = t.closest('[data-inew]'))) { editSheet(''); return; }
     if ((b = t.closest('[data-iedit]'))) { editSheet(b.dataset.iedit); return; }
     if ((b = t.closest('button[data-icon]'))) { conSheet(b.dataset.icon); return; }
@@ -348,14 +470,23 @@
       H.del(fr.id).then(function (ok) { if (!ok) return; H.draw(); H.undo(k('ui.ti-frm', 'Finding removed'), function () { H.put('inf', fr.id, keep, g0).then(function () { H.draw(); }); }); }); return; }
     if ((b = t.closest('[data-idel]'))) { var ir = rec(b.dataset.idel); if (!ir) return;
       H.sure(k('ui.ti-delq', 'Delete the inspection “{n}” with its findings and photos? This cannot be undone.', { n: ir.d.name })).then(function (yes) { if (!yes) return;
-        var fs = finds(ir.id); fs.reduce(function (p, x) { return p.then(function () { if (x.pf && x.pf.fid) H.fdel(x.pf); return H.del(x.id); }); }, Promise.resolve()).then(function () { return H.del(ir.id); }).then(function () { location.hash = '#docs'; H.draw(); }); }); return; }
+        var fs = finds(ir.id); fs.reduce(function (p, x) { return p.then(function () { if (x.pf && x.pf.fid) H.fdel(x.pf); return H.del(x.id); }); }, Promise.resolve()).then(function () { if (ir.d.cv && ir.d.cv.pf && !ir.d.cv.fi) H.fdel(ir.d.cv.pf); docsOf(ir.d).forEach(function (x) { if (x.pf) H.fdel(x.pf); }); return H.del(ir.id); }).then(function () { IS.menu = ''; location.hash = '#insp'; H.draw(); }); }); return; }
     if ((b = t.closest('[data-irevdel]'))) { var q = b.dataset.irevdel.split(':'), rr = rec(q[0]); if (!rr) return; var d0 = Object.assign({}, rr.d, { revs: revs(rr.d).filter(function (v) { return v.id !== q[1]; }) }); H.put('insp', rr.id, d0, gOf(rr)).then(function () { H.draw(); }); return; }
   });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!H) return;
     if (t.matches('[data-itab]')) { IS.tab = t.dataset.itab; try { sessionStorage.setItem('team.inspTab', IS.tab); } catch (x) {} H.draw(); return; }
+    if (t.matches('[data-iflt]')) { IS.flt = t.dataset.iflt === 'none' ? '' : t.dataset.iflt; try { sessionStorage.setItem('team.inspFlt', IS.flt); } catch (x) {} H.draw(); return; }
+    if (t.matches('[data-icover]')) { var cf = t.files && t.files[0]; if (cf) setCover(t.dataset.icover, cf); t.value = ''; return; }
+    if (t.matches('[data-icovy]')) { var yv = Math.max(0, Math.min(100, Math.round(+t.value))); patch(t.dataset.icovy, function (d) { if (!d.cv) return false; d.cv.y = yv; }); return; }
+    if (t.matches('[data-idock]')) { var kq = t.dataset.idock.split(':'), kv0 = t.value; patch(kq[0], function (d) { d.dl = docsOf(d).map(function (y) { return y.id === kq[1] ? Object.assign({}, y, { k: kv0 }) : y; }); }); return; }
+    if (t.matches('[data-idocok]')) { var oq = t.dataset.idocok.split(':'), ov = t.checked; patch(oq[0], function (d) { d.dl = docsOf(d).map(function (y) { return y.id === oq[1] ? Object.assign({}, y, { ok: ov }) : y; }); }); return; }
+    if (t.matches('[data-idocup]')) { docsUp(t.dataset.idocup, t.files); t.value = ''; return; }
+    if (t.matches('[data-idoclist]')) { var lf = t.files && t.files[0]; if (lf) docsList(t.dataset.idoclist, lf); t.value = ''; return; }
+    if (t.matches('form[data-iform] select[name=pid]')) { fromProject(t.form); return; }
     if (t.matches('[data-irph]')) { RP.photos = t.checked; H.draw(); return; }
   });
+  document.addEventListener('input', function (e) { var t = e.target; if (!H || !t.matches || !t.matches('[data-icovy]')) return; var im = t.closest('.t-icover'); im = im && im.querySelector('img'); if (im) im.style.objectPosition = '50% ' + t.value + '%'; });   /* the cover follows the slider while you drag */
   document.addEventListener('submit', function (e) {
     var f = e.target; if (!H || !f.matches) return;
     if (f.matches('[data-iform]')) { e.preventDefault(); saveEdit(f); return; }

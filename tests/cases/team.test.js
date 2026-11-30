@@ -495,17 +495,19 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   check(!/false/.test(inside), 'Done stays inside the settings window on every tab (JP 2026-11-24) ' + inside);
   check(st.heads.join() === 'You,The team,Members,Roles,Account,Requests' && st.name, 'Settings in tabs (Requests next to Account for admins, JP 2026-11-26), the team name with Change for admins (JP 2026-11-23) ' + JSON.stringify(st));
   await own.evaluate(() => { const c = document.querySelector('[data-act=close]'); if (c) c.click(); }); await sl(300);
-  /* an admin can switch the three Documents tabs off for the whole team (JP 2026-11-19 21:42) */
+  /* an admin can switch the Documents tabs off for the whole team (JP 2026-11-19 21:42); Inspections is its own menu item with its own switch (JP 2026-11-30) */
   await own.goto(U + '#docs'); await sl(800);
   const dt0 = await own.evaluate(() => [...document.querySelectorAll('[data-dtab]')].map(x => x.dataset.dtab).join(','));
   await own.evaluate(() => { document.querySelector('[data-act=settings]').click(); document.querySelector('[data-settab=team]') && document.querySelector('[data-settab=team]').click(); }); await sl(400);
-  await own.evaluate(() => { const i = document.querySelector('input[data-dtoff="insp"]'); i.click(); }); 
-  const dt1 = await until(own, () => [...document.querySelectorAll('[data-dtab]')].map(x => x.dataset.dtab).join(',') === 'doc,files');
-  check(dt0 === 'doc,insp,files' && dt1, 'switching Inspections off takes the tab away for the team ' + dt0);
+  await own.evaluate(() => { const i = document.querySelector('input[data-pgoff="insp"]'); i.click(); });
+  const dt1 = await until(own, () => !document.querySelector('.t-tabs [data-go="insp"]') && !!document.querySelector('.t-tabs [data-go="docs"]'));
+  check(dt0 === 'doc,files' && dt1, 'switching Inspections off takes its menu item away for the team; Documentation keeps Projects and Uploads ' + dt0);
   await own.evaluate(() => { document.querySelector('input[data-dtoff="doc"]').click(); }); await sl(1200);
   await own.evaluate(() => { document.querySelector('input[data-dtoff="files"]').click(); });
-  check(await until(own, () => !document.querySelector('.t-tabs [data-go="docs"]')), 'all three off: Documents leaves the menu');
-  for (const k of ['doc', 'insp', 'files']) { await own.evaluate(x => { const i = document.querySelector('input[data-dtoff="' + x + '"]'); if (i && !i.checked) i.click(); }, k); await sl(1200); }
+  check(await until(own, () => !document.querySelector('.t-tabs [data-go="docs"]')), 'both off: Documents leaves the menu');
+  for (const k of ['doc', 'files']) { await own.evaluate(x => { const i = document.querySelector('input[data-dtoff="' + x + '"]'); if (i && !i.checked) i.click(); }, k); await sl(1200); }
+  await own.evaluate(() => { const i = document.querySelector('input[data-pgoff="insp"]'); if (i && !i.checked) i.click(); }); await sl(1200);
+  check(await until(own, () => !!document.querySelector('.t-tabs [data-go="insp"]')), 'Inspections back on');
   check(await until(own, () => !!document.querySelector('.t-tabs [data-go="docs"]')), 'and back on again');
   /* size on a PC (JP 2026-11-25): a mouse on a wide screen scales the whole page; a phone keeps its size; Liten / Stor / As on a phone per device */
   /* Team fits the screen by itself (JP 2026-11-25): the page is scaled from the window's size – phone as it is, a low laptop smaller, a big screen or TV larger – and follows a resize */

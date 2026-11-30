@@ -957,6 +957,7 @@ body.dr-full #wkDocReq { display: block !important; }
   .fdv-top { margin-bottom: 4px; }
   .fdv-title h2 { font-size: 20px; }
 }
+.dc-card.dc-gone { display: none !important; }
 .dx-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 14px; background: rgba(var(--ink-rgb), .05); }
 .dx-step { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; border: 0; background: none; color: var(--muted); font: inherit; text-align: left; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .dx-step b { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -23,20 +23,48 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => { const t = document.querySelector('input[name=team]'); if (t) t.value = 'Madeup Bygg Team'; });
   await pg.type('input[name=name]', 'Kari'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
   await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
-  /* Dokumentasjon → Befaringer */
-  await pg.goto(T + '#docs'); await until(pg, () => !!document.querySelector('[data-dtab="insp"]'), 15000);
-  await pg.evaluate(() => { const r = document.querySelector('[data-dtab="insp"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); r.click(); });
-  check(await until(pg, () => !!document.querySelector('#tInsp [data-inew]'), 15000), 'Befaringer has “New inspection”');
-  await pg.click('#tInsp [data-inew]');
-  await until(pg, () => !!document.querySelector('form[data-iform]'));
+  /* Befaringer is its own menu item, not a Documentation tab (JP 2026-11-30 17:34) */
+  const menu = await pg.evaluate(() => [...document.querySelectorAll('.t-tabs button')].map(x => x.dataset.go));
+  check(JSON.stringify(menu) === JSON.stringify(['overview', 'meetings', 'actions', 'insp', 'docs']), 'Inspections sits in the menu between Actions and Documentation ' + JSON.stringify(menu));
+  await pg.goto(T + '#docs'); await until(pg, () => !!document.querySelector('[data-dtab]'), 15000);
+  check(await pg.evaluate(() => !document.querySelector('[data-dtab="insp"]') && !document.getElementById('tInsp')), 'Documentation has no Inspections tab any more');
+  /* a project with its building and property numbers – a befaring takes them from it (JP 18:09) */
+  const pj = path.join(tmp, 'p.json'); fs.writeFileSync(pj, JSON.stringify({ team: 'dctl', p: { name: 'Madeup borettslag', no: '9', bid: '30001', bname: 'Blokk A', pid: '0301-9/77', pname: 'Madeup eiendom', lines: [] } }));
+  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
+  await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-dcimport]'));
+  await (await pg.$('input[data-dcimport]')).uploadFile(pj); await sl(2500);
+  await pg.goto(T + '#insp'); await pg.reload();
+  check(await until(pg, () => !!document.querySelector('.t-insp2 [data-inew]'), 15000), 'Befaringer has “New inspection”');
+  await pg.click('.t-insp2 [data-inew]'); await until(pg, () => !!document.querySelector('form[data-iform]'));
+  await pg.select('form[data-iform] select[name=pid]', await pg.evaluate(() => [...document.querySelectorAll('form[data-iform] select[name=pid] option')].find(o => /borettslag/.test(o.textContent)).value));
+  check(await pg.evaluate(() => { const f = document.querySelector('form[data-iform]'); return f.bid.value === '30001' && f.eid.value === '0301-9/77' && f.ename.value === 'Madeup eiendom' && f.name.value === 'Blokk A'; }), 'choosing the project fills in its building and property numbers');
+  await pg.evaluate(() => { const f = document.querySelector('form[data-iform]'); f.pid.value = ''; ['bid', 'bname', 'eid', 'ename', 'name'].forEach(n => { f[n].value = ''; }); });
+  await pg.type('form[data-iform] input[name=bid]', '10001'); await pg.type('form[data-iform] input[name=eid]', '0301-1/23');
   await pg.type('form[data-iform] input[name=name]', 'Madeupveien 3');
   await pg.type('form[data-iform] input[name=address]', 'Madeupveien 3, 0101 Testby');
   await pg.type('form[data-iform] input[name=client]', 'Madeup Eiendom AS');
   check(await pg.evaluate(() => /^\d{4}-001$/.test(document.querySelector('form[data-iform] input[name=no]').value)), 'the report number is given by itself (year-001)');
   await pg.click('form[data-iform] button[type=submit]');
-  check(await until(pg, () => /^#in=in/.test(location.hash) && !!document.querySelector('.t-insp2 h1')), 'saving opens the befaring on its own page');
+  check(await until(pg, () => /^#in=in/.test(location.hash) && !!document.querySelector('.t-insp2 .fdv-title h2')), 'saving opens the befaring on its own page');
   const id = await pg.evaluate(() => location.hash.slice(4));
-  check(await pg.evaluate(() => document.querySelector('.t-insp2 h1').textContent === 'Madeupveien 3'), 'its title is the building');
+  check(await pg.evaluate(() => document.querySelector('.t-insp2 .fdv-title h2').textContent === 'Madeupveien 3'), 'its title is the building');
+  check(await pg.evaluate(() => { const t = document.querySelector('.t-insp2').textContent; return /Building 10001/.test(t) && /Property 0301-1\/23/.test(t) && document.querySelectorAll('.t-insp2 .dc-fsteps [data-istep]').length === 3 && document.querySelector('.t-insp2 .dc-fsteps [aria-selected=true]').dataset.istep === 'b'; }), 'laid out like a project: the numbers under the title, three steps, it opens on the building');
+  check(await pg.evaluate(() => /Not started/.test(document.querySelector('.t-insp2 .dc-verdict').textContent)), 'a new befaring is “Not started”');
+  /* the cover photo and the documents it rests on (step 1) */
+  const cov = path.join(tmp, 'c.png'); fs.writeFileSync(cov, Buffer.from(await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#c96'; x.fillRect(0, 0, 900, 1200); return c.toDataURL('image/png').split(',')[1]; }), 'base64'));
+  await (await pg.$('.t-insp2 input[data-icover]:not([capture])')).uploadFile(cov);
+  check(await until(pg, () => { const R = Object.values(window.__team.recs).find(r => r.k === 'insp' && r.d && r.d.name === 'Madeupveien 3'); const i = document.querySelector('.t-icovf img'); return R && R.d.cv && R.d.cv.pf && R.d.cv.pf.fid && i && i.naturalWidth > 10; }, 20000), 'a cover photo is a Team file and shows in a 4:3 frame');
+  const lst = path.join(tmp, 'docs.txt'); fs.writeFileSync(lst, 'Dokument\nPlantegninger kjeller-loft\nFDV ventilasjon\nTilstandsanalyse 2021\n');
+  await (await pg.$('.t-insp2 input[data-idoclist]')).uploadFile(lst);
+  check(await until(pg, () => document.querySelectorAll('.t-idoc').length === 3, 10000), 'a document list gives one row per name (the heading row skipped)');
+  check(await pg.evaluate(() => [...document.querySelectorAll('.t-idoc select')].map(x => x.value).join() === 'dwg,fdv,prev'), 'each document gets a kind from its name');
+  await pg.evaluate(() => { const c = document.querySelector('.t-idoc input[data-idocok]'); c.click(); });
+  check(await until(pg, () => /1 read/.test(document.querySelector('.t-insp2').textContent), 8000), 'a document can be marked read');
+  /* status from ⋯ */
+  await pg.click('.t-insp2 [data-imenu]'); await until(pg, () => !!document.querySelector('.t-imenu .dc-addlist:not([hidden]) [data-ist$=":go"]'));
+  await pg.click('.t-imenu [data-ist$=":go"]');
+  check(await until(pg, () => /In progress/.test(document.querySelector('.t-insp2 .dc-verdict').textContent), 8000), 'the status is set from ⋯ (In progress)');
+  await pg.click('[data-istep="p"]'); await until(pg, () => !!document.querySelector('[data-ifind]'));
   /* a finding with a photo */
   await pg.click('[data-ifind]'); await until(pg, () => !!document.querySelector('form[data-ifform]'));
   await pg.select('form[data-ifform] select[name=code]', '26');
@@ -69,21 +97,20 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => /waits for signal/.test(document.querySelector('.t-ifl').textContent), 8000), '… and says its photo waits for signal');
   await pg.setOfflineMode(false); await pg.evaluate(() => window.dispatchEvent(new Event('online')));
   check(await until(pg, () => { const R = window.__team.recs; const f = Object.values(R).filter(r => r.k === 'inf' && !r.del && r.d && /Sprekk/.test(r.d.text)); return f.length === 1 && f[0].d.pf && f[0].d.pf.fid && !f[0].d.pq && !f[0].pending; }, 30000), 'back online: the finding and its photo are sent');
-  /* the building tab and the conclusion */
-  await pg.evaluate(() => { const r = document.querySelector('[data-itab="b"]'); r.click(); });
-  check(await until(pg, () => /Madeup Eiendom AS/.test(document.querySelector('.t-insp2').textContent)), 'the Building tab shows the details');
-  await pg.evaluate(() => { const r = document.querySelector('[data-itab="c"]'); r.click(); });
+  /* the building step and the conclusion */
+  await pg.evaluate(() => { const r = document.querySelector('[data-istep="b"]'); r.click(); });
+  check(await until(pg, () => /Madeup Eiendom AS/.test(document.querySelector('.t-insp2').textContent)), 'the Building step shows the details');
+  await pg.evaluate(() => { const r = document.querySelector('[data-istep="r"]'); r.click(); });
   await until(pg, () => !!document.querySelector('button[data-icon]')); await pg.click('button[data-icon]');
   await until(pg, () => !!document.querySelector('form[data-icon] textarea')); await pg.type('form[data-icon] textarea', 'Bygget er i middels stand – made-up conclusion.');
   await pg.click('form[data-icon] button[type=submit]');
   check(await until(pg, () => /middels stand/.test(document.querySelector('.t-insp2').textContent)), 'the conclusion is saved');
   /* the report: findings, the photo, the team's name */
-  await pg.evaluate(() => { const r = document.querySelector('[data-itab="r"]'); r.click(); });
   check(await until(pg, () => !!document.querySelector('.t-insp2 .rp-doc')), 'the report is drawn');
   const rp = await pg.evaluate(() => { const d = document.querySelector('.t-insp2 .rp-doc'); return { t: d.textContent, ph: d.querySelectorAll('img[data-rph]').length, tg3: /TG 3/.test(d.textContent) }; });
   check(/Fukt i gulvet/.test(rp.t) && /Sprekk/.test(rp.t) && rp.tg3 && /Madeup Bygg Team/.test(rp.t) && /45/.test(rp.t) && /middels stand/.test(rp.t), 'the report has the findings, the grades, the cost, the conclusion and the team\'s name');
-  check(rp.ph === 2 && await until(pg, () => [...document.querySelectorAll('.t-insp2 .rp-doc img[data-rph]')].every(i => i.naturalWidth > 10), 15000), 'the report shows both photos');
-  if (process.env.SHOT) { await sl(800); await pg.screenshot({ path: '/tmp/ti-rep.png' }); await pg.setViewport({ width: 1400, height: 900 }); await sl(800); await pg.screenshot({ path: '/tmp/ti-rep-pc.png' }); await pg.evaluate(() => document.querySelector('[data-itab="f"]').click()); await sl(800); await pg.screenshot({ path: '/tmp/ti-list-pc.png' }); await pg.evaluate(() => document.querySelector('[data-itab="r"]').click()); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(800); }
+  check(rp.ph === 3 && await until(pg, () => [...document.querySelectorAll('.t-insp2 .rp-doc img[data-rph]')].every(i => i.naturalWidth > 10), 15000), 'the report shows both photos and the cover');
+  if (process.env.SHOT) { await sl(800); await pg.screenshot({ path: '/tmp/ti-rep.png' }); await pg.setViewport({ width: 1400, height: 900 }); await sl(800); await pg.screenshot({ path: '/tmp/ti-rep-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(800); await pg.screenshot({ path: '/tmp/ti-list-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(800); }
   /* the PDF is made on the device, with the photos */
   await pg.click('[data-ipdf]');
   check(await until(pg, () => !!document.getElementById('ppView'), 60000), 'Make PDF shows the PDF');
@@ -93,28 +120,50 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => { const v = document.getElementById('ppView'); if (v) v.remove(); });
   check(!/undefined|NaN|\bnull\b/.test(rp.t), 'no undefined/NaN/null in the report');
   /* nothing wider than the phone */
-  const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.rp-doc table, .rp-doc figure, .t-itabs'); }).map(e => e.className).slice(0, 5));
+  const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.rp-doc table, .rp-doc figure, .dc-fsteps, .t-ifilt'); }).map(e => e.className).slice(0, 5));
   check(!wide.length, 'nothing on the befaring is wider than the phone ' + JSON.stringify(wide));
   /* Norwegian */
   await pg.evaluate(() => localStorage.setItem('team.lang', 'nb')); await pg.reload(); await until(pg, () => !!document.querySelector('.t-insp2 .rp-doc'), 20000);
   const no = await pg.evaluate(() => document.querySelector('.t-insp2').textContent);
-  check(/Funn/.test(no) && /Rapport/.test(no) && /Konklusjon/.test(no) && !/Worst grade|What should be done|No findings were recorded/.test(no), 'in Norwegian, the report too');
+  check(/Bygningsdeler/.test(no) && /Rapport/.test(no) && /Konklusjon/.test(no) && !/Worst grade|What should be done|No findings were recorded/.test(no), 'in Norwegian, the report too');
+  /* locking: nothing can be changed, the one who locked (or an admin) opens it again (JP 17:53) */
+  await pg.click('.t-insp2 [data-imenu]'); await until(pg, () => !!document.querySelector('.t-imenu .dc-addlist:not([hidden]) [data-ilock]'));
+  await pg.click('.t-imenu [data-ilock]');
+  check(await until(pg, () => !!document.querySelector('.t-ilocked') && !document.querySelector('.t-insp2 [data-iedit], .t-insp2 button[data-icon], .t-insp2 [data-irev]'), 8000), 'locked: a banner, and nothing to edit');
+  await pg.click('[data-istep="p"]'); await sl(400);
+  check(await pg.evaluate(() => !document.querySelector('[data-ifind], [data-ifdel]')), '… no adding or removing findings either');
+  await pg.click('[data-iback]'); await until(pg, () => location.hash === '#insp' && !!document.querySelector('.t-irow2'));
+  check(await pg.evaluate(() => { const t = document.querySelector('.t-irow2').textContent; return /Låst|Locked/.test(t) && /Pågående|In progress/.test(t) && /2 (funn|findings)/.test(t) && /Kari/.test(t); }), 'the overview shows status, locked, findings and who works on it');
+  await pg.evaluate(() => { const r = document.querySelector('[data-iflt="done"]'); r.click(); });
+  check(await until(pg, () => !document.querySelector('.t-irow2') && /Ingen med denne statusen|None with this status/.test(document.querySelector('.t-insp2').textContent), 6000), 'the status filter hides the others');
+  await pg.evaluate(() => { const r = document.querySelector('[data-iflt="all"]'); r.click(); }); await until(pg, () => !!document.querySelector('.t-irow2'));
+  await pg.click('.t-irow2 [data-iopen]'); await until(pg, () => !!document.querySelector('.t-ilocked [data-iunlock]'));
+  await pg.click('.t-ilocked [data-iunlock]');
+  check(await until(pg, () => !document.querySelector('.t-ilocked') && !!document.querySelector('.t-iul') && !!document.querySelector('[data-ifind]'), 8000), 'unlocked: editing again, and it says who unlocked it');
   /* delete asks first; the list is empty after */
-  await pg.click('[data-idel]');
+  await pg.click('.t-insp2 [data-imenu]'); await until(pg, () => !!document.querySelector('.t-imenu .dc-addlist:not([hidden]) [data-idel]'));
+  await pg.click('.t-imenu [data-idel]');
   check(await until(pg, () => !!document.querySelector('.ask-ov, [role=alertdialog], .t-ask, dialog[open]'), 5000), 'deleting the befaring asks first');
   await pg.evaluate(() => { const bs = [...document.querySelectorAll('button')].filter(x => x.offsetParent && /^(Slett|Delete)$/.test(x.textContent.trim())); bs[bs.length - 1].click(); });
-  check(await until(pg, () => location.hash === '#docs' && !Object.values(window.__team.recs).some(r => (r.k === 'insp' || r.k === 'inf') && !r.del), 15000), 'the befaring and its findings are gone');
+  check(await until(pg, () => location.hash === '#insp' && !Object.values(window.__team.recs).some(r => (r.k === 'insp' || r.k === 'inf') && !r.del), 15000), 'the befaring and its findings are gone');
+  /* an admin can switch Inspections out of the menu for the whole team */
+  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
+  await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
+  await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click());
+  check(await until(pg, () => !document.querySelector('.t-tabs [data-go="insp"]'), 8000), 'switched off: Inspections is gone from the menu');
+  await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click());
+  check(await until(pg, () => !!document.querySelector('.t-tabs [data-go="insp"]'), 8000), '… and back when switched on');
   /* befaringer moved from /cmd: the file "Send all to Team" makes is imported in Settings → The team, findings and photos included */
   const mvf = path.join(tmp, 'mv.json');
   fs.writeFileSync(mvf, JSON.stringify({ team: 'insp2', v: 1, list: [{ r: { id: 'x1', building: 'Madeup skole', no: '2026-007', date: '2026-11-12', address: 'Testgata 9', client: 'Madeup kommune', level: '2', conclusion: 'Made-up conclusion from cmd.', revs: [{ id: 'r1', n: '01', date: '2026-11-13', text: 'First' }] },
     f: [{ id: 'a', code: '23', part: 'Sørvegg', tg: '2', kg: '2', kt: 'safety', text: 'Råte i kledning – made-up', action: 'Bytt bord', when: 'y1', cost: 25000, photo: 'ph1' }, { id: 'b', code: '', tg: '1', kg: '1', text: 'Liten sprekk – made-up' }],
     ph: { ph1: 'data:image/png;base64,' + pngB64 } }] }));
-  await pg.evaluate(() => { location.hash = '#docs'; }); await sl(600);
-  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
+  await pg.evaluate(() => { if (document.querySelector('.t-sheetbg')) document.querySelector('.t-sheetbg').click(); location.hash = '#insp'; }); await sl(800);
+  if (!(await pg.evaluate(() => !!document.querySelector('input[data-dcimport]')))) { await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]')); }
   await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-dcimport]'));
   await (await pg.$('input[data-dcimport]')).uploadFile(mvf);
   check(await until(pg, () => { const R = Object.values(window.__team.recs); const i = R.find(r => r.k === 'insp' && !r.del && r.d && r.d.v === 2 && r.d.name === 'Madeup skole'); if (!i) return false; const f = R.filter(r => r.k === 'inf' && !r.del && r.d && r.d.pi === i.id); return f.length === 2 && f.some(x => x.d.pf && x.d.pf.fid) && i.d.conclusion && i.d.revs.length === 1 && i.d.level === '2'; }, 30000), 'a befaring moved from /cmd arrives with its findings, photo, conclusion and revision');
-  check(await until(pg, () => /^#in=/.test(location.hash) && /Madeup skole/.test((document.querySelector('.t-insp2 h1') || {}).textContent || ''), 10000), '… and opens');
+  check(await until(pg, () => location.hash === '#insp' && /Madeup skole/.test((document.querySelector('.t-irow2') || {}).textContent || ''), 10000), '… and lands on the Inspections overview');
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); check(false, String(e)); done(); });
