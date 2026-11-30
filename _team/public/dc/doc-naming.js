@@ -552,27 +552,45 @@
       var b = e.target.closest('[data-dxz]'); if (!b) return; var k2 = b.dataset.dxz; set(k2 === 'in' ? z * 1.4 : k2 === 'out' ? z / 1.4 : 1); }); }
     return { set: set, get: function () { return z; } };
   }
+  /* DWG drawings (JP 2026-11-30): the mlightcad viewer with LibreDWG in its own worker, loaded the first time a DWG is opened
+     (cmd/vendor/dwg, Team /dc/vendor/dwg); all on the device. When it can't show a drawing: say so and offer the PDF twin. */
+  function dwgBase() { return (HOST || window.PAGED_PDF_VENDOR === '/dc/vendor/' ? '/dc/vendor/' : '/cmd/vendor/') + 'dwg/'; }
+  var DWGL = null;
+  function dwgLib() { if (window.DwgView) return Promise.resolve(window.DwgView); if (DWGL) return DWGL;
+    DWGL = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = dwgBase() + 'dwg-view.js'; s.onload = function () { if (window.DwgView) res(window.DwgView); else { DWGL = null; rej(); } }; s.onerror = function () { DWGL = null; rej(); }; document.head.appendChild(s); });
+    return DWGL; }
+  function dwgShow(ov, body, blob, name, opt) {
+    var done = false, fail = function () { if (done || !ov.isConnected) return; done = true; if (window.DwgView) window.DwgView.close();
+      body.innerHTML = '<p class="muted">' + esc(k('ui.dx-fv-dwgbad', 'This drawing could not be shown here – download it and open it in AutoCAD.')) + '</p>' + (opt.twin ? '<p><button type="button" class="pill-btn sm" data-dxfvtwin><i class="bi bi-file-earmark-pdf"></i> ' + esc(k('ui.dx-fv-twin', 'Show the PDF version')) + '</button></p>' : ''); };
+    var t = setTimeout(fail, 60000);
+    blob.slice(0, 6).text().then(function (sig) { if (!/^AC10\d\d$/.test(sig)) { clearTimeout(t); fail(); return; }   /* not a DWG at all (every DWG starts with AC10xx): said at once */
+    return Promise.all([dwgLib(), blob.arrayBuffer()]).then(function (z) { if (!ov.isConnected) return;
+      var box = document.createElement('div'); box.className = 'dx-dwg'; body.appendChild(box);
+      return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail(); if (done) return; done = true; var w = body.querySelector(':scope > p.muted'); if (w) w.remove(); box.classList.add('on'); });
+    }); }).catch(function () { clearTimeout(t); fail(); });
+  }
   function view(blob, name, opt) {
     opt = opt || {};   /* opt.sub: a small line under the name; opt.share: a Share button when the device can share files (Team's files, JP 2026-11-25) */
     var old = document.querySelector('.dx-fv'); if (old) { if (old.__close) old.__close(); else old.remove(); }   /* a popup opened again closes the old one properly (its Escape listener too) */
-    var url = URL.createObjectURL(blob), e0 = ext(name), pdf = e0 === '.pdf' || blob.type === 'application/pdf', img = /^\.(jpe?g|png|gif|webp|heic|heif|bmp|svg)$/.test(e0) || /^image\//.test(blob.type), txt = /^\.(txt|csv|tsv|xml|json|md)$/.test(e0);
+    var url = URL.createObjectURL(blob), e0 = ext(name), pdf = e0 === '.pdf' || blob.type === 'application/pdf', img = /^\.(jpe?g|png|gif|webp|heic|heif|bmp|svg)$/.test(e0) || /^image\//.test(blob.type), txt = /^\.(txt|csv|tsv|xml|json|md)$/.test(e0), dwg = e0 === '.dwg';
     var shareFile = null; try { shareFile = blob instanceof File && blob.name === name ? blob : new File([blob], name, { type: blob.type || (pdf ? 'application/pdf' : '') }); } catch (x) {}
     var canShare = !!(opt.share && shareFile && navigator.share && navigator.canShare && navigator.canShare({ files: [shareFile] }));
     var ov = document.createElement('div'); ov.className = 'dcn-ov dc-host dx-fv';
     ov.innerHTML = '<div class="dcn-sheet dx-fvs" role="dialog" aria-modal="true" aria-label="' + esc(name) + '"><div class="dcn-shead"><span class="dx-fvt"><b data-noi18n>' + esc(name) + '</b>' + (opt.sub ? '<small class="muted" data-noi18n>' + esc(opt.sub) + '</small>' : '') + '</span><span class="dcn-b">' + (canShare ? '<button type="button" class="pill-btn sm ghost" data-dxfvsh><i class="bi bi-box-arrow-up"></i> ' + esc(k('ui.dx-fv-share', 'Share')) + '</button>' : '') + '<a class="pill-btn sm ghost" href="' + url + '" download="' + esc(name) + '"><i class="bi bi-download"></i> ' + esc(k('ui.download', 'Download')) + '</a>' +
       '<button type="button" class="icon-btn" data-dxfvx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></span></div>' +
       '<div class="dx-fvzb" hidden><button type="button" class="icon-btn" data-dxz="out" aria-label="' + esc(k('ui.zoom-out', 'Zoom out')) + '"><i class="bi bi-dash-lg"></i></button><button type="button" class="pill-btn sm ghost" data-dxz="fit" data-dxzl>100%</button><button type="button" class="icon-btn" data-dxz="in" aria-label="' + esc(k('ui.zoom-in', 'Zoom in')) + '"><i class="bi bi-plus-lg"></i></button></div><div class="dx-fvb">' +
-      (img ? '<img src="' + url + '" alt="">' : pdf || txt ? '<p class="muted">' + esc(k('ui.dx-fv-loading', 'Opening …')) + '</p>' : '<p class="muted">' + esc(k('ui.dx-fv-none', 'No preview for this kind of file – download it to open it.')) + '</p>') + '</div></div>';
-    var close = function () { ov.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', ek, true); document.documentElement.classList.remove('dcn-modal'); };
+      (img ? '<img src="' + url + '" alt="">' : pdf || txt || dwg ? '<p class="muted">' + esc(dwg ? k('ui.dx-fv-dwgload', 'Opening the drawing … (the first time takes a little longer)') : k('ui.dx-fv-loading', 'Opening …')) + '</p>' : '<p class="muted">' + esc(k('ui.dx-fv-none', 'No preview for this kind of file – download it to open it.')) + '</p>') + '</div></div>';
+    var close = function () { if (dwg && window.DwgView) window.DwgView.close(); ov.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', ek, true); document.documentElement.classList.remove('dcn-modal'); };
     ov.__close = close;
     var ek = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     var dn = null; ov.addEventListener('pointerdown', function (e) { dn = e.target; });
-    ov.addEventListener('click', function (e) { if ((e.target === ov && dn === ov) || e.target.closest('[data-dxfvx]')) close(); if (e.target.closest('[data-dxfvsh]')) navigator.share({ files: [shareFile] }).catch(function () {}); });
+    ov.addEventListener('click', function (e) { if ((e.target === ov && dn === ov) || e.target.closest('[data-dxfvx]')) close(); if (e.target.closest('[data-dxfvsh]')) navigator.share({ files: [shareFile] }).catch(function () {}); if (e.target.closest('[data-dxfvtwin]') && opt.twin) opt.twin().then(function (tw) { if (tw && tw.b) view(tw.b, tw.n, { share: opt.share }); }); });
     document.addEventListener('keydown', ek, true); document.body.appendChild(ov); document.documentElement.classList.add('dcn-modal');
     var body = ov.querySelector('.dx-fvb'), bt = ov.querySelector('[data-dxfvx]'); if (bt) bt.focus();
     /* the file fades in once it is drawn, like opening a file online (JP 2026-11-27 12:43): "Opening …" stays until the first page is ready */
     var shown = function (el) { requestAnimationFrame(function () { el.classList.add('on'); }); };
     var im0 = body && body.querySelector(':scope > img'); if (im0) { if (im0.complete) shown(im0); else { im0.addEventListener('load', function () { shown(im0); }); im0.addEventListener('error', function () { shown(im0); }); } }
+    if (dwg) dwgShow(ov, body, blob, name, opt);
     if (txt) blob.text().then(function (t) { var pre = document.createElement('pre'); pre.textContent = t.slice(0, 200000); body.innerHTML = ''; body.appendChild(pre); });
     if (pdf) blob.arrayBuffer().then(function (buf) { return pdfLib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; }); }).then(function (doc) {
       var wait = body.querySelector(':scope > p.muted'), W = Math.min(body.clientWidth || 800, 900), n = Math.min(doc.numPages, 40), chain = Promise.resolve(), pages = [];

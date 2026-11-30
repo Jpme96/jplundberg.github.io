@@ -52,6 +52,8 @@ for f in ('jspdf.umd.min.js', 'html2canvas.min.js', 'pdf.min.js', 'pdf.worker.mi
     put('vendor/' + f, rd(os.path.join(CMD, 'vendor', f), True))
 for f in sorted(os.listdir(os.path.join(CMD, 'vendor', 'ocr'))):   # scans read quietly in the background (tesseract.js – loaded the first time a scan turns up, JP 2026-11-25)
     put('vendor/ocr/' + f, rd(os.path.join(CMD, 'vendor', 'ocr', f), True))
+for f in sorted(os.listdir(os.path.join(CMD, 'vendor', 'dwg'))):   # the DWG viewer (mlightcad + LibreDWG in its own worker) – loaded the first time a DWG is opened (JP 2026-11-30)
+    put('vendor/dwg/' + f, rd(os.path.join(CMD, 'vendor', 'dwg', f), True))
 
 # the NS 3451 table (codes and names, nothing personal)
 lp = rd(os.path.join(CMD, 'life-pages.js'))
