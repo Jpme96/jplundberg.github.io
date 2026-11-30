@@ -4955,5 +4955,15 @@ I18N.add({
   "ui.tb-rmf-q": ["Remove finding {s}? Its photos go with it.", "Fjerne funn {s}? Bildene følger med."],
   "ui.tb-st-set": ["Set to In progress", "Sett til Pågående"],
   "ui.ti-delq2": ["Delete the inspection “{n}” with its findings and photos? You can undo it right after.", "Slette befaringen «{n}» med funn og bilder? Du kan angre rett etterpå."],
-  "ui.ti-deleted": ["Inspection deleted", "Befaringen er slettet"]
+  "ui.ti-deleted": ["Inspection deleted", "Befaringen er slettet"],
+  "ui.tb-show-all": ["Show all", "Vis alle"],
+  "ui.tb-xl-open": ["Open the Excel", "Åpne Excel-fila"],
+  "ui.tb-cover-drag": ["Drag to move · pinch or scroll to zoom", "Dra for å flytte · klyp eller rull for å zoome"],
+  "ui.tb-zoom-out": ["Zoom out", "Zoom ut"],
+  "ui.tb-zoom": ["Zoom", "Zoom"],
+  "ui.tb-zoom-in": ["Zoom in", "Zoom inn"],
+  "ui.tb-cover-reset": ["Reset", "Tilbakestill"],
+  "ui.tb-cover-same": ["the report shows exactly this frame.", "rapporten viser akkurat dette utsnittet."],
+  "ui.tb-all-pick": ["Choose all", "Velg alle"],
+  "ui.tb-none-all": ["Choose none", "Velg ingen"]
 });

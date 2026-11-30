@@ -61,6 +61,15 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   const cov = path.join(tmp, 'c.png'); fs.writeFileSync(cov, Buffer.from(await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#c96'; x.fillRect(0, 0, 900, 1200); return c.toDataURL('image/png').split(',')[1]; }), 'base64'));
   await (await pg.$('.t-insp2 input[data-icover]:not([capture])')).uploadFile(cov);
   check(await until(pg, () => { const R = Object.values(window.__team.recs).find(r => r.k === 'insp' && r.d && r.d.name === 'Madeupveien 3'); const i = document.querySelector('.t-icovf img'); return R && R.d.cv && R.d.cv.pf && R.d.cv.pf.fid && i && i.naturalWidth > 10; }, 20000), 'a cover photo is a Team file and shows in a 4:3 frame');
+  /* the cover's frame (JP 21:45): zoom in, drag, and it is kept; the photo fills its 4:3 frame */
+  await until(pg, () => document.querySelector('.t-icovfr.t-icovset img'), 5000);
+  await pg.evaluate(() => document.querySelector('[data-icovzb="1"]').click());
+  const cvR = () => pg.evaluate(() => { const R = Object.values(window.__team.recs).find(r => r.k === 'insp' && r.d && r.d.name === 'Madeupveien 3'); return R && R.d.cv; });
+  check(await until(pg, async () => true) && await (async () => { for (let i = 0; i < 40; i++) { const c = await cvR(); if (c && c.z > 1.2) return true; await sl(150); } return false; })(), 'zoom in on the cover is kept');
+  const fb = await pg.evaluate(() => { const r = document.querySelector('.t-icovfr').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; });
+  await pg.mouse.move(fb.x, fb.y); await pg.mouse.down(); await pg.mouse.move(fb.x, fb.y - fb.h / 3, { steps: 6 }); await pg.mouse.up();
+  check(await (async () => { for (let i = 0; i < 40; i++) { const c = await cvR(); if (c && c.y > 55) return true; await sl(150); } return false; })(), 'dragging the cover moves what shows ' + JSON.stringify(await cvR()));
+  check(await pg.evaluate(() => { const f = document.querySelector('.t-icovfr').getBoundingClientRect(), i = document.querySelector('.t-icovfr img').getBoundingClientRect(); return i.left <= f.left + 1 && i.right >= f.right - 1 && i.top <= f.top + 1 && i.bottom >= f.bottom - 1; }), 'the photo always fills its frame');
   const lst = path.join(tmp, 'docs.txt'); fs.writeFileSync(lst, 'Dokument\nPlantegninger kjeller-loft\nFDV ventilasjon\nTilstandsanalyse 2021\n');
   await (await pg.$('.t-insp2 input[data-idoclist]')).uploadFile(lst);
   check(await until(pg, () => document.querySelectorAll('.t-idoc').length === 3, 10000), 'a document list gives one row per name (the heading row skipped)');
@@ -74,9 +83,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   const ck = sel => pg.evaluate(s => document.querySelector(s).click(), sel);
   await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-ichoose [data-ipick]'));
   await ck('.t-ichoose [data-ipick]'); await until(pg, () => !!document.querySelector('[data-ipg="26"]')); await ck('[data-ipg="26"]');
-  await until(pg, () => !!document.querySelector('[data-ileaf$=":26"]')); await ck('[data-ileaf$=":26"]');
-  await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && r.d.parts.some(p => p.c === '26'); });
-  await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('[data-ipart$=":26"]')); await ck('[data-ipart$=":26"]'); await until(pg, () => !!document.querySelector('[data-ifind]'));
+  await until(pg, () => !!document.querySelector('[data-ileaf$=":260"]')); await ck('[data-ileaf$=":260"]');
+  await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && r.d.parts.some(p => p.c === '260'); });
+  await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('[data-ipart$=":260"]')); await ck('[data-ipart$=":260"]'); await until(pg, () => !!document.querySelector('[data-ifind]'));
   /* a finding with a photo */
   await ck('[data-ifind][data-icode]'); await until(pg, () => !!document.querySelector('form[data-ifform]'));
   await pg.select('form[data-ifform] select[name=tg]', '3'); await pg.select('form[data-ifform] select[name=kg]', '2');
@@ -93,7 +102,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => { const i = document.querySelector('.t-if img[data-iph]'); return !!(i && i.naturalWidth > 10); }, 15000), 'with its photo');
   if (process.env.SHOT) await pg.screenshot({ path: '/tmp/ti-list.png' });
   const st = await pg.evaluate((id) => { const R = window.__team.recs; const f = Object.values(R).filter(r => r.k === 'inf' && !r.del && r.d && r.d.pi === id); return { n: f.length, pf: !!(f[0] && f[0].d.photos && f[0].d.photos[0] && f[0].d.photos[0].pf && f[0].d.photos[0].pf.fid), tg: f[0] && f[0].d.tg, code: f[0] && f[0].d.code, cost: f[0] && f[0].d.cost, insp: R[id] && R[id].k + ':' + R[id].d.v }; }, id);
-  check(st.n === 1 && st.pf && st.tg === '3' && st.code === '26' && st.cost === 45000 && st.insp === 'insp:2', 'the finding is its own record, its photo a Team file ' + JSON.stringify(st));
+  check(st.n === 1 && st.pf && st.tg === '3' && st.code === '260' && st.cost === 45000 && st.insp === 'insp:2', 'the finding is its own record, its photo a Team file ' + JSON.stringify(st));
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs.filter(r => r.k === 'inf' || r.k === 'insp')); });
   check(!/Madeupveien|Fukt|membran/.test(srvRec) && /"k":"inf"/.test(srvRec), 'the server only has the befaring and its finding encrypted');
@@ -147,10 +156,17 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(/Fukt i gulvet/.test(parts) && /COUNTIF/.test(dash) && /SUMIFS/.test(dash), 'Building parts has the findings and the Dashboard works from them');
   const charts = Object.keys(zf).filter(n => /^xl\/charts\/chart\d+\.xml$/.test(n));
   check(charts.length >= 2 && charts.every(n => /<c:numCache>/.test(zf[n]) && /<c:strCache>/.test(zf[n])), 'the charts carry their values (shown on a phone) ' + charts.length);
+  check(!/<f>'Building parts'!O\d+<\/f>/.test(dash), 'the action on the Dashboard is never a bare reference (it showed 0)');
   check(Object.keys(zf).filter(n => /^xl\/media\/p\d+\.jpeg$/.test(n)).length === 2 && Object.keys(zf).some(n => /^xl\/media\/t\d+\.jpeg$/.test(n)), 'the photos are inside the Excel');
   const jp = zf[Object.keys(zf).find(n => /^xl\/media\/p\d+\.jpeg$/.test(n))], jw = jpegSize(jp);
   check(jw && jw[0] * 3 === jw[1] * 4, 'each photo is cropped to 4:3 ' + JSON.stringify(jw));
   check(!/undefined|NaN|>null</.test(Object.values(zf).filter(v => typeof v === 'string').join('')), 'no undefined/NaN/null in the Excel');
+  /* the Excel tab opens the Excel itself (JP 21:44) */
+  await pg.evaluate(() => document.querySelector('[data-irtab="x"]').click()); await until(pg, () => !!document.querySelector('[data-ixsheet]'));
+  await pg.evaluate(() => document.querySelector('[data-ixsheet="2"]').click());
+  check(await until(pg, () => !!document.querySelector('.xv') && /Fukt i gulvet/.test(document.querySelector('.xv').textContent), 30000), 'a sheet in the Excel tab opens in the Excel viewer');
+  await pg.evaluate(() => { const x = document.querySelector('.xv [data-xv="close"]'); if (x) x.click(); }); await sl(400);
+  await pg.evaluate(() => document.querySelector('[data-irtab="p"]').click());
   /* All in one = one .zip with the PDF and the Excel */
   await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); });
   await until(pg, () => !!document.querySelector('.t-idlm .dc-addlist:not([hidden]) [data-idlall]'));

@@ -543,7 +543,7 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-idocok { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 40px; }
 .t-idocn { text-align: left; }
 .rp-cover-ph { margin: 14px 0 12px; }
-.rp-cover-ph img { width: 100%; aspect-ratio: 4 / 3; max-height: 92mm; object-fit: cover; border-radius: 4px; display: block; }
+.rp-cover-ph img, .rp-doc .rp-cover-ph img.rp-ph { width: 78% !important; margin: 0 auto; height: auto !important; max-height: none !important; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; display: block; border: 0; }   /* the same 4:3 frame as the editor (JP 21:42 – it was a wide band) */
 /* step 2 – the building parts (NS 3451): the list, one part, the picker 2–7 (JP 2026-11-30) */
 .t-iprog { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin: 2px 0 6px; }
 .t-iprog span { display: block; height: 100%; background: var(--acc); border-radius: 3px; }
@@ -648,7 +648,27 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 /* audit follow-ups (JP 2026-11-30 20:37) */
 .t-istnote { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(var(--warn-rgb, 214, 158, 46), .12); font-size: 14px; }
 .t-ilink { border: 0; background: none; padding: 0 4px; color: var(--acc); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
-.rp-cover-af { margin: 14px 0 12px; width: 100%; box-sizing: border-box; height: 220px; border-radius: 6px; display: flex; flex-direction: column; justify-content: flex-end; padding: 22px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rp-cover-af { margin: 14px auto 12px; width: 78%; box-sizing: border-box; aspect-ratio: 4 / 3; height: auto; border-radius: 6px; display: flex; flex-direction: column; justify-content: flex-end; padding: 22px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rp-cover-af b { font-size: 24px; line-height: 1.2; }
 .rp-cover-af small { font-size: 13px; opacity: .9; margin-top: 4px; }
 .t-mxw2 select { font-size: 14px; min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
+.t-ilhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.t-ilhead .t-ifilt { margin: 0; }
+.t-ilhead .spacer { flex: 1; }
+.t-inone { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 18px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); font-size: 14px; }
+.t-inone .bi { font-size: 18px; }
+.t-inone .pill-btn { margin-left: auto; }
+
+/* the cover's frame editor: drag, pinch, scroll and the zoom slider (JP 21:45) */
+.t-icovfr { position: relative; touch-action: none; cursor: grab; user-select: none; }
+.t-icovfr.t-icovdrag { cursor: grabbing; }
+.t-icovfr img { position: absolute; max-width: none; height: auto; object-fit: initial; }
+.t-icovfr:not(.t-icovset) img { position: static; width: 100%; height: 100%; object-fit: cover; }
+.t-icovz { display: flex; align-items: center; gap: 8px; max-width: 420px; }
+.t-icovz input[type=range] { flex: 1; min-height: 32px; padding: 0; border: 0; background: none; accent-color: var(--acc); }
+.t-icovz .icon-btn.sm { width: 44px; height: 44px; }
+.t-ipickbar { position: sticky; bottom: 0; z-index: 3; background: var(--card); padding: 10px 0; box-shadow: 0 -12px 12px -10px var(--card); margin-bottom: 0; }
+@media (max-width: 699px) { .t-ipickbar { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); } }
+.t-iownf { margin: 8px 0 14px; }
+.t-ipgall { display: flex; justify-content: flex-end; padding: 2px 14px 0; }
+.t-ipgall .text-btn { font-size: 13px; font-weight: 600; color: var(--acc); min-height: 32px; }

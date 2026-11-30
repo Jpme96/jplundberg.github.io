@@ -114,6 +114,13 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('[data-ipm="3"]'); await until(pg, () => !!document.querySelector('[data-ipg="36"]')); await ck('[data-ipg="36"]');
   check(await until(pg, () => document.querySelectorAll('[data-ileaf*=":36"]').length >= 8), 'group 36 has its parts (361–369) ' + await pg.evaluate(() => document.querySelectorAll('[data-ileaf*=":36"]').length));
   check(await pg.evaluate(() => getComputedStyle(document.querySelector('button.t-ipg')).flexDirection === 'row'), 'the group rows in the picker keep their look');
+  check(await pg.evaluate(() => { const l = document.querySelector('[data-ileaf$=":360"]'); return !!l && /, (generelt|general)$/.test(l.closest("label").textContent.trim()) && !/Hele gruppen/.test(document.querySelector('.t-ipick').textContent); }), 'each group starts with its “… generelt” part (360) instead of “Hele gruppen”');
+  await pg.evaluate(() => document.querySelector('[data-ipgall$=":36"]').click());
+  check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && ['360', '361', '362', '369'].every(c => r.d.parts.some(p => p.c === c)); }, 8000), '“Velg alle” takes every part of the group');
+  await until(pg, () => /Velg ingen|Choose none/.test((document.querySelector('[data-ipgall$=":36"]') || {}).textContent || ''));
+  await pg.evaluate(() => document.querySelector('[data-ipgall$=":36"]').click());
+  check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && !r.d.parts.some(p => /^36/.test(p.c)); }, 8000), '… and “Velg ingen” takes them off again');
+  check(await pg.evaluate(() => getComputedStyle(document.querySelector('.t-ipickbar')).position === 'sticky' && document.querySelector('form[data-iownns]').getBoundingClientRect().top < document.querySelector('.t-ipick').getBoundingClientRect().top), 'Done stays in view and the own part sits above the list');
   await ck('[data-ipm="5"]'); await until(pg, () => !!document.querySelector('[data-ipg="54"]')); await ck('[data-ipg="54"]');
   check(await until(pg, () => /Brannalarm/.test(document.querySelector('.t-ipick').textContent) && /Adgangskontroll/.test(document.querySelector('.t-ipick').textContent)), 'alarm parts are there (541 Brannalarm, 542 Adgangskontroll)');
   await pg.evaluate(() => { const o = document.querySelector('[data-ipg][aria-expanded="true"]'); if (o) o.click(); });

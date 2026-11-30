@@ -200,9 +200,10 @@
       [3, 6, 8, 9, 10, 11, 12].forEach(function (c) { W.set(c, r0 + 1, '', S.th); });
       top.forEach(function (x, i) { var r = r0 + 2 + i, br = rowOf[x.id] + 1, e = P.priOf(x, f), bs = st.id({ border: 'bottom:hair', al: { v: 'top' } });
         W.set(1, r, P.seqOf(x), st.id({ font: { b: 1 }, border: 'bottom:hair', al: { v: 'top' } }), "'" + B.name + "'!A" + br); W.set(2, r, P.partName(x.code, D.d), bs, "'" + B.name + "'!E" + br); W.set(3, r, '', bs);
-        W.set(4, r, x.tg === 'iu' ? 'IU' : +x.tg, st.id({ font: { b: 1, c: TGC[String(x.tg)] ? TGC[String(x.tg)][1] : '18181B' }, border: 'bottom:hair', al: { h: 'center', v: 'top' } }), "'" + B.name + "'!H" + br);
+        W.set(4, r, x.tg === 'iu' ? 'IU' : x.tg === '' || x.tg == null ? '' : +x.tg, st.id({ font: { b: 1, c: TGC[String(x.tg)] ? TGC[String(x.tg)][1] : '18181B' }, border: 'bottom:hair', al: { h: 'center', v: 'top' } }), "IF('" + B.name + "'!H" + br + "=\"\",\"\",'" + B.name + "'!H" + br + ")");
         W.set(5, r, P.priName(e.p), st.id({ font: { b: 1, c: PRC[e.p] || A }, border: 'bottom:hair', al: { v: 'top' } }), "'" + B.name + "'!P" + br); W.set(6, r, '', bs);
-        var act = [x.atp ? P.actName(x.atp) : '', x.action].filter(Boolean).join(' – '); W.set(7, r, act, bs, act ? "'" + B.name + "'!O" + br + (x.atp && !x.action ? '' : '') : ''); for (var cx = 8; cx <= 12; cx++) W.set(cx, r, '', bs);
+        var act = [x.atp ? P.actName(x.atp) : '', x.action].filter(Boolean).join(' – '); var bq = "'" + B.name + "'!", nq = bq + 'N' + br, oq = bq + 'O' + br;   /* kind of action – action, never a 0 when one of them is empty (JP 21:43) */
+        W.set(7, r, act, bs, 'IF(AND(' + nq + '="",' + oq + '=""),"",' + nq + '&IF(AND(' + nq + '<>"",' + oq + '<>"")," – ","")&' + oq + ')'); for (var cx = 8; cx <= 12; cx++) W.set(cx, r, '', bs);
         W.merges.push(ref(2, r) + ':' + ref(3, r)); W.merges.push(ref(5, r) + ':' + ref(6, r)); W.merges.push(ref(7, r) + ':' + ref(12, r)); });
     } else W.set(1, r0 + 1, k('ui.tx-top0', 'Nothing needs doing within a year.'), S.mut);
     var r1 = r0 + 3 + Math.max(1, top.length);
