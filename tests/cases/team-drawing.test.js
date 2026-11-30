@@ -40,7 +40,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   await pg.evaluate(() => {
     const pdf = window.__mkpdf; const A3 = [842, 1191], A4 = [595, 842], long = 'Dette er en testfil uten ekte innhold og teksten er lang slik at den ligner et salgsforbehold om areal og leveranse.';
     const files = [
-      ['Q12-345_C0101.pdf', A3, [[22, 'Madeupgata 5'], [16, 'C0101'], [10, '2-Roms'], [10, '2. Etasje'], [10, 'BRA: 50,2m2'], [8, long], [8, long], [8, long], [8, long], [8, 'Byggherre: Madeup Eiendom AS'], [8, 'Arkitekt: Madeup Arkitekter AS'], [8, 'Nord'], [8, 'Plan Oppriss'], [8, '0m 1m 2m 3m 4m 5m'], [8, 'Sov 1'], [8, '10,4 m2'], [8, 'Bad'], [8, '4,3 m2'], [8, 'Stue / Kjokken'], [8, '20,5 m2']]],
+      ['Q12-345_C0101.pdf', A3, [[22, 'Madeupgata 5'], [16, 'C0101'], [10, '2-Roms'], [10, '2. Etasje'], [10, 'BRA: 50,2m2'], [8, long], [8, long], [8, long], [8, long], [8, 'Tegningsnr: Q12-345-P-03'], [8, 'Byggherre: Madeup Eiendom AS'], [8, 'Arkitekt: Madeup Arkitekter AS'], [8, 'Nord'], [8, 'Plan Oppriss'], [8, '0m 1m 2m 3m 4m 5m'], [8, 'Sov 1'], [8, '10,4 m2'], [8, 'Bad'], [8, '4,3 m2'], [8, 'Stue / Kjokken'], [8, '20,5 m2']]],
       ['dokumentliste_A3.pdf', A3, [[20, 'Dokumentliste'], [10, 'Rev. 3'], [9, 'Madeup ventil datablad'], [9, 'Madeup pumpe FDV'], [9, 'Madeup vifte samsvarserklaering'], [9, long]]],
       ['armatur_datablad.pdf', A4, [[24, 'PRODUKTDATABLAD'], [18, 'Madeup armatur L200'], [10, 'Malskisse, mal i mm'], [10, 'Scale 1:2'], [10, 'Rev. 2'], [10, long]]],
       ['C-201.pdf', A4, [[16, 'Madeup skole'], [10, 'Tegningsnr: 201'], [10, 'Tegnet: AB'], [10, 'Kontrollert: CD'], [10, long]]]];
@@ -57,6 +57,15 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   const a = await look('C0101');
   check(a.kind === 'drawing' && a.back && !a.ask, 'an A3 plan with a scale bar and rooms with areas becomes a drawing by itself, with "It is a document" ' + JSON.stringify(a));
   check(a.floor === 'H02' && a.disc === 'A' && a.dtype === 'P', 'its floor, discipline and drawing type come from the title block ' + JSON.stringify(a));
+  /* the drawing's running number (JP 2026-11-30 14:27): from the title block, your own when typed, back to the title block's when emptied */
+  const runOf = () => pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), i = c.querySelector('input[data-dcnv$=":run"]'); return { v: i ? i.value : null, num: i ? i.inputMode : '', name: (c.querySelector('.dcn-nn, .dcn-new, [data-dcnnew]') || c).textContent }; });
+  const r0 = await runOf();
+  check(r0.v === '03' && r0.num === 'numeric' && /-P-03\b/.test(r0.name), 'the drawing has a Løpenummer field with the number from its title block ' + JSON.stringify({ v: r0.v, num: r0.num, has: /-P-03/.test(r0.name) }));
+  const setRun = async (x) => { await pg.evaluate((x) => { const i = document.querySelector('.dcn-fpop:not(.ov-ghost) input[data-dcnv$=":run"]'); i.value = x; i.dispatchEvent(new Event('change', { bubbles: true })); }, x); await sl(900); };
+  await setRun('7'); const r1 = await runOf();
+  check(r1.v === '07' && /-P-07\b/.test(r1.name), 'your own number goes into the name, two digits ' + JSON.stringify({ v: r1.v, has: /-P-07/.test(r1.name) }));
+  await setRun(''); const r2 = await runOf();
+  check(r2.v === '03', 'emptied: back to the title block\'s number ' + JSON.stringify({ v: r2.v }));
   await pg.click('.dcn-fpop:not(.ov-ghost) [data-dcnkdw$=":doc"]'); await sl(900);
   const a2 = await pg.evaluate(() => (document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcnk]') || {}).value);
   check(a2 === 'doc', '"It is a document" takes it back – and it stays that way ' + a2); await shut();

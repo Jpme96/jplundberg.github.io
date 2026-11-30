@@ -146,7 +146,7 @@
   var NPART = { code: ['ui.dcn-p-code', 'NS 3451 code'], type: ['ui.dcn-p-type', 'Document type (letters)'], typename: ['ui.dcn-p-typename', 'Document type (name)'], proj: ['ui.dcn-p-proj', 'Project number'],
     bno: ['ui.dcn-p-bno', 'Building number'], unit: ['ui.dcn-p-unit', 'Property ID'], pname: ['ui.dcn-p-pname', 'Property name'], contractor: ['ui.dcn-p-contractor', 'Contractor', 1], desc: ['ui.dcn-p-desc', 'Description', 1],
     floor: ['ui.dcn-p-floor', 'Floor', 1], disc: ['ui.dcn-p-disc', 'Discipline', 1], dtype: ['ui.dcn-p-dtype', 'Drawing type', 1], room: ['ui.dcn-p-room', 'Flat or room number', 1], free: ['ui.dcn-p-free', 'Free text', 1], rev: ['ui.dcn-p-rev', 'Revision', 1],
-    date: ['ui.dcn-p-date', 'Date'], run: ['ui.dcn-p-run', 'Running number'], text: ['ui.dcn-p-text', 'Fixed text'] };
+    date: ['ui.dcn-p-date', 'Date'], run: ['ui.dcn-p-run', 'Running number', 1], text: ['ui.dcn-p-text', 'Fixed text'] };
   function partName(key) { var q = NPART[key]; return q ? k(q[0], q[1]) : key; }
   var NSEP = [[' ', 'ui.dcn-sep-space', 'Space'], ['-', 'ui.dcn-sep-hyphen', 'Hyphen -'], ['_', 'ui.dcn-sep-under', 'Underscore _'], ['–', 'ui.dcn-sep-dash', 'Dash –'], [' – ', 'ui.dcn-sep-sdash', 'Dash with spaces " – "'], ['', 'ui.dcn-sep-none', 'Nothing']];
   /* Boligbygg's three (FDVU spec 4.5.3, table 3 and tables 6–11) – built in, copied to make your own; no 30-character limit (JP) */
@@ -160,7 +160,7 @@
   function fkind(f) { if (f.nk) return f.nk; var e = (String(f.name).match(/\.([a-z0-9]{2,5})$/i) || ['', ''])[1].toLowerCase(); if (/^(jpe?g|png|heic|heif|webp|gif)$/.test(e)) return 'photo'; return f.p && f.p.kind === 'drawing' || /^(dwg|dxf|ifc)$/.test(e) ? 'drawing' : 'doc'; }
   function ruleFor(p, f) { var u = (p.nuse || {})[fkind(f)]; return nrule(p, u) || nrule(p, NDEF[fkind(f)]); }
   function ext(n) { return (String(n).match(/(\.[a-z0-9]{2,5})$/i) || ['', ''])[1].toLowerCase(); }
-  function drawn(f) { var m = String(f.orig || f.name).replace(/\.[a-z0-9]{2,5}$/i, '').match(TEG); return m ? { floor: m[2], disc: m[3], dtype: m[5] } : {}; }
+  function drawn(f) { var m = String(f.orig || f.name).replace(/\.[a-z0-9]{2,5}$/i, '').match(TEG); return m ? { floor: m[2], disc: m[3], dtype: m[5], run: m[6] } : {}; }
   /* guesses that save typing (JP 2026-11-24): the free text starts as the old file name, a photo's floor as the last one you picked */
   function lc1(t) { t = String(t || ''); return /^[A-ZÆØÅ0-9]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }   /* a field name inside a sentence: floor, property ID – NS 3451 and ID keep their capitals (JP 2026-11-24) */
   /* the old name as a description, cleaned (2026-11-29): copy marks ("(1)", "- Kopi", "Copy of"), dates, version marks, underscores and double spaces go */
@@ -188,7 +188,9 @@
       case 'free': return v.free != null ? v.free : freeGuess(f);
       case 'rev': x = String(v.rev != null ? v.rev : (fkind(f) === 'drawing' && f.cc && f.cc.dp && f.cc.dp.rev) || '').trim(); return x ? 'Rev' + x : '';   /* a drawing's revision from its title block is offered */
       case 'date': var dd = f.dt || (fkind(f) === 'photo' ? f.lm : '') || '', t = /^\d{4}-\d{2}-\d{2}$/.test(dd) ? new Date(dd + 'T12:00:00') : new Date(), y = t.getFullYear(), mo = pad(t.getMonth() + 1), da = pad(t.getDate());   /* the day the photo was taken (or the file's own date) when known (JP 2026-11-24) */ return part.fmt === 'compact' ? '' + y + mo + da : part.fmt === 'no' ? da + '.' + mo + '.' + y : y + '-' + mo + '-' + da;
-      case 'run': var n = 0, kd = fkind(f), c = f.p && f.p.code; (p.files || []).some(function (o) { if (fkind(o) === kd && (o.p && o.p.code) === c) n++; return o.id === f.id; }); return pad(Math.max(1, n));
+      case 'run':   /* your own number, else the one in the drawing's name or title block, else counted (JP 2026-11-30 14:27 "sometimes our drawings have a sequence") */
+        x = String(v.run != null ? v.run : d.run || (fkind(f) === 'drawing' && f.cc && f.cc.dp && f.cc.dp.run) || '').replace(/\D/g, ''); if (x) return x.length < 2 ? pad(+x) : x;
+        var n = 0, kd = fkind(f), c = f.p && f.p.code; (p.files || []).some(function (o) { if (fkind(o) === kd && (o.p && o.p.code) === c) n++; return o.id === f.id; }); return pad(Math.max(1, n));
       case 'text': return part.text || '';
       default: return v[part.k] || '';
     }
@@ -718,7 +720,9 @@
     if (rooms(t) >= 3) out.dtype = 'P';   /* rooms with areas: a floor plan */
     else { var T = [['P', /\bplan(?:tegning)?\b/g], ['S', /\bsnitt\b/g], ['F', /\bfasader?\b/g], ['O', /\boppriss\b/g], ['D', /\bdetaljer?\b/g], ['U', /situasjonsplan|utomhus/g], ['T', /\bskjema\b|\bprinsipp/g]].map(function (x) { return [x[0], (t.match(x[1]) || []).length]; }).sort(function (a, b) { return b[1] - a[1]; });
       out.dtype = T[0][1] && T[0][1] > T[1][1] ? T[0][0] : ''; }
-    var rv = /\brev(?:isjon)?\.?\s*:?\s*([a-z]|\d{1,2})\b/.exec(t); out.rev = rv ? rv[1].toUpperCase() : '';   /* the revision letter or number */
+    var rv = /\brev(?:isjon)?\.?\s*:?\s*([a-z]|\d{1,2})\b/.exec(t); out.rev = rv ? rv[1].toUpperCase() : '';
+    /* the drawing's own number from the title block: the last 1–3 digits of "Tegningsnr. …" (a whole drawing name gives its last part) */
+    var tn = /tegn(?:ing)?s?\.?\s*(?:nr|nummer|no)\.?\s*:?\s*([a-z0-9][a-z0-9.\-_/]{0,40})/i.exec(String(t0 || '')), tm = tn && /(\d{1,3})$/.exec(tn[1]); out.run = tm ? tm[1] : '';   /* the revision letter or number */
     return out;
   }
   function dwAsk(f) { return !!(f && f.cc && f.cc.dw === 'maybe' && !f.nk && fkind(f) === 'doc'); }   /* "this might be a drawing" is still open */
@@ -950,6 +954,7 @@
     var id = 'dcn-' + f.id + '-' + key, v = nval(p, f, { k: key }), lab = '<label class="dcn-fl" for="' + id + '"><span>' + esc(partName(key)) + '</span>', nc = need ? ' class="dcn-need"' : '';   /* an empty part the name still needs gets an orange edge (JP 2026-11-24) */
     if (key === 'floor' || key === 'dtype' || key === 'disc') { var L = key === 'floor' ? FLOORS : key === 'dtype' ? DTYPES : FAG; return lab + '<select id="' + id + '"' + nc + ' data-dcnv="' + esc(f.id) + ':' + key + '"><option value="">' + esc(key === 'floor' ? k('ui.dcn-pick-floor', 'Choose floor') : key === 'disc' ? k('ui.dcn-pick-disc', 'Choose discipline') : k('ui.dcn-pick-dtype', 'Choose drawing type')) + '</option>' + (function () { var op = function (x) { var m = mean(key, x); return '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + esc(x + (m ? ' – ' + m : '')) + '</option>'; }; if (key !== 'disc') return L.map(op).join(''); var GEN = ['G', 'L', 'M', 'R', 'W']; return '<optgroup label="' + esc(k('ui.dcn-fag-bld', 'Per building')) + '">' + L.filter(function (x) { return GEN.indexOf(x) < 0; }).map(op).join('') + '</optgroup><optgroup label="' + esc(k('ui.dcn-fag-all', 'The whole property (general drawings)')) + '">' + L.filter(function (x) { return GEN.indexOf(x) >= 0; }).map(op).join('') + '</optgroup>'; })() + ownOpts(p, key, v, L) + '</select>' + (v && mean(key, v) && !(f.nv && f.nv[key] != null) && !drawn(f)[key] ? '<small class="dcn-gs">' + esc(k('ui.dcn-guess', 'Suggested – check it')) + '</small>' : '') + '</label>' + (nown === f.id + ':' + key ? ownForm(f.id, key) : ''); }
     if (key === 'rev') v = (f.nv || {}).rev || '';
+    if (key === 'run') return lab + '<input id="' + id + '"' + nc + ' data-dcnv="' + esc(f.id) + ':run" value="' + esc(v) + '" maxlength="4" inputmode="numeric" pattern="[0-9]*"></label>';
     return lab + '<input id="' + id + '"' + nc + ' data-dcnv="' + esc(f.id) + ':' + key + '" value="' + esc(v) + '" maxlength="80"></label>';
   }
   function sttOf(f, b, cl) { var same = !b.miss.length && b.plain === splitStem(f.name); if (cl && !b.miss.length) return tag('var(--danger)', k('ui.dcn-same-st', 'Same name')); return b.miss.length ? tag('var(--warn)', k(b.miss.length === 1 ? 'ui.dcn-miss1' : 'ui.dcn-missn', b.miss.length === 1 ? '1 field missing' : '{n} fields missing', { n: b.miss.length })) : same ? tag('var(--ok)', k('ui.dcn-follows', 'Name follows the rule')) : tag('var(--blue)', k('ui.dcn-st-ready', 'Ready to use')); }   /* the new name is ready – not "Ready-made" ("Ferdige"), which is the list of ready-made rules (2026-11-29) */
@@ -1435,7 +1440,7 @@
       if (t.hasAttribute('data-dcnnsf') && t.files && t.files[0]) { var rd = new FileReader(); rd.onload = function () { nsSave(parseNS(String(rd.result || ''))); }; rd.readAsText(t.files[0]); t.value = ''; return; }
       if ((fid = t.dataset.dcntype)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.p.abbr = v; if (f.sg) delete f.sg.t; learnT(f, v); relink(p, f); }); draw(); return; }
       if ((fid = t.dataset.dcnk)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (f) f.nk = v; }); draw(); return; }
-      if (t.dataset.dcnv) { var a = t.dataset.dcnv.split(':'); if (a[1] === 'floor' && v) try { localStorage.setItem('dcn.floor', v); } catch (e) {} saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === a[0]; })[0]; if (f) { f.nv = f.nv || {}; f.nv[a[1]] = v.slice(0, 80); } }); draw(); return; }
+      if (t.dataset.dcnv) { var a = t.dataset.dcnv.split(':'); if (a[1] === 'floor' && v) try { localStorage.setItem('dcn.floor', v); } catch (e) {} saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === a[0]; })[0]; if (f) { f.nv = f.nv || {}; if (a[1] === 'run') { var rn = String(v).replace(/\D/g, '').slice(0, 4); if (rn) f.nv.run = rn; else delete f.nv.run; } else f.nv[a[1]] = v.slice(0, 80); } }); draw(); return; }
       if (t.dataset.dcnpv) { var pf = t.dataset.dcnpv; saveP(cur(), function (p) { p[pf] = v.trim().slice(0, 60); }); if (document.activeElement === t) t.blur(); draw(); return; }
       if (t.dataset.dcnuseK) { saveP(cur(), function (p) { p.nuse = Object.assign({}, p.nuse); p.nuse[t.dataset.dcnuseK] = v; }); draw(); return; }
       if (t.dataset.dcnr) { ruleEdit(function (r) { r[t.dataset.dcnr] = t.dataset.dcnr === 'n' ? v.slice(0, 60) || r.n : v; }); return; }
