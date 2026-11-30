@@ -266,7 +266,7 @@
   var dwOpen = false;
   function dwBox(p) {
     var st = dwStats(p); if (!st.n) return ''; var cur = dwOf(p), home = dwHome(p), ask = !cur && st.pdf.length;
-    var row = function (key, label, cls) { var L = st[key]; if (!L.length) return ''; return '<details class="dc-dwrow"><summary><span class="stt ' + cls + '">' + esc(label) + '</span><b class="tnum">' + L.length + '</b></summary><ul>' + L.map(function (x) { return '<li data-noi18n>' + esc(x.n) + '</li>'; }).join('') + '</ul></details>'; };
+    var row = function (key, label, cls) { var L = st[key]; if (!L.length) return ''; return '<details class="dc-dwrow"><summary><span class="stt ' + cls + '">' + esc(label) + '</span><span class="muted tnum">' + esc(k(L.length === 1 ? 'ui.dc-dw-n1' : 'ui.dc-dw-nn', L.length === 1 ? '1 file' : '{n} files', { n: L.length })) + '</span><i class="bi bi-chevron-down dc-dwchev" aria-hidden="true"></i></summary><ul>' + L.map(function (x) { return '<li data-noi18n>' + esc(x.n) + '</li>'; }).join('') + '</ul></details>'; };
     var need = { pdf: cur && cur !== 'pdf', dwg: cur && cur !== 'dwg' };
     return '<section class="dc-dwbox" aria-label="' + esc(k('ui.dc-dw-t', 'Drawings')) + '"><div class="dc-dwh"><b>' + esc(k('ui.dc-dw-t', 'Drawings')) + ' <span class="tnum">' + st.n + '</span></b><span class="muted">' + esc(k('ui.dc-dw-krav', 'Required: {r}', { r: cur ? dwName(cur) : dwName('both') + ' (' + k('ui.dc-dw-assumed', 'assumed') + ')' })) + '</span>' +
       (can('edit', gOf(home[1], home[0])) ? '<button type="button" class="text-btn" data-dcdwo>' + esc(k('ui.dcn-change', 'Change')) + '</button>' : '') + '</div>' +
@@ -688,7 +688,7 @@
     var subs = { krav: r ? k('ui.dc-n-docs', '{n} documents', { n: (r.lines || []).length }) : req() ? req().name : k('ui.dc-fl-no-krav', 'No requirements yet'),
       plan: hasPlan(p) ? (pc.err + pc.gaps.length ? k('ui.dc-fl-plan-dev', 'Checked · {n} deviations', { n: pc.err + pc.gaps.length }) : k('ui.dc-fl-plan-ok', 'Checked · OK')) : p.noPlan ? k('ui.dc-fl-no-plan', 'No plan') : L.length ? (fromKrav(p) ? k('ui.dc-fl-from-krav', 'From the requirements') : k('ui.dc-fl-from-lev', 'Made from the delivery')) : k('ui.dc-fl-not-imported', 'Not imported'),   /* no requirements: the lines came from what was delivered (JP 2026-11-28 live check) */
       lev: F.length ? k('ui.dc-fl-n-files', '{n} delivered', { n: F.length }) : k('ui.dc-fl-none-yet', 'Nothing yet'),
-      cmp: !L.length && F.length ? k('ui.dc-cmp-nolist', 'No list') : L.length ? k('ui.dc-fl-cmp-sub', '{a} delivered · {m} missing', { a: got, m: miss }) : k('ui.dc-fl-cmp-none', 'Nothing yet'), end: verdict[1] };
+      cmp: !L.length && F.length ? k('ui.dc-cmp-nolist', 'No list') : L.length ? k('ui.dc-fl-cmp-sub', '{a} delivered · {m} missing', { a: got, m: miss }) : k('ui.dc-fl-cmp-none', 'Nothing yet'), end: verdict[0] === 'no' ? k('ui.dc-fl-n-fix', '{n} to fix', { n: iss.length }) : verdict[1] };   /* short under the step – the tag at the top says the whole verdict (JP 2026-11-30) */
     var names = { krav: k('ui.dx-krav', 'Requirements'), plan: k('ui.dc-plan', 'Document plan'), lev: k('ui.dc-fl-lev', 'Delivery'), cmp: k('ui.dc-fl-cmp', 'Comparison'), end: k('ui.dc-fl-end', 'Final check') };
     var cur = tab === 'report' ? 'end' : tab;
     var head = '<div class="fdv-top"><button type="button" class="fdv-back" data-dcback><i class="bi bi-chevron-left"></i> ' + esc(k('ui.docu', 'Documentation')) + '</button>' +
@@ -1090,7 +1090,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = 'b7705265c1';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '548b159975';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
