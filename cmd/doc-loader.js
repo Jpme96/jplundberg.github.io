@@ -6,7 +6,7 @@
    It runs again on each visit to Work (instant page changes), like any page part. build.py writes DCP_V. */
 (function () {
   'use strict';
-  var DCP_V = 'b1cd1418cb';
+  var DCP_V = 'e879567c1b';
   var done = false;
   function load() {
     if (done) return; done = true;

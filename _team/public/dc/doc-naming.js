@@ -961,7 +961,7 @@
         : '<button type="button" class="pill-btn" data-dcnuse="' + esc(f.id) + '"' + (b.plain + e === f.name ? ' disabled' : '') + '><i class="bi bi-pencil"></i> ' + esc(cl ? k('ui.dcn-use-anyway', 'Use this name anyway') : k('ui.dcn-use', 'Use this name')) + '</button>') +
       (f.orig && f.orig !== f.name ? '<button type="button" class="text-btn" data-dcnorig="' + esc(f.id) + '">' + esc(k('ui.dcn-orig', 'Back to the name it came with')) + '</button>' : '') +
       '</div></div>' + (cl ? clashHtml(p, f, cl, r) : '') + '</div>';
-    var iss = (f.iss || []).filter(function (x) { return !(b.plain === splitStem(f.name) && !b.miss.length && r.id !== 'bby-doc' && PAIR.indexOf(x[1]) < 0) && !(good && PAIR.indexOf(x[1]) < 0); });   /* a green card shows nothing against the old name – only what's about the delivery */   /* a name that follows your own rule isn't wrong for not looking like Boligbygg's */
+    var iss = (f.iss || []).filter(function (x) { return !(b.plain === splitStem(f.name) && !b.miss.length && r.id !== 'bby-doc' && PAIR.indexOf(x[1]) < 0) && !(good && PAIR.indexOf(x[1]) < 0) && !(PAIR.indexOf(x[1]) < 0 && b.plain !== splitStem(f.name)); });   /* what's wrong with the old name doesn't matter once the card shows the new one – only delivery lines stay (JP 2026-11-30: too much text) */   /* a green card shows nothing against the old name – only what's about the delivery */   /* a name that follows your own rule isn't wrong for not looking like Boligbygg's */
     if (iss.length) h += '<ul class="dc-iss">' + iss.map(function (x) { return '<li class="' + x[0] + (PAIR.indexOf(x[1]) >= 0 ? ' pair' : '') + '"><i class="bi bi-' + (x[0] === 'err' ? 'x-octagon' : 'exclamation-triangle') + '"></i> ' + esc(issueText(x, f)) + '</li>'; }).join('') + '</ul>';
     var lk = '<select class="dc-link" data-dcflink="' + esc(f.id) + '"><option value="">' + esc(k('ui.dc-not-in-plan', 'Not in the plan – link it to a line …')) + '</option>' + linkOpts(p, f) + '</select>';
     if (!l && !f.nf && !p.tool) h += kd === 'photo' ? '<details class="dcn-lk"><summary>' + esc(k('ui.dcn-lk-photo', 'Link to a line (optional)')) + '</summary>' + lk + '</details>' : lk;   /* a photo seldom has a line of its own (JP 2026-11-24) */
@@ -1216,7 +1216,7 @@
     document.body.appendChild(ov); document.documentElement.classList.add('dcn-modal');
   }
   function nfiles(p, F) {
-    var h = rulesHtml(p);
+    var h = '<div class="dcn-top">' + rulesHtml(p);   /* rules, what all the files share and Suggest on one calm row, so the files come sooner (JP 2026-11-30) */
     var todo = sugTodo(p).length;
     /* values for the whole batch (building number, property ID, property name, project number) – asked once, right here, where the names are
        (JP 2026-11-16 21:50 building number; 2026-11-17 09:18 "I cannot put the eiendoms-id") */
@@ -1228,7 +1228,7 @@
       h += '<div class="dcn-shared"><i class="bi bi-building" aria-hidden="true"></i><span><small>' + esc(k('ui.dcn-shared', 'Shared by all the files')) + '</small><span data-noi18n>' + esc(sh.join(' · ')) + '</span></span><button type="button" class="pill-btn sm ghost" data-dcnpvo>' + esc(k('ui.dcn-change', 'Change')) + '</button></div>'; }
     if (SUG[p.id]) h += '<p class="dc-facts"><button type="button" class="pill-btn" disabled aria-busy="true"><i class="bi bi-magic"></i> ' + esc(k('ui.dcn-reading', 'Reading the files …')) + '</button></p>';
     else if (todo) h += '<p class="dc-facts"><button type="button" class="pill-btn" data-dcnall><i class="bi bi-magic"></i> ' + esc(todo === 1 ? k('ui.dcn-all1', 'Suggest a code and check the file') : k('ui.dcn-all', 'Suggest codes and check {n} files', { n: todo })) + '</button></p>';
-    h += sugBox(p);
+    h += '</div>' + sugBox(p);
     var many = F.length > 1, cnt = { todo: 0, ready: 0, done: 0 }; if (many) F.forEach(function (f) { cnt[fstate(p, f)]++; });
     if (many) h += '<div class="dcn-flt" role="group">' + [['', k('ui.dcn-f-all', 'All {n}', { n: F.length })], ['todo', k('ui.dcn-f-todo', 'Needs you {n}', { n: cnt.todo })], ['ready', k('ui.dcn-f-ready', 'Ready {n}', { n: cnt.ready })], ['done', k('ui.dcn-f-done', 'Done {n}', { n: cnt.done })]].map(function (c) { return '<button type="button" class="dc-chip" aria-pressed="' + (nflt === c[0]) + '" data-dcnflt="' + c[0] + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>';
     var G = many && nflt ? F.filter(function (f) { return fstate(p, f) === nflt; }) : F;
