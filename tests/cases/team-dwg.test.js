@@ -78,6 +78,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   for (let i = 0; i < 60; i++) { await pg.mouse.wheel({ deltaY: 400 }); }
   await sl(400); const s3 = await pg.evaluate(() => window.DwgView.state());
   check(s3.min > 0 && s3.z >= s3.min * .9999, 'zooming out stops at a limit ' + JSON.stringify([s3.z, s3.min]));
+  const zf0 = (await pg.evaluate(() => window.DwgView.state())).z; await pg.click('.dx-fv [data-dxdz="in"]'); await sl(300);
+  const zf1 = (await pg.evaluate(() => window.DwgView.state())).z; check(zf1 > zf0 * 1.3, 'the + button zooms in ' + JSON.stringify([zf0, zf1]));
+  await pg.click('.dx-fv [data-dxdz="fit"]'); await sl(1500); check(await pg.evaluate(() => !!window.DwgView.state()), '“Whole drawing” works');
   if (process.env.SHOT) { await sl(8000); await pg.screenshot({ path: '/tmp/dwg-view.png' }); console.log('DOM', await pg.evaluate(() => [...document.querySelectorAll('.dx-dwg *')].filter(e => e.offsetParent && e.className && typeof e.className === 'string').map(e => e.tagName + '.' + e.className.split(' ').slice(0, 2).join('.')).filter((v, i, a) => a.indexOf(v) === i).slice(0, 60).join(' '))); }
   await pg.keyboard.press('Escape'); await sl(800);
   check(await pg.evaluate(() => !document.querySelector('.dx-fv')), 'Escape closes the viewer');

@@ -4463,6 +4463,7 @@ I18N.add({
   "ui.dx-fv-twin": ["Show the PDF version", "Vis PDF-versjonen"],
   "ui.dx-fv-dwgphone": ["Opening the drawing downloads about 15 MB the first time.", "Å åpne tegningen laster ned omtrent 15 MB første gang."],
   "ui.dx-fv-dwgopen": ["Open the drawing", "Åpne tegningen"],
+  "ui.dx-fv-dwgfit": ["Whole drawing", "Hele tegningen"],
   "ui.dcn-ver": ["New version of", "Ny versjon av"],
   "ui.dcn-ver-h": ["Almost the same text", "Nesten lik tekst"],
   "ui.dcn-same-st": ["Same name", "Samme navn"],
