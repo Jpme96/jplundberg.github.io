@@ -27,6 +27,11 @@ function json(o, status = 200) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    /* the DWG viewer's workers (LibreDWG compiled with Emscripten) need 'unsafe-eval' inside the worker – only for these files, never the app's pages (JP 2026-11-30) */
+    if (url.pathname.startsWith('/dc/vendor/dwg/') && env.ASSETS) { const r = await env.ASSETS.fetch(request), h = new Headers(r.headers);
+      h.set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+      if (url.pathname.endsWith('.wasm')) h.set('content-type', 'application/wasm');
+      return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('not found', { status: 404 });
     /* a contractor's upload link (jplundberg.com/upload/ → the /cmd Worker → here): no sign-in – the link itself is the permission,
        and what is uploaded is already encrypted with the link's key, which never reaches a server (it is in the #part of the link) */

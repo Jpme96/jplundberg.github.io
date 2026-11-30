@@ -373,6 +373,10 @@
   }
   /* the drawings of a project, by name without the file type: delivered as both, only as PDF, only as DWG */
   function isDrawFile(f) { var stem = String(f.name).replace(/\.[a-z0-9]{2,5}$/i, ''); return TEG.test(stem) || /^\d{4,6}-/.test(stem) || (f.p && f.p.kind === 'drawing') || f.nk === 'drawing'; }
+  /* a DWG opened in the viewer: its PDF twin (same name) is offered when the drawing can't be shown (JP 2026-11-30) */
+  function dwgTwin(fid) { var pp = renOn() ? toolP() : proj(open), F = (pp && pp.files) || [], f = F.filter(function (x) { return x.id === fid; })[0]; if (!f || !/\.dwg$/i.test(f.name)) return {};
+    var st = f.name.replace(/\.dwg$/i, '').toLowerCase(), tw = F.filter(function (x) { return x.id !== fid && x.name.toLowerCase() === st + '.pdf'; })[0]; if (!tw) return {};
+    return { twin: function () { return Promise.resolve(renOn() && TOOL.blobs[tw.id] ? TOOL.blobs[tw.id] : getBlob(tw.id)).then(function (b) { return b ? { b: b, n: tw.name } : null; }); } }; }
   function dwStats(p) { var by = {}; (p.files || []).forEach(function (f) { if (f.nf) return; var m = String(f.name).match(/^(.*)\.(pdf|dwg)$/i); if (!m || !isDrawFile(f)) return; var s0 = m[1].toLowerCase(); (by[s0] = by[s0] || { n: m[1], f: [] })[m[2].toLowerCase()] = 1; by[s0].f.push(f); });
     var o = { both: [], pdf: [], dwg: [] }; Object.keys(by).forEach(function (s0) { var x = by[s0]; o[x.pdf && x.dwg ? 'both' : x.pdf ? 'pdf' : 'dwg'].push(x); }); o.n = o.both.length + o.pdf.length + o.dwg.length; return o; }
   /* the requirements' new lines (and building/property values) go into their project – used by Start and by the requirements made inside a project */
@@ -1089,7 +1093,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '548b159975';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '698fe90ffa';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -2667,7 +2671,7 @@
       var fnm = (function () { var pp = renOn() ? toolP() : proj(open), ff = pp && (pp.files || []).filter(function (x) { return x.id === fid; })[0]; return ff ? ff.name : 'file'; })();
       /* always the popup – the viewer is loaded first when it isn't yet (JP 2026-11-23 "make the files open in a pop-up") */
       var vw = NV ? Promise.resolve() : (naming(), dcnLoading || Promise.resolve());
-      Promise.all([renOn() && TOOL.blobs[fid] ? Promise.resolve(TOOL.blobs[fid]) : getBlob(fid), vw.catch(function () {})]).then(function (z) { var bl = z[0]; NV = window.DocNaming && window.DocNaming.view; if (bl && NV) { NV(bl, fnm); return; } if (!bl) { if (w) w.close(); toast('<i class="bi bi-info-circle"></i> ' + esc(HOST && HOST.fup ? k('ui.dc-file-later', 'The file is still only on the device it was uploaded from – it is shared with the team the next time the project is opened there.') : k('ui.dc-file-elsewhere', 'The file is on the device it was imported on.'))); return; } var url = URL.createObjectURL(bl); if (w) w.location = url; else location.href = url; setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }); return; }
+      Promise.all([renOn() && TOOL.blobs[fid] ? Promise.resolve(TOOL.blobs[fid]) : getBlob(fid), vw.catch(function () {})]).then(function (z) { var bl = z[0]; NV = window.DocNaming && window.DocNaming.view; if (bl && NV) { NV(bl, fnm, dwgTwin(fid)); return; } if (!bl) { if (w) w.close(); toast('<i class="bi bi-info-circle"></i> ' + esc(HOST && HOST.fup ? k('ui.dc-file-later', 'The file is still only on the device it was uploaded from – it is shared with the team the next time the project is opened there.') : k('ui.dc-file-elsewhere', 'The file is on the device it was imported on.'))); return; } var url = URL.createObjectURL(bl); if (w) w.location = url; else location.href = url; setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }); return; }
     if ((b = t.closest('[data-dcfdel]')) && renOn()) { var rid = b.dataset.dcfdel; toolP().files = toolP().files.filter(function (x) { return x.id !== rid; }); delete TOOL.blobs[rid]; draw(); return; }
     if ((b = t.closest('[data-dcfdel]'))) {   /* asked first, Undo after (JP 2026-11-24 21:56) */
       var fq = ((proj(open) || {}).files || []).filter(function (x) { return x.id === b.dataset.dcfdel; })[0], bfd = b;
