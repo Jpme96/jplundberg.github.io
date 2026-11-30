@@ -42,6 +42,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await (await pg.$('input[data-dcimport]')).uploadFile(pj); await sl(2500);
   await pg.goto(T + '#insp'); await pg.reload();
   check(await until(pg, () => !!document.querySelector('.t-insp2 [data-inew]'), 15000), 'Befaringer has “New inspection”');
+  check(await pg.evaluate(() => { const c = document.querySelector('.t-ipage .t-icard') || document.querySelector('.t-ipage'), a = document.querySelector('#app'); return c.getBoundingClientRect().width > a.getBoundingClientRect().width * .8 && getComputedStyle(document.querySelector('.t-ipage')).maxWidth === 'none' && getComputedStyle(document.querySelector('.t-ipage')).alignItems !== 'center'; }), 'the Befaringer list uses the page width (a report class once made it narrow)');
   await pg.click('.t-insp2 [data-inew]'); await until(pg, () => !!document.querySelector('form[data-iform]'));
   await pg.select('form[data-iform] select[name=pid]', await pg.evaluate(() => [...document.querySelectorAll('form[data-iform] select[name=pid] option')].find(o => /borettslag/.test(o.textContent)).value));
   check(await pg.evaluate(() => { const f = document.querySelector('form[data-iform]'); return f.bid.value === '30001' && f.eid.value === '0301-9/77' && f.ename.value === 'Madeup eiendom' && f.name.value === 'Blokk A'; }), 'choosing the project fills in its building and property numbers');
@@ -131,8 +132,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(rp.ph === 3 && await until(pg, () => [...document.querySelectorAll('.t-insp2 .rp-doc img[data-rph]')].every(i => i.naturalWidth > 10), 15000), 'the report shows both photos and the cover');
   if (process.env.SHOT) { await sl(800); await pg.screenshot({ path: '/tmp/ti-rep.png' }); await pg.setViewport({ width: 1400, height: 900 }); await sl(800); await pg.screenshot({ path: '/tmp/ti-rep-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(800); await pg.screenshot({ path: '/tmp/ti-list-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(800); }
   /* the preview is the PDF itself: real A4 pages (JP 17:37) */
-  check(await until(pg, () => { const i = [...document.querySelectorAll('.t-ipages:not(.t-iold) .t-ipage img')]; return i.length && i.every(x => x.naturalWidth > 10); }, 60000), 'the report shows real A4 pages');
-  const a4 = await pg.evaluate(() => { const i = document.querySelector('.t-ipage img'); return i.naturalHeight / i.naturalWidth; });
+  check(await until(pg, () => { const i = [...document.querySelectorAll('.t-ipages:not(.t-iold) .t-ia4 img')]; return i.length && i.every(x => x.naturalWidth > 10); }, 60000), 'the report shows real A4 pages');
+  const a4 = await pg.evaluate(() => { const i = document.querySelector('.t-ia4 img'); return i.naturalHeight / i.naturalWidth; });
   check(Math.abs(a4 - 297 / 210) < .03, 'the pages are A4 ' + a4.toFixed(3));
   if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('.t-irtabs').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-pages.png' }); await pg.evaluate(() => document.querySelector('[data-idlm]').click()); await sl(300); await pg.screenshot({ path: '/tmp/ti-dl.png' }); await pg.evaluate(() => document.querySelector('[data-idlm]').click()); }
   await pg.evaluate(() => document.querySelector('[data-ipview]').click());
@@ -271,7 +272,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => !!document.querySelector('.ask-no'), 3000) && (await nF()) === n0, 'removing a finding asks first');
   await pg.keyboard.press('Escape'); await sl(500);
   check((await nF()) === n0, '… and saying no keeps it');
-  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ipage img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ipage').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ipage')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ia4 img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ia4').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ia4')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
 
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();

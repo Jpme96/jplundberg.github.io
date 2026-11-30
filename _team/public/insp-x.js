@@ -32,7 +32,7 @@
     return DECL + '<styleSheet xmlns="' + NS_.m + '">' + (this.nf.length ? '<numFmts count="' + this.nf.length + '">' + this.nf.join('') + '</numFmts>' : '') + '<fonts count="' + this.fonts.length + '">' + this.fonts.join('') + '</fonts><fills count="' + this.fills.length + '">' + this.fills.join('') + '</fills><borders count="' + this.borders.length + '">' + this.borders.join('') + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + this.xfs.length + '">' + this.xfs.join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   };
   /* ---------- a sheet ---------- */
-  function Sheet(name) { this.name = name; this.rows = {}; this.cols = {}; this.merges = []; this.h = {}; this.links = []; this.pics = []; this.charts = []; this.freeze = null; this.filter = ''; this.land = false; this.grid = true; }
+  function Sheet(name) { this.name = name; this.rows = {}; this.cols = {}; this.merges = []; this.h = {}; this.links = []; this.pics = []; this.charts = []; this.freeze = null; this.filter = ''; this.land = false; this.grid = true; this.fitH = 1; this.port = false; }
   Sheet.prototype.set = function (c, r, v, st, f) { (this.rows[r] = this.rows[r] || {})[c] = { v: v, s: st || 0, f: f || '' }; return this; };
   Sheet.prototype.xml = function () {
     var self = this, rs = Object.keys(this.rows).map(Number).concat(Object.keys(this.h).map(Number)).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
@@ -46,12 +46,12 @@
         return x.f ? '<c' + at + ' t="str">' + fv + '<v>' + X(x.v) + '</v></c>' : '<c' + at + ' t="inlineStr"><is><t xml:space="preserve">' + X(x.v) + '</t></is></c>';
       }).join('') + '</row>';
     }).join('');
-    return DECL + '<worksheet xmlns="' + NS_.m + '" xmlns:r="' + NS_.r + '">' + (this.land ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+    return DECL + '<worksheet xmlns="' + NS_.m + '" xmlns:r="' + NS_.r + '">' + (this.land || this.port ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
       '<sheetViews><sheetView workbookViewId="0"' + (this.grid ? '' : ' showGridLines="0"') + '>' + (this.freeze ? '<pane xSplit="' + this.freeze[0] + '" ySplit="' + this.freeze[1] + '" topLeftCell="' + ref(this.freeze[0], this.freeze[1]) + '" activePane="bottomRight" state="frozen"/>' : '') + '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
       (cols.length ? '<cols>' + cols.map(function (c) { return '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + self.cols[c] + '" customWidth="1"/>'; }).join('') + '</cols>' : '') +
       '<sheetData>' + data + '</sheetData>' + (this.filter ? '<autoFilter ref="' + this.filter + '"/>' : '') + (this.merges.length ? '<mergeCells count="' + this.merges.length + '">' + this.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '') +
       (this.links.length ? '<hyperlinks>' + this.links.map(function (l) { return '<hyperlink ref="' + l[0] + '" location="' + X(l[1]) + '" display="' + X(l[2]) + '"/>'; }).join('') + '</hyperlinks>' : '') +
-      '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + (this.land ? '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/>' : '<pageSetup paperSize="9" orientation="portrait"/>') +
+      '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + (this.land || this.port ? '<pageSetup paperSize="9" orientation="' + (this.land ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="' + this.fitH + '"/>' : '<pageSetup paperSize="9" orientation="portrait"/>') +
       (this.pics.length || this.charts.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
   };
   /* ---------- charts (their values stored with them) ---------- */
@@ -98,7 +98,7 @@
     media.forEach(function (m) { files.push({ name: 'xl/media/' + m.name, text: m.data }); });
     files.unshift({ name: '[Content_Types].xml', text: DECL + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + ct.join('') + '</Types>' },
       { name: '_rels/.rels', text: DECL + '<Relationships xmlns="' + NS_.pr + '"><Relationship Id="rId1" Type="' + NS_.r + '/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
-      { name: 'xl/workbook.xml', text: DECL + '<workbook xmlns="' + NS_.m + '" xmlns:r="' + NS_.r + '"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' + sheets.map(function (sh, i) { return '<sheet name="' + X(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>' },
+      { name: 'xl/workbook.xml', text: DECL + '<workbook xmlns="' + NS_.m + '" xmlns:r="' + NS_.r + '"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' + sheets.map(function (sh, i) { return '<sheet name="' + X(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (sheets.some(function (sh) { return sh.titles; }) ? '<definedNames>' + sheets.map(function (sh, i) { return sh.titles ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">' + X("'" + sh.name + "'!$1:$" + sh.titles) + '</definedName>' : ''; }).join('') + '</definedNames>' : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>' },
       { name: 'xl/_rels/workbook.xml.rels', text: DECL + '<Relationships xmlns="' + NS_.pr + '">' + sheets.map(function (sh, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + NS_.r + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + NS_.r + '/styles" Target="styles.xml"/></Relationships>' },
       { name: 'xl/styles.xml', text: st.xml() });
     return XZ.packAll(files);
@@ -121,7 +121,7 @@
     /* ---- Bygningsdeler ---- */
     var B = new Sheet(k('ui.tx-parts', 'Building parts')), H0 = [[k('ui.tx-id', 'ID (NS 3451)'), 12], [k('ui.photo', 'Photo'), 17], [k('ui.tb-photos', 'Photos'), 9], [k('ui.tx-main', 'Main group'), 14], [k('ui.tx-part', 'Building part'), 24], [k('ui.tx-status', 'Status'), 13], [k('ui.tb-where', 'Where'), 14], ['TG', 6], ['KG', 6], [k('ui.tb-kt', 'Consequence type'), 16], [k('ui.tx-desc', 'Description'), 48], [k('ui.tx-cause', 'Cause (fixed first)'), 22], [k('ui.tx-leads', 'Leads to'), 18], [k('ui.tb-at', 'Kind of action'), 16], [k('ui.action-2', 'Action'), 28], [k('ui.tb-pri', 'Priority'), 15], [k('ui.tx-priset', 'Priority set'), 17], [k('ui.tb-life', 'Remaining life (years)'), 10], [k('ui.tb-ev', 'Repeated maintenance'), 16], [k('ui.tb-cost', 'Cost (kr, excl. VAT)'), 14], [k('ui.tb-tags', 'Tags'), 16], [k('ui.tx-lasttg', 'TG last time'), 10]];
     H0.forEach(function (h, c) { B.set(c, 0, h[0], S.h); B.cols[c] = h[1]; });
-    B.h[0] = 30; B.freeze = [5, 1];
+    B.h[0] = 30; B.freeze = [5, 1]; B.land = true; B.fitH = 0; B.titles = 1;   /* printed: one page wide, the heading on every page (audit 2026-11-30) */
     var N = f.length, last = N; B.filter = 'A1:' + col(H0.length - 1) + Math.max(2, N + 1);
     var tgS = {}, priS = {};
     ['0', '1', '2', '3', 'iu'].forEach(function (t) { tgS[t] = st.id({ font: { b: 1, c: TGC[t][1] }, fill: TGC[t][0], al: { h: 'center', v: 'top' } }); });
@@ -140,7 +140,7 @@
     });
     if (!N) B.set(0, 1, k('ui.tx-none', 'No findings yet.'), S.mut);
     /* ---- Bilder ---- */
-    var G = new Sheet(k('ui.tb-photos', 'Photos')); G.grid = false; G.cols = { 0: 2, 1: 52, 2: 2, 3: 52 };
+    var G = new Sheet(k('ui.tb-photos', 'Photos')); G.grid = false; G.port = true; G.fitH = 0; G.cols = { 0: 2, 1: 52, 2: 2, 3: 52 };
     G.set(1, 1, k('ui.tx-photos-h', 'Photos from the inspection'), S.title); G.set(1, 2, k('ui.tx-photos-s', 'In NS 3451 order. Click the ID to go back to its row in Building parts.'), S.mut);
     var media = [], gr = 4, lnk = st.id({ font: { b: 1, sz: 11, c: A, u: 1 } });
     f.forEach(function (x) {
@@ -226,7 +226,7 @@
     if (codes.length > 1 && total) W.charts.push({ type: 'line', title: k('ui.tx-cost-c', 'Cost per NS code'), c: 6, r: r2, w: 470, h: 260, catF: aref(W.name, 1, r2 + 2, 1, rS - 1), cats: codes, unit: 0, fmt: '#,##0', series: [{ name: '', f: aref(W.name, 4, r2 + 2, 4, rS - 1), vals: codes.map(costOf), color: A }] });
     W.set(1, Math.max(rS + 2, r2 + 16), k('ui.tx-dash-note', 'Every number is worked out from the sheet Building parts and follows it when it changes.'), S.mut);
     /* ---- Oppsummering ---- */
-    var O = new Sheet(k('ui.tx-sum', 'Summary')); O.grid = false; O.cols = { 0: 2, 1: 26, 2: 84 };
+    var O = new Sheet(k('ui.tx-sum', 'Summary')); O.grid = false; O.cols = { 0: 2, 1: 26, 2: 84 }; O.port = true; O.fitH = 0;
     var orow = 1, line = function (a, b2) { O.set(1, orow, a, S.b10); O.set(2, orow, b2, S.wrap); orow++; }, head = function (t) { orow++; O.set(1, orow, t, S.h2); orow++; };
     O.set(1, orow, k('ui.tx-sum-t', 'Summary – {n}', { n: D.d.name || '' }), S.title); orow++;
     head(k('ui.fdv-conclusion', 'Conclusion'));

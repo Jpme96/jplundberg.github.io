@@ -428,7 +428,7 @@
     var imgs = PV.id === r.id && PV.imgs ? PV.imgs : null;
     out += '<div class="t-ipages' + (fresh ? '' : ' t-iold') + '">' + (imgs ? '' : '<p class="t-ipwait">' + esc(PV.err && PV.err === sig ? k('ui.fdv-pdf-failed', 'The PDF could not be made – check the connection the first time (the PDF tool is fetched once).') : k('ui.tb-pv-making', 'Making the A4 pages …')) + '</p>') +
       (imgs && !fresh ? '<p class="t-ipwait t-ipupd">' + esc(k('ui.tb-pv-upd', 'Updating …')) + '</p>' : '') +
-      (imgs || []).map(function (u, i) { return '<figure class="t-ipage"><button type="button" class="t-ipageb" data-ipview aria-label="' + esc(k('ui.tb-pv-page', 'Page {n} of {m}', { n: i + 1, m: imgs.length })) + '"><img src="' + u + '" alt=""></button><figcaption>' + esc(k('ui.tb-pv-page', 'Page {n} of {m}', { n: i + 1, m: imgs.length })) + '</figcaption></figure>'; }).join('') + '</div>';
+      (imgs || []).map(function (u, i) { return '<figure class="t-ia4"><button type="button" class="t-ia4b" data-ipview aria-label="' + esc(k('ui.tb-pv-page', 'Page {n} of {m}', { n: i + 1, m: imgs.length })) + '"><img src="' + u + '" alt=""></button><figcaption>' + esc(k('ui.tb-pv-page', 'Page {n} of {m}', { n: i + 1, m: imgs.length })) + '</figcaption></figure>'; }).join('') + '</div>';
     return out + '<article class="rp-doc rp-inline dc-host t-insp t-irsrc" aria-hidden="true">' + RPC.html + '</article>';
   }
   function xlInfo(x) {
