@@ -87,6 +87,22 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thr-'));
   check(await pg.evaluate(() => !document.querySelector('.t-here')), '× hides the card');
   await pg.reload(); await until(pg, () => !!document.querySelector('.t-tabs'), 10000); await sl(1500);
   check(await pg.evaluate(() => !document.querySelector('.t-here')), '… and it stays hidden after a reload');
+  /* search finds a delivered file by its own name, also one not on a plan line yet, and opens Levering with it on the card (JP 2026-11-30 06:07) */
+  await pg.setViewport({ width: 1400, height: 900 }); await pg.goto(T + '#search=' + encodeURIComponent('madeup spjeld')); await pg.reload();
+  await until(pg, () => !!document.querySelector('[data-act=srFile]'), 8000);
+  const sr = await pg.evaluate(() => [...document.querySelectorAll('[data-act=srFile]')].map(a => a.textContent));
+  check(sr.length === 1 && /Madeup spjeld\.pdf/.test(sr[0]) && /Delivered file/.test(sr[0]), 'search lists the delivered file by name ' + JSON.stringify(sr));
+  const want = await pg.evaluate(() => document.querySelector('[data-act=srFile]').dataset.f);
+  await pg.click('[data-act=srFile]');
+  await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 10000);
+  const onCard = await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return c ? c.dataset.dcnf : ''; });
+  check(onCard === want, 'the hit opens the naming box with that file on the card ' + JSON.stringify({ onCard, want }));
+  await pg.keyboard.press('Escape'); await sl(500); await pg.keyboard.press('Escape'); await sl(500);
+  /* a step's line is never cut short on a laptop – it may take two lines (JP 2026-11-30: "Ikke komplett · 148 å re…") */
+  await pg.setViewport({ width: 1070, height: 813 }); await sl(800);
+  const cut = await pg.evaluate(() => [...document.querySelectorAll('.dc-fsteps button small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+  const ws = await pg.evaluate(() => { const e = document.querySelector('.dc-fsteps button small'); return e ? getComputedStyle(e).whiteSpace : ''; });
+  check(ws && ws !== 'nowrap' && !cut.length, 'step lines wrap instead of being cut ' + JSON.stringify({ ws, cut }));
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); check(false, String(e)); done(); });
