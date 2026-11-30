@@ -581,7 +581,11 @@
     getBlob(fid).then(function (bl) { return bl ? bl.slice(0, 6).text().then(function (sig) { return /^AC10\d\d$/.test(sig) ? dwgPrev(bl) : null; }) : null; }).then(function (u) {
       if (!u) { none(); return; }
       var im = new Image(); im.onload = function () { try { var sc = Math.min(1, 160 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
-          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); TH[fid] = c.toDataURL('image/jpeg', .8); } catch (e) { none(); }
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          /* AutoCAD often keeps the picture on black: turn it into white paper like the viewer – black becomes white, white lines black, colours stay */
+          var d = x.getImageData(0, 0, c.width, c.height), q = d.data, dark = 0, i; for (i = 0; i < q.length; i += 4) if (q[i] * .3 + q[i + 1] * .59 + q[i + 2] * .11 < 40) dark++;
+          if (dark > q.length / 4 * .6) { for (i = 0; i < q.length; i += 4) { var L = q[i] * .3 + q[i + 1] * .59 + q[i + 2] * .11; if (L < 40) q[i] = q[i + 1] = q[i + 2] = 255; else if (L > 215 && Math.max(q[i], q[i + 1], q[i + 2]) - Math.min(q[i], q[i + 1], q[i + 2]) < 30) q[i] = q[i + 1] = q[i + 2] = 0; } x.putImageData(d, 0, 0); }
+          TH[fid] = c.toDataURL('image/jpeg', .8); } catch (e) { none(); }
         URL.revokeObjectURL(u); if (TH[fid]) [].forEach.call(document.querySelectorAll('[data-dcnth="' + fid + '"]'), function (n) { n.innerHTML = thImg(fid); n.classList.add('on'); }); };
       im.onerror = function () { none(); URL.revokeObjectURL(u); }; im.src = u;
     }).catch(none);

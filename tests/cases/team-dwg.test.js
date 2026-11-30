@@ -104,6 +104,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   check(await until(pg, () => { const i = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-head .dcn-th img'); return !!(i && i.naturalWidth > 10); }, 15000), 'the DWG card shows the picture kept inside the drawing');
   const thBox = await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), t = c.querySelector('.dcn-th'), r = t.getBoundingClientRect(), q = c.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= q.left && r.right <= q.right, img: /^data:image\/jpeg/.test(t.querySelector('img').src) }; });
   check(thBox.w >= 40 && thBox.w <= 80 && thBox.inside && thBox.img, 'the picture is small, inside the card, a JPEG made on the device ' + JSON.stringify(thBox));
+  const paper = await pg.evaluate(() => new Promise(res => { const im = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-th img'), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const q = x.getImageData(0, 0, c.width, c.height).data; let w = 0; for (let i = 0; i < q.length; i += 4) if (q[i] > 230 && q[i + 1] > 230 && q[i + 2] > 230) w++; res(Math.round(100 * w / (q.length / 4))); }));
+  check(paper > 60, 'the picture is on white paper like the viewer (the sample keeps it on black) – ' + paper + '% white');
   await pg.click('.dcn-fpop:not(.ov-ghost) .dcn-th');
   check(await until(pg, () => !!document.querySelector('.dx-fv .dx-dwg.on canvas'), 60000), 'tapping the picture opens the drawing');
   await pg.keyboard.press('Escape'); await sl(700);
