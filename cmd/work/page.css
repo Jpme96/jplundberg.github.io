@@ -838,10 +838,10 @@ html.dcn-modal { overflow: hidden; }
 
 /* the new project flow (JP 2026-11-23, a test): five steps in the order the work goes */
 .dc-fsteps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 5px; border-radius: 14px; background: rgba(var(--ink-rgb), .05); margin: 10px 0 16px; }
-.dc-fsteps button { text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 9px 11px; min-width: 0; color: var(--ink); }
+.dc-fsteps button { text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 9px 11px; min-width: 0; color: var(--ink); display: flex; flex-direction: column; justify-content: flex-start; }
 .dc-fsteps button[aria-selected="true"] { background: var(--card, #fff); box-shadow: 0 0 0 1px var(--line); }
 .dc-fsteps b { display: flex; align-items: center; gap: 7px; font-size: 14px; }
-.dc-fsteps small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-fsteps small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 3px; font-size: 12.5px; color: var(--muted); overflow: hidden; overflow-wrap: anywhere; }   /* up to two lines – one line cut "Ikke komplett · 148 å re…" on a laptop (JP 2026-11-30) */
 .dc-fn { display: inline-flex; flex: none; width: 21px; height: 21px; border-radius: 50%; align-items: center; justify-content: center; font-size: 11.5px; background: rgba(var(--ink-rgb), .1); }
 .dc-fsteps button[aria-selected="true"] .dc-fn { background: var(--accent); color: var(--on-accent, #fff); }
 /* 561–700 px: the five steps share the width, names shorten (no sideways scrolling) */

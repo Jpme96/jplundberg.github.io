@@ -611,7 +611,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '5e026db4cd47';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '3a2192fd0fdd';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -705,14 +705,21 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var out = head(L('Search', 'Søk'), '', ['overview', L('Overview', 'Oversikt')]) + '<form class="t-form t-srch" data-form="search"><input name="q" type="search" value="' + esc(q) + '" placeholder="' + esc(L('Search meetings, actions and documents', 'Søk i møter, oppgaver og dokumenter')) + '" autocomplete="off"></form>';
     if (!words.length) return out;
     var ms = meetings().filter(function (m) { return hit(m.d); }), as = actions().filter(function (a) { return hit(a.d); }), ds = [];
-    (docRO().dctl || []).forEach(function (p) { var ls = (p.lines || []).filter(function (l) { return hit(l); }); if (hit({ n: p.name, no: p.no, who: p.who, t: p.trade }) || ls.length) ds.push({ p: p, n: ls.length, ls: ls }); });
+    (docRO().dctl || []).forEach(function (p) { var ls = (p.lines || []).filter(function (l) { return hit(l); }),
+      /* a delivered file by its own name too – one not on a plan line yet is only in p.files (JP 2026-11-30 06:07: "gulvsluk" found nothing) */
+      onL = {}; ls.forEach(function (l) { (l.files || []).forEach(function (f) { onL[f.id || f] = 1; }); });
+      var fs = (p.files || []).filter(function (f) { return f && f.name && !f.nf && !onL[f.id] && hit({ n: f.name }); });
+      if (hit({ n: p.name, no: p.no, who: p.who, t: p.trade }) || ls.length || fs.length) ds.push({ p: p, n: ls.length + fs.length, ls: ls, fs: fs }); });
     if (!ms.length && !as.length && !ds.length) return out + '<p class="t-empty">' + esc(L('Nothing found for “' + q + '”.', 'Fant ingenting for «' + q + '».')) + '</p>';
     if (ms.length) out += '<p class="t-h">' + L('Meetings', 'Møter') + '</p>' + ms.slice(0, 30).map(meetingCard).join('');
     if (as.length) out += '<p class="t-h">' + L('Actions', 'Oppgaver') + '</p>' + actionList(as.slice(0, 50), true);
     if (ds.length) out += '<p class="t-h">' + L('Documentation', 'Dokumentasjon') + '</p><ul class="t-list">' + ds.slice(0, 30).map(function (x) { return '<li><a class="t-row" href="#dc=' + esc(x.p.id) + '"><span class="grow"><span>' + esc(x.p.name) + '</span><small>' + esc(x.n ? L(x.n + ' matching documents', x.n + ' treff i dokumentene') : L('The project', 'Prosjektet')) + '</small></span></a></li>' +
       /* the matching lines themselves, each opening the project on that line (live review 2026-11-25: the hit opened the last step) */
       x.ls.slice(0, 8).map(function (l) { return '<li class="t-srline"><a class="t-row" href="#dc=' + esc(x.p.id) + '&l=' + esc(l.id) + '"><span class="t-code">' + esc(l.code || '') + '</span><span class="grow"><span>' + esc(String(l.planned || l.sys || l.type || '').replace(new RegExp('^' + String(l.code || '').replace(/[^0-9A-Za-z]/g, '') + '\\b\\s*'), '') || l.code || '') + '</span>' + (l.planned && l.sys ? '<small>' + esc(l.sys) + '</small>' : '') + '</span></a></li>'; }).join('') +
-      (x.ls.length > 8 ? '<li class="t-srline t-small">' + esc(L('… and ' + (x.ls.length - 8) + ' more', '… og ' + (x.ls.length - 8) + ' til')) + '</li>' : ''); }).join('') + '</ul>';
+      (x.ls.length > 8 ? '<li class="t-srline t-small">' + esc(L('… and ' + (x.ls.length - 8) + ' more', '… og ' + (x.ls.length - 8) + ' til')) + '</li>' : '') +
+      /* matching files open Levering with that file on the card */
+      x.fs.slice(0, 8).map(function (f) { return '<li class="t-srline"><a class="t-row" href="#dc=' + esc(x.p.id) + '" data-act="srFile" data-p="' + esc(x.p.id) + '" data-f="' + esc(f.id) + '"><span class="t-code"><i class="bi bi-file-earmark-text"></i></span><span class="grow"><span>' + esc(f.name) + '</span><small>' + esc(L('Delivered file', 'Levert fil')) + '</small></span></a></li>'; }).join('') +
+      (x.fs.length > 8 ? '<li class="t-srline t-small">' + esc(L('… and ' + (x.fs.length - 8) + ' more files', '… og ' + (x.fs.length - 8) + ' filer til')) + '</li>' : ''); }).join('') + '</ul>';
     return out;
   }
   function viewOverview() {
@@ -1980,6 +1987,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'upcopy') { var lr = S.recs[t.dataset.id]; if (!lr || !lr.d) return; var lu = linkUrl(lr.d); (navigator.clipboard ? navigator.clipboard.writeText(lu) : Promise.reject()).then(function () { toast(L('Copied', 'Kopiert')); }, function () { showText(L('The link', 'Lenken'), lu); }); return; }
     if (a === 'upoff') { upOff(t.dataset.id); return; }
     if (a === 'hereGo') { hereGo(); return; }
+    if (a === 'srFile') { e.preventDefault(); window.__dcResume = { p: t.dataset.p, tab: 'lev', ff: 'all', f: t.dataset.f }; S.dtab = 'doc'; location.hash = '#dc=' + t.dataset.p; return; }
     if (a === 'hereHide') { var hh = hereRec(); if (hh) { putRec('here', hereId(), Object.assign({}, hh, { x: 1 }), undefined, undefined, true).then(function () { draw(); }); S.recs[hereId()].d = Object.assign({}, hh, { x: 1 }); draw(); } return; }
     if (a === 'seen') { try { localStorage.setItem(seenKey(), String(S.seq)); } catch (x) {} badge(0); draw(); return; }
     if (a === 'notify') { if (!window.Notification) { toast(L('This browser cannot show notifications.', 'Denne nettleseren kan ikke vise varsler.')); return; } var on = localStorage.getItem('team.notify') === '1'; if (on) { localStorage.removeItem('team.notify'); settingsSheet(); toast(L('Notifications off', 'Varsler av')); return; } Notification.requestPermission().then(function (pm) { if (pm === 'granted') { localStorage.setItem('team.notify', '1'); toast(L('Notifications on for this device', 'Varsler på for denne enheten')); } else toast(L('The browser said no – allow notifications for work.jplundberg.com in its settings.', 'Nettleseren sa nei – tillat varsler for work.jplundberg.com i innstillingene.')); settingsSheet(); }); return; }
