@@ -583,6 +583,7 @@
         var box = document.createElement('div'); box.className = 'dx-dwg'; body.appendChild(box);
         return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail(); if (done) return; done = true;
           [].forEach.call(body.querySelectorAll(':scope > p.muted, :scope > .dx-dwgpv'), function (w) { w.remove(); }); box.classList.add('on'); try { localStorage.setItem('dc.dwgok', '1'); } catch (e) {}
+          setTimeout(function () { if (box.isConnected && window.DwgView) window.DwgView.fit(); }, 250);   /* the whole drawing in view once the box has its final size (JP 11:46: it started half outside) */
           /* zoom buttons and "Whole drawing" (JP 2026-11-30 11:44: the wheel alone was hard to steer) */
           box.insertAdjacentHTML('beforeend', '<div class="dx-dwgz"><button type="button" class="icon-btn" data-dxdz="out" aria-label="' + esc(k('ui.zoom-out', 'Zoom out')) + '"><i class="bi bi-dash-lg"></i></button><button type="button" class="pill-btn sm ghost" data-dxdz="fit">' + esc(k('ui.dx-fv-dwgfit', 'Whole drawing')) + '</button><button type="button" class="icon-btn" data-dxdz="in" aria-label="' + esc(k('ui.zoom-in', 'Zoom in')) + '"><i class="bi bi-plus-lg"></i></button></div>');
           box.querySelector('.dx-dwgz').addEventListener('click', function (e) { var q = e.target.closest('[data-dxdz]'), D = window.DwgView; if (!q || !D) return; var a = q.dataset.dxdz; if (a === 'fit') D.fit(); else D.zoom(a === 'in' ? 1.6 : 1 / 1.6); }); });
