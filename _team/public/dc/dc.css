@@ -1342,7 +1342,7 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dc-empty p { margin: 0; }
 .dc-addlink { margin-top: 10px; }
 .dc-fsteps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 5px; border-radius: 14px; background: rgba(var(--ink-rgb), .05); margin: 10px 0 16px; }
-.dc-fsteps button { text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 9px 11px; min-width: 0; color: var(--ink); display: flex; flex-direction: column; justify-content: flex-start; }
+.dc-fsteps button { text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 9px 11px; min-width: 0; color: var(--ink); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .dc-fsteps button[aria-selected="true"] { background: var(--card, #fff); box-shadow: 0 0 0 1px var(--line); }
 .dc-fsteps b { display: flex; align-items: center; gap: 7px; font-size: 14px; }
 .dc-fsteps small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 3px; font-size: 12px; color: var(--muted); overflow: hidden; overflow-wrap: anywhere; }
