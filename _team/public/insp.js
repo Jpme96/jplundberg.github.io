@@ -118,7 +118,7 @@
       '<h2 class="rp-toch">' + L('ui.fdv-contents', 'Contents') + '</h2><ol class="rp-toc"><li>' + L('ui.fdv-s1', 'Assignment') + '</li><li>' + L('ui.fdv-s2', 'Conclusion') + '</li><li>' + L('ui.fdv-s3', 'Main report') + '</li><li>' + L('ui.fdv-s4', 'Appendices') + '</li></ol></div>' +
       '<section class="rp-sec"><h2>1 ' + L('ui.fdv-s1', 'Assignment') + '</h2><h3>1.1 ' + L('ui.fdv-the-inspection', 'The inspection') + '</h3><table class="rp-meta rp-kv">' + a1.map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
         (b1.length || r.bnotes ? '<h3>' + n1x() + L('ui.fdv-the-building', 'The building') + '</h3>' + (b1.length ? '<table class="rp-meta rp-kv">' + b1.map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : '') + (r.bnotes ? '<p class="rp-p" data-noi18n>' + nl(r.bnotes) + '</p>' : '') : '') +
-        [['ui.fdv-purpose', 'Purpose and scope', r.purpose], ['ui.fdv-background', 'Background', r.intro], ['ui.fdv-limits', 'Not examined', r.limits], ['ui.fdv-docs', 'Documents received', r.docs]].filter(function (q) { return q[2]; }).map(function (q) { return '<h3>' + n1x() + L(q[0], q[1]) + '</h3><p class="rp-p" data-noi18n>' + nl(q[2]) + '</p>'; }).join('') +
+        [['ui.fdv-purpose', 'Purpose and scope', r.purpose], ['ui.fdv-background', 'Background', r.intro], ['ui.fdv-limits', 'Not examined', r.limits], ['ui.fdv-docs', 'Documents received', docsTxt(r)]].filter(function (q) { return q[2]; }).map(function (q) { return '<h3>' + n1x() + L(q[0], q[1]) + '</h3><p class="rp-p" data-noi18n>' + nl(q[2]) + '</p>'; }).join('') +
         (docsOf(r).length ? '<h3>' + n1x() + L('ui.tb-docs', 'Documents it rests on') + '</h3><table class="rp-grid"><thead><tr><th>' + L('ui.tb-dk-doc', 'Document') + '</th><th>' + L('ui.tb-dk', 'Kind') + '</th><th>' + L('ui.tb-dk-ok', 'Read') + '</th></tr></thead><tbody>' + docsOf(r).map(function (x) { return '<tr><td data-noi18n>' + esc(x.n) + '</td><td>' + esc(dkName(x.k)) + '</td><td>' + esc(x.ok ? I18N.k('ui.yes', 'Yes') : I18N.k('ui.no', 'No')) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         '<h3>' + n1x() + L('ui.condition-grades', 'Condition grades') + '</h3><p class="rp-p">' + L('ui.fdv-grades-intro', 'Each finding is given a condition grade (TG) for what was seen, and a consequence grade (KG) for what it can lead to, after NS 3424.') + '</p><table class="rp-legend">' + ['0', '1', '2', '3', 'iu'].map(function (t) {
           return '<tr><td>' + tgb(t) + '</td><td>' + esc({ 0: I18N.k('ui.tg0-long', 'No symptoms – no signs of wear or damage.'), 1: I18N.k('ui.tg1-long', 'Small symptoms – normal wear, some maintenance may be needed.'), 2: I18N.k('ui.tg2-long', 'Medium symptoms – clear wear or damage, should be followed up.'), 3: I18N.k('ui.tg3-long', 'Large symptoms – serious damage or risk, needs action.'), iu: I18N.k('ui.tgiu-long', 'Not examined (no access).') }[t]) + '</td></tr>';
@@ -240,6 +240,9 @@
   /* the usual causes of damage on a part (first in "What causes it?") */
   var USUAL = { '231': ['217', '265', '711'], '235': ['2341', '265', '262'], '236': ['2341', '231'], '246': ['217', '231', '312'], '252': ['217', '311'], '255': ['252', '312'], '256': ['262', '312'], '261': ['262', '265'], '2341': ['262', '265'], '281': ['2342'], '282': ['711'], '711': ['217'], '312': ['311'] };
   function nsTeam() { var r = H.recs().cfginspns; return r && !r.del && r.d && r.d.c && typeof r.d.c === 'object' ? r.d.c : {}; }
+  /* the old free-text field for documents received: "Nei", "Ingen", "–" means none – not a document (live audit 2026-11-30) */
+  function docsTxt(d) { var t = String((d && d.docs) || '').trim(); return /^(nei|ingen|no|none|n\/a|-|–|—|0)\.?$/i.test(t) ? '' : t; }
+  function isNs(c) { return /^[2-7]\d{0,3}$/.test(String(c || '')); }
   function partName(code, d) { code = String(code || ''); var p = d && (d.parts || []).filter(function (x) { return x.c === code; })[0]; if (p && p.n) return p.n; var t = nsTeam()[code]; if (t) return t; if (NS3[code]) return NS3[code]; return nsName(code); }
   function partsOf(r, f) {
     var d = r.d, seen = {}, out = [];
@@ -285,12 +288,12 @@
       : '<p class="empty kit-empty">' + esc(k('ui.tb-s-p0', 'Nothing yet')) + '</p>';
     var d = r.d, done = parts.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length;
     var out = '<div class="t-iprog"><span style="width:' + Math.round(done / parts.length * 100) + '%"></span></div><p class="muted dc-help">' + esc(k('ui.tb-prog', '{a} of {b} building parts checked · {n} findings', { a: done, b: parts.length, n: f.length })) + (d.src && d.src.n ? ' · ' + esc(k('ui.tb-src', 'From {n}', { n: d.src.n })) : '') + '</p>';
-    var groups = {}; parts.forEach(function (p) { var g = p.c ? p.c.charAt(0) : ''; (groups[g] = groups[g] || []).push(p); });
-    Object.keys(groups).sort(function (a, b) { return !a ? 1 : !b ? -1 : a < b ? -1 : 1; }).forEach(function (g) {
-      out += '<h3 class="fdv-h">' + esc(g ? g + ' ' + nsName(g) : k('ui.ns-no-code', '– No code –')) + '</h3><ul class="kit-list dx-list t-iparts">' + groups[g].map(function (p) {
+    var groups = {}; parts.forEach(function (p) { var g = !p.c ? '' : isNs(p.c) ? p.c.charAt(0) : '?'; (groups[g] = groups[g] || []).push(p); });
+    Object.keys(groups).sort(function (a, b) { var o = function (x) { return !x ? 'z' : x === '?' ? 'y' : x; }; return o(a) < o(b) ? -1 : 1; }).forEach(function (g) {
+      out += '<h3 class="fdv-h">' + esc(g === '?' ? k('ui.tb-notns', 'Other codes – not in NS 3451') : g ? g + ' ' + nsName(g) : k('ui.ns-no-code', '– No code –')) + '</h3><ul class="kit-list dx-list t-iparts">' + groups[g].map(function (p) {
         var fs = findsOf(f, p.c), st = pstate(d, p.c).st || (fs.length ? 'chg' : ''), isC = drives(f, p.c).length, isS = fs.some(function (x) { return x.cz; });
         var tag = { ok: ['stt-ok', k('ui.tb-ps-ok', 'Unchanged')], chg: ['stt-soon', k('ui.tb-ps-chg', 'Changed')], iu: ['stt-na', k('ui.tb-ps-iu', 'Not examined')] }[st] || ['stt-na', k('ui.tb-ps-0', 'Not checked')];
-        return '<li class="kit-item dx-row"><button type="button" class="kit-main" data-ipart="' + esc(r.id) + ':' + esc(p.c || '~') + '"><span class="t-icode">' + esc(p.c || '–') + '</span><span class="kit-x"><b>' + esc(p.c ? partName(p.c, d) : k('ui.ns-no-code', '– No code –')) + '</b><span class="t-itags"><span class="stt ' + tag[0] + '">' + esc(tag[1]) + (st === 'iu' && pstate(d, p.c).why ? ' – ' + esc(whyName(pstate(d, p.c).why)) : '') + '</span>' +
+        return '<li class="kit-item dx-row"><button type="button" class="kit-main" data-ipart="' + esc(r.id) + ':' + esc(p.c || '~') + '"><span class="t-icode">' + esc(p.c || '–') + '</span><span class="kit-x"><b>' + esc(p.c ? partName(p.c, d) || (fs[0] && fs[0].part) || k('ui.tb-notns1', 'Not an NS 3451 code – change it on the finding') : k('ui.ns-no-code', '– No code –')) + '</b><span class="t-itags"><span class="stt ' + tag[0] + '">' + esc(tag[1]) + (st === 'iu' && pstate(d, p.c).why ? ' – ' + esc(whyName(pstate(d, p.c).why)) : '') + '</span>' +
           (fs.length ? '<span class="stt stt-na">' + esc(fs.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: fs.length })) + '</span>' : '') + (isC ? '<span class="stt stt-cmt">' + esc(k('ui.tb-cause', 'Cause')) + '</span>' : '') + (isS ? '<span class="stt stt-na">' + esc(k('ui.tb-symt', 'Damage from another part')) + '</span>' : '') + '</span></span>' +
           '<span class="t-ilast">' + (p.last && p.last.tg !== undefined && p.last.tg !== '' ? tgChip(p.last.tg) : '<span class="stt stt-na">' + esc(k('ui.tb-new', 'New')) + '</span>') + '</span><i class="bi bi-chevron-right fdv-go"></i></button></li>';
       }).join('') + '</ul>';
@@ -386,7 +389,7 @@
     }).join('');
     return '<h3 class="fdv-h">' + esc(k('ui.tb-docs', 'Documents it rests on')) + ' <small class="t-iopt">' + esc(k('ui.tb-opt', 'Optional')) + '</small></h3>' +
       (rows ? '<ul class="t-idocs">' + rows + '</ul>' + '<p class="muted dc-help">' + esc(k('ui.tb-docs-n', '{n} documents · {a} read', { n: L.length, a: L.filter(function (x) { return x.ok; }).length })) + '</p>' : '<p class="muted dc-help">' + esc(k('ui.tb-docs0', 'Drawings, FDV, earlier reports – what the inspection is based on. They are listed in the report.')) + '</p>') +
-      (r.d.docs ? '<p class="t-ipre">' + esc(r.d.docs) + '</p>' : '') +
+      (docsTxt(r.d) ? '<p class="t-ipre">' + esc(docsTxt(r.d)) + '</p>' : '') +
       (ed ? '<div class="dc-facts"><label class="pill-btn ghost dc-file"><i class="bi bi-upload"></i> ' + esc(k('ui.tb-docs-up', 'Upload files')) + '<input type="file" multiple data-idocup="' + esc(r.id) + '" hidden></label>' +
         '<label class="pill-btn ghost dc-file"><i class="bi bi-list-ul"></i> ' + esc(k('ui.tb-docs-list', 'Document list')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-idoclist="' + esc(r.id) + '" hidden></label></div>' : '');
   }
@@ -406,7 +409,7 @@
     var d = r.d, out = '<p class="t-h">' + esc(k('ui.fdv-conclusion', 'Conclusion')) + '</p>' + (d.conclusion ? '<p class="t-ipre">' + esc(d.conclusion) + '</p>' : '<p class="t-small">' + esc(k('ui.ti-nocon', 'No conclusion yet – your overall assessment: the state of the building and what matters most.')) + '</p>') +
       (ed ? '<p><button type="button" class="t-btn ghost" data-icon="' + esc(r.id) + '">' + esc(d.conclusion ? k('ui.ti-edit', 'Edit') : k('ui.ti-write', 'Write the conclusion')) + '</button></p>' : '');
     out += '<p class="t-h">' + esc(k('ui.fdv-revisions', 'Revisions')) + '</p>' + (revs(d).length ? '<ul class="t-list">' + revs(d).map(function (v) { return '<li><span class="grow"><span>Rev. ' + esc(v.n) + ' · ' + esc(fmt(v.date)) + '</span><small>' + esc(v.text) + '</small></span>' + (ed ? '<button type="button" class="t-icon" data-irevdel="' + esc(r.id) + ':' + esc(v.id) + '" aria-label="' + esc(k('ui.delete', 'Delete')) + '">' + H.ic('x') + '</button>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="t-small">' + esc(k('ui.ti-norev', 'No revisions – the report is the first version.')) + '</p>');
-    if (ed) out += '<form class="t-form t-irev" data-irev="' + esc(r.id) + '"><label class="t-lbl">' + esc(k('ui.ti-revnew', 'New revision {n} – what changed', { n: nextRev(d) })) + '<input name="text" maxlength="160" required></label><button class="t-btn" type="submit">' + esc(k('ui.ti-revadd', 'Add the revision')) + '</button></form>';
+    if (ed) out += '<form class="t-form t-irev" data-irev="' + esc(r.id) + '"><label class="t-lbl">' + esc(k('ui.ti-revnew', 'New revision {n} – what changed', { n: nextRev(d) })) + '<input name="text" maxlength="160" required></label><button class="pill-btn ghost" type="submit"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.ti-revadd', 'Add the revision')) + '</button></form>';
     return out;
   }
   var RPC = { key: '', html: '' }, PV = { id: '', sig: '', imgs: null, file: null, busy: '', err: '' };
@@ -429,7 +432,7 @@
   }
   function xlInfo(x) {
     var n = (x.findings || []).length, ph = (x.findings || []).reduce(function (a, y) { return a + photosOf(y).length; }, 0);
-    return '<ul class="kit-list dx-list t-ixl">' + [['1', k('ui.tx-dash', 'Dashboard'), k('ui.tb-xl-1', 'Key numbers, condition grade and priority per main group, the most important actions, done together, cost per NS code – with charts')], ['2', k('ui.tx-parts', 'Building parts'), k('ui.tb-xl-2', '{n} rows – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost', { n: n })], ['3', k('ui.tx-sum', 'Summary'), k('ui.tb-xl-3', 'The conclusion, per main group, done together, the action plan, not examined, the documents')], ['4', k('ui.tb-photos', 'Photos'), k('ui.tb-xl-4', '{n} photos, each in the same 4:3 frame', { n: ph })]].map(function (q) {
+    return '<ul class="kit-list dx-list t-ixl">' + [['1', k('ui.tx-dash', 'Dashboard'), k('ui.tb-xl-1', 'Key numbers, condition grade and priority per main group, the most important actions, done together, cost per NS code – with charts')], ['2', k('ui.tx-parts', 'Building parts'), (n === 1 ? k('ui.tb-xl-2one', '1 row – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost') : k('ui.tb-xl-2', '{n} rows – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost', { n: n }))], ['3', k('ui.tx-sum', 'Summary'), k('ui.tb-xl-3', 'The conclusion, per main group, done together, the action plan, not examined, the documents')], ['4', k('ui.tb-photos', 'Photos'), (ph === 1 ? k('ui.tb-xl-4one', '1 photo, in the same 4:3 frame as the report') : k('ui.tb-xl-4', '{n} photos, each in the same 4:3 frame', { n: ph }))]].map(function (q) {
       return '<li class="kit-item dx-row"><span class="kit-main"><span class="kit-ic" style="--c:var(--ok)"><b>' + q[0] + '</b></span><span class="kit-x"><b>' + esc(q[1]) + '</b><small>' + esc(q[2]) + '</small></span></span></li>'; }).join('') + '</ul><p class="muted dc-help">' + esc(k('ui.tb-xl-note', 'The numbers on the Dashboard are worked out from Building parts, so they follow if someone changes a row in Excel.')) + '</p>';
   }
   function dlMenu(r) {
@@ -645,7 +648,7 @@
       '<label class="t-lbl">' + esc(k('ui.tb-ev', 'Repeated maintenance')) + sel('ev', EVL(), x.ev || '') + '</label>' + inp('cost', k('ui.tb-cost', 'Cost (kr, excl. VAT)'), x.cost, { num: 1 }) + '</div>' +
       '<label class="t-lbl">' + esc(k('ui.tb-tags', 'Tags')) + '<input name="tags" maxlength="200" value="' + esc((x.tags || []).join(', ')) + '" placeholder="' + esc(k('ui.tb-tags-ph', 'Separate with commas, e.g. Våtromsrehab')) + '">' + (Object.keys(tags).length ? '<span class="t-itags">' + Object.keys(tags).sort().slice(0, 20).map(function (t) { return '<button type="button" class="stt stt-na t-itagb" data-itag="' + esc(t) + '">+ ' + esc(t) + '</button>'; }).join('') + '</span>' : '') + '</label>' +
       '<div class="t-lbl t-iphl"><span>' + esc(k('ui.tb-photos', 'Photos')) + '</span>' + (ph.length ? '<span class="t-iphs">' + ph.map(function (q) { return '<span class="t-iphk"><img data-iph="' + esc(q.ph) + '" alt=""><label class="t-iphx"><input type="checkbox" name="rmph" value="' + esc(q.ph) + '"> ' + esc(k('ui.tb-ph-rm', 'Remove')) + '</label></span>'; }).join('') + '</span>' : '') +
-      '<span class="dc-facts"><label class="pill-btn ghost dc-file"><i class="bi bi-camera"></i> ' + esc(k('ui.tb-cover-cam', 'Take photo')) + '<input type="file" name="photo" accept="image/*" capture="environment" multiple hidden></label><label class="pill-btn ghost dc-file"><i class="bi bi-images"></i> ' + esc(k('ui.tb-ph-pick', 'Choose photos')) + '<input type="file" name="photo2" accept="image/*" multiple hidden></label></span><small data-iphn></small></div>' +
+      '<span class="t-btns t-iphbtn"><label class="t-btn ghost sm"><i class="bi bi-camera"></i> ' + esc(k('ui.tb-cover-cam', 'Take photo')) + '<input type="file" name="photo" accept="image/*" capture="environment" multiple hidden></label><label class="t-btn ghost sm"><i class="bi bi-images"></i> ' + esc(k('ui.tb-ph-pick', 'Choose photos')) + '<input type="file" name="photo2" accept="image/*" multiple hidden></label></span><small data-iphn></small></div>' +
       '<div class="t-irow"><button class="t-btn" type="submit">' + esc(k('ui.save', 'Save')) + '</button></div></form>', 't-isheet');
     fill(document.querySelector('.t-sheet'));
   }
@@ -755,6 +758,10 @@
     });
   }
   /* ---------- the PDF ---------- */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return; var m = document.querySelector('.t-insp2 .dc-addlist:not([hidden])'); if (!m) return;
+    m.hidden = true; IS.dlm = ''; IS.menu = ''; var bt = m.parentNode.querySelector('[aria-expanded]'); if (bt) { bt.setAttribute('aria-expanded', 'false'); bt.focus(); } e.stopPropagation();
+  }, true);
   /* ---------- taps ---------- */
   document.addEventListener('click', function (e) {
     var t = e.target, b;

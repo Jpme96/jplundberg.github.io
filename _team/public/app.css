@@ -635,3 +635,13 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-wradd { justify-content: flex-start; }
 .t-iwho small { color: var(--muted); }
 .fdv-title .t-iwho2 { display: block; margin-top: 2px; }
+/* live audit 2026-11-30: three steps share the width (no cut "Bygningsinfor…"), the finding sheet uses the sheet's width with room between
+   fields, Save sits on the sheet's own background, the life stepper keeps 44 px buttons */
+.t-insp2 .dc-fsteps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.t-insp2 .dc-fsteps .dc-fname { white-space: normal; overflow: visible; text-overflow: clip; }
+.t-sheet .t-ifform { max-width: none; }
+.t-sheet .t-igrid { gap: 12px 12px; }
+.t-sheet .t-irow { background: var(--bg); box-shadow: 0 -10px 12px -8px var(--bg); }
+.t-istep .icon-btn.sm { width: 44px; height: 44px; font-size: 20px; }
+.t-iphbtn { justify-content: flex-start; margin-top: 4px; }
+.t-irev { max-width: 560px; }

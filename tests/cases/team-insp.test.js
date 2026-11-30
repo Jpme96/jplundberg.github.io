@@ -208,15 +208,24 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => !!document.querySelector('.t-tabs [data-go="insp"]'), 8000), '… and back when switched on');
   /* befaringer moved from /cmd: the file "Send all to Team" makes is imported in Settings → The team, findings and photos included */
   const mvf = path.join(tmp, 'mv.json');
-  fs.writeFileSync(mvf, JSON.stringify({ team: 'insp2', v: 1, list: [{ r: { id: 'x1', building: 'Madeup skole', no: '2026-007', date: '2026-11-12', address: 'Testgata 9', client: 'Madeup kommune', level: '2', conclusion: 'Made-up conclusion from cmd.', revs: [{ id: 'r1', n: '01', date: '2026-11-13', text: 'First' }] },
-    f: [{ id: 'a', code: '23', part: 'Sørvegg', tg: '2', kg: '2', kt: 'safety', text: 'Råte i kledning – made-up', action: 'Bytt bord', when: 'y1', cost: 25000, photo: 'ph1' }, { id: 'b', code: '', tg: '1', kg: '1', text: 'Liten sprekk – made-up' }],
+  fs.writeFileSync(mvf, JSON.stringify({ team: 'insp2', v: 1, list: [{ r: { id: 'x1', building: 'Madeup skole', no: '2026-007', date: '2026-11-12', address: 'Testgata 9', client: 'Madeup kommune', level: '2', conclusion: 'Made-up conclusion from cmd.', docs: 'Nei', revs: [{ id: 'r1', n: '01', date: '2026-11-13', text: 'First' }] },
+    f: [{ id: 'a', code: '23', part: 'Sørvegg', tg: '2', kg: '2', kt: 'safety', text: 'Råte i kledning – made-up', action: 'Bytt bord', when: 'y1', cost: 25000, photo: 'ph1' }, { id: 'b', code: '', tg: '1', kg: '1', text: 'Liten sprekk – made-up' }, { id: 'c', code: '0301', part: 'Vindu, soverom', tg: '2', kg: '3', text: 'Made-up – a code that is not NS 3451' }],
     ph: { ph1: 'data:image/png;base64,' + pngB64 } }] }));
   await pg.evaluate(() => { if (document.querySelector('.t-sheetbg')) document.querySelector('.t-sheetbg').click(); location.hash = '#insp'; }); await sl(800);
   if (!(await pg.evaluate(() => !!document.querySelector('input[data-dcimport]')))) { await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]')); }
   await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-dcimport]'));
   await (await pg.$('input[data-dcimport]')).uploadFile(mvf);
-  check(await until(pg, () => { const R = Object.values(window.__team.recs); const i = R.find(r => r.k === 'insp' && !r.del && r.d && r.d.v === 2 && r.d.name === 'Madeup skole'); if (!i) return false; const f = R.filter(r => r.k === 'inf' && !r.del && r.d && r.d.pi === i.id); return f.length === 2 && f.some(x => x.d.pf && x.d.pf.fid) && i.d.conclusion && i.d.revs.length === 1 && i.d.level === '2'; }, 30000), 'a befaring moved from /cmd arrives with its findings, photo, conclusion and revision');
+  check(await until(pg, () => { const R = Object.values(window.__team.recs); const i = R.find(r => r.k === 'insp' && !r.del && r.d && r.d.v === 2 && r.d.name === 'Madeup skole'); if (!i) return false; const f = R.filter(r => r.k === 'inf' && !r.del && r.d && r.d.pi === i.id); return f.length === 3 && f.some(x => x.d.pf && x.d.pf.fid) && i.d.conclusion && i.d.revs.length === 1 && i.d.level === '2'; }, 30000), 'a befaring moved from /cmd arrives with its findings, photo, conclusion and revision');
   check(await until(pg, () => location.hash === '#insp' && /Madeup skole/.test((document.querySelector('.t-irow2') || {}).textContent || ''), 10000), '… and lands on the Inspections overview');
+  /* live audit 2026-11-30: a code that is not NS 3451 gets its own group with the finding's own words, a "Nei" in the old documents field is no document, Esc closes the ⋯ menu */
+  await pg.evaluate(() => { const r = [...document.querySelectorAll('[data-iopen]')].find(x => /Madeup skole/.test(x.textContent)); r.click(); });
+  check(await until(pg, () => !!document.querySelector('.t-insp2 .fdv-title h2')), 'the moved befaring opens');
+  check(await pg.evaluate(() => !document.querySelector('.t-insp2 .t-ipre') || ![...document.querySelectorAll('.t-insp2 .t-ipre')].some(p => p.textContent.trim() === 'Nei')), 'an old “Nei” in the documents field is not shown as a document');
+  await pg.evaluate(() => document.querySelector('[data-istep="p"]').click());
+  check(await until(pg, () => /Andre koder – ikke i NS 3451/.test(document.querySelector('.t-insp2').textContent) && /Vindu, soverom/.test([...document.querySelectorAll('.t-insp2 .t-iparts')].map(x => x.textContent).join(' ')) && ![...document.querySelectorAll('.t-insp2 .fdv-h')].some(h => h.textContent.trim() === '0')), 'a code that is not NS 3451 has its own group and the finding’s own words ' + await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 .fdv-h, .t-insp2 .t-iparts b')].map(x => x.textContent).join(' / ')));
+  await pg.evaluate(() => document.querySelector('.t-insp2 [data-imenu]').click()); await until(pg, () => !!document.querySelector('.t-imenu .dc-addlist:not([hidden])'));
+  await pg.keyboard.press('Escape');
+  check(await until(pg, () => !document.querySelector('.t-imenu .dc-addlist:not([hidden])'), 3000), 'Esc closes the ⋯ menu');
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); check(false, String(e)); done(); });

@@ -4940,5 +4940,13 @@ I18N.add({
   "ui.tx-tog0": ["No damage is linked to a cause.", "Ingen skader er knyttet til en årsak."],
   "ui.tx-top": ["Most important actions", "De viktigste tiltakene"],
   "ui.tx-top0": ["Nothing needs doing within a year.", "Ingenting må gjøres innen et år."],
-  "ui.tx-when": ["When", "Når"]
+  "ui.tx-when": ["When", "Når"],
+  "ui.tb-life-h": ["Remaining life", "Restlevetid"],
+  "ui.tb-plan-s": ["By priority. A cause comes before the damage it leads to.", "Etter prioritet. En årsak kommer før skaden den fører til."],
+  "ui.tb-prio-expl": ["Priority is suggested from TG × KG – 6 or more immediate action, 4–5 within a year, 2–3 in 1–3 years, 1 in 3–5 years, 0 keep an eye on – and can be set by whoever assessed it. A part that causes damage elsewhere gets at least the priority of that damage.", "Prioriteten foreslås fra TG × KG – 6 eller mer strakstiltak, 4–5 innen ett år, 2–3 om 1–3 år, 1 om 3–5 år, 0 overvåkes – og kan settes av den som vurderte. En del som gir skade et annet sted, får minst prioriteten til den skaden."],
+  "ui.tb-src-h": ["Based on", "Basert på"],
+  "ui.tb-notns": ["Other codes – not in NS 3451", "Andre koder – ikke i NS 3451"],
+  "ui.tb-notns1": ["Not an NS 3451 code – change it on the finding", "Ikke en NS 3451-kode – endre den på funnet"],
+  "ui.tb-xl-2one": ["1 row – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost", "1 rad – én per funn, med bilde, årsak, fører til, tiltak, prioritet, restlevetid og kostnad"],
+  "ui.tb-xl-4one": ["1 photo, in the same 4:3 frame as the report", "1 bilde, i samme 4:3-ramme som rapporten"]
 });
