@@ -199,6 +199,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => !!document.querySelector('.ask-ov, [role=alertdialog], .t-ask, dialog[open]'), 5000), 'deleting the befaring asks first');
   await pg.evaluate(() => { const bs = [...document.querySelectorAll('button')].filter(x => x.offsetParent && /^(Slett|Delete)$/.test(x.textContent.trim())); bs[bs.length - 1].click(); });
   check(await until(pg, () => location.hash === '#insp' && !Object.values(window.__team.recs).some(r => (r.k === 'insp' || r.k === 'inf') && !r.del), 15000), 'the befaring and its findings are gone');
+  await pg.evaluate(id => { location.hash = '#in=' + id; }, id);
+  check(await until(pg, () => /finnes ikke \(lenger\)|not here \(any more\)/.test(document.querySelector('#app').textContent) && !!document.querySelector('#app a[href="#insp"]'), 8000), 'an old link to a deleted befaring says so and leads back');
+  await pg.evaluate(() => { location.hash = '#insp'; });
   /* an admin can switch Inspections out of the menu for the whole team */
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
   await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));

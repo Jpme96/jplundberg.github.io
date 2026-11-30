@@ -640,7 +640,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '829926b1d40b';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '85a4bb2efb87';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1508,7 +1508,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function viewInsp(id) {
     var r = S.recs[id];
     if (r && !r.del && r.d && r.d.v === 2) { if (!window.TeamInsp) { inspReady(); return '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>'; } return window.TeamInsp.view(id); }
-    if (!r || r.del || !r.d) return '<p class="t-empty">' + L('Not found.', 'Fant ikke.') + '</p>';
+    if (!r || r.del || !r.d) return '<div class="t-card"><p class="t-empty">' + L('This inspection is not here (any more) – it may have been deleted.', 'Denne befaringen finnes ikke (lenger) – den kan være slettet.') + '</p><a class="t-btn ghost sm" href="#insp">' + L('‹ Inspections', '‹ Befaringer') + '</a></div>';   /* an old link to a deleted befaring (live audit 2026-11-30) */
     var d = r.d, out = '<div class="t-top t-noprint"><a class="t-back" href="#insp">' + ic('back') + L('Inspections', 'Befaringer') + '</a><button class="t-btn ghost sm" type="button" data-act="inspPdf" data-id="' + id + '">PDF</button></div>';
     out += '<article class="rp-doc rp-inline dc-host t-insp">' + d.html + '</article>';
     out += '<p class="t-h">' + L('Notes from the team', 'Notater fra teamet') + '</p><ul class="t-list">' + (d.notes || []).map(function (n) { return '<li><span class="grow"><span>' + esc(n.text) + '</span><small>' + esc(nameOf(n.by) + ' · ' + fmtTime(n.t)) + '</small></span></li>'; }).join('') + (d.notes && d.notes.length ? '' : '<li><span class="grow t-empty">' + L('No notes yet.', 'Ingen notater ennå.') + '</span></li>') + '</ul>';
