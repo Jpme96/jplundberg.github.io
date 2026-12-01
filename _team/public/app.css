@@ -805,3 +805,14 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .t-isplit .t-iparts .kit-x > b { flex: 1 1 160px; min-width: 120px; }
 .t-isplit .t-iparts .t-itags .stt:not(:first-child) { display: none; }   /* "1 finding", Cause, Damage from … – shown when the part is opened */
 .t-isplit .t-iparts .t-ilast .stt ~ .t-ilastw { display: none; }         /* with today's grade, last time's is not needed in the row */
+/* the dense list beside a narrow picker (JP 2026-12-01 13:41, preview "A + C"): a third for the picker, rows with only a line between them, a dot for checked */
+.t-isplit { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.t-isplit .t-iparts .kit-item, .t-isplit .t-iparts .kit-item:first-child { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; }
+.t-isplit .t-iparts { border-top: 1px solid var(--line); }
+.t-isplit .t-iparts .kit-main { min-height: 38px; padding: 4px 6px; border-radius: 0; }
+.t-isplit .t-iparts .kit-main::before { content: ''; flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.t-isplit .t-iparts .t-ichk .kit-main::before { background: var(--acc); }
+.t-isplit .t-iparts .kit-item:has(.stt-na:only-child) { border-style: solid; }
+.t-isplit .t-iparts .kit-item:not(.t-ichk) .kit-x > b { font-weight: 500; color: var(--muted); }
+.t-ipickcol .t-ipg { min-height: 38px; padding: 6px 8px; font-size: 14px; }
+.t-ipickcol .t-imain { min-height: 32px; padding: 4px 10px; }
