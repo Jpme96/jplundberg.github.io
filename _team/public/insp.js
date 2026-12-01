@@ -305,14 +305,22 @@
   function photosOf(x) { var l = Array.isArray(x.photos) ? x.photos.filter(function (p) { return p && p.ph; }) : []; if (!l.length && x.photo) l = [{ ph: x.photo, pf: x.pf || null, pq: x.pq }]; return l; }
   function causeLine(x, d) { return x.cz ? k('ui.tb-sym', 'Caused by {c} – fixed after the cause', { c: x.cz + ' ' + partName(x.cz, d) }) : ''; }
   function drives(f, c) { return f.filter(function (g) { return g.cz && String(g.cz) === String(c); }); }
+  /* on a PC the parts list and the NS 3451 picker stand side by side (JP 2026-12-01 11:30 "build it this way"); a phone keeps one column */
+  function isWide() { var de = document.documentElement; return de.classList.contains('tz-wide') || !!(window.matchMedia && matchMedia('(min-width: 1000px)').matches); }
   function findingsHtml(r, f, ed) {
-    if (IS.pick === r.id && ed) return pickerHtml(r);
-    var parts = partsOf(r, f);
+    var wide = ed && isWide(), parts = partsOf(r, f);
+    if (IS.pick === r.id && ed && (!wide || !parts.length)) return pickerHtml(r);   /* the first parts are chosen in the full picker */
     if (IS.part && IS.part.id === r.id && parts.some(function (p) { return p.c === IS.part.c; })) return partHtml(r, f, ed, IS.part.c, parts);
     if (!parts.length) return ed ? '<p class="muted dc-help">' + esc(k('ui.tb-choose', 'How do you want to make the list of what to look at?')) + '</p><div class="dx-tools t-ichoose">' +
       '<label class="dx-tool"><i class="bi bi-file-earmark-spreadsheet"></i><span><b>' + esc(k('ui.tb-from-x', 'From the last condition survey')) + '</b><small>' + esc(k('ui.tb-from-x-s', 'Excel – one line per NS code, with the TG, KG and what was said last time')) + '</small></span><input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label>' +
       '<button type="button" class="dx-tool" data-ipick="' + esc(r.id) + '"><i class="bi bi-list-check"></i><span><b>' + esc(k('ui.tb-from-ns', 'Start from NS 3451')) + '</b><small>' + esc(k('ui.tb-from-ns-s', 'Choose the building parts yourself – for a first inspection')) + '</small></span></button></div>'
       : '<p class="empty kit-empty">' + esc(k('ui.tb-s-p0', 'Nothing yet')) + '</p>';
+    var list = partsList(r, f, ed, parts, wide);
+    return wide ? '<div class="t-isplit"><section class="t-icol t-ilistcol"><div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span>' +
+      '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>' + list +
+      '</section><aside class="t-icol t-ipickcol">' + pickerHtml(r, true) + '</aside></div>' : list;
+  }
+  function partsList(r, f, ed, parts, wide) {
     var d = r.d, done = parts.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length;
     var out = '<div class="t-iprog"><span style="width:' + Math.round(done / parts.length * 100) + '%"></span></div><p class="muted dc-help">' + esc(k('ui.tb-prog', '{a} of {b} building parts checked · {n} findings', { a: done, b: parts.length, n: f.length })) + (d.src && d.src.n ? ' · ' + esc(k('ui.tb-src', 'From {n}', { n: d.src.n })) : '') + '</p>';
     var groups = {}; parts.forEach(function (p) { var g = !p.c ? '' : isNs(p.c) ? p.c.charAt(0) : '?'; (groups[g] = groups[g] || []).push(p); });
@@ -325,7 +333,7 @@
           '<span class="t-ilast">' + nowChips(fs, f) + (p.last && p.last.tg !== undefined && p.last.tg !== '' ? '<small class="t-ilastw">' + esc(k('ui.tb-last-s', 'Last')) + ' ' + tgChip(p.last.tg) + '</small>' : p.src === 'x' ? '<span class="stt stt-na">' + esc(k('ui.tb-new', 'New')) + '</span>' : '') + '</span><i class="bi bi-chevron-right fdv-go"></i></button></li>';
       }).join('') + '</ul>';
     });
-    if (ed) out += '<div class="dc-facts t-iaddp"><button type="button" class="pill-btn ghost" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addpart', 'Add building part (NS 3451)')) + '</button>' +
+    if (ed && !wide) out += '<div class="dc-facts t-iaddp"><button type="button" class="pill-btn ghost" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addpart', 'Add building part (NS 3451)')) + '</button>' +
       '<label class="pill-btn ghost dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>';
     return out;
   }
@@ -376,11 +384,11 @@
     H.sheet('<h2>' + esc(k('ui.tb-own-add', '+ Own building part in {g}', { g: m + ' ' + nsName(m) })) + '</h2><form class="t-form t-iownf" data-iownns="' + esc(id) + '"><div class="t-iownrow"><label><span>' + esc(k('ui.tb-own-code', 'Code')) + '</span><input name="c" inputmode="numeric" maxlength="6" placeholder="' + esc(m + '…') + '"></label><label class="grow"><span>' + esc(k('ui.tb-own-name', 'Name')) + '</span><input name="n" maxlength="80" placeholder="' + esc(k('ui.tb-own-name-ph', 'Name, e.g. Light wells')) + '"></label></div><p class="t-err" data-iownerr></p><p class="t-small">' + esc(k('ui.tb-own-s', 'Kept in the team’s own building parts, so it is there next time too.')) + '</p><div class="t-irow"><button type="submit" class="t-btn">' + esc(k('ui.tb-own-go', 'Add and choose')) + '</button></div></form>', 't-isheet');
     setTimeout(function () { var i0 = document.querySelector('form[data-iownns] input[name=c]'); if (i0 && !i0.form.contains(document.activeElement)) i0.focus(); }, 60);
   }
-  function pickerHtml(r) {
+  function pickerHtml(r, side) {
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
     var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
-    var out = '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>' +
+    var out = (side ? '<p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
       '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>' + '\u0002';
     var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });
     out += '<p class="fdv-h">' + esc(m + ' ' + nsName(m)) + '</p><ul class="t-ipick">' + subs.map(function (s2) {
@@ -395,6 +403,7 @@
        chosen, and "+ Own part" opens a small sheet */
     var ownF = '<div class="t-ipline"><span class="t-small">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' + (H.canG('inspns', gOf(r)) ? '<button type="button" class="text-btn t-iownb" data-iownopen="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-own-b', 'Own part')) + '</button>' : '') + '</div>';
     /* Done always in view – no scrolling to the bottom (JP 21:45) */
+    if (side) return out.replace('\u0002', ownF);
     return out.replace('\u0002', ownF) + '<div class="dc-fnext t-ipickbar"><button type="button" class="pill-btn" data-ipickx="' + esc(r.id) + '">' + esc(k('ui.tb-pick-done', 'Done · {n} chosen', { n: n })) + '</button></div>';
   }
   function kv(rows, id) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="fdv-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + (q[1] === '\u0001' ? '<span class="muted">' + esc(k('ui.tb-notset', 'Not set')) + '</span>' + (KVID ? ' <button type="button" class="t-ilink" data-iedit="' + esc(KVID) + '">' + esc(k('ui.tb-addit', 'Add')) + '</button>' : '') : esc(q[1])) + '</td></tr>'; }).join('') + '</table>' : ''; }
