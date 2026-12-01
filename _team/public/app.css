@@ -794,3 +794,14 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .t-irest { font-size: 13px; font-weight: 600; color: var(--acc); min-height: 36px; }
 .t-inext0 { display: flex; justify-content: flex-end; margin-top: 6px; }
 .t-inext0 .text-btn { font-size: 14px; font-weight: 600; color: var(--acc); min-height: 40px; }
+/* the PC list in one line per part (JP 12:40): name and tags on one row, "Not checked" said by the dashed frame */
+.t-isplit .t-iparts .kit-item { margin-bottom: 6px; }
+.t-isplit .t-iparts .kit-main { padding: 6px 12px; min-height: 44px; gap: 10px; }
+.t-isplit .t-iparts .kit-x { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.t-isplit .t-iparts .kit-x > b { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.t-isplit .t-iparts .t-itags { flex-wrap: nowrap; flex-shrink: 0; margin: 0; }
+.t-isplit .t-iparts .t-ist0 { display: none; }
+.t-isplit .t-iparts .t-icode { min-width: 38px; }
+.t-isplit .t-iparts .kit-x > b { flex: 1 1 160px; min-width: 120px; }
+.t-isplit .t-iparts .t-itags .stt:not(:first-child) { display: none; }   /* "1 finding", Cause, Damage from … – shown when the part is opened */
+.t-isplit .t-iparts .t-ilast .stt ~ .t-ilastw { display: none; }         /* with today's grade, last time's is not needed in the row */

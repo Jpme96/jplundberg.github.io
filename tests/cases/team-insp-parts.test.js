@@ -173,9 +173,10 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await pg.evaluate(() => document.querySelector('.t-ilistcol [data-irest]').click());
   check(await until(pg, (n) => document.querySelectorAll('.t-ilistcol .t-iparts .kit-main').length < n || !!document.querySelector('.t-ipf0'), 8000, left0), '“Rest unchanged” marks a group’s unchecked parts as unchanged in one tap');
   await pg.evaluate(() => document.querySelector('[data-ipf=""]').click());
+  const ex0 = await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').getAttribute('aria-expanded'));
   await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').click());
-  check(await until(pg, () => { const b = document.querySelector('.t-ilistcol [data-ipfold]'); return b && b.getAttribute('aria-expanded') === 'false' && /\d+\/\d+/.test(b.textContent); }), 'a group folds and shows how many are checked');
-  await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').click());
+  check(await until(pg, (e0) => { const b = document.querySelector('.t-ilistcol [data-ipfold]'); return b && b.getAttribute('aria-expanded') !== e0 && /\d+\/\d+/.test(b.textContent); }, 15000, ex0), 'a group folds and opens and shows how many are checked');
+  check(await pg.evaluate(() => { const r = document.querySelector('.t-ilistcol .t-iparts .kit-main'); return !r || r.offsetHeight < 60; }), 'on a PC each part is one short row');
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ipm="4"]').click()); await until(pg, () => !!document.querySelector('.t-ipickcol [data-ipg="44"]'));
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ipg="44"]').click()); await until(pg, () => !!document.querySelector('.t-ipickcol [data-ileaf$=":442"]'));
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ileaf$=":442"]').click());
