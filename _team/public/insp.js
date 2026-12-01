@@ -316,9 +316,10 @@
       '<button type="button" class="dx-tool" data-ipick="' + esc(r.id) + '"><i class="bi bi-list-check"></i><span><b>' + esc(k('ui.tb-from-ns', 'Start from NS 3451')) + '</b><small>' + esc(k('ui.tb-from-ns-s', 'Choose the building parts yourself – for a first inspection')) + '</small></span></button></div>'
       : '<p class="empty kit-empty">' + esc(k('ui.tb-s-p0', 'Nothing yet')) + '</p>';
     var list = partsList(r, f, ed, parts, wide);
-    return wide ? '<div class="t-isplit"><section class="t-icol t-ilistcol"><div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span>' +
+    /* the picker on the left, what is checked on the right (JP 2026-12-01 11:47); the main groups stay in view while the list of codes scrolls */
+    return wide ? '<div class="t-isplit"><aside class="t-icol t-ipickcol">' + pickerHtml(r, true) + '</aside><section class="t-icol t-ilistcol"><div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span>' +
       '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>' + list +
-      '</section><aside class="t-icol t-ipickcol">' + pickerHtml(r, true) + '</aside></div>' : list;
+      '</section></div>' : list;
   }
   function partsList(r, f, ed, parts, wide) {
     var d = r.d, done = parts.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length;
@@ -388,7 +389,7 @@
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
     var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
-    var out = (side ? '<p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
+    var out = (side ? '<div class="t-ipickhead"><p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
       '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>' + '\u0002';
     var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });
     out += '<p class="fdv-h">' + esc(m + ' ' + nsName(m)) + '</p><ul class="t-ipick">' + subs.map(function (s2) {
@@ -403,7 +404,7 @@
        chosen, and "+ Own part" opens a small sheet */
     var ownF = '<div class="t-ipline"><span class="t-small">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' + (H.canG('inspns', gOf(r)) ? '<button type="button" class="text-btn t-iownb" data-iownopen="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-own-b', 'Own part')) + '</button>' : '') + '</div>';
     /* Done always in view – no scrolling to the bottom (JP 21:45) */
-    if (side) return out.replace('\u0002', ownF);
+    if (side) return out.replace('\u0002', ownF + '</div>');   /* the head (title, main groups, count, + Own part) sticks while the codes scroll */
     return out.replace('\u0002', ownF) + '<div class="dc-fnext t-ipickbar"><button type="button" class="pill-btn" data-ipickx="' + esc(r.id) + '">' + esc(k('ui.tb-pick-done', 'Done · {n} chosen', { n: n })) + '</button></div>';
   }
   function kv(rows, id) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="fdv-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + (q[1] === '\u0001' ? '<span class="muted">' + esc(k('ui.tb-notset', 'Not set')) + '</span>' + (KVID ? ' <button type="button" class="t-ilink" data-iedit="' + esc(KVID) + '">' + esc(k('ui.tb-addit', 'Add')) + '</button>' : '') : esc(q[1])) + '</td></tr>'; }).join('') + '</table>' : ''; }
