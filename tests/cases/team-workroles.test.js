@@ -50,5 +50,16 @@ const { check, done } = require('../lib/check');
   const kv = await call('per@x.no', 'access');
   check(kv.j.wr && kv.j.wr.p['kari@x.no'] === 'vp1' && kv.j.wr.r[0].n === 'Vedlikeholdsplanlegging', 'a member sees the work roles');
   check((await call('kari@x.no', 'access', 'POST', { wr: { r: [], p: {} } })).s === 403, 'only admins change work roles');
+  /* "No access" per menu area (JP 2026-12-01 15:19–15:29): the area's records are never sent, nor taken – a project of their own still wins */
+  const mt = rec('meeting'), ac = rec('action'), dl = rec('dcl', 'gd0000001'), dl2 = rec('dcl', 'gd0000002'), ip = rec('insp', 'gi0000001');
+  check(await ok(OWNER, [mt, ac, dl, dl2, ip]), 'the owner adds a meeting, an action, two Documentation lines and a befaring');
+  const sv2 = await call(OWNER, 'access', 'POST', { m: {}, pp: { 'kari@x.no': { gd0000002: 'read' } }, wr: { r: [{ id: 'vp1', n: 'Vedlikeholdsplanlegging', lv: { docs: 'none', insp: 'edit', meet: 'none', act: 'read', bad: 'none' } }], p: { 'kari@x.no': 'vp1' } } });
+  check(sv2.s === 200 && sv2.j.wr.r[0].lv.docs === 'none' && sv2.j.wr.r[0].lv.meet === 'none' && sv2.j.wr.r[0].lv.act === 'read' && !('bad' in sv2.j.wr.r[0].lv), 'a work role keeps "No access" for the four areas, nothing else ' + JSON.stringify(sv2.j.wr.r[0].lv));
+  const got = new Set(((await call('kari@x.no', 'recs')).j.recs || []).map(r => r.id));
+  check(!got.has(mt.id) && !got.has(dl.id) && got.has(ac.id) && got.has(ip.id) && got.has(dl2.id), 'Kari gets no meetings and no Documentation – only the project of her own – but actions and befaringer ' + JSON.stringify([got.has(mt.id), got.has(dl.id), got.has(ac.id), got.has(ip.id), got.has(dl2.id)]));
+  check(!(await ok('kari@x.no', [rec('meeting')])) && !(await ok('kari@x.no', [rec('dcl', 'gd0000001')])) && !(await ok('kari@x.no', [rec('action')])), 'she can write neither where she has no access, nor where she only reads');
+  check(await ok('kari@x.no', [rec('insp', 'gi0000001')]) && (await call('kari@x.no', 'rec', 'PUT', rec('clk'))).s === 200, '… but still makes befaringer and clocks in');
+  const per = new Set(((await call('per@x.no', 'recs')).j.recs || []).map(r => r.id));
+  check(per.has(mt.id) && per.has(dl.id), 'Per, without that work role, still gets everything');
   done();
 })().catch(e => { console.error(e); process.exit(1); });
