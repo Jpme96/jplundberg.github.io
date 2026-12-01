@@ -898,5 +898,5 @@ button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-si
   .t-arow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .t-aown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.t-irmpart { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.t-irmpart .text-btn { color: var(--bad); font-size: 14px; }
+.t-ipnavb { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.t-ipnav .text-btn.t-irmpart { color: var(--bad); font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }

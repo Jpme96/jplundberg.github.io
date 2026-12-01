@@ -386,8 +386,9 @@
     var pvB = pv ? '<button type="button" class="pill-btn ghost t-iprev" data-ipart="' + esc(r.id) + ':' + esc(pv.c || '~') + '" data-iswipe="prev"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-prevpart', 'Previous: {c}', { c: (pv.c || '–') })) + '</button>' : '<span></span>';
     var nxB = nx ? '<button type="button" class="pill-btn" data-ipart="' + esc(r.id) + ':' + esc(nx.c || '~') + '" data-iswipe="next">' + esc(k('ui.tb-nextpart', 'Next: {c}', { c: (nx.c ? nx.c + ' ' : '') + (nx.c ? partName(nx.c, d) : '') })) + ' <i class="bi bi-chevron-right"></i></button>' : '<button type="button" class="pill-btn" data-istep="r">' + esc(k('ui.tb-next-r', 'Next: report')) + ' <i class="bi bi-chevron-right"></i></button>';
     var nu = null; for (var j = 1; j < parts.length && !nu; j++) { var cand = parts[(i + j) % parts.length]; if (cand && cand.c && cand.c !== c && pkind(d, f, cand.c).todo) nu = cand; }
-    out += '<div class="dc-fnext t-ipnav">' + pvB + nxB + '</div>' + (nu && nu !== nx ? '<div class="t-inext0"><button type="button" class="text-btn" data-ipart="' + esc(r.id) + ':' + esc(nu.c) + '">' + esc(k('ui.tb-next0', 'Next not checked: {c}', { c: nu.c + ' ' + partName(nu.c, d) })) + ' <i class="bi bi-chevron-right"></i></button></div>' : '');
-    if (ed && c && !d.lk) out += '<div class="t-irmpart"><button type="button" class="text-btn t-danger" data-irmpart="' + esc(r.id) + ':' + esc(c) + '"><i class="bi bi-x-lg"></i> ' + esc(k('ui.tb-rm', 'Remove {c} from the inspection', { c: c })) + '</button></div>';
+    /* Remove sits on the same line as Previous / Next (JP 18:50) */
+    var rmB = ed && c && !d.lk ? '<button type="button" class="text-btn t-irmpart" data-irmpart="' + esc(r.id) + ':' + esc(c) + '"><i class="bi bi-x-lg"></i> ' + esc(k('ui.tb-rm', 'Remove {c} from the inspection', { c: c })) + '</button>' : '';
+    out += '<div class="dc-fnext t-ipnav">' + rmB + '<span class="t-ipnavb">' + pvB + nxB + '</span></div>' + (nu && nu !== nx ? '<div class="t-inext0"><button type="button" class="text-btn" data-ipart="' + esc(r.id) + ':' + esc(nu.c) + '">' + esc(k('ui.tb-next0', 'Next not checked: {c}', { c: nu.c + ' ' + partName(nu.c, d) })) + ' <i class="bi bi-chevron-right"></i></button></div>' : '');
     return '<div class="t-ipartv">' + out + '</div>';
   }
   function findRow(r, f, x, ed) {
