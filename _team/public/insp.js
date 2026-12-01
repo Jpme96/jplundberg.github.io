@@ -321,12 +321,24 @@
       '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>' + list +
       '</section></div>' : list;
   }
+  /* the list with many parts (JP 2026-12-01 12:17): filters (not checked / changed / with findings / all), each group folds and shows done/total,
+     and "Rest unchanged" marks a group's unchecked parts as unchanged in one tap (Undo) */
+  function pkind(d, f, c) { var fs = findsOf(f, c), st = pstate(d, c).st; return { todo: !!c && !st && !fs.length, chg: st === 'chg' || fs.length > 0, f: fs.length > 0 }; }
   function partsList(r, f, ed, parts, wide) {
-    var d = r.d, done = parts.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length;
+    var d = r.d, done = parts.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length, pf = IS.pf || '';
+    var cnt = { '': parts.length, todo: 0, chg: 0, f: 0 }; parts.forEach(function (p) { var q = pkind(d, f, p.c); if (q.todo) cnt.todo++; if (q.chg) cnt.chg++; if (q.f) cnt.f++; });
+    var keep = function (p) { return !pf || pkind(d, f, p.c)[pf]; };
     var out = '<div class="t-iprog"><span style="width:' + Math.round(done / parts.length * 100) + '%"></span></div><p class="muted dc-help">' + esc(k('ui.tb-prog', '{a} of {b} building parts checked · {n} findings', { a: done, b: parts.length, n: f.length })) + (d.src && d.src.n ? ' · ' + esc(k('ui.tb-src', 'From {n}', { n: d.src.n })) : '') + '</p>';
+    if (parts.length > 5) out += '<div class="t-ipf" role="group" aria-label="' + esc(k('ui.tb-pf', 'Show')) + '">' + [['', k('ui.tb-pf-all', 'All')], ['todo', k('ui.tb-pf-todo', 'Not checked')], ['chg', k('ui.tb-pf-chg', 'Changed')], ['f', k('ui.tb-pf-f', 'With findings')]].map(function (q) { return '<button type="button" class="dc-chip" aria-pressed="' + (pf === q[0]) + '" data-ipf="' + q[0] + '">' + esc(q[1]) + ' <span class="tnum">' + cnt[q[0]] + '</span></button>'; }).join('') + '</div>';
     var groups = {}; parts.forEach(function (p) { var g = !p.c ? '' : isNs(p.c) ? p.c.charAt(0) : '?'; (groups[g] = groups[g] || []).push(p); });
+    var shown = 0, FO = IS.pfold || (IS.pfold = {});
     Object.keys(groups).sort(function (a, b) { var o = function (x) { return !x ? 'z' : x === '?' ? 'y' : x; }; return o(a) < o(b) ? -1 : 1; }).forEach(function (g) {
-      out += '<h3 class="fdv-h">' + esc(g === '?' ? k('ui.tb-notns', 'Other codes – not in NS 3451') : g ? g + ' ' + nsName(g) : k('ui.ns-no-code', '– No code –')) + '</h3><ul class="kit-list dx-list t-iparts">' + groups[g].map(function (p) {
+      var all = groups[g], rows = all.filter(keep); if (!rows.length) return; shown += rows.length;
+      var gd = all.filter(function (p) { return p.c && (pstate(d, p.c).st || findsOf(f, p.c).length); }).length, left = all.filter(function (p) { return pkind(d, f, p.c).todo; }).length, fk = r.id + ':' + g, folded = !!FO[fk];
+      out += '<div class="t-ipgh"><button type="button" class="t-ipfold" aria-expanded="' + !folded + '" data-ipfold="' + esc(fk) + '"><i class="bi bi-chevron-' + (folded ? 'right' : 'down') + '" aria-hidden="true"></i><span class="fdv-h">' + esc(g === '?' ? k('ui.tb-notns', 'Other codes – not in NS 3451') : g ? g + ' ' + nsName(g) : k('ui.ns-no-code', '– No code –')) + '</span><span class="t-ipgn tnum">' + gd + '/' + all.length + '</span></button>' +
+        (ed && left && !d.lk ? '<button type="button" class="text-btn t-irest" data-irest="' + esc(r.id) + ':' + esc(g) + '">' + esc(k('ui.tb-rest', 'Rest unchanged ({n})', { n: left })) + '</button>' : '') + '</div>';
+      if (folded) return;
+      out += '<ul class="kit-list dx-list t-iparts">' + rows.map(function (p) {
         var fs = findsOf(f, p.c), st = pstate(d, p.c).st || (fs.length ? 'chg' : ''), isC = drives(f, p.c).length, isS = fs.some(function (x) { return x.cz; });
         var tag = { ok: ['stt-ok', k('ui.tb-ps-ok', 'Unchanged')], chg: ['stt-soon', k('ui.tb-ps-chg', 'Changed')], iu: ['stt-na', k('ui.tb-ps-iu', 'Not examined')] }[st] || ['stt-na', k('ui.tb-ps-0', 'Not checked')];
         return '<li class="kit-item dx-row"><button type="button" class="kit-main" data-ipart="' + esc(r.id) + ':' + esc(p.c || '~') + '"><span class="t-icode">' + esc(p.c || '–') + '</span><span class="kit-x"><b>' + esc(p.c ? partName(p.c, d) || (fs[0] && fs[0].part) || k('ui.tb-notns1', 'Not an NS 3451 code – change it on the finding') : k('ui.ns-no-code', '– No code –')) + '</b><span class="t-itags"><span class="stt ' + (st === 'chg' && !fs.length ? 'stt-bad' : tag[0]) + '">' + esc(st === 'chg' && !fs.length ? k('ui.tb-chg0', 'Changed – no finding yet') : tag[1]) + (st === 'iu' && pstate(d, p.c).why ? ' – ' + esc(whyName(pstate(d, p.c).why)) : '') + '</span>' +
@@ -334,6 +346,7 @@
           '<span class="t-ilast">' + nowChips(fs, f) + (p.last && p.last.tg !== undefined && p.last.tg !== '' ? '<small class="t-ilastw">' + esc(k('ui.tb-last-s', 'Last')) + ' ' + tgChip(p.last.tg) + '</small>' : p.src === 'x' ? '<span class="stt stt-na">' + esc(k('ui.tb-new', 'New')) + '</span>' : '') + '</span><i class="bi bi-chevron-right fdv-go"></i></button></li>';
       }).join('') + '</ul>';
     });
+    if (!shown) out += '<p class="muted dc-help t-ipf0">' + esc(pf === 'todo' ? k('ui.tb-pf-0todo', 'Every building part is checked.') : k('ui.tb-pf-0', 'No building parts here.')) + '</p>';
     if (ed && !wide) out += '<div class="dc-facts t-iaddp"><button type="button" class="pill-btn ghost" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addpart', 'Add building part (NS 3451)')) + '</button>' +
       '<label class="pill-btn ghost dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>';
     return out;
@@ -356,7 +369,8 @@
     /* back and forth between the parts – the buttons, ← / →, and a swipe on a phone (audit 2026-11-30) */
     var pvB = pv ? '<button type="button" class="pill-btn ghost t-iprev" data-ipart="' + esc(r.id) + ':' + esc(pv.c || '~') + '" data-iswipe="prev"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-prevpart', 'Previous: {c}', { c: (pv.c || '–') })) + '</button>' : '<span></span>';
     var nxB = nx ? '<button type="button" class="pill-btn" data-ipart="' + esc(r.id) + ':' + esc(nx.c || '~') + '" data-iswipe="next">' + esc(k('ui.tb-nextpart', 'Next: {c}', { c: (nx.c ? nx.c + ' ' : '') + (nx.c ? partName(nx.c, d) : '') })) + ' <i class="bi bi-chevron-right"></i></button>' : '<button type="button" class="pill-btn" data-istep="r">' + esc(k('ui.tb-next-r', 'Next: report')) + ' <i class="bi bi-chevron-right"></i></button>';
-    out += '<div class="dc-fnext t-ipnav">' + pvB + nxB + '</div>';
+    var nu = null; for (var j = 1; j < parts.length && !nu; j++) { var cand = parts[(i + j) % parts.length]; if (cand && cand.c && cand.c !== c && pkind(d, f, cand.c).todo) nu = cand; }
+    out += '<div class="dc-fnext t-ipnav">' + pvB + nxB + '</div>' + (nu && nu !== nx ? '<div class="t-inext0"><button type="button" class="text-btn" data-ipart="' + esc(r.id) + ':' + esc(nu.c) + '">' + esc(k('ui.tb-next0', 'Next not checked: {c}', { c: nu.c + ' ' + partName(nu.c, d) })) + ' <i class="bi bi-chevron-right"></i></button></div>' : '');
     return '<div class="t-ipartv">' + out + '</div>';
   }
   function findRow(r, f, x, ed) {
@@ -385,13 +399,27 @@
     H.sheet('<h2>' + esc(k('ui.tb-own-add', '+ Own building part in {g}', { g: m + ' ' + nsName(m) })) + '</h2><form class="t-form t-iownf" data-iownns="' + esc(id) + '"><div class="t-iownrow"><label><span>' + esc(k('ui.tb-own-code', 'Code')) + '</span><input name="c" inputmode="numeric" maxlength="6" placeholder="' + esc(m + '…') + '"></label><label class="grow"><span>' + esc(k('ui.tb-own-name', 'Name')) + '</span><input name="n" maxlength="80" placeholder="' + esc(k('ui.tb-own-name-ph', 'Name, e.g. Light wells')) + '"></label></div><p class="t-err" data-iownerr></p><p class="t-small">' + esc(k('ui.tb-own-s', 'Kept in the team’s own building parts, so it is there next time too.')) + '</p><div class="t-irow"><button type="submit" class="t-btn">' + esc(k('ui.tb-own-go', 'Add and choose')) + '</button></div></form>', 't-isheet');
     setTimeout(function () { var i0 = document.querySelector('form[data-iownns] input[name=c]'); if (i0 && !i0.form.contains(document.activeElement)) i0.focus(); }, 60);
   }
+  /* search the whole of NS 3451 and the team's own parts by code or word (JP 2026-12-01 12:17 – with many parts, clicking through the groups was slow) */
+  function fold(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function pqHtml(r, q) {
+    var d = r.d, on = {}, team = nsTeam(), qq = fold(q).trim(); (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
+    if (!qq) return '';
+    var all = Object.keys(NS3).concat(Object.keys(team)).concat(NS.filter(function (x) { return x[0].length === 2; }).map(function (x) { return x[0] + '0'; })).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
+    var num = /^\d+$/.test(qq), hits = all.filter(function (c) { return num ? c.indexOf(qq) === 0 : [partName(c, d), NS3[c], NS3EN[c], team[c], nsName(c.slice(0, 2))].some(function (t) { return t && fold(t).indexOf(qq) >= 0; }); });
+    if (!hits.length) return '<p class="muted dc-help">' + esc(k('ui.tb-pq-none', 'Nothing matches “{q}”.', { q: q })) + '</p>';
+    return '<p class="fdv-h">' + esc(hits.length > 40 ? k('ui.tb-pq-n40', 'The first 40 of {n} matches', { n: hits.length }) : k('ui.tb-pq-n', '{n} matches', { n: hits.length })) + '</p><ul class="t-ileaves t-ipqres">' + hits.slice(0, 40).map(function (c) { var x = on[c], imp = x === 'x';
+      return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (x ? ' checked' : '') + (imp ? ' disabled' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c] || partName(c, d)) + '<small class="t-ipqg">' + esc(c.slice(0, 2) + ' ' + nsName(c.slice(0, 2))) + '</small></span>' + (team[c] ? '<span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span>' : '') + '</label></li>'; }).join('') + '</ul>';
+  }
+  document.addEventListener('input', function (e) { var t = e.target; if (!H || !t.matches || !t.matches('[data-ipq]')) return; var r = rec(t.dataset.ipq); if (!r) return; IS.pq = t.value; var box = t.closest('.t-ipickcol, .fdv-body') || document, res = box.querySelector('.t-ipres'), body = box.querySelector('.t-ipbody'); if (!res || !body) return; res.innerHTML = pqHtml(r, IS.pq); res.hidden = !IS.pq.trim(); body.hidden = !!IS.pq.trim(); });
   function pickerHtml(r, side) {
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
     var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
     var out = (side ? '<div class="t-ipickhead"><p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
+      '<label class="t-ipq"><i class="bi bi-search" aria-hidden="true"></i><input type="search" data-ipq="' + esc(r.id) + '" value="' + esc(IS.pq || '') + '" placeholder="' + esc(k('ui.tb-pq-ph', 'Search code or word, e.g. 362 or ventilation')) + '" aria-label="' + esc(k('ui.tb-pq', 'Search NS 3451')) + '" autocomplete="off"></label>' +
       '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>' + '\u0002';
     var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });
+    out += '<div class="t-ipres"' + (IS.pq ? '' : ' hidden') + '>' + (IS.pq ? pqHtml(r, IS.pq) : '') + '</div><div class="t-ipbody"' + (IS.pq ? ' hidden' : '') + '>';
     out += '<p class="fdv-h">' + esc(m + ' ' + nsName(m)) + '</p><ul class="t-ipick">' + subs.map(function (s2) {
       var ls = leaves.filter(function (c) { return c.length > 2 && c.slice(0, 2) === s2 && !team[c]; }), n = ls.filter(function (c) { return on[c]; }).length + (on[s2] ? 1 : 0), open = g0 === s2;
       return '<li><button type="button" class="t-ipg" aria-expanded="' + open + '" data-ipg="' + s2 + '"><i class="bi bi-chevron-' + (open ? 'down' : 'right') + '"></i><span class="t-icode">' + s2 + '</span><span class="grow">' + esc(nsName(s2)) + '</span>' + (n ? '<span class="stt stt-plan">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' : '') + '</button>' +
@@ -399,6 +427,7 @@
     }).join('') + '</ul>';
     var mine = Object.keys(team).filter(function (c) { return c.charAt(0) === m; }).sort();
     if (mine.length) out += '<p class="fdv-h">' + esc(k('ui.tb-own-in', 'Own in {g}', { g: m + ' ' + nsName(m) })) + '</p><ul class="t-ileaves t-iown">' + mine.map(function (c) { return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (on[c] ? ' checked' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c]) + '</span><span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span></label></li>'; }).join('') + '</ul>';
+    out += '</div>';
     var n = (d.parts || []).length;
     /* a calm line under the main groups (JP 2026-12-01: the big own-part form sat between the groups and the list): how many are
        chosen, and "+ Own part" opens a small sheet */
@@ -885,6 +914,11 @@
     if ((b = t.closest('[data-ipdf]'))) { makePdf(b.dataset.ipdf).then(function (fl) { if (fl) window.PagedPdf.view(fl); }); return; }
     var dm = document.querySelector('.t-idlm .dc-addlist:not([hidden])'); if (dm && !t.closest('.t-idlm')) { IS.dlm = ''; dm.hidden = true; }
     if ((b = t.closest('[data-iownopen]'))) { ownSheet(b.dataset.iownopen); return; }
+    if ((b = t.closest('[data-ipf]'))) { IS.pf = b.dataset.ipf; H.draw(); return; }
+    if ((b = t.closest('[data-ipfold]'))) { var FO = IS.pfold || (IS.pfold = {}); FO[b.dataset.ipfold] = !FO[b.dataset.ipfold]; H.draw(); return; }
+    if ((b = t.closest('[data-irest]'))) { var rs = b.dataset.irest.split(':'), rr = rec(rs[0]); if (!rr) return; var ff = finds(rr.id), codes = partsOf(rr, ff).filter(function (p) { var g = !p.c ? '' : isNs(p.c) ? p.c.charAt(0) : '?'; return g === rs[1] && pkind(rr.d, ff, p.c).todo; }).map(function (p) { return p.c; });
+      if (!codes.length) return; patch(rr.id, function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; codes.forEach(function (c) { d.ps[c] = Object.assign({}, d.ps[c] || {}, { st: 'ok' }); }); if (!d.st) d.st = 'go'; }).then(function (ok) { if (!ok) return;
+        H.undo(k('ui.tb-rest-done', '{n} marked unchanged', { n: codes.length }), function () { patch(rr.id, function (d) { codes.forEach(function (c) { if (d.ps && d.ps[c] && d.ps[c].st === 'ok') delete d.ps[c].st; }); }); }); }); return; }
     if ((b = t.closest('[data-ipgall]'))) { var ga = b.dataset.ipgall.split(':'), gs2 = ga[1], gr = rec(ga[0]); if (!gr) return; var team0 = nsTeam();
       var codes = [gs2 + '0'].concat(Object.keys(NS3).filter(function (c) { return c.length > 2 && c.slice(0, 2) === gs2; })).filter(function (c, i, a) { return a.indexOf(c) === i; }), have = {}; (gr.d.parts || []).forEach(function (p) { have[p.c] = p.src || 'ns'; });
       var all = codes.every(function (c) { return have[c]; });

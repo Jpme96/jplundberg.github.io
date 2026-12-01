@@ -53,7 +53,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('[data-ixgo=""]');
   check(await until(pg, () => document.querySelectorAll('.t-iparts .kit-main').length === 5), 'the list has the five building parts');
   const L1 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1] + '|' + x.innerText.replace(/\s+/g, ' ')));
-  check(/^217\|.*Drenering.*Not checked.*TG 2/.test(L1[0]) && /^2341/.test(L1[2]) && /^412\|.*TG IU/.test(L1[4]) && await pg.evaluate(() => [...document.querySelectorAll('.fdv-body h3.fdv-h')].map(h => h.textContent.charAt(0)).join('') === '24'), 'in NS order, grouped 2 and 4, each with last time’s TG ' + JSON.stringify(L1));
+  check(/^217\|.*Drenering.*Not checked.*TG 2/.test(L1[0]) && /^2341/.test(L1[2]) && /^412\|.*TG IU/.test(L1[4]) && await pg.evaluate(() => [...document.querySelectorAll('.fdv-body .t-ipfold .fdv-h')].map(h => h.textContent.charAt(0)).join('') === '24'), 'in NS order, grouped 2 and 4, each with last time’s TG ' + JSON.stringify(L1));
   let st = await recs(); let ins = st.find(r => r.id === pi);
   check(ins.d.bid === '10001' && ins.d.bname === 'Madeup blokk' && ins.d.src && ins.d.src.rows === 7 && ins.d.parts.find(p => p.c === '235').last.more.length === 1, 'the building number and name come from the file; the second 235 row is kept under “Last time”');
   /* a part: last time, today, a finding with its cause */
@@ -159,7 +159,23 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await pg.setViewport({ width: 1400, height: 900 }); await pg.reload(); await until(pg, () => !!document.querySelector('.t-iparts'), 20000);
   check(await until(pg, () => { const s = document.querySelector('.t-isplit'); return !!s && !!s.querySelector('.t-ilistcol .t-iparts') && !!s.querySelector('.t-ipickcol .t-imain') && !s.querySelector('[data-ipickx]'); }, 8000), 'on a PC the parts list and the NS 3451 picker stand side by side');
   check(await pg.evaluate(() => { const a = document.querySelector('.t-ilistcol').getBoundingClientRect(), b = document.querySelector('.t-ipickcol').getBoundingClientRect(); return a.left > b.right - 2 && Math.abs(a.top - b.top) < 4; }), '… the picker on the left, the checked parts on the right (JP 11:47)');
-  check(await pg.evaluate(async () => { document.querySelector('.t-ipickcol [data-ipg="23"]').click(); await new Promise(r => setTimeout(r, 500)); const y0 = document.querySelector('.t-ipickhead').getBoundingClientRect().top; scrollBy(0, 600); await new Promise(r => setTimeout(r, 300)); const h = document.querySelector('.t-ipickhead'), t = h.getBoundingClientRect().top, moved = scrollY > 100; scrollTo(0, 0); return getComputedStyle(h).position === 'sticky' && moved && y0 > 100 && t >= -2 && t < 40; }), 'the main groups stay in view while the codes scroll');
+  /* many parts (JP 2026-12-01 12:17): search, filters, folding, rest unchanged, next not checked – and nothing sticky */
+  check(await pg.evaluate(() => !document.querySelector('.t-ipickhead') || getComputedStyle(document.querySelector('.t-ipickhead')).position !== 'sticky'), 'the picker head no longer moves with the page');
+  await pg.click('.t-ipickcol [data-ipq]'); await pg.keyboard.type('362');
+  check(await until(pg, () => { const r = document.querySelector('.t-ipickcol .t-ipres'); return r && !r.hidden && !!r.querySelector('[data-ileaf$=":362"]') && document.querySelector('.t-ipickcol .t-ipbody').hidden; }), 'searching 362 finds it without clicking through the groups');
+  await pg.evaluate(() => { const i = document.querySelector('.t-ipickcol [data-ipq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); await pg.keyboard.type('ventil');
+  check(await until(pg, () => document.querySelectorAll('.t-ipickcol .t-ipqres [data-ileaf]').length > 2), 'searching a word finds parts by name (ventil)');
+  await pg.evaluate(() => { const i = document.querySelector('.t-ipickcol [data-ipq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  check(await until(pg, () => !document.querySelector('.t-ipickcol .t-ipbody').hidden), 'an empty search shows the groups again');
+  await pg.evaluate(() => document.querySelector('[data-ipf="todo"]').click());
+  check(await until(pg, () => { const p = [...document.querySelectorAll('.t-ilistcol .t-iparts .kit-main')]; return p.length > 0 && p.every(x => /Ikke sjekket|Not checked/.test(x.textContent)); }), 'the “Not checked” filter shows only parts not checked yet');
+  const left0 = await pg.evaluate(() => document.querySelectorAll('.t-ilistcol .t-iparts .kit-main').length);
+  await pg.evaluate(() => document.querySelector('.t-ilistcol [data-irest]').click());
+  check(await until(pg, (n) => document.querySelectorAll('.t-ilistcol .t-iparts .kit-main').length < n || !!document.querySelector('.t-ipf0'), 8000, left0), '“Rest unchanged” marks a group’s unchecked parts as unchanged in one tap');
+  await pg.evaluate(() => document.querySelector('[data-ipf=""]').click());
+  await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').click());
+  check(await until(pg, () => { const b = document.querySelector('.t-ilistcol [data-ipfold]'); return b && b.getAttribute('aria-expanded') === 'false' && /\d+\/\d+/.test(b.textContent); }), 'a group folds and shows how many are checked');
+  await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').click());
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ipm="4"]').click()); await until(pg, () => !!document.querySelector('.t-ipickcol [data-ipg="44"]'));
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ipg="44"]').click()); await until(pg, () => !!document.querySelector('.t-ipickcol [data-ileaf$=":442"]'));
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ileaf$=":442"]').click());

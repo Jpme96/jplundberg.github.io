@@ -772,8 +772,6 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .t-icol { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: var(--card, transparent); min-width: 0; }
 .t-icolh { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .t-icolh .fdv-h, .t-ipickh { margin: 0; }
-.t-ilistcol { position: sticky; top: 12px; max-height: calc(var(--tvh, 1vh) * 100 - 24px); overflow: auto; }
-.t-ipickcol .t-ipickhead { position: sticky; top: 0; z-index: 2; background: var(--card); margin: -16px -18px 0; padding: 16px 18px 8px; border-radius: 16px 16px 0 0; box-shadow: 0 6px 8px -8px rgba(0, 0, 0, .18); }
 .t-ipickcol .t-ipickh { margin-bottom: 10px; }
 .t-isplit .t-iparts .kit-item { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
 .t-isplit .t-iparts .kit-item:first-child { border-top: 1px solid var(--line); }
@@ -782,3 +780,17 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .t-ipickcol .t-imains { display: flex; flex-wrap: wrap; gap: 6px; grid-template-columns: none; }
 .t-ipickcol .t-imain { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; min-height: 36px; padding: 6px 12px; border-radius: 999px; }
 .t-ipickcol .t-imain b { font-size: 14px; } .t-ipickcol .t-imain small { font-size: 13px; white-space: nowrap; margin: 0; }
+/* many parts (JP 2026-12-01 12:17): search, filters, folding groups – nothing sticks or moves */
+.t-ipq { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; margin: 0 0 10px; background: var(--card); }
+.t-ipq:focus-within { border-color: var(--acc); }
+.t-ipq i { color: var(--muted); font-size: 14px; }
+.t-ipq input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 15px; padding: 10px 0; min-height: 44px; color: var(--ink); outline: none; }
+.t-ipqg { display: block; font-size: 12px; color: var(--muted); }
+.t-ipf { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.t-ipgh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 6px; }
+.t-ipfold { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 0; min-height: 36px; font: inherit; color: var(--ink); cursor: pointer; }
+.t-ipfold .fdv-h { margin: 0; }
+.t-ipgn { font-size: 12px; color: var(--muted); }
+.t-irest { font-size: 13px; font-weight: 600; color: var(--acc); min-height: 36px; }
+.t-inext0 { display: flex; justify-content: flex-end; margin-top: 6px; }
+.t-inext0 .text-btn { font-size: 14px; font-weight: 600; color: var(--acc); min-height: 40px; }
