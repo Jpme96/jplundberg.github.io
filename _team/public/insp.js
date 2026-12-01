@@ -321,8 +321,10 @@
     var picking = IS.pick === r.id, head = '<div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span><span class="t-icolb">' +
       '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label>' +
       (picking ? '' : '<button type="button" class="pill-btn sm" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addparts', 'Add building parts')) + '</button>') + '</span></div>';
-    if (!picking) return '<section class="t-icol t-ilistcol t-ilistonly">' + head + list + '</section>';
-    return '<div class="t-isplit"><aside class="t-icol t-ipickcol">' + pickerHtml(r, true) + '</aside><section class="t-icol t-ilistcol">' + head + list + '</section></div>';
+    /* the picker is a side panel over the page – the list never moves (JP 2026-12-01 14:40, preview "side panel") */
+    var pan = picking ? '<div class="t-ipanbg' + (IS.panIn ? ' t-ipanin' : '') + '" data-ipickx="' + esc(r.id) + '"></div><aside class="t-ipanel t-ipickcol dc-host t-insp2' + (IS.panIn ? ' t-ipanin' : '') + '" role="dialog" aria-modal="false" aria-label="' + esc(k('ui.tb-addparts', 'Add building parts')) + '">' + pickerHtml(r, true) + '</aside>' : '';
+    IS.panIn = false;
+    return '<section class="t-icol t-ilistcol t-ilistonly">' + head + list + '</section>' + pan;
   }
   /* the list with many parts (JP 2026-12-01 12:17): filters (not checked / changed / with findings / all), each group folds and shows done/total,
      and "Rest unchanged" marks a group's unchecked parts as unchanged in one tap (Undo) */
@@ -418,7 +420,7 @@
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
     var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
-    var out = (side ? '<div class="t-ipickhead"><div class="t-icolh"><p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p><button type="button" class="pill-btn sm" data-ipickx="' + esc(r.id) + '"><i class="bi bi-check2"></i> ' + esc(k('ui.tb-pick-done0', 'Done')) + '</button></div>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
+    var out = (side ? '<div class="t-ipickhead"><div class="t-icolh"><p class="t-ipickh">' + esc(k('ui.tb-addparts', 'Add building parts')) + '</p><button type="button" class="pill-btn sm" data-ipickx="' + esc(r.id) + '"><i class="bi bi-check2"></i> ' + esc(k('ui.tb-pick-done0', 'Done')) + '</button></div>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
       '<label class="t-ipq"><i class="bi bi-search" aria-hidden="true"></i><input type="search" data-ipq="' + esc(r.id) + '" value="' + esc(IS.pq || '') + '" placeholder="' + esc(k('ui.tb-pq-ph', 'Search code or word, e.g. 362 or ventilation')) + '" aria-label="' + esc(k('ui.tb-pq', 'Search NS 3451')) + '" autocomplete="off"></label>' +
       '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>' + '\u0002';
     var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });
@@ -635,7 +637,12 @@
       return qGet().then(function (q) { var e = q.filter(function (y) { return y.ph === x.photo; })[0]; return e ? e.b : null; }); });
     PHP[x.photo] = p; p.then(function (b) { if (!b) delete PHP[x.photo]; }, function () { delete PHP[x.photo]; }); return p;
   }
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('t-ipanel')) IS.panTop = t.scrollTop; }, true);
+  /* the side panel lives on <body>, so no card's transform or stacking can hold it (it was drawn under the page and not at the edge) */
+  function panelOut() { [].slice.call(document.querySelectorAll('body > .t-ipanbg, body > .t-ipanel')).forEach(function (x) { x.remove(); }); var bg = document.querySelector('.t-insp2 .t-ipanbg'), pn = document.querySelector('.t-insp2 .t-ipanel'); if (bg && pn) { document.body.appendChild(bg); document.body.appendChild(pn); if (IS.panTop) pn.scrollTop = IS.panTop; } }
+  window.addEventListener('hashchange', function () { if (!document.querySelector('body > .t-ipanel')) return; IS.pick = ''; [].slice.call(document.querySelectorAll('body > .t-ipanbg, body > .t-ipanel')).forEach(function (x) { x.remove(); }); });   /* leaving the page takes the panel with it */
   function fill(root) {
+    panelOut();
     [].forEach.call((root || document).querySelectorAll('img[data-iph]'), function (im) {
       if (im.parentNode && im.parentNode.classList.contains('t-icovfr') && !im.__pc) { im.__pc = 1; im.addEventListener('load', function () { placeCov(im); }); if (im.complete && im.naturalWidth) placeCov(im); }
       var id = im.dataset.iph; if (PH[id]) { if (im.src !== PH[id]) im.src = PH[id]; return; }
@@ -874,7 +881,9 @@
   /* ---------- the PDF ---------- */
   document.addEventListener('focusout', function (e) { var t = e.target; if (!t.matches || !t.matches('.t-ifform input[name=cost]')) return; var v = numIn(t.value); if (isFinite(v)) t.value = nf.format(v); }, true);
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return; var m = document.querySelector('.t-insp2 .dc-addlist:not([hidden])'); if (!m) return;
+    if (e.key !== 'Escape') return; var m = document.querySelector('.t-insp2 .dc-addlist:not([hidden])');
+    if (!m && IS.pick && document.querySelector('.t-ipanel') && !document.querySelector('.t-sheetbg:not(.ov-ghost)')) { IS.pick = ''; H.draw(); e.stopPropagation(); return; }   /* Esc closes the side panel */
+    if (!m) return;
     m.hidden = true; IS.dlm = ''; IS.menu = ''; var bt = m.parentNode.querySelector('[aria-expanded]'); if (bt) { bt.setAttribute('aria-expanded', 'false'); bt.focus(); } e.stopPropagation();
   }, true);
   /* ---------- taps ---------- */
@@ -901,7 +910,7 @@
     if ((b = t.closest('[data-irevnew]'))) { var rq = rec(b.dataset.irevnew); if (!rq) return; H.sheet('<h2>' + esc(k('ui.tb-revnew2', 'New revision {n}', { n: nextRev(rq.d) })) + '</h2><form class="t-form t-ifform" data-irev="' + esc(rq.id) + '">' + inp('text', k('ui.tb-rev-what', 'What changed in the report'), '', { req: 1, ph: k('ui.tb-rev-ph', 'e.g. Photos added for 235, cost updated') }) + '<div class="t-irow"><button class="t-btn" type="submit">' + esc(k('ui.ti-revadd', 'Add the revision')) + '</button></div></form>', 't-isheet'); setTimeout(function () { var i0 = document.querySelector('form[data-irev] input'); if (i0) i0.focus(); }, 60); return; }
     if ((b = t.closest('[data-ifind]'))) { findSheet(b.dataset.ifind, b.dataset.fid || '', b.dataset.icode || ''); return; }
     if ((b = t.closest('[data-ipart]'))) { enter(b.dataset.iswipe === 'prev' || /:$/.test(b.dataset.ipart) ? 'b' : 'f'); var pv = b.dataset.ipart, pi0 = pv.indexOf(':'), pc = pv.slice(pi0 + 1); IS.part = pc === '' ? null : { id: pv.slice(0, pi0), c: pc === '~' ? '' : pc }; H.draw(); window.scrollTo(0, 0); return; }
-    if ((b = t.closest('[data-ipick]'))) { IS.pick = b.dataset.ipick; IS.part = null; H.draw(); window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-ipick]'))) { IS.pick = b.dataset.ipick; IS.part = null; IS.panIn = true; IS.panTop = 0; var wd = isWide() && partsOf(rec(IS.pick) || { d: {} }, finds(IS.pick)).length; H.draw(); if (!wd) window.scrollTo(0, 0); return; }
     if ((b = t.closest('[data-ipickx]'))) { IS.pick = ''; H.draw(); window.scrollTo(0, 0); return; }
     if ((b = t.closest('[data-ipm]'))) { IS.pm = b.dataset.ipm; IS.pg = ''; H.draw(); return; }
     if ((b = t.closest('[data-ipg]'))) { IS.pg = IS.pg === b.dataset.ipg ? '' : b.dataset.ipg; H.draw(); return; }

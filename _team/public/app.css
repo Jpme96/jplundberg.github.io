@@ -819,3 +819,14 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .t-icolb { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .t-ilistonly { margin-top: 4px; }
 .t-ipickcol .t-ipickh { margin: 0; }
+/* the NS 3451 picker as a side panel over the page (JP 2026-12-01 14:40) – the list behind never moves */
+.t-ipanbg { position: fixed; inset: 0; z-index: 60; background: rgba(20, 20, 30, .18); }
+.t-ipanel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: min(440px, 92%); box-sizing: border-box; background: var(--card); border: 0; border-radius: 16px 0 0 16px; box-shadow: -12px 0 32px rgba(0, 0, 0, .14); padding: 18px 20px 24px; overflow: auto; overscroll-behavior: contain; }
+.t-ipanel .t-ipickh { margin: 0; font-size: 16px; font-weight: 700; }
+.t-ipanel .t-ipickhead { margin: -18px -20px 6px; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+.t-ipanbg.t-ipanin { animation: t-ipanfade .18s ease-out; }
+.t-ipanel.t-ipanin { animation: t-ipanslide .22s ease-out; }
+@keyframes t-ipanfade { from { opacity: 0; } }
+@keyframes t-ipanslide { from { transform: translateX(32px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .t-ipanbg.t-ipanin, .t-ipanel.t-ipanin { animation: none; } }
+html.t-still .t-ipanbg, html.t-still .t-ipanel { animation: none !important; }

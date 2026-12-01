@@ -59,6 +59,7 @@ const PJ = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'tck-')), 
   await (await own.$('.dc-drop input[data-dcfiles]')).uploadFile(fa, fb, fc, fd); await until(own, () => !!document.querySelector('.dc-freshov'), 10000); await sl(800);
   await own.evaluate(() => { const b = document.querySelector('.dc-freshbtns [data-dcfreshlater]'); if (b) b.click(); }); await sl(400);
   /* PC, phone, a small phone and a low laptop window with the compact card (JP 2026-11-29: the bin went past the card on his Mac) */
+  let st0 = 0;
   for (const [W, H, LG] of [[1280, 900, 'nb'], [420, 900, 'nb'], [360, 740, 'nb'], [1180, 640, 'nb']]) {
   await own.setViewport({ width: W, height: H }); await own.evaluate(l => localStorage.setItem('team.lang', l), LG); await own.goto(T + '#overview'); await own.reload(); await until(own, () => !!document.querySelector('[data-act=settings]'), 15000);
   const res = {};
@@ -67,6 +68,7 @@ const PJ = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'tck-')), 
   for (const h of ['overview', 'meetings', 'actions', 'docs', 'files', 'team']) { await own.goto(T + '#' + h); await snap(h); }
   const dc = await own.evaluate(() => { const r = (window.DocHost && DocHost.Fe.list('dctl')) || []; return r[0] && r[0].id; });
   for (const st of ['krav', 'plan', 'lev', 'cmp', 'end']) { await own.goto(T + '#dc=' + dc); await sl(800); await own.evaluate(s => { const b = document.querySelector('.dc-fsteps [data-dctab="' + s + '"]'); if (b) b.click(); }, st); await snap('dc-' + st); }
+  if (process.env.SHOT && st0 === 0) { await own.goto(T + '#dc=' + dc); await sl(800); await own.evaluate(() => { const b = document.querySelector('.dc-fsteps [data-dctab="cmp"]'); if (b) b.click(); }); await sl(700); await own.screenshot({ path: '/tmp/tc-cmp-' + W + '.png' }); }
   await own.goto(T + '#dc=' + dc0); await sl(800); await own.evaluate(() => { const b = document.querySelector('.dc-fsteps [data-dctab="lev"]'); if (b) b.click(); }); await sl(400);
   await own.evaluate(() => { const b = document.querySelector('.dc-gname'); if (b) b.click(); }); await snap('dc-tidy');
   /* the file card with the longest name, inside the box */

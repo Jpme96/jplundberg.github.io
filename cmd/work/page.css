@@ -861,9 +861,9 @@ html.dcn-modal { overflow: hidden; }
 .dc-frow2 > .dc-lx small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .dc-frow2.dc-loose > .dc-link { flex: 0 1 300px; width: auto; min-width: 200px; margin-left: auto; }   /* the line choice sits on the file's row, like the status on the other rows (JP 2026-11-28 live check) */
 .dc-piles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
-.dc-pile { text-align: left; border: 1px solid var(--line); background: var(--card, #fff); border-radius: 14px; padding: 12px 14px; color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.dc-pile b { font-size: 28px; }
-.dc-pile[aria-pressed="true"] { border: 2px solid var(--accent); padding: 11px 13px; }
+.dc-pile { text-align: left; border: 1px solid var(--line); background: var(--card, #fff); border-radius: 12px; padding: 9px 12px; color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 13px; }   /* compact: the three piles were big tiles on a laptop (JP 2026-12-01) */
+.dc-pile b { font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dc-pile[aria-pressed="true"] { border: 2px solid var(--accent); padding: 8px 11px; }
 @media (max-width: 560px) { .dc-piles { grid-template-columns: 1fr; } .dc-pile { flex-direction: row; justify-content: space-between; align-items: center; } }
 .dc-fverd { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 16px 18px; margin-bottom: 10px; }
 .dc-fverd b { font-size: 19px; }
@@ -880,7 +880,7 @@ html.dcn-modal { overflow: hidden; }
 .dc-fedit { flex: 1 1 100%; padding: 6px 0 4px 56px; }
 @media (max-width: 560px) { .dc-fedit { padding-left: 0; } }
 .dc-fsteps b { min-width: 0; }
-.dc-fname { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* narrow windows: names shorten, never run into the next step (JP 2026-11-23) */
+.dc-fname { min-width: 0; overflow-wrap: anywhere; hyphens: auto; line-height: 1.25; }   /* narrow windows: a step's name takes two lines (hyphenated), never cut to "Dokument…" (JP 2026-12-01 on Windows) */
 /* rename a file in Filer; the project's upload links (JP 2026-11-23) */
 .dc-fh .dc-fn { justify-content: flex-start; text-align: left; background: none; min-width: 0; overflow-wrap: anywhere; }
 .dc-ren1 { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
