@@ -4998,5 +4998,12 @@ I18N.add({
   "ui.tb-structure2": ["Load-bearing structure – type and year", "Bærekonstruksjon – type og år"],
   "ui.tb-unlink-q": ["Remove the link: {a} is no longer caused by {b}?", "Fjerne koblingen: {a} skyldes ikke lenger {b}?"],
   "ui.tb-unlinked": ["Link removed", "Koblingen er fjernet"],
+  "ui.tb-inspected": ["Inspected", "Befart"],
+  "ui.tb-c-parts": ["building parts", "bygningsdeler"],
+  "ui.tb-c-now": ["immediate actions", "strakstiltak"],
+  "ui.tb-c-kr": ["kr excl. VAT", "kr eks. mva"],
+  "ui.tb-made-by": ["Prepared by", "Utført av"],
+  "ui.tb-own-b": ["Own part", "Egen del"],
+  "ui.tb-level-n": ["Level {n}", "Nivå {n}"],
   "ui.ti-nocon2": ["No conclusion yet – Write the conclusion offers a suggestion made from the findings.", "Ingen konklusjon ennå – Skriv konklusjonen gir et forslag ut fra funnene."]
 });

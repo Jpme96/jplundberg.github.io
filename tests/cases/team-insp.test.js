@@ -290,7 +290,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(await until(pg, () => !!document.querySelector('.ask-no'), 3000) && (await nF()) === n0, 'removing a finding asks first');
   await pg.keyboard.press('Escape'); await sl(500);
   check((await nF()) === n0, '… and saying no keeps it');
-  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ia4 img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ia4').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ia4')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ia4 img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ia4').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ia4')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); const pgs = await pg.evaluate(() => [...document.querySelectorAll('.t-ia4 img')].map(i => i.src)); pgs.forEach((u, i) => require('fs').writeFileSync('/tmp/ti-p' + (i + 1) + '.jpg', Buffer.from(u.split(',')[1], 'base64'))); }
 
   /* Oversikt shows the befaringer still being worked on (audit 2026-11-30) */
   await pg.evaluate(() => { location.hash = '#overview'; });

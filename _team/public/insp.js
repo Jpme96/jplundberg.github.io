@@ -87,15 +87,37 @@
   }
   /* the report after NS 3424's order: 1 the assignment, 2 the conclusion, 3 the main report (by NS 3451 code), 4 appendices (photos, grades) */
   /* the report's own, muted colours (JP 2026-11-14: the bright app colours looked childish on paper) – the app keeps its own */
-  var RC = { 3: '#8f2d2d', 2: '#9a6418', 1: '#3d5a80', 0: '#4a7356', iu: '#6b7280' }, RP_PRIO = { 3: '#8f2d2d', 2: '#9a6418', 1: '#3d5a80', 0: '#4a7356' }, RPC = { now: '#8f2d2d', y1: '#a4521a', y3: '#9a6418', y5: '#3d5a80', y10: '#3d5a80', watch: '#6b7280' };
-  /* the report in the team's colour (JP 2026-11-30 21:41): section headings, the kicker and the contents line; TG/KG colours stay as they are */
-  function report(r) { var a = accOf(), h = tr(report0(r)); return h.replace(/<h2>/g, '<h2 style="color:' + a + ';border-bottom:2px solid ' + a + '">').replace(/class="rp-kick"/g, 'class="rp-kick" style="color:' + a + '"').replace(/<h2 class="rp-toch">/g, '<h2 class="rp-toch" style="color:' + a + ';border-bottom-color:' + a + '">'); }
+  /* Oslo kommune's colours (Boligbygg's – JP 2026-12-01: "would love Boligbygg's colour scheme"): dark blue for the frame, light blue
+     for panels; the grades as soft chips with dark text (TG 3 red, TG 2 amber, TG 0–1 green) so they never mix with the frame */
+  var OS = { blue: '#2a2859', warm: '#1f42aa', mid: '#6a698b', lb: '#b3f5ff', lb2: '#d1f9ff', lb3: '#e5fcff', lb4: '#f1fdff', green: '#43f8b6', lg: '#c7fde9' };
+  var RC = { 3: '#9a2f05', 2: '#8a5a00', 1: '#0b5a3d', 0: '#0b5a3d', iu: '#4b4a6e' }, RCB = { 3: '#ffe1dc', 2: '#fff1d1', 1: '#c7fde9', 0: '#e5ffe6', iu: '#ececf2' }, RPC = { now: '#9a2f05', y1: '#a4521a', y3: '#8a5a00', y5: '#1f42aa', y10: '#1f42aa', watch: '#6a698b' };
+  /* the report in Oslo kommune's colours (JP 2026-12-01 – it was the team's colour from 2026-11-30 21:41): app.css styles .rp-os */
+  function report(r) { return '<div class="rp-os">' + tr(report0(r)) + '</div>'; }
   function tr(h) { return String(h).replace(/data-t="(ui\.[\w.-]+)">([^<]*)</g, function (m, key, en) { return 'data-t="' + key + '">' + esc(k(key, en)) + '<'; }); }
+  /* the cover: its own A4 page edge to edge (PagedPdf's .rp-bleed) – the photo in the 4:3 frame from step 1, the address as the
+     title on a dark band over it, then client / date / report no., four numbers, the contents and who made it (JP 2026-12-01) */
+  function cover(r, f, me, worst, cost) {
+    var L = function (key, en) { return esc(I18N.k(key, en)); }, dt = r.date ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    var title = r.address || r.building || r.name || '', sub = [r.address && r.building && r.address.toLowerCase().indexOf(String(r.building).toLowerCase()) < 0 ? r.building : '', r.bid ? I18N.k('ui.tb-bid-s', 'Building {v}', { v: r.bid }) : '', r.eid ? I18N.k('ui.tb-eid-s', 'Property {v}', { v: r.eid }) : '', I18N.k('ui.tb-scope-v', 'The common areas')].filter(Boolean).join(' · ');
+    var now = f.filter(function (x) { return (priOf(x, f) || {}).p === 'now'; }).length, rv = curRev(r);
+    var cell = function (lab, v) { return v ? '<div class="rp-bc"><small>' + lab + '</small><b data-noi18n>' + esc(v) + '</b></div>' : ''; };
+    var tile = function (n, lab, bad) { return '<div class="rp-bt4' + (bad ? ' rp-bt4b' : '') + '"><b>' + esc(n) + '</b><small>' + lab + '</small></div>'; };
+    var who = [me.name, me.employer].filter(Boolean);
+    return '<div class="rp-bleed">' +
+      '<div class="rp-bph' + (r.cv && r.cv.ph ? '' : ' rp-bph0') + '">' + (r.cv && r.cv.ph ? '<img class="rp-ph" data-rph="' + esc(r.cv.ph) + '" alt="">' : '') +
+        (worst ? '<span class="rp-bworst" style="--c:' + RC[worst] + ';--b:' + RCB[worst] + '">' + L('ui.worst-grade', 'Worst grade') + ' · ' + TG[worst][0] + '</span>' : '') +
+        '<div class="rp-bband"><p class="rp-bkick">' + L('ui.fdv-condition-report', 'Condition survey report') + ' · NS 3424 · ' + esc(I18N.k('ui.tb-level-n', 'Level {n}', { n: r.level || 1 })) + '</p><h1 data-noi18n>' + esc(title) + '</h1>' + (sub ? '<p class="rp-bsub" data-noi18n>' + esc(sub) + '</p>' : '') + '</div></div>' +
+      '<div class="rp-bmeta">' + cell(L('ui.client', 'Client'), r.client) + cell(L('ui.tb-inspected', 'Inspected'), dt) + cell(L('ui.fdv-no', 'Report no.'), [r.no, rv ? 'Rev. ' + rv.n : ''].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="rp-btiles">' + tile((r.parts || []).length || new Set(f.map(function (x) { return x.code; })).size, L('ui.tb-c-parts', 'building parts')) + tile(f.length, L('ui.fdv-findings', 'findings')) + tile(now, L('ui.tb-c-now', 'immediate actions'), now > 0) + tile(cost ? nf.format(Math.round(cost)) : '0', L('ui.tb-c-kr', 'kr excl. VAT')) + '</div>' +
+      '<div class="rp-bbot"><div><small class="rp-blab">' + L('ui.fdv-contents', 'Contents') + '</small><ol class="rp-btoc"><li>' + L('ui.fdv-s1', 'Assignment') + '</li><li>' + L('ui.fdv-s2', 'Conclusion') + '</li><li>' + L('ui.fdv-s3', 'Main report') + '</li><li>' + L('ui.fdv-s4', 'Appendices') + '</li></ol></div>' +
+        '<div class="rp-bby"><small class="rp-blab">' + L('ui.tb-made-by', 'Prepared by') + '</small>' + who.map(function (w) { return '<b data-noi18n>' + esc(w) + '</b>'; }).join('') + '<p>' + L('ui.fdv-std-line', 'Building parts after NS 3451, condition and consequence grades after NS 3424.') + '</p>' + (r.fromx ? '<p data-noi18n>' + esc(I18N.k('ui.tb-fx', 'From the condition survey {y} – not inspected now', { y: r.fromx })) + '</p>' : '') + '</div></div>' +
+      '<p class="rp-bfoot" data-noi18n>' + esc([me.employer, r.no ? I18N.k('ui.fdv-report-no', 'Report no. {n}', { n: r.no }) : '', title].filter(Boolean).join(' · ')) + '</p></div>';
+  }
   function report0(r) {
     var f = (r.findings || []).slice().sort(byCode), me = meOf(r), L = function (k, en) { return esc(I18N.k(k, en)); };
     var by = function (t) { return f.filter(function (x) { return String(x.tg) === t; }); };
     var worst = ['3', '2', '1', '0'].filter(function (t) { return by(t).length; })[0];
-    var tgb = function (t) { return '<span class="rp-tg" style="--c:' + RC[t] + '">' + TG[t][0] + '</span>'; };
+    var tgb = function (t) { return '<span class="rp-tg" style="--c:' + RC[t] + ';--b:' + RCB[t] + '">' + TG[t][0] + '</span>'; };
     var kgb = function (x) { return x.kg != null && x.kg !== '' && KG[x.kg] ? '<span class="rp-tg rp-kg" style="--c:' + RC[x.kg] + '">' + KG[x.kg][0] + '</span>' : ''; };
     var prb = function (x) { var e = priOf(x, f); return !e.p ? '–' : '<span class="rp-pr" style="--c:' + RPC[e.p] + '">' + esc(priName(e.p)) + '</span>'; };
     var pI = function (x) { var e = priOf(x, f); return e.p ? PRI.indexOf(e.p) : 99; };
@@ -115,12 +137,7 @@
       [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.tb-scope', 'Scope'), I18N.k('ui.tb-scope-v', 'The common areas')], [L('ui.fdv-present', 'Present'), r.present], [L('ui.fdv-weather', 'Weather'), wxName(r.weather)]].filter(function (q) { return q[1]; });
     var b1 = [[L('ui.tb-bid', 'Building number'), r.bid], [L('ui.tb-bname', 'Building name'), r.bname], [L('ui.tb-eid', 'Property number'), r.eid], [L('ui.tb-ename', 'Property name'), r.ename], [L('ui.fdv-btype', 'Type of building'), btName(r.btype)], [L('ui.tb-bta', 'Gross area (BTA)'), r.bta ? nf.format(+r.bta) + ' m²' : ''], [L('ui.fdv-built', 'Year built'), r.built], [L('ui.fdv-renov', 'Last renovated'), r.renov], [L('ui.fdv-area', 'Usable area (BRA)'), r.area ? nf.format(+r.area) + ' m²' : ''], [L('ui.fdv-floors', 'Floors'), r.floors],
       [L('ui.fdv-structure', 'Load-bearing structure'), r.structure], [L('ui.fdv-found', 'Foundation'), r.found], [L('ui.fdv-roofc', 'Roof covering'), r.roofc], [L('ui.fdv-heat', 'Heating and ventilation'), r.heat], [L('ui.fdv-gnr', 'Gnr/bnr'), r.gnr], [L('ui.fdv-owner', 'Owner'), r.owner]].filter(function (q) { return q[1] !== '' && q[1] != null; });
-    var h = '<div class="rp-cover"><header class="rp-head"><div><p class="rp-kick">' + L('ui.fdv-condition-report', 'Condition survey report') + (r.no ? ' · ' + esc(I18N.k('ui.fdv-report-no', 'Report no. {n}', { n: r.no })) : '') + (curRev(r) ? ' · Rev. ' + esc(curRev(r).n) : '') + '</p><h1>' + esc(r.building || 'Inspection') + '</h1>' +
-      (r.address ? '<p class="rp-addr">' + esc(r.address) + '</p>' : '') + (r.bid || r.eid ? '<p class="rp-addr">' + esc([r.bid ? I18N.k('ui.tb-bid-s', 'Building {v}', { v: r.bid }) : '', r.eid ? I18N.k('ui.tb-eid-s', 'Property {v}', { v: r.eid }) : ''].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>' +
-      (worst ? '<div class="rp-worst" style="--c:' + RC[worst] + '"><small data-t="ui.worst-grade">Worst grade</small><b>' + TG[worst][0] + '</b></div>' : '') + '</header>' +
-      (r.cv && r.cv.ph ? '<figure class="rp-cover-ph"><img class="rp-ph" data-rph="' + esc(r.cv.ph) + '" alt="" style="object-position:50% ' + (isFinite(+r.cv.y) ? +r.cv.y : 50) + '%"></figure>' : '<div class="rp-cover-af" style="background:' + esc(accOf()) + ';color:' + onAcc(accOf()) + '"><b>' + esc(r.address || r.building || r.name || '') + '</b>' + (r.bid || r.eid ? '<small>' + esc([r.bid ? L('ui.tb-bid', 'Building number') + ' ' + r.bid : '', r.eid ? L('ui.tb-eid', 'Property number') + ' ' + r.eid : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>') + '<table class="rp-cvt">' + [[L('ui.client', 'Client'), r.client], [L('ui.date', 'Date'), dt ? fmt(r.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.fdv-no', 'Report no.'), r.no], [L('ui.fdv-revision', 'Revision'), curRev(r) ? 'Rev. ' + curRev(r).n + ' – ' + fmt(curRev(r).date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''], [L('ui.inspected-by', 'Inspected by'), who], [L('ui.company', 'Company'), sameCo(me.employer, r.client) ? '' : me.employer], [L('ui.survey-level', 'Survey level (NS 3424)'), levelName(r.level || 1)], [L('ui.tb-scope', 'Scope'), I18N.k('ui.tb-scope-v', 'The common areas')], [L('ui.tb-src-h', 'Based on'), r.fromx ? I18N.k('ui.tb-fx', 'From the condition survey {y} – not inspected now', { y: r.fromx }) : '']].filter(function (q) { return q[1]; }).map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
-      '<p class="rp-std">' + L('ui.fdv-std-line', 'Building parts after NS 3451, condition and consequence grades after NS 3424.') + '</p>' +
-      '<h2 class="rp-toch">' + L('ui.fdv-contents', 'Contents') + '</h2><ol class="rp-toc"><li>' + L('ui.fdv-s1', 'Assignment') + '</li><li>' + L('ui.fdv-s2', 'Conclusion') + '</li><li>' + L('ui.fdv-s3', 'Main report') + '</li><li>' + L('ui.fdv-s4', 'Appendices') + '</li></ol></div>' +
+    var h = cover(r, f, me, worst, cost) +
       (revs(r).length ? '<div class="rp-revs"><h2 class="rp-toch">' + L('ui.fdv-revisions', 'Revisions') + '</h2><table class="rp-grid rp-revt"><thead><tr><th>Rev.</th><th>' + L('ui.date', 'Date') + '</th><th>' + L('ui.fdv-rev-change', 'What changed') + '</th></tr></thead><tbody>' + revs(r).map(function (v) { return '<tr><td>' + esc(v.n) + '</td><td>' + esc(fmt(v.date, { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td data-noi18n>' + esc(v.text || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '<section class="rp-sec"><h2>1 ' + L('ui.fdv-s1', 'Assignment') + '</h2><h3>1.1 ' + L('ui.fdv-the-inspection', 'The inspection') + '</h3><table class="rp-meta rp-kv">' + a1.map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' +
         (b1.length || r.bnotes ? '<h3>' + n1x() + L('ui.fdv-the-building', 'The building') + '</h3>' + (b1.length ? '<table class="rp-meta rp-kv">' + b1.map(function (q) { return '<tr><th>' + q[0] + '</th><td data-noi18n>' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : '') + (r.bnotes ? '<p class="rp-p" data-noi18n>' + nl(r.bnotes) + '</p>' : '') : '') +
@@ -133,7 +150,7 @@
           return '<tr><td>' + kgb({ kg: k }) + '</td><td>' + esc({ 0: I18N.k('ui.kg0-long', 'No consequences.'), 1: I18N.k('ui.kg1-long', 'Small consequences.'), 2: I18N.k('ui.kg2-long', 'Medium consequences.'), 3: I18N.k('ui.kg3-long', 'Large consequences – for safety, health, the environment, function or cost.') }[k]) + '</td></tr>';
         }).join('') + '</table><p class="rp-small">' + L('ui.tb-prio-expl', 'Priority is suggested from TG × KG – 6 or more immediate action, 4–5 within a year, 2–3 in 1–3 years, 1 in 3–5 years, 0 keep an eye on – and can be set by whoever assessed it. A part that causes damage elsewhere gets at least the priority of that damage.') + '</p>' + '</section>' +
       /* 2 – the conclusion */
-      '<section class="rp-sec"><h2>2 ' + L('ui.fdv-s2', 'Conclusion') + '</h2>' +
+      '<section class="rp-sec rp-newpage"><h2>2 ' + L('ui.fdv-s2', 'Conclusion') + '</h2>' +   /* each main section starts its own page (JP 2026-12-01: "some page structure looks messy") */
         (r.conclusion ? '<p class="rp-p rp-concl" data-noi18n>' + nl(r.conclusion) + '</p>' : '<p class="rp-p rp-muted">' + L('ui.fdv-no-conclusion', 'No conclusion written yet – add it with Conclusion above or in the inspection.') + '</p>') +
         '<h3>' + L('ui.fdv-findings-by-grade', 'Findings by condition grade') + '</h3><table class="rp-tgt"><thead><tr>' + ['3', '2', '1', '0', 'iu'].map(function (t) { return '<th>' + tgb(t) + '</th>'; }).join('') + '<th>' + L('ui.fdv-total', 'Total') + '</th></tr></thead><tbody><tr>' +
           ['3', '2', '1', '0', 'iu'].map(function (t) { return '<td><b>' + by(t).length + '</b><small>' + esc(tgName(t)) + '</small></td>'; }).join('') + '<td><b>' + f.length + '</b><small>' + L('ui.fdv-findings', 'findings') + '</small></td></tr></tbody></table>' +
@@ -220,13 +237,19 @@
       '<span class="dc-verdict dc-v-' + q[3] + '">' + (lk ? '<i class="bi bi-lock-fill"></i> ' : '') + esc(k(q[1], q[2])) + '</span>' + menu + '</div>';
     var sub = { b: [siteOf(d) || d.address || [btName(d.btype), d.built ? k('ui.tx-built', 'Built {y}', { y: d.built }) : '', d.bta ? 'BTA ' + d.bta + ' m²' : ''].filter(Boolean).join(' · '), k('ui.tb-s-b0', 'Fill in the building')]   /* any building fact counts, not only the address (audit 2026-11-30) */, p: [f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length }), k('ui.tb-s-p0', 'Nothing yet')], r: [d.conclusion ? k('ui.tb-s-r1', 'Conclusion written') : '', k('ui.tb-s-r0', 'PDF and Excel')] };
     var nav = '<nav class="dc-fsteps" role="tablist" aria-label="' + esc(k('ui.dx-steps', 'Steps')) + '">' + STEPS.map(function (s, i) { var sm = sub[s[0]]; return '<button type="button" role="tab" aria-selected="' + (s[0] === step) + '" data-istep="' + s[0] + '"><b><span class="dc-fn">' + (i + 1) + '</span><span class="dc-fname">' + esc(k(s[1], s[2])) + '</span></b><small>' + esc((s[0] === 'p' ? (f.length ? sm[0] : '') : sm[0]) || sm[1]) + '</small></button>'; }).join('') + '</nav>';
+    /* four numbers under the steps, the same tiles as a Documentation project (JP 2026-12-01: "bland and inconsistent") */
+    var tiles = '';
+    if ((f.length || (d.parts || []).length) && IS.pick !== id && !(IS.part && IS.part.id === id)) {
+      var t3 = f.filter(function (x) { return String(x.tg) === '3'; }).length, kr = f.reduce(function (a, x) { return a + (+x.cost || 0); }, 0);
+      tiles = '<div class="kit-tiles dc-tiles t-itiles">' + [[k('ui.tb-s-p', 'Building parts'), (d.parts || []).length], [k('ui.tb-findings', 'Findings'), f.length], ['TG 3', t3, t3 ? 'bad' : ''], [k('ui.tb-c-kr', 'kr excl. VAT'), nf.format(Math.round(kr))]].map(function (q) { return '<div class="kit-tile' + (q[2] ? ' t-itbad' : '') + '"><span>' + esc(q[0]) + '</span><b class="tnum">' + esc(q[1]) + '</b></div>'; }).join('') + '</div>';
+    }
     var body = (lk ? '<div class="dc-fverd dc-v-ne t-ilocked"><b><i class="bi bi-lock-fill"></i> ' + esc(k('ui.tb-locked-h', 'Locked')) + '</b><small>' + esc(k('ui.tb-locked-by', 'Locked by {n} {d} – nothing can be changed.', { n: H.realName(d.lk.by) || d.lk.by || '', d: fmt(new Date(d.lk.at).toISOString().slice(0, 10)) })) + '</small>' + (canUnlock(r) ? '<div class="dc-facts"><button type="button" class="pill-btn ghost" data-iunlock="' + esc(id) + '"><i class="bi bi-unlock"></i> ' + esc(k('ui.tb-unlock', 'Unlock')) + '</button></div>' : '') + '</div>' : '') +
       (ed && !d.st && f.length ? '<div class="t-istnote"><span>' + esc(k('ui.tb-st-offer', 'This inspection has findings but is still “Not started”.')) + '</span><button type="button" class="pill-btn ghost sm" data-ist="' + esc(id) + ':go">' + esc(k('ui.tb-st-set', 'Set to In progress')) + '</button></div>' : '') +
       (!lk && d.ul && d.ul.at ? '<p class="muted dc-help t-iul"><i class="bi bi-unlock"></i> ' + esc(k('ui.tb-unlocked-by', 'Unlocked by {n} {d}', { n: H.realName(d.ul.by) || d.ul.by || '', d: fmt(new Date(d.ul.at).toISOString().slice(0, 10)) })) + '</p>' : '');
     if (step === 'b') body += buildingHtml(r, ed) + fnext('p', k('ui.tb-next-p', 'Next: building parts'));
     else if (step === 'p') body += findingsHtml(r, f, ed) + (IS.pick === id || (IS.part && IS.part.id === id) ? '' : fnext('r', k('ui.tb-next-r', 'Next: report')));
     else body += reportHtml(r, conclusionHtml(r, ed));   /* the download bar first, then the conclusion and revisions, then the pages (audit 2026-11-30) */
-    return '<div class="dc-host t-insp2"><section class="card kit-card kit-wide dc-card t-icard"><div class="fdv-page dc-page dc-flow" data-insp="' + esc(id) + '">' + head + nav + '<div class="fdv-body' + (IS.enter ? ' t-ienter t-ienter-' + IS.enter : '') + '">' + body + '</div></div></section></div>';
+    return '<div class="dc-host t-insp2"><section class="card kit-card kit-wide dc-card t-icard"><div class="fdv-page dc-page dc-flow" data-insp="' + esc(id) + '">' + head + nav + tiles + '<div class="fdv-body' + (IS.enter ? ' t-ienter t-ienter-' + IS.enter : '') + '">' + body + '</div></div></section></div>';
   }
   function fnext(s, label) { return '<div class="dc-fnext"><button type="button" class="pill-btn" data-istep="' + s + '">' + esc(label) + ' <i class="bi bi-chevron-right"></i></button></div>'; }
   /* ---------- step 2 – the building parts by NS 3451 (JP 2026-11-30 16:26–18:09, plan claude/plan-befaring-forhandsliste-2026-11-30.md) ----------
@@ -349,6 +372,11 @@
     return out;
   }
   /* the picker: 2–7, then the two-digit groups, then the parts (JP 17:01); own parts beside NS (JP 17:04–17:06) */
+  function ownSheet(id) {
+    var m = IS.pm || '2';
+    H.sheet('<h2>' + esc(k('ui.tb-own-add', '+ Own building part in {g}', { g: m + ' ' + nsName(m) })) + '</h2><form class="t-form t-iownf" data-iownns="' + esc(id) + '"><div class="t-iownrow"><label><span>' + esc(k('ui.tb-own-code', 'Code')) + '</span><input name="c" inputmode="numeric" maxlength="6" placeholder="' + esc(m + '…') + '"></label><label class="grow"><span>' + esc(k('ui.tb-own-name', 'Name')) + '</span><input name="n" maxlength="80" placeholder="' + esc(k('ui.tb-own-name-ph', 'Name, e.g. Light wells')) + '"></label></div><p class="t-err" data-iownerr></p><p class="t-small">' + esc(k('ui.tb-own-s', 'Kept in the team’s own building parts, so it is there next time too.')) + '</p><div class="t-irow"><button type="submit" class="t-btn">' + esc(k('ui.tb-own-go', 'Add and choose')) + '</button></div></form>', 't-isheet');
+    setTimeout(function () { var i0 = document.querySelector('form[data-iownns] input[name=c]'); if (i0 && !i0.form.contains(document.activeElement)) i0.focus(); }, 60);
+  }
   function pickerHtml(r) {
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
@@ -363,10 +391,11 @@
     }).join('') + '</ul>';
     var mine = Object.keys(team).filter(function (c) { return c.charAt(0) === m; }).sort();
     if (mine.length) out += '<p class="fdv-h">' + esc(k('ui.tb-own-in', 'Own in {g}', { g: m + ' ' + nsName(m) })) + '</p><ul class="t-ileaves t-iown">' + mine.map(function (c) { return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (on[c] ? ' checked' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c]) + '</span><span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span></label></li>'; }).join('') + '</ul>';
-    var ownF = '';
-    if (H.canG('inspns', gOf(r))) ownF = '<form class="t-iownf" data-iownns="' + esc(r.id) + '"><p class="fdv-h">' + esc(k('ui.tb-own-add', '+ Own building part in {g}', { g: m + ' ' + nsName(m) })) + '</p><div class="t-iownrow"><input name="c" inputmode="numeric" maxlength="6" placeholder="' + esc(m + '…') + '" aria-label="' + esc(k('ui.tb-own-code', 'Code')) + '"><input name="n" maxlength="80" placeholder="' + esc(k('ui.tb-own-name-ph', 'Name, e.g. Light wells')) + '" aria-label="' + esc(k('ui.tb-own-name', 'Name')) + '"></div><p class="t-err" data-iownerr></p><button type="submit" class="pill-btn ghost">' + esc(k('ui.tb-own-go', 'Add and choose')) + '</button><small class="muted">' + esc(k('ui.tb-own-s', 'Kept in the team’s own building parts, so it is there next time too.')) + '</small></form>';
     var n = (d.parts || []).length;
-    /* the own part right under the main groups and Done always in view – no scrolling to the bottom (JP 21:45) */
+    /* a calm line under the main groups (JP 2026-12-01: the big own-part form sat between the groups and the list): how many are
+       chosen, and "+ Own part" opens a small sheet */
+    var ownF = '<div class="t-ipline"><span class="t-small">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' + (H.canG('inspns', gOf(r)) ? '<button type="button" class="text-btn t-iownb" data-iownopen="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-own-b', 'Own part')) + '</button>' : '') + '</div>';
+    /* Done always in view – no scrolling to the bottom (JP 21:45) */
     return out.replace('\u0002', ownF) + '<div class="dc-fnext t-ipickbar"><button type="button" class="pill-btn" data-ipickx="' + esc(r.id) + '">' + esc(k('ui.tb-pick-done', 'Done · {n} chosen', { n: n })) + '</button></div>';
   }
   function kv(rows, id) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="fdv-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + (q[1] === '\u0001' ? '<span class="muted">' + esc(k('ui.tb-notset', 'Not set')) + '</span>' + (KVID ? ' <button type="button" class="t-ilink" data-iedit="' + esc(KVID) + '">' + esc(k('ui.tb-addit', 'Add')) + '</button>' : '') : esc(q[1])) + '</td></tr>'; }).join('') + '</table>' : ''; }
@@ -490,7 +519,7 @@
     var r = rec(id); if (!r) return Promise.reject(new Error('gone')); var x = full(r), nm = names(x), map = allFinds(), cy = {};
     if (x.cv && x.cv.ph) cy[x.cv.ph] = { x: x.cv.x, y: isFinite(+x.cv.y) ? +x.cv.y : 50, z: x.cv.z };
     window.PagedPdf.photo = function (ph) { return photoBlob(map[ph]).then(function (b) { return b ? crop(b, 1200, 900, cy[ph]).catch(function () { return b; }) : b; }); };
-    return window.FdvPdf.html(report(x), nm.foot, nm.base + '.pdf');
+    return window.FdvPdf.html(report(x), nm.foot, nm.base + '.pdf', { bar: OS.blue, head: [x.address || x.building || x.name, k('ui.fdv-condition-report', 'Condition survey report'), curRev(x) ? 'Rev. ' + curRev(x).n : ''].filter(Boolean).join(' · ') });
   }
   /* the PDF's own page pictures laid on a whole A4 sheet the way the PDF does it (14 mm margins, the line and the footer with the page number) */
   function a4(file) {
@@ -498,7 +527,10 @@
     return imgs.reduce(function (pr, u, i) { return pr.then(function (out) { return new Promise(function (ok) {
       var im = new Image(); im.onload = function () {
         var c = document.createElement('canvas'); c.width = 1240; c.height = 1754; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        if (!i && file._bleed) { g.drawImage(im, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', .82)); ok(out); return; }   /* the cover: the whole sheet */
         g.drawImage(im, 14 * P, 14 * P, 182 * P, im.height / im.width * 182 * P);
+        if (file._bar) { g.fillStyle = file._bar; g.fillRect(0, 0, c.width, 3 * P); }
+        if (file._head) { g.fillStyle = 'rgb(110,118,128)'; g.font = Math.round(2.65 * P) + 'px Helvetica, Arial, sans-serif'; g.textAlign = 'left'; g.fillText(String(file._head).replace(/\u00ad/g, ''), 14 * P, 9.5 * P); }
         g.strokeStyle = 'rgb(213,218,224)'; g.lineWidth = .2 * P; g.beginPath(); g.moveTo(14 * P, 284 * P); g.lineTo(196 * P, 284 * P); g.stroke();
         g.fillStyle = 'rgb(110,118,128)'; g.font = Math.round(2.65 * P) + 'px Helvetica, Arial, sans-serif'; g.textBaseline = 'alphabetic';
         var ft = foot; while (ft && g.measureText(ft).width > 160 * P) ft = ft.slice(0, -2); g.textAlign = 'left'; g.fillText(ft, 14 * P, 288.5 * P);
@@ -525,7 +557,7 @@
       return f.reduce(function (p, y) { return p.then(function () { return photosOf(y).reduce(function (p2, q) { return p2.then(function () { return photoBlob(Object.assign({}, y, { photo: q.ph, pf: q.pf })).then(function (b) { if (!b) return; return Promise.all([crop(b, 720, 540), crop(b, 240, 180)]).then(function (bb) { return Promise.all(bb.map(function (z) { return z.arrayBuffer(); })); }).then(function (ab) { (map[y.id] = map[y.id] || []).push({ big: new Uint8Array(ab[0]), thumb: new Uint8Array(ab[1]) }); }); }).catch(function () {}); }); }, Promise.resolve()); }); }, Promise.resolve());
     }).then(function () {
       var P = { priOf: priOf, priName: priName, PRI: PRI, seqOf: seqOf, partName: partName, nsName: nsName, drives: drives, ktText: ktText, whyName: whyName, actName: function (v) { return (ACTT().filter(function (q) { return q[0] === v; })[0] || [0, ''])[1]; }, evName: function (v) { return (EVL().filter(function (q) { return q[0] === v; })[0] || [0, ''])[1]; }, dkName: dkName };
-      return window.InspX.build({ d: x, f: f, ph: map, ctx: P, team: H.teamName(), accent: H.accent(), nb: nb(), date: fmt(x.date, { day: 'numeric', month: 'long', year: 'numeric' }), foot: nm.foot, XZ: (window.DocCtl || {}).XZ });
+      return window.InspX.build({ d: x, f: f, ph: map, ctx: P, team: H.teamName(), accent: OS.blue, nb: nb(), date: fmt(x.date, { day: 'numeric', month: 'long', year: 'numeric' }), foot: nm.foot, XZ: (window.DocCtl || {}).XZ });
     }).then(function (b) { var tt = document.getElementById('toast'); if (tt) tt.classList.remove('on'); return new File([b], nm.base + '.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }, function (e) { try { console.warn('[insp] xlsx', e); } catch (x2) {} H.toast(k('ui.tb-xl-fail', 'The Excel could not be made.')); return null; });
   }
   var XC = { sig: '', file: null }, xvP = null;
@@ -843,6 +875,7 @@
     if ((b = t.closest('[data-iphoto]'))) { var x = (H.recs()[b.dataset.iphoto] || {}).d; if (x) photoBlob(x).then(function (bl) { if (bl) H.view(new File([bl], (x.code || 'photo') + '.jpg', { type: 'image/jpeg' }), partLabel(x)); }); return; }
     if ((b = t.closest('[data-ipdf]'))) { makePdf(b.dataset.ipdf).then(function (fl) { if (fl) window.PagedPdf.view(fl); }); return; }
     var dm = document.querySelector('.t-idlm .dc-addlist:not([hidden])'); if (dm && !t.closest('.t-idlm')) { IS.dlm = ''; dm.hidden = true; }
+    if ((b = t.closest('[data-iownopen]'))) { ownSheet(b.dataset.iownopen); return; }
     if ((b = t.closest('[data-ipgall]'))) { var ga = b.dataset.ipgall.split(':'), gs2 = ga[1], gr = rec(ga[0]); if (!gr) return; var team0 = nsTeam();
       var codes = [gs2 + '0'].concat(Object.keys(NS3).filter(function (c) { return c.length > 2 && c.slice(0, 2) === gs2; })).filter(function (c, i, a) { return a.indexOf(c) === i; }), have = {}; (gr.d.parts || []).forEach(function (p) { have[p.c] = p.src || 'ns'; });
       var all = codes.every(function (c) { return have[c]; });
@@ -928,7 +961,7 @@
       var bad = !oc || !on0 ? k('ui.tb-own-e1', 'Write both a code and a name.') : oc.charAt(0) !== m0 ? k('ui.tb-own-e2', 'The code must start with {g}.', { g: m0 }) : oc.length < 2 ? k('ui.tb-own-e3', 'At least two digits, e.g. {g}9.', { g: m0 }) : (NS3[oc] || T0[oc] || NS.some(function (q) { return q[0] === oc; })) ? k('ui.tb-own-e4', '{c} is already there.', { c: oc }) : '';
       if (bad) { er.textContent = bad; return; }
       var nc = Object.assign({}, T0); nc[oc] = on0; H.busy(f, true);
-      H.put('cfg', 'cfginspns', { c: nc }, '').then(function (ok) { H.busy(f, false); if (!ok) return; patch(f.dataset.iownns, function (d) { addPart(d, oc, 'own'); }); }); return; }
+      H.put('cfg', 'cfginspns', { c: nc }, '').then(function (ok) { H.busy(f, false); if (!ok) return; H.closeSheet(); patch(f.dataset.iownns, function (d) { addPart(d, oc, 'own'); }); }); return; }
     if (f.matches('form[data-icon]')) { e.preventDefault(); var r = rec(f.dataset.icon); if (!r) return; H.busy(f, true); H.put('insp', r.id, Object.assign({}, r.d, { conclusion: f.conclusion.value.trim().slice(0, 8000) }), gOf(r)).then(function (ok) { H.busy(f, false); if (ok) { H.closeSheet(); H.draw(); } }); return; }
     if (f.matches('[data-irev]')) { e.preventDefault(); var r2 = rec(f.dataset.irev); var tx = f.text.value.trim(); if (!r2 || !tx) return; H.busy(f, true); var d2 = Object.assign({}, r2.d, { revs: revs(r2.d).concat([{ id: uid('rv'), n: nextRev(r2.d), date: today(), text: tx.slice(0, 160) }]) }); H.put('insp', r2.id, d2, gOf(r2)).then(function () { H.busy(f, false); H.closeSheet(); H.draw(); }); return; }
   }, true);

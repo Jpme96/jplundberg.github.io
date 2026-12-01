@@ -640,7 +640,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'e606f4dfd9aa';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '8de9912299b3';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1286,7 +1286,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         fdel: function (tf) { if (rank() < 1 || !tf || !tf.fid) return Promise.resolve(); return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
         uplink: function (pid) { if (rank() < 1) return; S.fproj = pid; uplinkSheet(); } };   /* Filer → "Entreprenøren har dem": the upload-link sheet with this project chosen */
       docsP = loadJs('/dc/ns.js').then(function () { return loadJs('/dc/words.js'); }).then(function () { return loadJs('/dc/paged-pdf.js'); }).then(function () {
-        window.FdvPdf = { html: function (h, f, n) { var de = document.documentElement; de.__pdf = 1; de.style.zoom = '1'; var back = function (x) { de.__pdf = 0; de.style.zoom = ''; if (window.__teamFit) window.__teamFit(); return x; }; return Promise.resolve().then(function () { return window.PagedPdf.html(h, f, n); }).then(back, function (e) { back(); throw e; }); }, share: function (f) { return window.PagedPdf.share(f); } };   /* the PDF is laid out at its real size, never through the PC zoom */
+        window.FdvPdf = { html: function (h, f, n, o) { var de = document.documentElement; de.__pdf = 1; de.style.zoom = '1'; var back = function (x) { de.__pdf = 0; de.style.zoom = ''; if (window.__teamFit) window.__teamFit(); return x; }; return Promise.resolve().then(function () { return window.PagedPdf.html(h, f, n, o); }).then(back, function (e) { back(); throw e; }); }, share: function (f) { return window.PagedPdf.share(f); } };   /* the PDF is laid out at its real size, never through the PC zoom */
         return loadJs('/dc/doc-control.js');
       }).catch(function (e) { docsP = null; toast(L('Could not load Documents. Try again.', 'Klarte ikke å laste Dokumenter. Prøv igjen.')); throw e; });
     }

@@ -122,7 +122,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await until(pg, () => /Velg ingen|Choose none/.test((document.querySelector('[data-ipgall$=":36"]') || {}).textContent || ''));
   await pg.evaluate(() => document.querySelector('[data-ipgall$=":36"]').click());
   check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && !r.d.parts.some(p => /^36/.test(p.c)); }, 8000), '… and “Velg ingen” takes them off again');
-  check(await pg.evaluate(() => getComputedStyle(document.querySelector('.t-ipickbar')).position === 'sticky' && document.querySelector('form[data-iownns]').getBoundingClientRect().top < document.querySelector('.t-ipick').getBoundingClientRect().top), 'Done stays in view and the own part sits above the list');
+  check(await pg.evaluate(() => getComputedStyle(document.querySelector('.t-ipickbar')).position === 'sticky' && document.querySelector('[data-iownopen]').getBoundingClientRect().top < document.querySelector('.t-ipick').getBoundingClientRect().top && !document.querySelector('.t-ipick form, .t-imains + form')), 'Done stays in view and “+ Own part” is a small link above the list (no form in the way – JP 2026-12-01)');
   await ck('[data-ipm="5"]'); await until(pg, () => !!document.querySelector('[data-ipg="54"]')); await ck('[data-ipg="54"]');
   check(await until(pg, () => /Brannalarm|Fire alarm/.test(document.querySelector('.t-ipick').textContent) && /Adgangskontroll|Access control/.test(document.querySelector('.t-ipick').textContent)), 'alarm parts are there (541 Brannalarm, 542 Adgangskontroll)');
   await pg.evaluate(() => { const o = document.querySelector('[data-ipg][aria-expanded="true"]'); if (o) o.click(); });
@@ -130,10 +130,12 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await until(pg, () => !!document.querySelector('[data-ileaf$=":262"]')); await ck('[data-ileaf$=":262"]');
   await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && r.d.parts.some(p => p.c === '262'); }, 8000);
   check(await pg.evaluate(() => document.querySelector('[data-ileaf$=":231"]') === null || document.querySelector('[data-ileaf$=":231"]').disabled), 'parts from the Excel are ticked and kept');
+  await ck('[data-iownopen]'); await until(pg, () => !!document.querySelector('form[data-iownns]')); await new Promise(r => setTimeout(r, 150));
   await pg.type('form[data-iownns] input[name=c]', '391'); await pg.type('form[data-iownns] input[name=n]', 'Lyskasser'); await ck('form[data-iownns] button[type=submit]');
   check(await until(pg, () => /must start with 2/.test(document.querySelector('[data-iownerr]').textContent)), 'an own code must start with the main group’s digit');
   await pg.evaluate(() => { document.querySelector('form[data-iownns] input[name=c]').value = '298'; }); await ck('form[data-iownns] button[type=submit]');
-  check(await until(pg, () => { const r = window.__team.recs.cfginspns; return r && r.d && r.d.c['298'] === 'Lyskasser'; }, 8000), 'an own building part is kept for the team');
+  check(await until(pg, () => { const r = window.__team.recs.cfginspns; return r && r.d && r.d.c['298'] === 'Lyskasser'; }, 8000), 'an own building part is kept for the team ' + await pg.evaluate(() => JSON.stringify((window.__team.recs.cfginspns || {}).d)));
+  check(await until(pg, () => [...document.querySelectorAll('form[data-iownns]')].every(f => f.closest('.ov-ghost'))), 'the sheet closes once the part is added');
   await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   const L2 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1]));
   check(L2.join() === '217,231,2341,235,262,298,412', 'the list has the picked and own parts in order ' + L2.join());

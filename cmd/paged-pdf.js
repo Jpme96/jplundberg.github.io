@@ -1,7 +1,7 @@
 /* A4 PDFs made on the device (moved out of fdv.page.js on 2026-11-14 so Team can use the same code): a report in the
    .rp-doc look is laid out at A4 width, drawn to pictures (html2canvas) a few pages at a time, cut between paragraphs,
    rows and findings – never through a line – and put into a PDF (jsPDF) with a text footer and page numbers.
-   PagedPdf.html(html, foot, name) → Promise<File>; PagedPdf.share(file); PagedPdf.photo = fn(id) → Promise<Blob> for
+   PagedPdf.html(html, foot, name, opt) → Promise<File>; PagedPdf.share(file); PagedPdf.photo = fn(id) → Promise<Blob> for
    img[data-rph] (FDV photos); PagedPdf.vendor = where the two tools are fetched from (only the first time).
    Used by cmd (Building inspection, Document control) and by Team (work.jplundberg.com, copied there by cmd/build.py). */
 (function () {
@@ -30,7 +30,8 @@
       '<button type="button" data-ppsave style="' + btn + 'background:' + (canShare ? '#2a2f38;color:#f4f5f7' : '#7c5cff;color:#fff') + '"><i class="bi bi-download"></i> ' + esc(K('ui.save', 'Save')) + '</button>' +
       '<button type="button" data-ppclose aria-label="' + esc(K('ui.close', 'Close')) + '" style="' + btn + 'background:#2a2f38;color:#f4f5f7;padding:9px 12px"><i class="bi bi-x-lg"></i></button></div>' +
       '<div data-ppbody style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 12px calc(24px + env(safe-area-inset-bottom,0px))">' +
-      (n ? imgs.map(function (src, i) { return '<figure style="margin:0 auto 16px;max-width:820px;background:#fff;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:3.5% 3.5% 2%">' +
+      (n ? imgs.map(function (src, i) { if (!i && file._bleed) return '<figure style="margin:0 auto 16px;max-width:820px;background:#fff;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.35);overflow:hidden"><img src="' + src + '" alt="" style="display:block;width:100%;height:auto"></figure>';
+        return '<figure style="margin:0 auto 16px;max-width:820px;background:#fff;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:3.5% 3.5% 2%' + (file._bar ? ';border-top:4px solid ' + esc(file._bar) : '') + '">' +
         '<img src="' + src + '" alt="" style="display:block;width:100%;height:auto">' +
         '<figcaption style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #d5dae0;margin-top:10px;padding-top:4px;color:#6e7680;font-size:9px"><span>' + esc(String(file._foot || '').replace(/­/g, '')) + '</span><span>' + (i + 1) + ' / ' + n + '</span></figcaption></figure>'; }).join('')
         : '<p style="text-align:center;opacity:.8">' + esc(K('ui.pp-no-preview', 'No preview – save or share the PDF to see it.')) + '</p>') + '</div>';
@@ -58,7 +59,10 @@
   var LIBS = null;
   function libs() { return LIBS || (LIBS = Promise.all([window.jspdf ? 1 : loadJs(P.vendor + 'jspdf.umd.min.js?v=2.5.2'), window.html2canvas ? 1 : loadJs(P.vendor + 'html2canvas.min.js?v=1.4.1')]).catch(function (e) { LIBS = null; throw e; })); }
   /* any report in the .rp-doc look as an A4 PDF with a text footer (also used by Document control) */
-  function pagedPdf(html, foot, name) {
+  /* opt (all optional): bar = a colour for a thin band at the top of every page, head = a short line beside it (the report's address);
+     an element .rp-bleed first in the report is its own full A4 page, edge to edge, with no footer (the cover – JP 2026-12-01) */
+  function pagedPdf(html, foot, name, opt) {
+    opt = opt || {};
     name = String(name || 'report.pdf').replace(/\u00ad/g, '');   /* soft hyphens in the Norwegian tab names stay out of the PDF */
     return libs().then(function () {
       var W = 700, MM = W / 182, PAGE = Math.floor(259 * MM); var imgs = [];   /* A4 with 14 mm sides, 14 mm top and 24 mm for the footer */
@@ -96,8 +100,16 @@
          (iPhone 2026-11-14: "stuck for 5 s" after Make PDF) */
       var ign = function (el) { return el.parentNode === document.body && el !== box; };
       var rest = function (v) { return new Promise(function (ok) { setTimeout(function () { ok(v); }, 0); }); };
+      var bleed = null, bbox = null, BW = Math.round(210 * 96 / 25.4), BH = Math.round(297 * 96 / 25.4);
       return Promise.all(waits).then(function () { return document.fonts && document.fonts.ready; }).then(function () { return new Promise(function (ok) { setTimeout(ok, 120); }); }).then(function () {
-        var cuts = null;
+        var bl = doc.querySelector('.rp-bleed'); if (!bl) return;
+        bbox = document.createElement('div'); bbox.className = 'rp-pdfbox'; bbox.style.width = BW + 'px';
+        var art = document.createElement('article'); art.className = 'rp-doc rp-pdf rp-bleedpg'; art.style.cssText = 'width:' + BW + 'px;height:' + BH + 'px;overflow:hidden';
+        var host = bl.parentNode; host = host === doc ? art : (function () { var w = host.cloneNode(false); art.appendChild(w); return w; })();   /* keeps a wrapper's class (the report's colours) */
+        host.appendChild(bl); bbox.appendChild(art); document.body.appendChild(bbox);
+        return window.html2canvas(bbox, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, ignoreElements: function (el) { return el.parentNode === document.body && el !== bbox; }, windowWidth: document.documentElement.clientWidth, windowHeight: window.innerHeight }).then(function (cv) { bleed = cv.toDataURL('image/jpeg', .9); cv.width = cv.height = 0; bbox.remove(); }, function () { bbox.remove(); });
+      }).then(function () {
+        var cuts = null, off = bleed ? 1 : 0;
         return window.html2canvas(box, { scale: .05, backgroundColor: '#ffffff', logging: false, ignoreElements: ign, windowWidth: document.documentElement.clientWidth, windowHeight: window.innerHeight,
           onclone: function (d) { var bx = d.querySelector('.rp-pdfbox'), ar = bx && bx.firstElementChild; if (!ar) return; cuts = measure(ar); bx.style.height = '1px'; bx.style.overflow = 'hidden'; } }).then(function () {
         if (!cuts || !cuts.length) cuts = measure(doc);   /* the copy had no report: measure here instead */
@@ -105,7 +117,9 @@
            pixels in one picture, so one picture of the whole report came out blank at the bottom) */
         var chunks = [], cur = null;
         cuts.forEach(function (c, i) { if (!cur || c[1] - cur.a > 2400) { cur = { a: c[0], b: c[1], ix: [] }; chunks.push(cur); } cur.b = c[1]; cur.ix.push(i); });
-        var PDF = window.jspdf.jsPDF, pdf = new PDF({ unit: 'mm', format: 'a4', compress: true }), W0 = doc.offsetWidth;
+        var PDF = window.jspdf.jsPDF, pdf = new PDF({ unit: 'mm', format: 'a4', compress: true }), W0 = doc.offsetWidth, NP = cuts.length + off;
+        if (bleed) { pdf.addImage(bleed, 'JPEG', 0, 0, 210, 297, undefined, 'FAST'); imgs.push(bleed); }
+        var rgb = function (c) { var m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, bar = rgb(opt.bar);
         return chunks.reduce(function (pr, ch) {
           return pr.then(rest).then(function () {
             var H = Math.ceil(ch.b - ch.a);
@@ -114,25 +128,27 @@
               var S = cv.width / W0;
               ch.ix.forEach(function (i) {
                 var c = cuts[i];
-                if (i) pdf.addPage();
+                if (i || off) pdf.addPage();
                 var h = Math.max(1, Math.round((c[1] - c[0]) * S)), pc = document.createElement('canvas'); pc.width = cv.width; pc.height = h;
                 var g = pc.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, pc.width, h); g.drawImage(cv, 0, Math.round((c[0] - ch.a) * S), cv.width, h, 0, 0, cv.width, h);
-                var du = pc.toDataURL('image/jpeg', .9); imgs[i] = du;   /* kept for the viewer: what you see is the page in the PDF */
+                var du = pc.toDataURL('image/jpeg', .9); imgs[i + off] = du;   /* kept for the viewer: what you see is the page in the PDF */
                 pdf.addImage(du, 'JPEG', 14, 14, 182, (c[1] - c[0]) / MM, undefined, 'FAST');
                 pdf.setDrawColor(213, 218, 224); pdf.setLineWidth(.2); pdf.line(14, 284, 196, 284);
                 pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(110, 118, 128);
-                pdf.text(foot.replace(/­/g, ''), 14, 288.5, { maxWidth: 160 }); pdf.text((i + 1) + ' / ' + cuts.length, 196, 288.5, { align: 'right' });
+                pdf.text(foot.replace(/­/g, ''), 14, 288.5, { maxWidth: 160 }); pdf.text((i + 1 + off) + ' / ' + NP, 196, 288.5, { align: 'right' });
+                if (bar) { pdf.setFillColor(bar[0], bar[1], bar[2]); pdf.rect(0, 0, 210, 3, 'F'); }
+                if (opt.head) { pdf.setFontSize(7.5); pdf.setTextColor(110, 118, 128); pdf.text(String(opt.head).replace(/­/g, ''), 14, 9.5, { maxWidth: 182 }); }
               });
               cv.width = cv.height = 0;
             });
           });
         }, Promise.resolve()).then(function () {
           box.remove();
-          var file = new File([pdf.output('blob')], name, { type: 'application/pdf' }); file._pages = cuts.length; file._cuts = cuts; file._imgs = imgs; file._foot = foot;
+          var file = new File([pdf.output('blob')], name, { type: 'application/pdf' }); file._pages = cuts.length + off; file._cuts = cuts; file._imgs = imgs; file._foot = foot; file._bleed = off; file._bar = opt.bar || ''; file._head = opt.head || '';
           return file;
         });
       });
-      }).catch(function (e) { box.remove(); throw e; });
+      }).catch(function (e) { box.remove(); if (bbox) bbox.remove(); throw e; });
     });
   }
   P.html = pagedPdf; P.share = sharePdf;
