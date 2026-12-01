@@ -167,12 +167,17 @@
   /* the season's prop at a place of the scene's own choosing (a film that pans, like the Journey, draws it with its scenery): the tree, the lit pumpkin, the snowman with its hat */
   function seasonProp(par, x, y, s) { var sn = season(); return sn === 'xmas' ? treeG(par, x, y, s, 0) : sn === 'halloween' ? pumpkinG(par, x, y, s, 1) : sn === 'winter' ? snowmanG(par, x, y, s, 1) : null; }
   /* drawn first in each frame (behind him): the tree with the baubles hung so far, or the pumpkin, lit once he's lit it */
+  /* the prop is the same picture frame after frame: it is built once per look and copied into the picture once (__static) –
+     drawn anew every frame, the December tree pushed the People page past 4 ms a frame (2026-12-01) */
+  var SCACHE = {};
+  function cachedProp(key, mk) { var n = SCACHE[key]; if (!n) { var sp0 = SP; SP = null; try { n = mk(document.createElementNS(NS, 'g')); } finally { SP = sp0; } n.__static = 1; SCACHE[key] = n; } return n; }
   function seasonDraw(par, st) {
     var sp = st.season, sn = season(); if (!sp || !sn) return;
-    var D = decor(st), g = st.gen;
-    if (sn === 'winter') { if (sp.out) snowmanG(par, sp.x, sp.y, sp.s || 1, D.lit || (g && g.id === 'snowman' && g.t >= 3.1)); return; }
-    if (sn === 'xmas') treeG(par, sp.x, sp.y, sp.s || 1, D.n + (g && g.id === 'tree' && g.t >= 3.1 ? 1 : 0));
-    else pumpkinG(par, sp.x, sp.y, sp.s || 1, D.lit ? 1 : g && g.id === 'pumpkin' && g.t >= 2.9 ? CL((g.t - 2.9) / .5) : 0);
+    var D = decor(st), g = st.gen, s = sp.s || 1, at = '|' + sp.x + '|' + sp.y + '|' + s + '|';
+    if (sn === 'winter') { if (sp.out) { var hat = !!(D.lit || (g && g.id === 'snowman' && g.t >= 3.1)); par.appendChild(cachedProp('s' + at + hat, function (t) { return snowmanG(t, sp.x, sp.y, s, hat); })); } return; }
+    if (sn === 'xmas') { var n = D.n + (g && g.id === 'tree' && g.t >= 3.1 ? 1 : 0); par.appendChild(cachedProp('t' + at + n, function (t) { return treeG(t, sp.x, sp.y, s, n); })); }
+    else { var lit = D.lit ? 1 : g && g.id === 'pumpkin' && g.t >= 2.9 ? CL((g.t - 2.9) / .5) : 0;
+      if (lit === 0 || lit === 1) par.appendChild(cachedProp('p' + at + lit, function (t) { return pumpkinG(t, sp.x, sp.y, s, lit); })); else pumpkinG(par, sp.x, sp.y, s, lit); }   /* while it is being lit, drawn each frame */
   }
   /* walking to the season's prop and back, from wherever the page left him: where to stand, which way, how far */
   var PHR = .0416;   /* .0337 × .42/.34: the step got shorter (avatar-25d.js), so more steps per distance */   /* walk phase per unit walked at size 1: the steps match the speed, so the feet never slide */
