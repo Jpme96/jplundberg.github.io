@@ -97,6 +97,8 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(f235 && f235.d.cz === '217', '… 235 gets a finding caused by 217');
   const unl = await pg.evaluate(() => [...document.querySelectorAll('.t-idrv')].find(x => /235/.test(x.textContent)).querySelector('[data-iunlink]').dataset.iunlink);
   await ck('[data-iunlink="' + unl + '"]');
+  check(await until(pg, () => !!document.querySelector('.ask-ok'), 5000), 'removing a link asks first');
+  await pg.evaluate(() => document.querySelector('.ask-ok').click());
   check(await until(pg, () => document.querySelectorAll('.t-idrv').length === 1, 8000), 'a link can be removed again');
   /* not examined, with why */
   await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
@@ -122,7 +124,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && !r.d.parts.some(p => /^36/.test(p.c)); }, 8000), '… and “Velg ingen” takes them off again');
   check(await pg.evaluate(() => getComputedStyle(document.querySelector('.t-ipickbar')).position === 'sticky' && document.querySelector('form[data-iownns]').getBoundingClientRect().top < document.querySelector('.t-ipick').getBoundingClientRect().top), 'Done stays in view and the own part sits above the list');
   await ck('[data-ipm="5"]'); await until(pg, () => !!document.querySelector('[data-ipg="54"]')); await ck('[data-ipg="54"]');
-  check(await until(pg, () => /Brannalarm/.test(document.querySelector('.t-ipick').textContent) && /Adgangskontroll/.test(document.querySelector('.t-ipick').textContent)), 'alarm parts are there (541 Brannalarm, 542 Adgangskontroll)');
+  check(await until(pg, () => /Brannalarm|Fire alarm/.test(document.querySelector('.t-ipick').textContent) && /Adgangskontroll|Access control/.test(document.querySelector('.t-ipick').textContent)), 'alarm parts are there (541 Brannalarm, 542 Adgangskontroll)');
   await pg.evaluate(() => { const o = document.querySelector('[data-ipg][aria-expanded="true"]'); if (o) o.click(); });
   await ck('[data-ipm="2"]'); await until(pg, () => !!document.querySelector('[data-ipg="26"]')); await ck('[data-ipg="26"]');
   await until(pg, () => !!document.querySelector('[data-ileaf$=":262"]')); await ck('[data-ileaf$=":262"]');
@@ -135,6 +137,16 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   const L2 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1]));
   check(L2.join() === '217,231,2341,235,262,298,412', 'the list has the picked and own parts in order ' + L2.join());
+  /* moving between parts: Previous / Next and the arrow keys (audit 2026-11-30); a part marked changed without a finding says so */
+  await ck('[data-ipart$=":231"]'); await until(pg, () => !!document.querySelector('.t-ipartv'));
+  check(await until(pg, () => !!document.querySelector('.t-ipartv [data-iswipe="prev"]') && !!document.querySelector('.t-ipartv [data-iswipe="next"]')), 'a part has Previous and Next');
+  await pg.evaluate(() => document.activeElement && document.activeElement.blur()); await pg.keyboard.press('ArrowRight');
+  check(await until(pg, () => /2341/.test((document.querySelector('.t-iph') || {}).textContent || '')), '→ goes to the next part');
+  await pg.keyboard.press('ArrowLeft');
+  check(await until(pg, () => { const t = (document.querySelector('.t-iph') || {}).textContent || ''; return /231/.test(t) && !/2341/.test(t); }), '← goes back');
+  await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('[data-ipart$=":298"]')); await ck('[data-ipart$=":298"]'); await until(pg, () => !!document.querySelector('[data-ips$=":298:chg"]'));
+  await ck('[data-ips$=":298:chg"]');
+  check(await until(pg, () => !!document.querySelector('.t-ichg0')), 'a part marked changed without a finding says so');
   /* nothing wider than the phone, words in Norwegian */
   const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.dc-fsteps'); }).map(e => e.className).slice(0, 5));
   check(!wide.length, 'nothing is wider than the phone ' + JSON.stringify(wide));

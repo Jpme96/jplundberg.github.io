@@ -43,6 +43,28 @@
   function read(buf, Z) {
     var E = {}; Z.zipEntries(buf).forEach(function (z) { E[z.name] = z; });
     function text(nm) { return E[nm] ? Z.inflate(E[nm]).then(function (u) { return new TextDecoder('utf-8').decode(u); }) : Promise.resolve(''); }
+    function bin(nm) { return E[nm] ? Z.inflate(E[nm]) : Promise.resolve(null); }
+    function relsOf(path) { var d = path.replace(/[^/]+$/, ''), f = path.slice(d.length); return text(d + '_rels/' + f + '.rels').then(function (x) { var m = {}; if (x) all(xp.parseFromString(x, 'application/xml'), 'Relationship').forEach(function (q) { m[q.getAttribute('Id')] = abs(d, q.getAttribute('Target') || ''); }); return m; }); }
+    function abs(dir, t) { if (t.charAt(0) === '/') return t.slice(1); var p = (dir + t).split('/'), o = []; p.forEach(function (x) { if (x === '..') o.pop(); else if (x && x !== '.') o.push(x); }); return o.join('/'); }
+    /* pictures and charts on a sheet (audit 2026-11-30 – the Befaring Dashboard showed none of its charts): each with the cell it starts in and its size */
+    function drawings(path, out) {
+      return relsOf(path).then(function (sr) {
+        var dp = Object.keys(sr).map(function (k0) { return sr[k0]; }).filter(function (t) { return /drawings\/drawing\d+\.xml$/.test(t); })[0]; if (!dp) return;
+        return Promise.all([text(dp), relsOf(dp)]).then(function (a) {
+          var dd = xp.parseFromString(a[0] || '<x/>', 'application/xml'), dr = a[1], jobs = [];
+          all(dd, 'oneCellAnchor').concat(all(dd, 'twoCellAnchor')).forEach(function (an) {
+            var fr = one(an, 'from'), ext = one(an, 'ext'), to = one(an, 'to'), c0 = +(one(fr, 'col') || {}).textContent || 0, r0 = +(one(fr, 'row') || {}).textContent || 0;
+            var w = ext ? +ext.getAttribute('cx') / 9525 : 0, h = ext ? +ext.getAttribute('cy') / 9525 : 0, it = { c: c0 + 1, r: r0 + 1, w: w, h: h };
+            if (!w && to) { it.c2 = +(one(to, 'col') || {}).textContent + 1; it.r2 = +(one(to, 'row') || {}).textContent + 1; }
+            var bl = one(an, 'blip'), ch = one(an, 'chart'), rid = bl ? (bl.getAttribute('r:embed') || bl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')) : ch ? (ch.getAttribute('r:id') || ch.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')) : '';
+            if (!rid || !dr[rid]) return;
+            if (bl) jobs.push(bin(dr[rid]).then(function (u) { if (u) { it.img = URL.createObjectURL(new Blob([u], { type: /\.png$/i.test(dr[rid]) ? 'image/png' : 'image/jpeg' })); out.draw.push(it); } }));
+            else jobs.push(text(dr[rid]).then(function (x) { if (x) { it.chart = chartOf(xp.parseFromString(x, 'application/xml')); if (it.chart) out.draw.push(it); } }));
+          });
+          return Promise.all(jobs);
+        });
+      });
+    }
     return Promise.all([text('xl/workbook.xml'), text('xl/_rels/workbook.xml.rels'), text('xl/sharedStrings.xml'), text('xl/styles.xml'), text('xl/theme/theme1.xml')]).then(function (r) {
       var rel = {}, ss = [], list = [], theme = [];
       if (r[1]) all(xp.parseFromString(r[1], 'application/xml'), 'Relationship').forEach(function (x) { rel[x.getAttribute('Id')] = x.getAttribute('Target'); });
@@ -83,12 +105,55 @@
             });
           });
           all(doc, 'mergeCell').forEach(function (m) { var p = String(m.getAttribute('ref') || '').split(':'); if (p.length === 2) merges.push([colNum(p[0]), +p[0].replace(/^[A-Z]+/, ''), colNum(p[1]), +p[1].replace(/^[A-Z]+/, '')]); });
-          return { name: sh.name, path: sh.path, cells: cells, maxR: Math.min(maxR, 3000), maxC: Math.min(maxC, 60), cols: cols, hideC: hideC, rows: rows, merges: merges };
+          var out = { name: sh.name, path: sh.path, cells: cells, maxR: Math.min(maxR, 3000), maxC: Math.min(maxC, 60), cols: cols, hideC: hideC, rows: rows, merges: merges, draw: [] };
+          return drawings(sh.path, out).then(function () { return out; }, function () { return out; });
         });
       })).then(function (sheets) { return { sheets: sheets, X: X }; });
     });
   }
 
+  function chartOf(doc) {
+    var pa = one(doc, 'plotArea'); if (!pa) return null; var bar = one(pa, 'barChart'), line = one(pa, 'lineChart'), ct = bar || line; if (!ct) return null;
+    var tt = one(one(doc, 'chart'), 'title'), title = tt ? all(tt, 't').map(function (t) { return t.textContent; }).join('') : '';
+    var ser = kids(ct, 'ser').map(function (se) {
+      var tx = one(se, 'tx'), cat = one(se, 'cat'), val = one(se, 'val'), pts = function (n) { return n ? all(n, 'pt').map(function (p) { return (one(p, 'v') || {}).textContent || ''; }) : []; };
+      var sp = kids(se, 'spPr')[0], clr = function (n) { var c = n && (one(n, 'srgbClr')); return c ? '#' + c.getAttribute('val') : ''; };
+      return { name: tx ? pts(tx).join('') : '', cats: pts(cat), vals: pts(val).map(Number), color: clr(sp && (one(sp, 'solidFill') || one(sp, 'ln'))), pts: kids(se, 'dPt').map(function (d) { return clr(one(d, 'solidFill')); }) };
+    });
+    var gr = one(ct, 'grouping'), dir = one(ct, 'barDir');
+    return { type: line ? 'line' : 'bar', horiz: !!(dir && dir.getAttribute('val') === 'bar'), stacked: !!(gr && /stacked/.test(gr.getAttribute('val'))), title: title, ser: ser, legend: !!one(one(doc, 'chart'), 'legend') };
+  }
+  function chartSvg(ch, W, H) {
+    var e = function (v) { return esc(String(v)); }, cats = (ch.ser[0] || {}).cats || [], n = cats.length, P = { t: ch.title ? 30 : 10, b: ch.legend ? 34 : 14, l: 12, r: 14 }, o = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif"><rect width="' + W + '" height="' + H + '" fill="#fff" stroke="#e4e4e8"/>';
+    if (ch.title) o += '<text x="' + W / 2 + '" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#18181b">' + e(ch.title) + '</text>';
+    if (!n) return o + '</svg>';
+    var tot = cats.map(function (c, i) { return ch.ser.reduce(function (a, s) { return a + (ch.stacked ? (s.vals[i] || 0) : 0); }, 0); }), mx = Math.max(1, ch.stacked ? Math.max.apply(null, tot) : Math.max.apply(null, ch.ser.map(function (s) { return Math.max.apply(null, s.vals.concat([0])); })));
+    if (ch.type === 'bar' && ch.horiz) {
+      var lw = Math.min(150, Math.max.apply(null, cats.map(function (c) { return String(c).length; })) * 6.2 + 10), x0 = P.l + lw, iw = W - x0 - P.r, ih = H - P.t - P.b, bh = ih / n;
+      cats.forEach(function (c, i) { var y = P.t + i * bh; o += '<text x="' + (x0 - 6) + '" y="' + (y + bh / 2 + 4) + '" text-anchor="end" font-size="10" fill="#575762">' + e(c) + '</text>'; var acc = 0;
+        ch.ser.forEach(function (s, j) { var v = s.vals[i] || 0, w = v / mx * iw, hh = ch.stacked ? bh * .6 : bh * .6 / ch.ser.length, yy = ch.stacked ? y + bh * .2 : y + bh * .2 + j * hh; if (v) o += '<rect x="' + (x0 + acc) + '" y="' + yy + '" width="' + w + '" height="' + hh + '" fill="' + (s.pts[i] || s.color || '#9d174d') + '"/>'; if (ch.stacked) acc += w; }); });
+    } else {
+      var x1 = P.l + 40, iw2 = W - x1 - P.r, ih2 = H - P.t - P.b - 16, y1 = P.t + ih2, step = iw2 / n;
+      [0, .5, 1].forEach(function (g) { var y = y1 - g * ih2; o += '<line x1="' + x1 + '" x2="' + (W - P.r) + '" y1="' + y + '" y2="' + y + '" stroke="#e4e4e8"/><text x="' + (x1 - 4) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" fill="#575762">' + e(Math.round(mx * g).toLocaleString('nb-NO')) + '</text>'; });
+      cats.forEach(function (c, i) { o += '<text x="' + (x1 + step * (i + .5)) + '" y="' + (y1 + 13) + '" text-anchor="middle" font-size="9" fill="#575762">' + e(c) + '</text>'; });
+      ch.ser.forEach(function (s, j) {
+        if (ch.type === 'line') { var pts = s.vals.map(function (v, i) { return (x1 + step * (i + .5)) + ',' + (y1 - (v || 0) / mx * ih2); }); o += '<polyline fill="none" stroke="' + (s.color || '#9d174d') + '" stroke-width="2.5" points="' + pts.join(' ') + '"/>' + pts.map(function (p) { var q = p.split(','); return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="3.5" fill="' + (s.color || '#9d174d') + '"/>'; }).join(''); }
+        else s.vals.forEach(function (v, i) { var bw = step * .6 / ch.ser.length, h = (v || 0) / mx * ih2; o += '<rect x="' + (x1 + step * i + step * .2 + j * bw) + '" y="' + (y1 - h) + '" width="' + bw + '" height="' + h + '" fill="' + (s.pts[i] || s.color || '#9d174d') + '"/>'; });
+      });
+    }
+    if (ch.legend && ch.ser.length > 1) { var lx = P.l; ch.ser.forEach(function (s) { o += '<rect x="' + lx + '" y="' + (H - 18) + '" width="10" height="10" fill="' + (s.color || '#999') + '"/><text x="' + (lx + 14) + '" y="' + (H - 9) + '" font-size="10" fill="#575762">' + e(s.name) + '</text>'; lx += 26 + String(s.name).length * 6; }); }
+    return o + '</svg>';
+  }
+  /* lays the pictures and charts over the cells they start in (not while the rows are filtered or sorted) */
+  function placeDraw(grid, sh, vw) {
+    var t = grid.querySelector('.xv-t'); if (!t || !sh.draw || !sh.draw.length || (vw && (vw.q || vw.c))) return;
+    var lay = document.createElement('div'); lay.className = 'xv-draw'; lay.style.left = t.offsetLeft + 'px'; lay.style.top = t.offsetTop + 'px'; lay.style.width = t.offsetWidth + 'px'; lay.style.height = t.offsetHeight + 'px'; t.parentNode.insertBefore(lay, t); grid.classList.add('xv-hasdraw');
+    sh.draw.forEach(function (d) { var td = t.querySelector('[data-xvr="' + colName(d.c) + d.r + '"]') || cellAt(t, d.c, d.r); if (!td) return;
+      var el = document.createElement('div'); el.className = 'xv-obj'; el.style.left = td.offsetLeft + 'px'; el.style.top = td.offsetTop + 'px';
+      var w = d.w || 200, h = d.h || 150; if (d.img) el.innerHTML = '<img src="' + d.img + '" alt="" style="width:' + w + 'px;height:' + h + 'px">'; else el.innerHTML = chartSvg(d.chart, Math.round(w), Math.round(h));
+      lay.appendChild(el); });
+  }
+  function cellAt(t, c, r) { var row = t.querySelector('[data-xvr$="' + r + '"]'); if (!row) return null; var tr = row.parentNode, x = 0; for (var i = 1; i < c; i++) { var q = tr.querySelector('[data-xvr="' + colName(i) + r + '"]'); if (q) x = q; } return x || row; }
   /* ---------- writing your edits back ----------
      an edit is text (the old shape) or { v: text, bg: '#rrggbb' or '' (no fill), b: true/false (bold) } */
   function norm(e) { return e == null ? null : typeof e === 'object' ? e : { v: String(e) }; }
@@ -306,7 +371,7 @@
       if (td(colName(c) + r)) pickRef(colName(c) + r, extend);
     }
     function drawTabs() { tabs.innerHTML = book.sheets.map(function (s, i) { return '<button type="button" role="tab" data-xvs="' + i + '" aria-selected="' + (i === cur) + '">' + esc(s.name) + '</button>'; }).join(''); }
-    function drawSheet(keepScroll) { var st0 = grid.scrollTop, sl0 = grid.scrollLeft; grid.innerHTML = sheetHtml(sh(), book.X, edits, vw); grid.scrollTop = keepScroll ? st0 : 0; grid.scrollLeft = keepScroll ? sl0 : 0; A = F = null; typing = null; refEl.textContent = '–'; inp.value = ''; inp.disabled = true; }
+    function drawSheet(keepScroll) { var st0 = grid.scrollTop, sl0 = grid.scrollLeft; grid.innerHTML = sheetHtml(sh(), book.X, edits, vw); placeDraw(grid, sh(), vw); grid.scrollTop = keepScroll ? st0 : 0; grid.scrollLeft = keepScroll ? sl0 : 0; A = F = null; typing = null; refEl.textContent = '–'; inp.value = ''; inp.disabled = true; }
     function copyText() { var g = rng(); if (!g) return ''; var out = []; for (var r = g.r0; r <= g.r1; r++) { var row = []; for (var c = g.c0; c <= g.c1; c++) { var v = look(sh(), book.X, edits, colName(c) + r).v; row.push(/[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v); } out.push(row.join('\t')); } return out.join('\n'); }
     function pasteText(text) {
       if (!A) return; var rows = tsv(text), g = rng(), list = [];

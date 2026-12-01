@@ -166,8 +166,24 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => document.querySelector('[data-irtab="x"]').click()); await until(pg, () => !!document.querySelector('[data-ixsheet]'));
   await pg.evaluate(() => document.querySelector('[data-ixsheet="2"]').click());
   check(await until(pg, () => !!document.querySelector('.xv') && /Fukt i gulvet/.test(document.querySelector('.xv').textContent), 30000), 'a sheet in the Excel tab opens in the Excel viewer');
+  check(await until(pg, () => document.querySelectorAll('.xv .xv-obj img').length >= 1, 8000), 'the viewer shows the photos on their rows');
+  await pg.evaluate(() => { const t = [...document.querySelectorAll('.xv-tabs button, .xv [data-xvs]')].find(b => /Dashboard/.test(b.textContent)); if (t) t.click(); });
+  check(await until(pg, () => document.querySelectorAll('.xv .xv-obj svg').length >= 2, 8000), 'the viewer draws the Dashboard charts from their stored values');
   await pg.evaluate(() => { const x = document.querySelector('.xv [data-xv="close"]'); if (x) x.click(); }); await sl(400);
   await pg.evaluate(() => document.querySelector('[data-irtab="p"]').click());
+  /* the report step (audit 2026-11-30): the download bar first; a new revision in a sheet; removing one asks; the conclusion offers a suggestion */
+  check(await pg.evaluate(() => getComputedStyle(document.querySelector('.t-irtabs [aria-selected="true"]')).borderBottomColor === getComputedStyle(document.querySelector('[data-idlm]')).backgroundColor), 'the report tabs take the team colour, like Download');
+  check(await pg.evaluate(() => { const bar = document.querySelector('.t-irbar'), cards = document.querySelector('.t-icons'); return !!bar && !!cards && (bar.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'the download bar comes before the conclusion and revisions');
+  await pg.evaluate(() => document.querySelector('[data-irevnew]').click()); await until(pg, () => !!document.querySelector('form[data-irev] input'));
+  await pg.type('form[data-irev] input', 'Made-up change'); await pg.evaluate(() => document.querySelector('form[data-irev] button[type=submit]').click());
+  check(await until(pg, () => /Made-up change/.test((document.querySelector('.t-irevl') || {}).textContent || ''), 8000), 'a new revision is added from its sheet');
+  await pg.evaluate(() => document.querySelector('.t-irevl [data-irevdel]').click());
+  check(await until(pg, () => !!document.querySelector('.ask-no'), 5000), 'removing a revision asks first');
+  await pg.evaluate(() => document.querySelector('.ask-no').click()); await sl(400);
+  check(await pg.evaluate(() => /Made-up change/.test(document.querySelector('.t-irevl').textContent)), '… and saying no keeps it');
+  await pg.evaluate(() => document.querySelector('button[data-icon]').click()); await until(pg, () => !!document.querySelector('[data-iconuse]'));
+  check(await pg.evaluate(() => /TG3|TG2|faults|avvik/.test(document.querySelector('.t-isugg').textContent)), 'the conclusion sheet offers a suggestion from the findings');
+  await pg.keyboard.press('Escape'); await until(pg, () => !document.querySelector('.t-sheetbg:not(.ov-ghost)'));
   /* All in one = one .zip with the PDF and the Excel */
   await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); });
   await until(pg, () => !!document.querySelector('.t-idlm .dc-addlist:not([hidden]) [data-idlall]'));
@@ -274,6 +290,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check((await nF()) === n0, '… and saying no keeps it');
   if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await until(pg, () => { const i = document.querySelector('.t-ipages:not(.t-iold) .t-ia4 img'); return i && i.naturalWidth > 10; }, 60000); await pg.evaluate(() => document.querySelector('.t-ia4').scrollIntoView()); await sl(400); await pg.screenshot({ path: '/tmp/ti-cover0.png' }); await pg.evaluate(() => document.querySelectorAll('.t-ia4')[1].scrollIntoView()); await sl(600); await pg.screenshot({ path: '/tmp/ti-cover1.png' }); }
 
+  /* Oversikt shows the befaringer still being worked on (audit 2026-11-30) */
+  await pg.evaluate(() => { location.hash = '#overview'; });
+  check(await until(pg, () => !!document.querySelector('a.t-inspc[href^="#in="]'), 8000), 'Oversikt lists the befaringer in progress');
+  /* Møter and Oppgaver: the same toolbar and empty state as the other list pages */
+  await pg.evaluate(() => { location.hash = '#meetings'; }); check(await until(pg, () => !!document.querySelector('.t-lbar [data-act=newMeeting]') && !!document.querySelector('.t-lnone')), 'Møter has the shared toolbar and empty state');
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); check(false, String(e)); done(); });

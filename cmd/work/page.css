@@ -1247,3 +1247,8 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dx-dwg .ml-cli-container, .dx-dwg .ml-ui-shortcut-toolbar-shell, .dx-dwg .ml-ui-notification-center, .dx-dwg .ml-ucs-icon { display: none !important; }
 .fdv-move { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin: 0 0 12px; border-radius: var(--r-ctl, 12px); background: rgba(var(--blue-rgb), .08); border: 1px solid rgba(var(--blue-rgb), .25); }
 .fdv-move p { margin: 0; flex: 1 1 260px; display: flex; gap: 8px; align-items: flex-start; }
+/* pictures and charts laid over the cells they start in (audit 2026-11-30) */
+.xv-grid.xv-hasdraw { position: relative; }
+.xv-draw { position: absolute; pointer-events: none; z-index: 1; }
+.xv-obj { position: absolute; }
+.xv-obj img, .xv-obj svg { display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }

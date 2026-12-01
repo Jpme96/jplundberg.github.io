@@ -162,7 +162,7 @@
     for (var rr = 1; rr <= 3; rr++) for (var cc = 1; cc <= 12; cc++) W.set(cc, rr, '', band);
     W.set(1, 1, String(D.team || '').toUpperCase(), bandK); W.set(1, 2, k('ui.tx-dtitle', 'Condition survey – {n}', { n: D.d.name || '' }), bandT);
     W.set(1, 3, [D.d.date ? k('ui.tx-on', 'Inspection {d}', { d: D.date }) : '', 'NS 3424 ' + k('ui.level-n', 'level {n}', { n: D.d.level || 1 }), D.d.bid ? k('ui.tb-bid-s', 'Building {v}', { v: D.d.bid }) : '', D.d.eid ? k('ui.tb-eid-s', 'Property {v}', { v: D.d.eid }) : '', D.d.built ? k('ui.tx-built', 'Built {y}', { y: D.d.built }) : '', D.d.bta ? 'BTA ' + D.d.bta + ' m²' : '', k('ui.tb-scope-v', 'The common areas')].filter(Boolean).join('  ·  '), bandS);
-    W.h[1] = 16; W.h[2] = 30; W.h[3] = 20;
+    W.h[1] = 16; W.h[2] = 30; W.h[3] = 20; W.merges.push('B2:M2', 'B3:M3', 'B4:M4');   /* long band text stays in its band in any viewer (audit 2026-11-30) */
     var R = function (c) { return aref(B.name, c, 1, c, Math.max(1, last)); };
     var cnt = function (pred) { return f.filter(pred).length; };
     var uniq = {}; f.forEach(function (x) { uniq[x.code || ''] = 1; }); var nParts = (D.d.parts || []).length || Object.keys(uniq).length;
@@ -170,12 +170,12 @@
     var cards = [[k('ui.tb-s-p', 'Building parts'), nParts, '', k('ui.tx-c-parts', 'on the list'), '18181B'], [k('ui.tb-findings', 'Findings'), N, N ? 'COUNTA(' + R(0) + ')' : '', k('ui.tx-c-f', 'recorded'), '18181B'], ['TG3', tg3, N ? 'COUNTIF(' + R(7) + ',3)' : '', N ? k('ui.tx-c-share', '{p} % of the findings', { p: Math.round(tg3 / N * 100) }) : '', 'B93A0B'], [k('ui.tb-p-now', 'Immediate action'), pNow, N ? 'COUNTIF(' + R(15) + ',"' + P.priName('now').replace(/"/g, '') + '")' : '', k('ui.tx-c-now', 'to do now'), 'B93A0B'], [k('ui.tb-p-y1', 'Within 1 year'), pY1, N ? 'COUNTIF(' + R(15) + ',"' + P.priName('y1').replace(/"/g, '') + '")' : '', k('ui.tx-c-y1', 'the next 12 months'), 'B26A00'], [k('ui.tb-ps-iu', 'Not examined'), nIu, '', k('ui.tx-c-iu', 'to check later'), '5B4B8A']];
     cards.forEach(function (q, i) {
       var c = 1 + i * 2, top = st.id({ fill: 'F5F5F7', font: { b: 1, sz: 8, c: '575762' }, border: 'top:thick:' + (q[4] === '18181B' ? A : q[4]) }), mid = st.id({ fill: 'F5F5F7', font: { b: 1, sz: 24, c: q[4] }, al: { h: 'left', v: 'center' } }), bot = st.id({ fill: 'F5F5F7', font: { sz: 8, c: '575762' } });
-      W.set(c, 5, String(q[0]).toUpperCase(), top); W.set(c + 1, 5, '', top); W.set(c, 6, q[1], mid, q[2]); W.set(c + 1, 6, '', mid); W.set(c, 7, q[3], bot); W.set(c + 1, 7, '', bot); W.merges.push(ref(c, 6) + ':' + ref(c + 1, 6));
+      W.set(c, 5, String(q[0]).toUpperCase(), top); W.set(c + 1, 5, '', top); W.set(c, 6, q[1], mid, q[2]); W.set(c + 1, 6, '', mid); W.set(c, 7, q[3], bot); W.set(c + 1, 7, '', bot); W.merges.push(ref(c, 5) + ':' + ref(c + 1, 5), ref(c, 6) + ':' + ref(c + 1, 6), ref(c, 7) + ':' + ref(c + 1, 7));
     });
     W.h[6] = 38;
     /* TG per main group */
     var TGS = ['0', '1', '2', '3', 'iu'], mains = ['2', '3', '4', '5', '6', '7'].filter(function (m) { return f.some(function (x) { return (x.code || '').charAt(0) === m; }); });
-    W.set(1, 9, k('ui.tx-tg-main', 'Condition grade per main group').toUpperCase(), S.sec);
+    W.merges.push('B10:I10', 'K10:M10'); W.set(1, 9, k('ui.tx-tg-main', 'Condition grade per main group').toUpperCase(), S.sec);
     W.set(1, 10, k('ui.tx-main', 'Main group'), S.th); W.set(2, 10, '', S.th); TGS.forEach(function (t, j) { W.set(3 + j, 10, t === 'iu' ? 'IU' : 'TG' + t, S.thC); }); W.set(8, 10, k('ui.fdv-total', 'Total'), S.thC);
     mains.forEach(function (m, i) { var r = 11 + i, nm = m + ' ' + P.nsName(m); W.set(1, r, nm, 0); W.merges.push(ref(1, r) + ':' + ref(2, r));
       TGS.forEach(function (t, j) { var v = cnt(function (x) { return (x.code || '').charAt(0) === m && String(x.tg) === t; }); W.set(3 + j, r, v, v ? st.id({ font: { b: 1, c: TGC[t][1] }, fill: TGC[t][0], al: { h: 'center' } }) : S.n, N ? 'COUNTIFS(' + R(3) + ',' + ref(1, r) + ',' + R(7) + ',' + (t === 'iu' ? '"IU"' : t) + ')' : ''); });
@@ -194,7 +194,7 @@
     var r0 = rC + 19;
     /* the most important actions (formulas pointing at the rows) */
     var top = f.filter(function (x) { var p = P.priOf(x, f).p; return p === 'now' || p === 'y1'; }).sort(function (a, b) { return P.PRI.indexOf(P.priOf(a, f).p) - P.PRI.indexOf(P.priOf(b, f).p) || (a.cz ? 1 : 0) - (b.cz ? 1 : 0); }).slice(0, 8);
-    W.set(1, r0, k('ui.tx-top', 'Most important actions').toUpperCase(), S.sec);
+    W.merges.push(ref(1, r0) + ':' + ref(12, r0)); W.set(1, r0, k('ui.tx-top', 'Most important actions').toUpperCase(), S.sec);
     if (top.length) {
       [[1, 'ID'], [2, k('ui.tx-part', 'Building part')], [4, 'TG'], [5, k('ui.tb-pri', 'Priority')], [7, k('ui.action-2', 'Action')]].forEach(function (q) { W.set(q[0], r0 + 1, q[1], q[1] === 'TG' ? S.thC : S.th); });
       [3, 6, 8, 9, 10, 11, 12].forEach(function (c) { W.set(c, r0 + 1, '', S.th); });
@@ -205,26 +205,26 @@
         var act = [x.atp ? P.actName(x.atp) : '', x.action].filter(Boolean).join(' – '); var bq = "'" + B.name + "'!", nq = bq + 'N' + br, oq = bq + 'O' + br;   /* kind of action – action, never a 0 when one of them is empty (JP 21:43) */
         W.set(7, r, act, bs, 'IF(AND(' + nq + '="",' + oq + '=""),"",' + nq + '&IF(AND(' + nq + '<>"",' + oq + '<>"")," – ","")&' + oq + ')'); for (var cx = 8; cx <= 12; cx++) W.set(cx, r, '', bs);
         W.merges.push(ref(2, r) + ':' + ref(3, r)); W.merges.push(ref(5, r) + ':' + ref(6, r)); W.merges.push(ref(7, r) + ':' + ref(12, r)); });
-    } else W.set(1, r0 + 1, k('ui.tx-top0', 'Nothing needs doing within a year.'), S.mut);
+    } else { W.merges.push(ref(1, r0 + 1) + ':' + ref(12, r0 + 1)); } if (!top.length) W.set(1, r0 + 1, k('ui.tx-top0', 'Nothing needs doing within a year.'), S.mut);
     var r1 = r0 + 3 + Math.max(1, top.length);
     /* done together */
     var cz = []; f.forEach(function (x) { if (x.cz && cz.indexOf(x.cz) < 0) cz.push(x.cz); });
-    W.set(1, r1, k('ui.tb-together', 'Done together – the cause first').toUpperCase(), S.sec);
+    W.merges.push(ref(1, r1) + ':' + ref(12, r1)); W.set(1, r1, k('ui.tb-together', 'Done together – the cause first').toUpperCase(), S.sec);
     var tog = st.id({ fill: 'FDF3DD', font: { c: '2A2859' } });
-    if (cz.length) cz.forEach(function (c, i) { var r = r1 + 1 + i; for (var cx = 1; cx <= 12; cx++) W.set(cx, r, '', tog); W.set(1, r, P.partName(c, D.d) + '  →  ' + P.drives(f, c).map(function (g) { return P.partName(g.code, D.d) + ' (TG' + (g.tg === 'iu' ? ' IU' : g.tg) + ')'; }).join(', '), tog); });
-    else W.set(1, r1 + 1, k('ui.tx-tog0', 'No damage is linked to a cause.'), S.mut);
+    if (cz.length) cz.forEach(function (c, i) { var r = r1 + 1 + i; for (var cx = 1; cx <= 12; cx++) W.set(cx, r, '', tog); W.merges.push(ref(1, r) + ':' + ref(12, r)); W.set(1, r, P.partName(c, D.d) + '  →  ' + P.drives(f, c).map(function (g) { return P.partName(g.code, D.d) + ' (TG' + (g.tg === 'iu' ? ' IU' : g.tg) + ')'; }).join(', '), tog); });
+    else { W.merges.push(ref(1, r1 + 1) + ':' + ref(12, r1 + 1)); W.set(1, r1 + 1, k('ui.tx-tog0', 'No damage is linked to a cause.'), S.mut); }
     var r2 = r1 + 2 + Math.max(1, cz.length);
     /* cost per NS code */
     var codes = []; f.forEach(function (x) { if (x.code && codes.indexOf(x.code) < 0) codes.push(x.code); }); codes.sort();
     var costOf = function (c) { return f.filter(function (x) { return x.code === c; }).reduce(function (a, x) { return a + (+x.cost || 0); }, 0); };
-    W.set(1, r2, k('ui.tx-cost-h', 'Cost per NS code (excl. VAT)').toUpperCase(), S.sec);
+    W.merges.push(ref(1, r2) + ':' + ref(4, r2)); W.set(1, r2, k('ui.tx-cost-h', 'Cost per NS code (excl. VAT)').toUpperCase(), S.sec);
     W.set(1, r2 + 1, k('ui.tx-code', 'NS code'), S.th); W.set(2, r2 + 1, k('ui.tx-part', 'Building part'), S.th); W.set(3, r2 + 1, '', S.th); W.set(4, r2 + 1, k('ui.tx-cost', 'Cost'), S.thR);
     codes.forEach(function (c, i) { var r = r2 + 2 + i, hb = st.id({ border: 'bottom:hair' }); W.set(1, r, c, st.id({ font: { b: 1 }, border: 'bottom:hair', al: { h: 'left' } })); W.set(2, r, P.partName(c, D.d), hb); W.set(3, r, '', hb); W.merges.push(ref(2, r) + ':' + ref(3, r));
       W.set(4, r, costOf(c), st.id({ nf: '#,##0" kr"', border: 'bottom:hair' }), N ? 'SUMIFS(' + R(19) + ',' + R(0) + ',"' + c + '.*")' : ''); });
     var rS = r2 + 2 + codes.length, total = f.reduce(function (a, x) { return a + (+x.cost || 0); }, 0);
     W.set(1, rS, k('ui.fdv-total', 'Total'), S.sumL); W.set(2, rS, '', S.sumL); W.set(3, rS, '', S.sumL); W.set(4, rS, total, S.krB, codes.length ? 'SUM(' + ref(4, r2 + 2) + ':' + ref(4, rS - 1) + ')' : '');
     if (codes.length > 1 && total) W.charts.push({ type: 'line', title: k('ui.tx-cost-c', 'Cost per NS code'), c: 6, r: r2, w: 470, h: 260, catF: aref(W.name, 1, r2 + 2, 1, rS - 1), cats: codes, unit: 0, fmt: '#,##0', series: [{ name: '', f: aref(W.name, 4, r2 + 2, 4, rS - 1), vals: codes.map(costOf), color: A }] });
-    W.set(1, Math.max(rS + 2, r2 + 16), k('ui.tx-dash-note', 'Every number is worked out from the sheet Building parts and follows it when it changes.'), S.mut);
+    W.merges.push(ref(1, Math.max(rS + 2, r2 + 16)) + ':' + ref(12, Math.max(rS + 2, r2 + 16))); W.set(1, Math.max(rS + 2, r2 + 16), k('ui.tx-dash-note', 'Every number is worked out from the sheet Building parts and follows it when it changes.'), S.mut);
     /* ---- Oppsummering ---- */
     var O = new Sheet(k('ui.tx-sum', 'Summary')); O.grid = false; O.cols = { 0: 2, 1: 26, 2: 84 }; O.port = true; O.fitH = 0;
     var orow = 1, line = function (a, b2) { O.set(1, orow, a, S.b10); O.set(2, orow, b2, S.wrap); orow++; }, head = function (t) { orow++; O.set(1, orow, t, S.h2); orow++; };

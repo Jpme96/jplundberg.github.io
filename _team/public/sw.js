@@ -14,7 +14,8 @@ self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.indexOf('/api/') === 0 || u.pathname.indexOf('/cdn-cgi/') === 0) return;
   var key = r.mode === 'navigate' ? '/' : u.pathname;
-  e.respondWith(fetch(r).then(function (res) {
+  /* a page always asks the server past the browser's own copy, so the first load after a release is the new version (audit 2026-11-30) */
+  e.respondWith(fetch(r.mode === 'navigate' ? new Request(r, { cache: 'no-cache' }) : r).then(function (res) {
     if (res.ok && res.type === 'basic' && !res.redirected) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(key, copy); }); }
     return res;
   }).catch(function () { return caches.match(key).then(function (m) { return m || (r.mode === 'navigate' ? caches.match('/') : null) || Response.error(); }); }));   /* only a page falls back to the app – a file (version.txt) never gets the page instead (2026-11-25) */

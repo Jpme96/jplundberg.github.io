@@ -1735,6 +1735,10 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dx-dwgz .icon-btn, .dx-dwgz .pill-btn { color: #222; }
 .fdv-move { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin: 0 0 12px; border-radius: var(--r-ctl, 12px); background: rgba(var(--blue-rgb), .08); border: 1px solid rgba(var(--blue-rgb), .25); }
 .fdv-move p { margin: 0; flex: 1 1 260px; display: flex; gap: 8px; align-items: flex-start; }
+.xv-grid.xv-hasdraw { position: relative; }
+.xv-draw { position: absolute; pointer-events: none; z-index: 1; }
+.xv-obj { position: absolute; }
+.xv-obj img, .xv-obj svg { display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes sh-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes view-in { from { opacity: 0; } }

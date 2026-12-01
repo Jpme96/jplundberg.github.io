@@ -672,3 +672,42 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-iownf { margin: 8px 0 14px; }
 .t-ipgall { display: flex; justify-content: flex-end; padding: 2px 14px 0; }
 .t-ipgall .text-btn { font-size: 13px; font-weight: 600; color: var(--acc); min-height: 32px; }
+html .dc-pvtabs [aria-selected="true"] { border-color: var(--acc); }   /* tabs take the team colour, like the rest of Team (audit 2026-11-30) */
+.t-ilast { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.t-ilastw { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.t-ichg0 { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: rgba(var(--danger-rgb, 185, 58, 11), .08); font-size: 14px; }
+.t-ipnav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.t-ipnav .t-iprev { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* report step: conclusion and revisions as two calm cards above the report (audit 2026-11-30) */
+.t-icons { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 14px 0 4px; }
+.t-icon2 { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.t-icon2h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.t-icon2h .fdv-h { margin: 0; }
+.t-icontx { margin: 0; font-size: 14px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.t-irevl { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.t-irevl li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+.t-irevl li:first-child { border-top: 0; }
+.t-irevl .grow { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-isugg { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.t-isugg p { margin: 4px 0 8px; }
+/* calm motion in a befaring (audit 2026-11-30): a step or part fades in from the side it came from; the ⋯ and download menus open softly */
+@keyframes t-ienter-f { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes t-ienter-b { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+.t-ienter-f { animation: t-ienter-f .22s ease-out; }
+.t-ienter-b { animation: t-ienter-b .22s ease-out; }
+@keyframes t-imenu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+.t-insp2 .dc-addlist:not([hidden]) { animation: t-imenu-in .16s ease-out; transform-origin: top right; }
+@media (prefers-reduced-motion: reduce) { .t-ienter-f, .t-ienter-b, .t-insp2 .dc-addlist:not([hidden]) { animation: none; } }
+html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-addlist { animation: none !important; }
+.t-inspc .t-itags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+/* one pattern on the list pages – Møter, Oppgaver, Befaringer (audit 2026-11-30) */
+.t-lbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.t-lbar .t-pick { margin: 0; }
+.t-lbar .spacer { flex: 1; }
+.t-lnone { display: flex; align-items: center; gap: 10px; padding: 18px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); font-size: 14px; }
+.t-lnone svg, .t-lnone .bi { width: 18px; height: 18px; flex: none; }
+/* pictures and charts laid over the cells they start in (audit 2026-11-30) */
+.xv-grid.xv-hasdraw { position: relative; }
+.xv-draw { position: absolute; pointer-events: none; z-index: 1; }
+.xv-obj { position: absolute; }
+.xv-obj img, .xv-obj svg { display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }

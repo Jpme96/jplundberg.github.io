@@ -640,7 +640,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '498c25fc951a';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'f4439a984613';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -766,7 +766,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     out += next ? meetingCard(next) : '<div class="t-card"><p class="t-empty">' + L('No meetings yet.', 'Ingen møter ennå.') + '</p>' + (rank() >= 1 ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>';
     out += '<p class="t-h"><span>' + L('My open actions', 'Mine åpne oppgaver') + '</span><span>' + mine.length + '</span></p>';
     out += mine.length ? actionList(mine) : '<p class="t-empty">' + L('Nothing open for you.', 'Ingenting åpent for deg.') + '</p>';
-    out += '</div><div class="t-col">' + projectsCard() + '</div></div>';   /* two columns on a computer (JP 2026-11-17 11:43) */
+    out += '</div><div class="t-col">' + projectsCard() + inspCard() + '</div></div>';   /* two columns on a computer (JP 2026-11-17 11:43) */
     return out;
   }
   /* a welcome guide for someone new to the team (2026-11-20, plan Part 4): what to do first and where things are –
@@ -802,8 +802,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function viewMeetings() {
     var ms = meetings();
     var out = head(L('Meetings', 'Møter'), L(ms.length + ' meetings', ms.length + ' møter'));
-    if (rank() >= 1) out += '<button class="t-btn wide" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button><p></p>';
-    out += ms.length ? ms.map(meetingCard).join('') : '<p class="t-empty">' + L('No meetings yet.', 'Ingen møter ennå.') + '</p>';
+    out += '<div class="t-lbar"><span class="spacer"></span>' + (rank() >= 1 ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>';
+    out += ms.length ? ms.map(meetingCard).join('') : '<div class="t-lnone">' + ic('cal') + '<span>' + L('No meetings yet.', 'Ingen møter ennå.') + '</span></div>';
     return out;
   }
 
@@ -869,9 +869,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var f = S.afilter || 'mine', all = actions();
     var xs = all.filter(function (a) { return f === 'done' ? a.d.done : !a.d.done && (f === 'all' || a.d.owner === S.me.email); }).sort(f === 'done' ? function (a, b) { return (b.d.doneAt || 0) - (a.d.doneAt || 0); } : byDue);
     var out = head(L('Actions', 'Oppgaver'), L(all.filter(function (a) { return !a.d.done; }).length + ' open in the team', all.filter(function (a) { return !a.d.done; }).length + ' åpne i teamet'));
-    out += '<div class="t-pick t-noprint" role="group">' + [['mine', L('Mine', 'Mine')], ['all', L('Everyone', 'Alle')], ['done', L('Done', 'Ferdige')]].map(function (o) { return '<label><input type="radio" name="af" data-filter="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '>' + o[1] + '</label>'; }).join('') + '</div><p></p>';
-    if (rank() >= 1) out += '<button class="t-btn wide" type="button" data-act="newAction">' + ic('plus') + L('New action', 'Ny oppgave') + '</button><p></p>';
-    out += xs.length ? actionList(xs, true) : '<p class="t-empty">' + L('Nothing here.', 'Ingenting her.') + '</p>';
+    out += '<div class="t-lbar"><div class="t-pick t-noprint" role="group">' + [['mine', L('Mine', 'Mine')], ['all', L('Everyone', 'Alle')], ['done', L('Done', 'Ferdige')]].map(function (o) { return '<label><input type="radio" name="af" data-filter="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '>' + o[1] + '</label>'; }).join('') + '</div><p></p>';
+    out += '<span class="spacer"></span>' + (rank() >= 1 ? '<button class="t-btn" type="button" data-act="newAction">' + ic('plus') + L('New action', 'Ny oppgave') + '</button>' : '') + '</div>';
+    out += xs.length ? actionList(xs, true) : '<div class="t-lnone">' + ic('check') + '<span>' + L('Nothing here.', 'Ingenting her.') + '</span></div>';
     return out;
   }
   /* an action can point at a document line (JP 23:46): it closes by itself when that document is approved */
@@ -1827,6 +1827,16 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* ---------- the overview: all projects at a glance, and the week in short ---------- */
   /* the projects at a glance (JP 2026-11-16 20:36 "needs to be better to visualize"): a card per project – name and what tells the
      same names apart, the share approved as a big number, one bar split by status, and the counts behind it */
+  /* Befaringer on Oversikt (audit 2026-11-30): the ones not finished, with TG3 and immediate actions – the same numbers as on the befaring */
+  function inspCard() {
+    if (!pageOn('insp')) return '';
+    var ins = list('insp').filter(function (r) { return r.d && r.d.v === 2 && r.d.st !== 'done'; }); if (!ins.length) return '';
+    var fs = list('inf'), PR = { now: 1, y1: 1 }, st = { '': ['stt-na', L('Not started', 'Ikke startet')], go: ['stt-soon', L('In progress', 'Pågående')] };
+    return '<p class="t-h"><span>' + L('Inspections in progress', 'Befaringer under arbeid') + '</span><span>' + ins.length + '</span></p><div class="t-projs">' + ins.slice(0, 6).map(function (r) {
+      var f = fs.filter(function (x) { return x.d && x.d.pi === r.id; }), t3 = f.filter(function (x) { return String(x.d.tg) === '3'; }).length;
+      var now = f.filter(function (x) { var p = x.d.pri || (x.d.tg !== 'iu' && x.d.tg !== '' && x.d.tg != null && x.d.kg !== '' && x.d.kg != null && (+x.d.tg) * (+x.d.kg) >= 6 ? 'now' : ''); return p === 'now'; }).length, s0 = st[r.d.st || ''] || st[''];
+      return '<a class="t-card t-link t-inspc" href="#in=' + esc(r.id) + '"><h2>' + esc(r.d.name || L('Inspection', 'Befaring')) + '</h2><span class="t-small">' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : ''].filter(Boolean).join(' · ')) + '</span><span class="t-itags"><span class="stt ' + s0[0] + '">' + s0[1] + '</span><span class="stt stt-na">' + (f.length === 1 ? L('1 finding', '1 funn') : L(f.length + ' findings', f.length + ' funn')) + '</span>' + (t3 ? '<span class="stt stt-bad">TG3 · ' + t3 + '</span>' : '') + (now ? '<span class="stt stt-bad">' + L('Immediate', 'Strakstiltak') + ' · ' + now + '</span>' : '') + '</span></a>'; }).join('') + '</div>';
+  }
   function projectsCard() {
     var ps = docRO().dctl || []; if (!ps.length) return '';
     var SEG = [['ok', L('approved', 'godkjent')], ['cmt', L('approved with comments', 'godkjent med merknad')], ['recv', L('to check', 'til kontroll')], ['rej', L('not approved', 'ikke godkjent')], ['missing', L('missing', 'mangler')]];
