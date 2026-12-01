@@ -447,7 +447,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     for (let i = 0; i < 3 && !(await own.$('form[data-form=action] select[name=doc]')); i++) { await new Promise(r => setTimeout(r, 2500)); if (!(await own.$('form[data-form=action] select[name=doc]'))) await own.evaluate(() => { const b = document.querySelector('[data-act=newAction]'); if (b) b.click(); }); }
     await own.waitForSelector('form[data-form=action] select[name=doc]');
     await own.type('form[data-form=action] input[name=text]', 'Get the made-up FDV'); await own.select('form[data-form=action] select[name=doc]', dlink.v); await own.click('form[data-form=action] button[type=submit]');
-    check(await until(own, () => /Get the made-up FDV/.test(document.body.innerText) && /Document: /.test(document.body.innerText)), 'an action can be linked to a document line');
+    check(await until(own, () => /Get the made-up FDV/.test(document.body.innerText) && /closes when approved/.test(document.body.innerText)), 'an action can be linked to a document line');
     await own.goto(U + '#docs'); await until(own, () => !!(window.DocHost && window.DocHost.Fe), 20000);
     await own.evaluate(async lid => { const S = window.__team, r = S.recs[lid], d = JSON.parse(JSON.stringify(r.d)); d.l.st = 'ok'; DocHost.Fe.saveTools((() => { const t = DocHost.Fe.tools(); t.dctl.forEach(p => (p.lines || []).forEach(l => { if (l.id === d.l.id) l.st = 'ok'; })); return t; })()); }, dlink.lid);
     check(await until(own, () => Object.values(window.__team.recs).some(r => r.k === 'action' && r.d && r.d.text === 'Get the made-up FDV' && r.d.done && r.d.auto), 12000), 'approving the document closes the action by itself');

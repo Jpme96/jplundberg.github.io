@@ -661,7 +661,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '86b2256d1a9c';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '6b5c99f633f6';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -812,21 +812,63 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return '<a class="t-card t-link" href="#m=' + m.id + '"><h2>' + esc(m.d.title || L('Meeting', 'Møte')) + '</h2><span class="t-small">' + esc(fmtDate(m.d.date)) + (m.d.from ? ' · ' + esc(m.d.from) : '') + ' · ' + L(who + ' attending', who + ' deltar') + (open ? ' · ' + L(open + ' open actions', open + ' åpne oppgaver') : '') + '</span>' + (lockOf(m.id) ? '<p class="t-small"><span class="t-chip acc">' + esc(L(nameOf(lockOf(m.id).by) + ' is writing', nameOf(lockOf(m.id).by) + ' skriver')) + '</span></p>' : '') + '</a>';
   }
   function byDue(a, b) { return (a.d.due || '9999').localeCompare(b.d.due || '9999'); }
-  function actionList(xs, showMeeting) {
-    var t = today();
-    return '<ul class="t-list">' + xs.map(function (a) {
-      var late = !a.d.done && a.d.due && a.d.due < t, m = a.d.meeting && S.recs[a.d.meeting] && S.recs[a.d.meeting].d;
-      return '<li class="' + (a.d.done ? 'done' : '') + '"><input type="checkbox" data-tick="' + a.id + '"' + (a.d.done ? ' checked' : '') + (rank() < 1 ? ' disabled' : '') + ' aria-label="' + esc(L('Done: ', 'Ferdig: ') + a.d.text) + '">' +
-        '<button class="t-row" type="button" data-act="editAction" data-id="' + a.id + '"' + (rank() < 1 ? ' disabled' : '') + '><span class="grow"><span>' + esc(a.d.text) + '</span><small>' + esc(nameOf(a.d.owner)) +
-        (a.d.due ? ' · <span class="' + (late ? 't-warn' : '') + '">' + esc((late ? L('Overdue · ', 'Forfalt · ') : L('Due ', 'Frist ')) + fmtDate(a.d.due)) + '</span>' : '') + (showMeeting && m ? ' · ' + esc(m.title) : '') + (a.d.doc && docOf(a.d.doc) ? ' · ' + esc(L('Document: ', 'Dokument: ') + docLabel(docOf(a.d.doc))) : '') + '</small></span></button></li>';
-    }).join('') + '</ul>';
+  /* where a task comes from (JP 2026-12-01 21:51, preview "Oppgaver"): a meeting, a document line, a befaring – or your own */
+  function actSrc(a) {
+    var m = a.d.meeting && S.recs[a.d.meeting] && !S.recs[a.d.meeting].del && S.recs[a.d.meeting].d, x = a.d.doc && docOf(a.d.doc), ip = inspOf(a.d.insp), out = [];
+    if (m) out.push('<span class="t-asrc">' + ic('cal') + '<span>' + esc(m.title || L('Meeting', 'Møte')) + '</span></span>');
+    if (x) out.push('<span class="t-asrc">' + ic('docs') + '<span>' + esc(docLabel(x)) + '</span></span>' + (a.d.done ? '' : '<span class="t-atag">' + L('closes when approved', 'lukkes når godkjent') + '</span>'));
+    if (ip) out.push('<span class="t-asrc">' + ic('clip') + '<span>' + esc(ip) + '</span></span>');
+    return out.length ? out.join('') : '<span class="t-asrc t-asrc0">' + L('Own task', 'Egen oppgave') + '</span>';
   }
-
+  function inspOf(v) { if (!v) return ''; var q = String(v).split('|'), r = S.recs[q[0]]; if (!r || r.del || !r.d) return ''; return (r.d.name || L('Inspection', 'Befaring')) + (q[1] ? ' · ' + q[1] : ''); }
+  function fullName(em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name || em; return em || ''; }   /* initials come from the real name, not "You" */
+  function initials(n) { return String(n || '?').split(/\s+/).map(function (x) { return x.charAt(0); }).join('').slice(0, 2).toUpperCase(); }
+  function dueTag(a) {
+    if (!a.d.due) return '<span class="t-adue t-adue0">' + L('No deadline', 'Ingen frist') + '</span>';
+    var t = today(), late = !a.d.done && a.d.due < t, soon = !a.d.done && !late && a.d.due <= weekEnd();
+    return '<span class="t-adue' + (late ? ' bad' : soon ? ' soon' : '') + '">' + esc((late ? L('Overdue ', 'Forfalt ') : '') + fmtDate(a.d.due)) + '</span>';
+  }
+  function weekEnd() { var d = new Date(), k = (7 - d.getDay()) % 7; d.setDate(d.getDate() + k); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }   /* Sunday this week */
+  function actRow(a) {
+    var ed = canA('act'), who = a.d.owner ? nameOf(a.d.owner) : '—';
+    return '<li class="t-actr' + (a.d.done ? ' done' : '') + '"><input type="checkbox" data-tick="' + a.id + '"' + (a.d.done ? ' checked' : '') + (ed ? '' : ' disabled') + ' aria-label="' + esc(L('Done: ', 'Ferdig: ') + a.d.text) + '">' +
+      '<button class="t-row" type="button" data-act="editAction" data-id="' + a.id + '"' + (ed ? '' : ' disabled') + '><span class="t-amain"><span class="t-atext">' + esc(a.d.text) + '</span><span class="t-asrcs">' + actSrc(a) + '</span></span>' +
+      '<span class="t-awho2">' + (a.d.owner ? '<span class="t-aini2" aria-hidden="true">' + esc(initials(fullName(a.d.owner))) + '</span>' : '') + '<span>' + esc(who) + '</span></span>' + dueTag(a) + '<span class="t-achev" aria-hidden="true">›</span></button></li>';
+  }
+  function actionList(xs) { return '<ul class="t-list t-alist">' + xs.map(actRow).join('') + '</ul>'; }
+  /* Møter (JP 2026-12-01 21:51, preview "Møter"): what's next, what needs doing – grouped this week / later / earlier, each with its status */
+  function mEnd(m) { return m.d.date + ' ' + (m.d.to || m.d.from || '23:59'); }
+  function nowKey() { var d = new Date(); return today() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function mRow(m, nxt) {
+    var t = today(), up = mEnd(m) >= nowKey(), acts = actions().filter(function (a) { return a.d.meeting === m.id && !a.d.done; }), late = acts.filter(function (a) { return a.d.due && a.d.due < t; }).length;
+    var ag = lines(m.d.agenda).length, min = !!(lines(m.d.decisions).length || String(m.d.notes || '').trim()), d = new Date(m.d.date + 'T12:00:00');
+    var tags = (up ? (ag ? '<span class="t-atag">' + (ag === 1 ? L('1 point', '1 punkt') : L(ag + ' points', ag + ' punkter')) + '</span>' : '<span class="t-atag bad">' + L('No agenda yet', 'Saksliste mangler') + '</span>')
+      : (min ? '<span class="t-atag ok">' + L('Minutes written', 'Referat skrevet') + '</span>' : '<span class="t-atag bad">' + L('No minutes yet', 'Mangler referat') + '</span>')) +
+      (acts.length ? '<span class="t-atag soon">' + (acts.length === 1 ? L('1 open action', '1 åpen oppgave') : L(acts.length + ' open actions', acts.length + ' åpne oppgaver')) + '</span>' : '') +
+      (late ? '<span class="t-atag bad">' + L(late + ' overdue', late + ' forfalt') + '</span>' : '') +
+      (lockOf(m.id) ? '<span class="t-atag">' + esc(L(nameOf(lockOf(m.id).by) + ' is writing', nameOf(lockOf(m.id).by) + ' skriver')) + '</span>' : '');
+    var ppl = (m.d.att || []).map(fullName).concat(lines(m.d.guests)), wd = isNaN(d) ? '' : d.toLocaleDateString(nb ? 'nb-NO' : 'en-GB', { weekday: 'long' });
+    return '<li><a class="t-mrow" href="#m=' + m.id + '"><span class="t-mdate' + (nxt ? ' next' : up ? '' : ' past') + '"><b>' + (isNaN(d) ? '?' : d.getDate()) + '</b><small>' + (isNaN(d) ? '' : esc(d.toLocaleDateString(nb ? 'nb-NO' : 'en-GB', { month: 'short' }).replace('.', ''))) + '</small></span>' +
+      '<span class="t-mmain"><span class="t-mtitle"><b>' + esc(m.d.title || L('Meeting', 'Møte')) + '</b>' + (nxt ? '<span class="t-atag acc">' + L('Next', 'Neste') + '</span>' : '') + '</span><small>' + esc([wd ? wd.charAt(0).toUpperCase() + wd.slice(1) : '', (m.d.from || '') + (m.d.to ? '–' + m.d.to : ''), m.d.place].filter(Boolean).join(' · ')) + '</small><span class="t-mtags">' + tags + '</span></span>' +
+      '<span class="t-mppl" aria-label="' + esc(L(ppl.length + ' attending', ppl.length + ' deltar')) + '">' + ppl.slice(0, 4).map(function (n) { return '<span>' + esc(initials(n)) + '</span>'; }).join('') + (ppl.length > 4 ? '<span>+' + (ppl.length - 4) + '</span>' : '') + '</span><span class="t-achev" aria-hidden="true">›</span></a></li>';
+  }
   function viewMeetings() {
-    var ms = meetings();
-    var out = head(L('Meetings', 'Møter'), L(ms.length + ' meetings', ms.length + ' møter'));
-    out += '<div class="t-lbar"><span class="spacer"></span>' + (canA('meet') ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>';
-    out += ms.length ? ms.map(meetingCard).join('') : '<div class="t-lnone">' + ic('cal') + '<span>' + L('No meetings yet.', 'Ingen møter ennå.') + '</span></div>';
+    var ms = meetings(), nk = nowKey(), t = today(), we = weekEnd();
+    var up = ms.filter(function (m) { return mEnd(m) >= nk; }).sort(function (a, b) { return (a.d.date + (a.d.from || '')).localeCompare(b.d.date + (b.d.from || '')); }), past = ms.filter(function (m) { return mEnd(m) < nk; });
+    var f = S.mfilter || 'all', next = up[0];
+    var out = head(L('Meetings', 'Møter'), L('Agendas, minutes and the actions that come out of them.', 'Saksliste, referat og oppgavene som kommer ut av dem.'));
+    var mActs = actions().filter(function (a) { return a.d.meeting && !a.d.done && S.recs[a.d.meeting] && !S.recs[a.d.meeting].del; }), mLate = mActs.filter(function (a) { return a.d.due && a.d.due < t; }).length;
+    var noMin = past.filter(function (m) { return !(lines(m.d.decisions).length || String(m.d.notes || '').trim()); }).length;
+    if (ms.length) out += '<div class="t-mtiles"><div><small>' + L('Next meeting', 'Neste møte') + '</small><b>' + (next ? esc(fmtDate(next.d.date, true) + (next.d.from ? ' · ' + next.d.from : '')) : '—') + '</b></div>' +
+      '<div><small>' + L('Open actions from meetings', 'Åpne oppgaver fra møter') + '</small><b>' + mActs.length + (mLate ? ' <span class="t-mlate">· ' + L(mLate + ' overdue', mLate + ' forfalt') + '</span>' : '') + '</b></div>' +
+      '<div><small>' + L('Without minutes', 'Mangler referat') + '</small><b>' + noMin + '</b></div></div>';
+    var pick = '<div class="t-pick t-noprint" role="group">' + [['up', L('Upcoming', 'Kommende'), up.length], ['past', L('Earlier', 'Tidligere'), past.length], ['all', L('All', 'Alle'), ms.length]].map(function (o) { return '<label><input type="radio" name="mf" data-mfilter="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '>' + o[1] + ' <span class="t-pn">' + o[2] + '</span></label>'; }).join('') + '</div>';
+    var body = '';
+    var grp = function (h, xs) { return xs.length ? '<p class="t-lgh">' + h + '</p><ul class="t-mlist">' + xs.map(function (m) { return mRow(m, m === next); }).join('') + '</ul>' : ''; };
+    if (f !== 'past') body += grp(L('This week', 'Denne uka'), up.filter(function (m) { return m.d.date <= we; })) + grp(L('Later', 'Senere'), up.filter(function (m) { return m.d.date > we; }));
+    if (f !== 'up') body += grp(L('Earlier', 'Tidligere'), past);
+    if (!body) body = '<div class="t-lnone">' + ic('cal') + '<span>' + (ms.length ? L('None here.', 'Ingen her.') : L('No meetings yet.', 'Ingen møter ennå.')) + '</span></div>';
+    out += '<section class="t-lcard"><div class="t-lbar">' + (ms.length ? pick : '') + '<span class="spacer"></span>' + (canA('meet') ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>' + body + '</section>';
     return out;
   }
 
@@ -837,7 +879,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var m = S.recs[id];
     if (!m || m.del || !m.d) return head(L('Meeting', 'Møte'), '', ['meetings', L('Meetings', 'Møter')]) + '<p class="t-empty">' + L('This meeting is not here (any more).', 'Dette møtet finnes ikke (lenger).') + '</p>';
     var d = m.d, lk = lockOf(id), own = actions().filter(function (a) { return a.d.meeting === id; }).sort(byDue), co = carried(m);
-    var out = head(d.title || L('Meeting', 'Møte'), fmtDate(d.date, true) + (d.from ? ' · ' + d.from + (d.to ? '–' + d.to : '') : ''), ['meetings', L('Meetings', 'Møter')], true);   /* the date stays on a short window (review 14) */
+    var out = head(d.title || L('Meeting', 'Møte'), fmtDate(d.date, true) + (d.from ? ' · ' + d.from + (d.to ? '–' + d.to : '') : '') + (d.place ? ' · ' + d.place : ''), ['meetings', L('Meetings', 'Møter')], true);   /* the date stays on a short window (review 14) */
     if (lk) out += '<div class="t-banner t-noprint"><span class="t-dot"></span>' + esc(L(nameOf(lk.by) + ' is writing – you can read until they are done', nameOf(lk.by) + ' skriver – du kan lese til de er ferdige')) + '</div>';
     out += '<div class="t-btns t-noprint">' + (canA('meet') && !lk ? '<button class="t-btn sm" type="button" data-act="edit" data-id="' + id + '">' + L('Edit', 'Rediger') + '</button>' : '') + '<button class="t-btn ghost sm" type="button" data-act="print">' + L('Export PDF', 'Eksporter PDF') + '</button></div>';
     var att = (d.att || []).map(function (e) { return '<span class="t-chip">' + esc(nameOf(e)) + '</span>'; }).concat(lines(d.guests).map(function (g) { return '<span class="t-chip guest">' + esc(g) + ' (' + L('guest', 'gjest') + ')</span>'; }));
@@ -867,7 +909,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var out = '<div class="t-top"><button class="t-back" type="button" data-act="cancelEdit">' + ic('back') + L('Cancel', 'Avbryt') + '</button></div><div class="t-title"><h1>' + (S.edit.isNew ? L('New meeting', 'Nytt møte') : L('Edit meeting', 'Rediger møte')) + '</h1><p>' + L('Others see that you are writing.', 'De andre ser at du skriver.') + '</p></div>';
     out += '<form class="t-form" data-form="meeting">' +
       '<label class="t-lbl">' + L('Title', 'Tittel') + '<input name="title" required maxlength="120" value="' + esc(d.title) + '"></label>' +
-      '<label class="t-lbl">' + L('Date', 'Dato') + '<input name="date" type="date" required value="' + esc(d.date) + '"></label>' +
+      '<div class="t-row2"><label class="t-lbl">' + L('Date', 'Dato') + '<input name="date" type="date" required value="' + esc(d.date) + '"></label>' +
+      '<label class="t-lbl">' + L('Place', 'Sted') + '<input name="place" maxlength="80" value="' + esc(d.place || '') + '" placeholder="' + esc(L('e.g. Site office or Teams', 'f.eks. Brakkerigg eller Teams')) + '"></label></div>' +   /* date and place share a row, so the editor still fits a PC window */
       '<div class="t-row2"><label class="t-lbl">' + L('From', 'Fra') + '<input name="from" type="time" value="' + esc(d.from) + '"></label><label class="t-lbl">' + L('To', 'Til') + '<input name="to" type="time" value="' + esc(d.to) + '"></label></div>' +
       '<div class="t-lbl">' + L('Attending', 'Til stede') + '<div class="t-pick">' + S.members.map(function (m) { return '<label><input type="checkbox" name="att" value="' + esc(m.email) + '"' + ((d.att || []).indexOf(m.email) >= 0 ? ' checked' : '') + '>' + esc(nameOf(m.email)) + '</label>'; }).join('') + '</div></div>' +
       '<label class="t-lbl">' + L('Guests – not in the team (one per line)', 'Gjester – ikke i teamet (én per linje)') + '<textarea name="guests" rows="2">' + esc(d.guests) + '</textarea></label>' +
@@ -880,7 +923,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return out;
   }
   async function onMeeting(f) {
-    var d = { title: f.title.value.trim(), date: f.date.value, from: f.from.value, to: f.to.value, att: [].filter.call(f.querySelectorAll('input[name=att]'), function (x) { return x.checked; }).map(function (x) { return x.value; }), guests: f.guests.value, agenda: f.agenda.value, decisions: f.decisions.value, notes: f.notes.value };
+    var d = { title: f.title.value.trim(), date: f.date.value, from: f.from.value, to: f.to.value, place: f.place ? f.place.value.trim().slice(0, 80) : '', att: [].filter.call(f.querySelectorAll('input[name=att]'), function (x) { return x.checked; }).map(function (x) { return x.value; }), guests: f.guests.value, agenda: f.agenda.value, decisions: f.decisions.value, notes: f.notes.value };
     if (!d.title || !d.date) return setErr(L('A title and a date are needed.', 'Tittel og dato trengs.'));
     busy(f, true);
     var id = S.edit.id, ok = await putRec('meeting', id, d, L('Meeting: ', 'Møte: ') + d.title);
@@ -888,13 +931,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     endEdit(true); location.hash = '#m=' + id; draw(); toast(L('Saved', 'Lagret'));
   }
 
+  /* Oppgaver (JP 2026-12-01 21:51, preview "Oppgaver"): filters with counts, a quick add, grouped by deadline, each with who and where from */
   function viewActions() {
-    var f = S.afilter || 'mine', all = actions();
-    var xs = all.filter(function (a) { return f === 'done' ? a.d.done : !a.d.done && (f === 'all' || a.d.owner === S.me.email); }).sort(f === 'done' ? function (a, b) { return (b.d.doneAt || 0) - (a.d.doneAt || 0); } : byDue);
-    var out = head(L('Actions', 'Oppgaver'), L(all.filter(function (a) { return !a.d.done; }).length + ' open in the team', all.filter(function (a) { return !a.d.done; }).length + ' åpne i teamet'));
-    out += '<div class="t-lbar"><div class="t-pick t-noprint" role="group">' + [['mine', L('Mine', 'Mine')], ['all', L('Everyone', 'Alle')], ['done', L('Done', 'Ferdige')]].map(function (o) { return '<label><input type="radio" name="af" data-filter="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '>' + o[1] + '</label>'; }).join('') + '</div><p></p>';
-    out += '<span class="spacer"></span>' + (canA('act') ? '<button class="t-btn" type="button" data-act="newAction">' + ic('plus') + L('New action', 'Ny oppgave') + '</button>' : '') + '</div>';
-    out += xs.length ? actionList(xs, true) : '<div class="t-lnone">' + ic('check') + '<span>' + L('Nothing here.', 'Ingenting her.') + '</span></div>';
+    var f = S.afilter || 'mine', all = actions(), t = today(), we = weekEnd(), open = all.filter(function (a) { return !a.d.done; });
+    var mine = open.filter(function (a) { return a.d.owner === S.me.email; }), late = open.filter(function (a) { return a.d.due && a.d.due < t; }), done = all.filter(function (a) { return a.d.done; });
+    var xs = f === 'done' ? done.sort(function (a, b) { return (b.d.doneAt || 0) - (a.d.doneAt || 0); }) : (f === 'all' ? open : f === 'late' ? late : mine).slice().sort(byDue);
+    var out = head(L('Actions', 'Oppgaver'), L('What you and the others are to do – from meetings, documents and inspections.', 'Hva du og de andre skal gjøre – fra møter, dokumenter og befaringer.'));
+    var pick = '<div class="t-pick t-noprint" role="group">' + [['mine', L('Mine', 'Mine'), mine.length], ['all', L('Everyone', 'Alle'), open.length], ['late', L('Overdue', 'Forfalt'), late.length], ['done', L('Done', 'Ferdige'), done.length]].map(function (o) { return '<label><input type="radio" name="af" data-filter="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '>' + o[1] + ' <span class="t-pn">' + o[2] + '</span></label>'; }).join('') + '</div>';
+    var body = canA('act') && f !== 'done' ? '<form class="t-aquick" data-form="aquick"><span aria-hidden="true">+</span><input name="text" maxlength="300" autocomplete="off" placeholder="' + esc(L('Write a task and press Enter', 'Skriv en oppgave og trykk Enter')) + '" aria-label="' + esc(L('New task', 'Ny oppgave')) + '"><small>' + L('deadline and who after', 'frist og hvem velger du etterpå') + '</small></form>' : '';
+    var grp = function (h, ys, cls) { return ys.length ? '<p class="t-lgh' + (cls ? ' ' + cls : '') + '">' + h + ' · ' + ys.length + '</p>' + actionList(ys) : ''; };
+    if (f === 'done') body += grp(L('Done', 'Ferdige'), xs);
+    else body += grp(L('Overdue', 'Forfalt'), xs.filter(function (a) { return a.d.due && a.d.due < t; }), 'bad') + grp(L('This week', 'Denne uka'), xs.filter(function (a) { return a.d.due && a.d.due >= t && a.d.due <= we; })) +
+      grp(L('Later', 'Senere'), xs.filter(function (a) { return a.d.due && a.d.due > we; })) + grp(L('No deadline', 'Uten frist'), xs.filter(function (a) { return !a.d.due; }));
+    if (!xs.length) body += '<div class="t-lnone">' + ic('check') + '<span>' + L('Nothing here.', 'Ingenting her.') + '</span></div>';
+    out += '<section class="t-lcard"><div class="t-lbar">' + pick + '<span class="spacer"></span>' + (canA('act') ? '<button class="t-btn" type="button" data-act="newAction">' + ic('plus') + L('New action', 'Ny oppgave') + '</button>' : '') + '</div>' + body + '</section>';
     return out;
   }
   /* an action can point at a document line (JP 23:46): it closes by itself when that document is approved */
@@ -918,14 +968,27 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       '<label class="t-lbl">' + L('What needs doing', 'Hva skal gjøres') + '<input name="text" required maxlength="300" value="' + esc(a.text) + '"></label>' +
       '<label class="t-lbl">' + L('Who', 'Hvem') + '<select name="owner"><option value="">—</option>' + S.members.map(function (m) { return '<option value="' + esc(m.email) + '"' + (a.owner === m.email ? ' selected' : '') + '>' + esc(nameOf(m.email)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="t-lbl">' + L('Due', 'Frist') + '<input name="due" type="date" value="' + esc(a.due) + '"></label>' +
-      docSelect(a.doc) +
+      docSelect(a.doc) + inspSelect(a.insp) +
       '<label class="t-lbl">' + L('From the meeting', 'Fra møtet') + '<select name="meeting"><option value="">—</option>' + ms.map(function (m) { return '<option value="' + m.id + '"' + (a.meeting === m.id ? ' selected' : '') + '>' + esc(m.d.title + ' · ' + fmtDate(m.d.date)) + '</option>'; }).join('') + '</select></label>' +
       '<p class="t-err"></p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button></div>' +
       (id ? '<button class="t-btn danger wide" type="button" data-act="delAction" data-id="' + id + '">' + L('Delete', 'Slett') + '</button>' : '') + '</form>');
   }
+  /* a task can point at a befaring or one of its building parts (JP 2026-12-01 21:51) – "id|code" */
+  function inspSelect(cur) {
+    if (!sees('insp')) return '';
+    var ins = list('insp').filter(function (r) { return r.d && r.d.v === 2 && (r.d.st !== 'done' || (cur && cur.split('|')[0] === r.id)); }); if (!ins.length && !cur) return '';
+    var fs = list('inf'), opt = [];
+    ins.forEach(function (r) { opt.push([r.id, r.d.name || L('Inspection', 'Befaring')]); var cs = {}; (r.d.parts || []).forEach(function (p) { if (p && p.c) cs[p.c] = 1; }); fs.forEach(function (x) { if (x.d && x.d.pi === r.id && x.d.code) cs[x.d.code] = 1; }); Object.keys(cs).sort().forEach(function (c) { opt.push([r.id + '|' + c, (r.d.name || '') + ' · ' + c]); }); });
+    return '<label class="t-lbl">' + L('Inspection', 'Befaring') + '<select name="insp"><option value="">—</option>' + opt.slice(0, 600).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+  }
+  async function onAquick(f) {
+    var text = f.text.value.trim(); if (!text) return; var id = rid();
+    f.text.value = '';
+    if (await putRec('action', id, { text: text.slice(0, 300), owner: S.me.email, due: '', done: false, meeting: '', doc: '', insp: '' }, L('Action: ', 'Oppgave: ') + text)) { draw(); var q = document.querySelector('form[data-form=aquick] input'); if (q) q.focus(); toast(L('Added – tap it to set a deadline', 'Lagt til – trykk på den for å sette frist')); }
+  }
   async function onAction(f) {
     var id = f.dataset.id || rid(), cur = S.recs[id] && S.recs[id].d;
-    var d = Object.assign({}, cur || { done: false }, { text: f.text.value.trim(), owner: f.owner.value, due: f.due.value, meeting: f.meeting.value, doc: f.doc ? f.doc.value : (cur && cur.doc) || '' });
+    var d = Object.assign({}, cur || { done: false }, { text: f.text.value.trim(), owner: f.owner.value, due: f.due.value, meeting: f.meeting.value, doc: f.doc ? f.doc.value : (cur && cur.doc) || '', insp: f.insp ? f.insp.value : (cur && cur.insp) || '' });
     if (!d.text) return;
     busy(f, true);
     if (await putRec('action', id, d, L('Action: ', 'Oppgave: ') + d.text)) { closeSheet(); draw(); } else busy(f, false);
@@ -2010,10 +2073,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
 
   /* ---------- one place for clicks and forms ---------- */
   document.addEventListener('click', async function (e) {
-    var t = e.target.closest('[data-act], [data-go], [data-filter], [data-dtab]');
+    var t = e.target.closest('[data-act], [data-go], [data-filter], [data-mfilter], [data-dtab]');
     if (!t) { if (S.sheet && e.target === S.sheet) closeSheet(); return; }
     if (t.dataset.go) { e.preventDefault(); location.hash = '#' + t.dataset.go; return; }
     if (t.dataset.filter) { S.afilter = t.dataset.filter; draw(); return; }
+    if (t.dataset.mfilter) { S.mfilter = t.dataset.mfilter; draw(); return; }
     if (t.dataset.dtab) { S.dtab = t.dataset.dtab; showDtab(); return; }
     var a = t.dataset.act;
     if (a === 'reload') return location.reload();
@@ -2136,7 +2200,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-form]'); if (!f) return;
     e.preventDefault();
-    ({ setup: onSetup, join: onJoin, unlock: onUnlock, meeting: onMeeting, action: onAction, invite: onInvite, role: onRole, pass: onPass, rename: onRename, delTeam: onDelTeam, backup: onBackup, restore: onRestore, inote: onInote, uplink: onUplink, upnew: onUpNew, search: function (f2) { location.hash = 'search=' + encodeURIComponent(f2.q.value.trim()); } })[f.dataset.form](f);
+    ({ setup: onSetup, join: onJoin, unlock: onUnlock, meeting: onMeeting, action: onAction, aquick: onAquick, invite: onInvite, role: onRole, pass: onPass, rename: onRename, delTeam: onDelTeam, backup: onBackup, restore: onRestore, inote: onInote, uplink: onUplink, upnew: onUpNew, search: function (f2) { location.hash = 'search=' + encodeURIComponent(f2.q.value.trim()); } })[f.dataset.form](f);
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) closeSheet(); });
   document.addEventListener('keydown', function (e) { var t = e.target; if (e.key !== 'Enter' || !t || !t.hasAttribute || !t.hasAttribute('data-rqenter')) return; e.preventDefault(); var b = t.closest('.t-rq') && t.closest('.t-rq').querySelector('[data-act=rqok]'); if (b && !b.disabled) rqApprove(b); });

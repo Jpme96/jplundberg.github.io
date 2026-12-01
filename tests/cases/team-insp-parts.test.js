@@ -25,7 +25,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
   const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const pg = await b.newPage(); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
-  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const errs = []; pg.on('pageerror', e => { errs.push(e.message); if (process.env.DBG) console.log('PAGEERR', e.stack); });
   const ck = sel => pg.evaluate(s => { const e = document.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); }, sel);
   const setSel = (sel, v) => pg.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
   const recs = () => pg.evaluate(() => Object.values(window.__team.recs).filter(r => !r.del && r.d).map(r => ({ id: r.id, k: r.k, d: r.d })));
@@ -203,6 +203,25 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   if (rmc.busy) { await pg.evaluate(c => document.querySelector('[data-ipart$=":' + c + '"]').click(), rmc.busy); await until(pg, () => !!document.querySelector('.t-ipnav'));
     check(await pg.evaluate(() => !document.querySelector('[data-irmpart]')), 'a part with findings has no Remove button – it stays until they are deleted (live check 2026-12-01)'); }
   if (process.env.SHOT) { await new Promise(r => setTimeout(r, 400)); await pg.screenshot({ path: '/tmp/ti-list.png' }); }
+  /* Møter and Oppgaver (JP 2026-12-01 21:51): status per meeting, tasks grouped by deadline with who and where from, a quick add, a link to a befaring */
+  { const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const mk = async (title, date, extra) => { await new Promise(r => setTimeout(r, 600)); await pg.evaluate(() => document.querySelector('[data-go="meetings"]').click()); await until(pg, () => !!document.querySelector('.t-lcard [data-act=newMeeting]'), 15000); await pg.evaluate(() => document.querySelector('.t-lcard [data-act=newMeeting]').click()); await until(pg, () => !!document.querySelector('form[data-form=meeting]'));
+      await pg.evaluate((t, d, x) => { const f = document.querySelector('form[data-form=meeting]'); f.title.value = t; f.date.value = d; f.from.value = '09:00'; f.to.value = '10:00'; f.place.value = 'Brakkerigg'; if (x) f.notes.value = x; f.requestSubmit(); }, title, date, extra || ''); await until(pg, () => /^#m=/.test(location.hash), 10000); };
+    await mk('Made-up past meeting', day(-6), 'Minutes – made up'); await mk('Made-up next meeting', day(1));
+    await new Promise(r => setTimeout(r, 600)); await pg.evaluate(() => document.querySelector('[data-go="meetings"]').click()); await until(pg, () => document.querySelectorAll('.t-mrow').length >= 2, 10000);
+    const mv = await pg.evaluate(() => ({ next: !!document.querySelector('.t-mdate.next'), tiles: document.querySelectorAll('.t-mtiles > div').length, txt: document.querySelector('.t-lcard').innerText }));
+    check(mv.next && mv.tiles === 3 && /Saksliste mangler|No agenda yet/.test(mv.txt) && /Referat skrevet|Minutes written/.test(mv.txt) && /Brakkerigg/.test(mv.txt), 'Møter: the next meeting stands out, three tiles, and each meeting says what it lacks or has ' + JSON.stringify(mv).slice(0, 200));
+    if (process.env.SHOT) await pg.screenshot({ path: '/tmp/tl-meetings.png' });
+    await pg.evaluate(() => document.querySelector('[data-go="actions"]').click()); await until(pg, () => !!document.querySelector('form[data-form=aquick] input'), 10000);
+    await pg.click('form[data-form=aquick] input'); await pg.keyboard.type('Made-up quick task'); await pg.keyboard.press('Enter');
+    check(await until(pg, () => /Made-up quick task/.test((document.querySelector('.t-lcard') || {}).innerText || ''), 8000), 'a task typed and Enter is added at once, for you');
+    await pg.evaluate(() => document.querySelector('[data-act=newAction]').click()); await until(pg, () => !!document.querySelector('form[data-form=action] select[name=insp]'), 8000);
+    await pg.evaluate(d => { const f = document.querySelector('form[data-form=action]'); f.text.value = 'Made-up roof follow-up'; f.due.value = d; const o = [...f.insp.options].find(x => x.value.includes('|')); f.insp.value = o ? o.value : f.insp.options[1].value; f.requestSubmit(); }, day(-1));
+    await until(pg, () => !document.querySelector('form[data-form=action]'), 8000);
+    const av = await pg.evaluate(() => ({ late: !!document.querySelector('.t-lgh.bad'), src: [...document.querySelectorAll('.t-actr')].some(li => /Made-up roof follow-up/.test(li.innerText) && li.querySelector('.t-asrc svg') && /·/.test(li.querySelector('.t-asrc').innerText)), own: /Egen oppgave|Own task/.test(document.querySelector('.t-lcard').innerText), counts: [...document.querySelectorAll('.t-pick .t-pn')].map(x => x.textContent).join() }));
+    check(av.late && av.src && av.own, 'Oppgaver: overdue first, a task linked to a befaring part says so, your own says "Own task" ' + JSON.stringify(av));
+    if (process.env.SHOT) await pg.screenshot({ path: '/tmp/tl-actions.png' });
+  }
   await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs); });
