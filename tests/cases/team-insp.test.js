@@ -164,11 +164,13 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(!/undefined|NaN|>null</.test(Object.values(zf).filter(v => typeof v === 'string').join('')), 'no undefined/NaN/null in the Excel');
   /* the Excel tab opens the Excel itself (JP 21:44) */
   await pg.evaluate(() => document.querySelector('[data-irtab="x"]').click()); await until(pg, () => !!document.querySelector('[data-ixsheet]'));
-  await pg.evaluate(() => document.querySelector('[data-ixsheet="2"]').click());
+  await pg.evaluate(() => { try { localStorage.setItem('dash.xvZoom', '1'); } catch (e) {} document.querySelector('[data-ixsheet="2"]').click(); });
   check(await until(pg, () => !!document.querySelector('.xv') && /Fukt i gulvet/.test(document.querySelector('.xv').textContent), 30000), 'a sheet in the Excel tab opens in the Excel viewer');
   check(await until(pg, () => document.querySelectorAll('.xv .xv-obj img').length >= 1, 8000), 'the viewer shows the photos on their rows');
   await pg.evaluate(() => { const t = [...document.querySelectorAll('.xv-tabs button, .xv [data-xvs]')].find(b => /Dashboard/.test(b.textContent)); if (t) t.click(); });
   check(await until(pg, () => document.querySelectorAll('.xv .xv-obj svg').length >= 2, 8000), 'the viewer draws the Dashboard charts from their stored values');
+  await pg.evaluate(() => { const z = document.querySelector('.xv [data-xv="zin"]'); if (z) { z.click(); z.click(); } }); await sl(400);
+  check(await pg.evaluate(() => { const o = document.querySelector('.xv .xv-obj'), lay = document.querySelector('.xv .xv-draw'), t = document.querySelector('.xv .xv-t'); const want = o.style.top; const td = [...t.querySelectorAll('td')].find(c => c.offsetTop + 'px' === want); if (!td) return false; return Math.abs(o.getBoundingClientRect().top - td.getBoundingClientRect().top) < 4; }), 'a chart stays on its cell when the sheet is zoomed');
   await pg.evaluate(() => { const x = document.querySelector('.xv [data-xv="close"]'); if (x) x.click(); }); await sl(400);
   await pg.evaluate(() => document.querySelector('[data-irtab="p"]').click());
   /* the report step (audit 2026-11-30): the download bar first; a new revision in a sheet; removing one asks; the conclusion offers a suggestion */

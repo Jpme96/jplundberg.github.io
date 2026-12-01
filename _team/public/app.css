@@ -711,3 +711,4 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .xv-draw { position: absolute; pointer-events: none; z-index: 1; }
 .xv-obj { position: absolute; }
 .xv-obj img, .xv-obj svg { display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.xv-grid .xv-draw { zoom: var(--xvz, 1); }   /* the drawings follow the sheet zoom, like the table */
