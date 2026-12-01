@@ -699,7 +699,7 @@ html .dc-pvtabs [aria-selected="true"] { border-color: var(--acc); }   /* tabs t
 .t-insp2 .dc-addlist:not([hidden]) { animation: t-imenu-in .16s ease-out; transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) { .t-ienter-f, .t-ienter-b, .t-insp2 .dc-addlist:not([hidden]) { animation: none; } }
 html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-addlist { animation: none !important; }
-.t-inspc .t-itags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.t-inspc .t-inspcc { margin-top: 8px; }
 /* one pattern on the list pages – Møter, Oppgaver, Befaringer (audit 2026-11-30) */
 .t-lbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
 .t-lbar .t-pick { margin: 0; }

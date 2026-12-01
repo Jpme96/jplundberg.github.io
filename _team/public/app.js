@@ -640,7 +640,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'f4439a984613';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '2b03e74b2c7d';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1831,11 +1831,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function inspCard() {
     if (!pageOn('insp')) return '';
     var ins = list('insp').filter(function (r) { return r.d && r.d.v === 2 && r.d.st !== 'done'; }); if (!ins.length) return '';
-    var fs = list('inf'), PR = { now: 1, y1: 1 }, st = { '': ['stt-na', L('Not started', 'Ikke startet')], go: ['stt-soon', L('In progress', 'Pågående')] };
+    var fs = list('inf'), PR = { now: 1, y1: 1 }, st = { '': ['', L('Not started', 'Ikke startet')], go: ['warn', L('In progress', 'Pågående')] };
     return '<p class="t-h"><span>' + L('Inspections in progress', 'Befaringer under arbeid') + '</span><span>' + ins.length + '</span></p><div class="t-projs">' + ins.slice(0, 6).map(function (r) {
       var f = fs.filter(function (x) { return x.d && x.d.pi === r.id; }), t3 = f.filter(function (x) { return String(x.d.tg) === '3'; }).length;
       var now = f.filter(function (x) { var p = x.d.pri || (x.d.tg !== 'iu' && x.d.tg !== '' && x.d.tg != null && x.d.kg !== '' && x.d.kg != null && (+x.d.tg) * (+x.d.kg) >= 6 ? 'now' : ''); return p === 'now'; }).length, s0 = st[r.d.st || ''] || st[''];
-      return '<a class="t-card t-link t-inspc" href="#in=' + esc(r.id) + '"><h2>' + esc(r.d.name || L('Inspection', 'Befaring')) + '</h2><span class="t-small">' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : ''].filter(Boolean).join(' · ')) + '</span><span class="t-itags"><span class="stt ' + s0[0] + '">' + s0[1] + '</span><span class="stt stt-na">' + (f.length === 1 ? L('1 finding', '1 funn') : L(f.length + ' findings', f.length + ' funn')) + '</span>' + (t3 ? '<span class="stt stt-bad">TG3 · ' + t3 + '</span>' : '') + (now ? '<span class="stt stt-bad">' + L('Immediate', 'Strakstiltak') + ' · ' + now + '</span>' : '') + '</span></a>'; }).join('') + '</div>';
+      return '<a class="t-card t-link t-inspc" href="#in=' + esc(r.id) + '"><h2>' + esc(r.d.name || L('Inspection', 'Befaring')) + '</h2><span class="t-small">' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : ''].filter(Boolean).join(' · ')) + '</span><span class="t-chips t-inspcc"><span class="t-chip ' + s0[0] + '">' + s0[1] + '</span><span class="t-chip">' + (f.length === 1 ? L('1 finding', '1 funn') : L(f.length + ' findings', f.length + ' funn')) + '</span>' + (t3 ? '<span class="t-chip bad">TG3 · ' + t3 + '</span>' : '') + (now ? '<span class="t-chip bad">' + L('Immediate', 'Strakstiltak') + ' · ' + now + '</span>' : '') + '</span></a>'; }).join('') + '</div>';
   }
   function projectsCard() {
     var ps = docRO().dctl || []; if (!ps.length) return '';
