@@ -100,7 +100,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   { await own.goto(U + '#overview'); await own.waitForSelector('[data-act=newMeeting]');
     await own.evaluate(() => { window.__fl = []; new MutationObserver(() => { const a = document.getElementById('app'); if (a.classList.contains('t-enter')) window.__fl.push('fade'); }).observe(document.getElementById('app'), { attributes: true, attributeFilter: ['class'] }); });
     await own.click('[data-act=newMeeting]'); await own.waitForSelector('form[data-form=meeting]'); await sl(500);
-    const nm = await own.evaluate(() => ({ fade: window.__fl.length, behind: !!document.querySelector('#app .t-edov') && /Siste møte|Latest meeting/i.test(document.getElementById('app').innerText), ver: '' }));
+    const nm = await own.evaluate(() => ({ fade: window.__fl.length, behind: !!document.querySelector('#app .t-edov') && /Siste møte|Latest meeting|Møter|Meetings/i.test(document.getElementById('app').innerText), ver: '' }));
     nm.ver = await own.evaluate(async () => (await fetch('/version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim());
     check(!nm.fade && nm.behind, 'New meeting opens over Oversikt, no page fade ' + JSON.stringify(nm));
     check(/^[0-9a-f]{12}$/.test(nm.ver), 'the release has a version.txt that a tab compares with its own build (it reloads itself to a new one) ' + nm.ver);

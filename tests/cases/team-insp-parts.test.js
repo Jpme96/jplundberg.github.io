@@ -158,6 +158,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   /* on a PC the list and the picker stand side by side (JP 2026-12-01) */
   await pg.setViewport({ width: 1400, height: 900 }); await pg.reload(); await until(pg, () => !!document.querySelector('.t-iparts'), 20000);
   check(await until(pg, () => !!document.querySelector('.t-ilistonly .t-iparts') && !document.querySelector('.t-ipickcol'), 8000), 'on a PC the list has the whole width until you add parts (JP 13:59)');
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelectorAll('.dc-fsteps button')[0].click()); await new Promise(r => setTimeout(r, 900)); await pg.screenshot({ path: '/tmp/ti-step1.png', fullPage: true }); await pg.evaluate(() => document.querySelectorAll('.dc-fsteps button')[1].click()); await until(pg, () => !!document.querySelector('.t-ilistonly'), 8000); }
   const LW0 = await pg.evaluate(() => document.querySelector('.t-ilistonly').getBoundingClientRect().width);
   await pg.evaluate(() => document.querySelector('.t-ilistonly [data-ipick]').click());
   check(await until(pg, (w0) => { const p = document.querySelector('.t-ipanel'); return !!p && !!p.querySelector('.t-imain') && !!p.querySelector('[data-ipickx]') && Math.abs(document.querySelector('.t-ilistonly').getBoundingClientRect().width - w0) < 2; }, 8000, LW0), '“Add building parts” opens the NS 3451 picker as a side panel – the list keeps its width (JP 14:40)');
@@ -199,8 +200,8 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await until(pg, (c) => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return !r.d.parts.some(p => p.c === c) && !!document.querySelector('.t-iparts'); }, 8000, rmc.free), 'Remove takes a part out of the inspection and goes back to the list ' + rmc.free);
   await pg.evaluate(() => { const u = [...document.querySelectorAll('#toast button, .t-toast button, [data-undo]')].find(b => /Angre|Undo/.test(b.textContent)); if (u) u.click(); });
   check(await until(pg, (c) => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r.d.parts.some(p => p.c === c); }, 8000, rmc.free), '… and Undo puts it back');
-  if (rmc.busy) { await pg.evaluate(c => document.querySelector('[data-ipart$=":' + c + '"]').click(), rmc.busy); await until(pg, () => !!document.querySelector('[data-irmpart]')); await pg.evaluate(() => document.querySelector('[data-irmpart]').click()); await new Promise(r => setTimeout(r, 800));
-    check(await pg.evaluate(c => Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts).d.parts.some(p => p.c === c), rmc.busy), 'a part with findings stays – they are deleted first'); }
+  if (rmc.busy) { await pg.evaluate(c => document.querySelector('[data-ipart$=":' + c + '"]').click(), rmc.busy); await until(pg, () => !!document.querySelector('.t-ipnav'));
+    check(await pg.evaluate(() => !document.querySelector('[data-irmpart]')), 'a part with findings has no Remove button – it stays until they are deleted (live check 2026-12-01)'); }
   if (process.env.SHOT) { await new Promise(r => setTimeout(r, 400)); await pg.screenshot({ path: '/tmp/ti-list.png' }); }
   await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
   /* the server only has ciphertext */

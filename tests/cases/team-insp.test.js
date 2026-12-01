@@ -22,7 +22,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
   const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const pg = await b.newPage(); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
-  const errs = []; pg.on('pageerror', e => errs.push(e.message)); if (process.env.DBG) pg.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 600)); });
+  const errs = []; pg.on('pageerror', e => { errs.push(e.message); if (process.env.DBG) console.log('PAGEERR', e.stack); }); if (process.env.DBG) pg.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 600)); });
   await pg.setCookie({ name: 'who', value: 'owner%40x.no', domain: 'localhost', path: '/' });
   await pg.evaluateOnNewDocument(() => { if (!localStorage.getItem('team.lang')) localStorage.setItem('team.lang', 'en'); });
   await pg.goto(T); await pg.waitForSelector('form[data-form=setup]');
@@ -89,6 +89,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('[data-ipart$=":260"]')); await ck('[data-ipart$=":260"]'); await until(pg, () => !!document.querySelector('[data-ifind]'));
   /* a finding with a photo */
   await ck('[data-ifind][data-icode]'); await until(pg, () => !!document.querySelector('form[data-ifform]'));
+  check(await pg.evaluate(() => { const sh = document.querySelector('form[data-ifform]').closest('.t-sheet'); return !!sh.querySelector('.t-shx[data-act=close]') && [...sh.querySelectorAll('.t-irow button')].some(b => b.dataset.act === 'close'); }), 'the finding sheet has a ✕ and Cancel beside Save (live check 2026-12-01)');
   await pg.select('form[data-ifform] select[name=tg]', '3'); await pg.select('form[data-ifform] select[name=kg]', '2');
   await pg.type('form[data-ifform] textarea[name=text]', 'Fukt i gulvet ved sluk – made-up finding.');
   await pg.type('form[data-ifform] input[name=action]', 'Bytt membran');
@@ -298,5 +299,16 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   /* Møter and Oppgaver: the same toolbar and empty state as the other list pages */
   await pg.evaluate(() => { location.hash = '#meetings'; }); check(await until(pg, () => !!document.querySelector('.t-lbar [data-act=newMeeting]') && !!document.querySelector('.t-lnone')), 'Møter has the shared toolbar and empty state');
   check(!errs.length, 'no page errors ' + errs.join(' | '));
+  /* live check 2026-12-01: a part with a finding can't be set to Unchanged, and the report counts the parts like the app does */
+  { const pc = await pg.evaluate(() => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.v === 2 && !x.del && Object.values(window.__team.recs).some(y => y.k === 'inf' && !y.del && y.d && y.d.pi === x.id && y.d.code)); if (!r) return null; const f = Object.values(window.__team.recs).find(y => y.k === 'inf' && !y.del && y.d && y.d.pi === r.id && y.d.code && y.d.code.length > 2); return f ? { id: r.id, c: f.d.code, inList: (r.d.parts || []).some(p => p.c === f.d.code) } : null; });
+    if (pc) {
+      await pg.goto(T + '#in=' + pc.id); await until(pg, () => !!document.querySelector('.dc-fsteps'), 15000); await pg.evaluate(() => document.querySelectorAll('.dc-fsteps button')[1].click()); await until(pg, () => !!document.querySelector('[data-ipart]'), 8000);
+      await pg.evaluate(() => [...document.querySelectorAll('[data-ipfold][aria-expanded="false"]')].forEach(b => b.click())); await new Promise(r => setTimeout(r, 300));
+      await pg.evaluate(c => document.querySelector('[data-ipart$=":' + c + '"]').click(), pc.c); await until(pg, () => !!document.querySelector('[data-ips$=":ok"]'), 8000);
+      await pg.evaluate(() => document.querySelector('[data-ips$=":ok"]').click()); await new Promise(r => setTimeout(r, 800));
+      check(await pg.evaluate(a => { const r = window.__team.recs[a.id]; return ((r.d.ps || {})[a.c] || {}).st !== 'ok'; }, pc), 'a part with a finding can’t be set to Unchanged (live check 2026-12-01)'); } }
+  /* Settings never puts the cursor in a field by itself */
+  await pg.goto(T + '#team'); await until(pg, () => !!document.querySelector('[data-settab=roles]'), 15000); await pg.evaluate(() => document.querySelector('[data-settab=roles]').click()); await new Promise(r => setTimeout(r, 600));
+  check(await pg.evaluate(() => !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')), 'Settings → Roles opens without a field in focus (live check 2026-12-01)');
   await b.close(); done();
 })().catch(e => { console.error(e); check(false, String(e)); done(); });

@@ -27,7 +27,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tac-'));
   const openAcct = async () => { await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await pg.waitForSelector('[data-settab=acct]'); await pg.evaluate(() => document.querySelector('[data-settab=acct]').click()); };
   const close = async () => { await pg.keyboard.press('Escape'); await sl(500); const c = await pg.$('[data-act=close]'); if (c) { await pg.evaluate(() => document.querySelector('[data-act=close]').click()); await sl(500); } };
   await openAcct(); await sl(300);
-  check(await pg.evaluate(() => /Reading the e-mail login/.test((document.getElementById('accessBox') || {}).textContent || '')), 'the first time it reads from Cloudflare');
+  check(await pg.evaluate(() => !!document.querySelector('#accessBox select[disabled][aria-busy]')), 'the first time it reads from Cloudflare – the row is there, the choice waits (live check 2026-12-01)');
   check(await until(pg, () => (document.querySelector('[data-acclen]') || {}).value === '24h', 6000), 'then shows the length');
   await close();
   await openAcct(); await sl(300);

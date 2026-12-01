@@ -37,14 +37,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   check(await until(own, () => /Imported/.test(document.body.innerText) || location.hash.startsWith('#dc='), 15000), 'a made-up project is imported');
   await sl(800);
 
-  /* the new project flow: on for the team unless an admin turns it off in Settings (JP 2026-11-23 "only admin can turn on and off") */
+  /* the project flow is the only one now – no switch any more (live check 2026-12-01) */
   await own.evaluate(() => { document.querySelector('[data-act=settings]').click(); document.querySelector('[data-settab=team]') && document.querySelector('[data-settab=team]').click(); }); await sl(500);
-  const fl0 = await own.evaluate(() => { const c = document.querySelector('[data-flowteam]'); return c ? c.checked : null; });
-  check(fl0 === true, 'Settings (admin): New project flow, on by default ' + fl0);
-  await own.evaluate(() => { const c = document.querySelector('[data-flowteam]'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(800);
-  await own.evaluate(() => { const x = document.querySelector('[data-act=close]'); if (x) x.click(); }); await sl(300); await own.evaluate(() => { document.querySelector('[data-act=settings]').click(); document.querySelector('[data-settab=team]') && document.querySelector('[data-settab=team]').click(); }); await sl(500);
-  check(await own.evaluate(() => { const c = document.querySelector('[data-flowteam]'); return c && !c.checked && window.DocHost && DocHost.flowOn && DocHost.flowOn() === false; }), 'an admin can turn it off for the team (saved: still off when Settings opens again)');
-  await own.evaluate(() => { const c = document.querySelector('[data-flowteam]'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(800);
+  check(await own.evaluate(() => !document.querySelector('[data-flowteam]') && window.DocHost && DocHost.flowOn && DocHost.flowOn() === true), 'Settings has no "New project flow" switch – the flow is always on');
   /* the team's colours (JP 2026-11-23): an admin picks a palette, everyone in the team gets it */
   await own.evaluate(() => document.querySelector('[data-act=pal][data-pal=dgreen]').click()); await sl(900);
   const pal = await own.evaluate(() => ({ attr: document.documentElement.getAttribute('data-pal'), acc: getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(), on: (document.querySelector('.t-pal[aria-checked=true]') || { getAttribute: () => '' }).getAttribute('data-pal') }));

@@ -661,7 +661,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'ed4f71c8d8c2';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '23a88a8ce433';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -784,7 +784,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     out += '<div class="t-cols"><div class="t-col">' + (sees('docs') ? hereCard() : '') + clockCard() + newsCard();   /* "Denne uka" is gone – Oversikt shows what needs doing (JP 2026-11-24 22:57) */
     if (rank() >= 3 && S.requests.length) out += '<a class="t-card acc t-link" href="#req"><h2>' + L(S.requests.length + ' waiting to join', S.requests.length + ' venter på å bli med') + '</h2><span class="t-small">' + L('Check their code and approve them under Team.', 'Sjekk koden deres og godkjenn dem under Team.') + '</span></a>';
     if (sees('meet')) {
-    out += '<p class="t-h">' + (next && ahead(next) ? L('Next meeting', 'Neste møte') : L('Latest meeting', 'Siste møte')) + '</p>';
+    out += '<p class="t-h">' + (!next ? L('Meetings', 'Møter') : ahead(next) ? L('Next meeting', 'Neste møte') : L('Latest meeting', 'Siste møte')) + '</p>';
     out += next ? meetingCard(next) : '<div class="t-card"><p class="t-empty">' + L('No meetings yet.', 'Ingen møter ennå.') + '</p>' + (canA('meet') ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>'; }
     if (sees('act')) {
     out += '<p class="t-h"><span>' + L('My open actions', 'Mine åpne oppgaver') + '</span><span>' + mine.length + '</span></p>';
@@ -1142,7 +1142,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var box = document.getElementById('accessBox'); if (!box) return;
     /* the last answer is shown at once and Cloudflare's own is put in when it comes (JP 2026-11-29: it took 1.5–2 s) – only the lengths are kept */
     var KEY = 'team.cflogin', old = null; try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-    if (old && old.app) accessDraw(box, old); else box.innerHTML = '<p class="t-small">' + L('Reading the e-mail login …', 'Leser e-postinnloggingen …') + '</p>';
+    if (old && old.app) accessDraw(box, old); else box.innerHTML = '<p class="t-h">' + L('E-mail login', 'E-postinnlogging') + '</p><div class="t-setrow"><span><b>' + L('Ask for the e-mail code again after', 'Be om e-postkoden igjen etter') + '</b><small>' + L('For everyone on work.jplundberg.com – all teams – and your own e-mail login to jplundberg.com.', 'For alle på work.jplundberg.com – alle team – og din egen e-postinnlogging på jplundberg.com.') + '</small></span><select disabled aria-busy="true"><option>' + L('Fetching …', 'Henter …') + '</option></select></div>';   /* the row is there at once, only the choice waits (live check 2026-12-01: a lone "Reading …" line, then the page jumped) */
     var r = null; try { r = await api('cflogin'); } catch (e) { r = { error: (e && e.message) || 'error' }; }
     box = document.getElementById('accessBox'); if (!box) return;
     if (r && r.app && !r.error) { try { localStorage.setItem(KEY, JSON.stringify({ app: r.app, org: r.org, pol: !!r.pol })); } catch (e) {} }
@@ -1161,7 +1161,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   async function setAccess(d) {
     if (!d) return; toast(L('Saving in Cloudflare …', 'Lagrer i Cloudflare …')); try { localStorage.removeItem('team.cflogin'); } catch (e) {}
-    try { var r = await api('cflogin', { method: 'PUT', body: { d: d } }); if (r && r.ok && r.org === false) toast(L('Saved for Team – Cloudflare kept its general login as it was', 'Lagret for Team – Cloudflare beholdt den generelle innloggingen som før')); else if (r && r.ok) toast(L('Saved – new logins follow it', 'Lagret – nye innlogginger følger den')); else throw new Error((r && r.error) || ''); }
+    try { var r = await api('cflogin', { method: 'PUT', body: { d: d } }); if (r && r.ok) { try { localStorage.setItem('team.cflogin', JSON.stringify({ app: d, org: r.org === false ? null : d, pol: true })); } catch (e2) {} } if (r && r.ok && r.org === false) toast(L('Saved for Team – Cloudflare kept its general login as it was', 'Lagret for Team – Cloudflare beholdt den generelle innloggingen som før')); else if (r && r.ok) toast(L('Saved – new logins follow it', 'Lagret – nye innlogginger følger den')); else throw new Error((r && r.error) || ''); }
     catch (e) { toast(L('Not saved: ', 'Ikke lagret: ') + ((e && e.message) || '')); }
     fillAccess();
   }
@@ -1266,7 +1266,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function viewDocs() {
     if (/^#d[rc]=/.test(location.hash)) S.dtab = 'doc'; else if (/^#files/.test(location.hash)) S.dtab = 'files';
     var DT = dtabsOn(); if (DT.length && !DT.some(function (t) { return t[0] === S.dtab; })) S.dtab = DT[0][0];
-    var out = '<div class="t-dhead">' + head(L('Documentation', 'Dokumentasjon'), L('Documentation for each project – requirements, document plan, delivery, comparison and final check. The same tools as in /cmd.', 'Dokumentasjon per prosjekt – krav, dokumentplan, levering, sammenligning og sluttkontroll. De samme verktøyene som i /cmd.'));
+    var out = '<div class="t-dhead">' + head(L('Documentation', 'Dokumentasjon'), L('Documentation for each project – requirements, document plan, delivery, comparison and final check.', 'Dokumentasjon per prosjekt – krav, dokumentplan, levering, sammenligning og sluttkontroll.'));
     out += '<div class="t-pick t-noprint" role="group">' + DT.map(function (t) { return [t[0], L(t[1], t[2])]; }).map(function (o) { return '<label><input type="radio" name="dtab" data-dtab="' + o[0] + '"' + (S.dtab === o[0] ? ' checked' : '') + '>' + o[1] + '</label>'; }).join('') + '</div><p></p>';
     /* Import from /cmd lives in Settings → Backup, for the owner only (review 19) */
     out += '</div>';
@@ -1702,7 +1702,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ls = ls.filter(function (r) { return !(S.upWipe && S.upWipe[r.d.lid]); });   /* "Slett filene" waits out its Undo time hidden */
     /* the card (JP 2026-11-25): what acts on the link (Remind, Copy, Switch off – or Delete the files once it is off) sits small next to the title;
        what acts on the files (Name and download, Put in a project) at the bottom; each file has its own eye and download */
-    if (!ls.length) out += '<p class="t-empty">' + L('No upload links right now. Send one to a contractor: files for a project go straight into its Levering, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.') + '</p>';
+    if (!ls.length) out += '<p class="t-lnone">' + ic('docs') + '<span>' + L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.') + '</span></p>';
     if (ls.length) out += '<p class="t-h" data-uphead>' + L('Upload links', 'Opplastingslenker') + '</p>' + ls.map(function (r) { var live = r.d.exp > Date.now() && !r.d.off, hasP = !!(r.d.pid && projName(r.d.pid));
       var top = live ? remindBtn(r) + '<button class="t-btn sm ghost" type="button" data-act="upcopy" data-id="' + esc(r.id) + '">' + L('Copy the link', 'Kopier lenken') + '</button>' + (rank() >= 1 ? '<button class="t-btn sm ghost t-danger" type="button" data-act="upoff" data-id="' + esc(r.id) + '">' + L('Switch off', 'Slå av') + '</button>' : '')
         : (!hasP && rank() >= 1 ? '<button class="t-btn sm ghost t-danger" type="button" data-act="upwipe" data-id="' + esc(r.id) + '" hidden>' + L('Delete the files', 'Slett filene') + '</button>' : '');
@@ -1720,7 +1720,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return out;
   }
   /* when the last card goes (an old link with nothing waiting), the heading goes too and the empty text shows (2026-11-27 – a lone heading was left) */
-  function upEmpty() { if (document.querySelector('#app .t-upl')) return; var h = document.querySelector('#app [data-uphead]'); if (!h) return; var p = document.createElement('p'); p.className = 't-empty'; p.textContent = L('No upload links right now. Send one to a contractor: files for a project go straight into its Levering, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.'); h.replaceWith(p); }
+  function upEmpty() { if (document.querySelector('#app .t-upl')) return; var h = document.querySelector('#app [data-uphead]'); if (!h) return; var p = document.createElement('p'); p.className = 't-lnone'; p.innerHTML = ic('docs') + '<span></span>'; p.lastChild.textContent = L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.'); h.replaceWith(p); }
   /* what came in on each upload link: the names are opened here with the link's key */
   async function loadUploads() {
     var ls = links(); if (!ls.length) return;
@@ -1858,7 +1858,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return '<p class="t-h"><span>' + L('Inspections in progress', 'Befaringer under arbeid') + '</span><span>' + ins.length + '</span></p><div class="t-projs">' + ins.slice(0, 6).map(function (r) {
       var f = fs.filter(function (x) { return x.d && x.d.pi === r.id; }), t3 = f.filter(function (x) { return String(x.d.tg) === '3'; }).length;
       var now = f.filter(function (x) { var p = x.d.pri || (x.d.tg !== 'iu' && x.d.tg !== '' && x.d.tg != null && x.d.kg !== '' && x.d.kg != null && (+x.d.tg) * (+x.d.kg) >= 6 ? 'now' : ''); return p === 'now'; }).length, s0 = st[r.d.st || ''] || st[''];
-      return '<a class="t-card t-link t-inspc" href="#in=' + esc(r.id) + '"><h2>' + esc(r.d.name || L('Inspection', 'Befaring')) + '</h2><span class="t-small">' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : ''].filter(Boolean).join(' · ')) + '</span><span class="t-chips t-inspcc"><span class="t-chip ' + s0[0] + '">' + s0[1] + '</span><span class="t-chip">' + (f.length === 1 ? L('1 finding', '1 funn') : L(f.length + ' findings', f.length + ' funn')) + '</span>' + (t3 ? '<span class="t-chip bad">TG3 · ' + t3 + '</span>' : '') + (now ? '<span class="t-chip bad">' + L('Immediate', 'Strakstiltak') + ' · ' + now + '</span>' : '') + '</span></a>'; }).join('') + '</div>';
+      return '<a class="t-card t-link t-inspc" href="#in=' + esc(r.id) + '"><h2>' + esc(r.d.name || L('Inspection', 'Befaring')) + '</h2><span class="t-small">' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : ''].filter(Boolean).join(' · ')) + '</span><span class="t-chips t-inspcc"><span class="t-chip ' + s0[0] + '">' + s0[1] + '</span><span class="t-chip">' + (f.length === 1 ? L('1 finding', '1 funn') : L(f.length + ' findings', f.length + ' funn')) + '</span>' + (t3 ? '<span class="t-chip bad">' + t3 + ' TG3</span>' : '') + (now ? '<span class="t-chip bad">' + now + ' ' + (now === 1 ? L('immediate', 'strakstiltak') : L('immediate', 'strakstiltak')) + '</span>' : '') + '</span></a>'; }).join('') + '</div>';
   }
   function projectsCard() {
     var ps = docRO().dctl || []; if (!ps.length) return '';
@@ -1939,13 +1939,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   async function clockOut() { var r = clockRun(S.me.email); if (!r) return; if (await putRec('clk', r.id, Object.assign({}, r.d, { end: Date.now() }))) { draw(); toast(L('Clocked out · ', 'Stemplet ut · ') + dur(Date.now() - r.d.start)); } }
   /* admins: the switch for the whole team and one per person */
   /* the new project flow in Documentation (JP 2026-11-23): on for the whole team unless an admin turns it off (record cfgprojflow, kind cfg) */
-  function flowCfgOn() { var r = S.recs.cfgprojflow; return !(r && !r.del && r.d && r.d.on === false); }
-  function flowAdmin() {
-    if (rank() < 3) return '';
-    var on = flowCfgOn();
-    return '<label class="t-switch"><span><b>' + L('New project flow', 'Ny prosjektflyt') + '</b><small>' + (on ? L('On – projects go Requirements → Document plan → Delivery → Comparison → Final check.', 'På – prosjektene går Krav → Dokumentplan → Levering → Sammenligning → Sluttkontroll.') : L('Off – projects show the old view (Requirements, Received, Report).', 'Av – prosjektene viser den gamle visningen (Krav, Mottak, Rapport).')) + '</small></span><input type="checkbox" data-flowteam' + (on ? ' checked' : '') + '></label>';
-  }
-  async function flowSet(on) { if (await putRec('cfg', 'cfgprojflow', { on: !!on }, L('Project flow', 'Prosjektflyt'))) { if (S.sheet) settingsSheet(); draw(); } }
+  function flowCfgOn() { return true; }   /* the flow is the only one now – the test switch is gone (live check 2026-12-01) */
+  function flowAdmin() { return ''; }
   /* ---------- lock after a while without use (JP 2026-11-25 22:01) ----------
      An admin picks per team how long a device may sit unused before the Team passcode is needed again (cfg record cfgidlelock,
      kind cfg – only admins write it, checked by the Worker). Each device keeps the choice and the time it was last used in
@@ -1997,9 +1992,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function openSheet(html, cls) {
     var fromSet = cls !== 'set' && !!(S.sheet && (S.sheet.querySelector('.t-settabs') || S.sheet.__ret));   /* opened from Settings (a person, an invite): closing it goes back there */
     closeSheet(true);
+    if (cls === 't-isheet') html = '<button type="button" class="t-shx" data-act="close" aria-label="' + L('Close', 'Lukk') + '">' + ic('x') + '</button>' + html;   /* the Befaring forms get a ✕ (live check 2026-12-01: only Esc closed them) */
     var bg = document.createElement('div'); bg.className = 't-sheetbg'; bg.innerHTML = '<div class="t-sheet' + (cls ? ' t-sheet-' + cls : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
     document.body.appendChild(bg); S.sheet = bg; bg.__ret = fromSet;
-    var f = bg.querySelector('input:not([readonly]), select'); if (f && !/Mobi/.test(navigator.userAgent)) f.focus();
+    var f = bg.querySelector('input:not([readonly]), select'); if (f && cls !== 'set' && !/Mobi/.test(navigator.userAgent)) f.focus();   /* Settings never puts the cursor in a field by itself (live check 2026-12-01: Roller opened in a role's name) */
   }
   /* your teams: each one is separate – switching opens it (unlocked once per device, like the first) */
   function teamsSheet() {
@@ -2129,7 +2125,6 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (t.hasAttribute('data-clockteam')) return clockSet({ on: t.checked });
     if (t.hasAttribute('data-lockmin')) return lockSet(+t.value || 0);
     if (t.hasAttribute('data-acclen')) return setAccess(t.value);
-    if (t.hasAttribute('data-flowteam')) return flowSet(t.checked);
     if (t.dataset.clockm) return clockSet({ who: t.dataset.clockm, allow: t.checked });
     if (t.hasAttribute('data-push')) { setPush(t.checked).then(function () { t.checked = pushOn(); }); return; }
     if (t.name === 'fproj') { S.fproj = t.value; return; }

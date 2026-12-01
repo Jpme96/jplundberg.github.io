@@ -272,7 +272,7 @@
       (can('edit', gOf(home[1], home[0])) ? '<button type="button" class="text-btn" data-dcdwo>' + esc(k('ui.dcn-change', 'Change')) + '</button>' : '') + '</div>' +
       (dwOpen ? dwPick(home[1], home[0]) : '') +
       (ask && !dwOpen && can('edit', gOf(home[1], home[0])) ? '<div class="dc-dwask"><span>' + esc(k('ui.dc-dw-ask', 'Should the drawings also be delivered as DWG?')) + '</span><button type="button" class="dc-chip" data-dcdw="' + home[0] + '|' + esc(home[1].id) + '|both">' + esc(k('ui.dc-dw-yes', 'Yes')) + '</button><button type="button" class="dc-chip" data-dcdw="' + home[0] + '|' + esc(home[1].id) + '|pdf">' + esc(k('ui.dc-dw-no', 'No, only PDF')) + '</button></div>' : '') +
-      row('both', k('ui.dc-dw-n-both', 'Both PDF and DWG'), 'stt-ok') + row('pdf', k('ui.dc-dw-n-pdf', 'Only PDF – DWG missing'), need.pdf ? 'stt-bad' : cur === 'pdf' ? 'stt-ok' : 'stt-soon') + row('dwg', k('ui.dc-dw-n-dwg', 'Only DWG – PDF missing'), need.dwg ? 'stt-bad' : cur === 'dwg' ? 'stt-ok' : 'stt-soon') + '</section>';
+      row('both', k('ui.dc-dw-n-both', 'Both PDF and DWG'), 'stt-ok') + row('pdf', cur === 'pdf' ? k('ui.dc-dw-n-pdfok', 'PDF – as required') : k('ui.dc-dw-n-pdf', 'Only PDF – DWG missing'), need.pdf ? 'stt-bad' : cur === 'pdf' ? 'stt-ok' : 'stt-soon') + row('dwg', cur === 'dwg' ? k('ui.dc-dw-n-dwgok', 'DWG – as required') : k('ui.dc-dw-n-dwg', 'Only DWG – PDF missing'), need.dwg ? 'stt-bad' : cur === 'dwg' ? 'stt-ok' : 'stt-soon') + '</section>';
   }
   var SHC = {};   /* checked once a session: a file this device doesn't have isn't looked for again on every redraw */
   function shareMissing(p) { if (!HOST || !HOST.fup) return;

@@ -494,7 +494,7 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-kv th, .t-kv td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 15px; vertical-align: top; }
 .t-kv tr:first-child th, .t-kv tr:first-child td { border-top: 0; }
 .t-kv th { width: 40%; color: var(--muted); font-weight: 500; }
-.t-ipre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0; font-size: 15px; }
+.t-ipre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 6px; font-size: 15px; line-height: 1.5; }   /* plain text – the framed box looked like a field to type in (live check 2026-12-01) */
 .t-irep { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
 .t-irep label { display: flex; align-items: center; gap: 8px; }
 .t-irev { margin-top: 12px; }
@@ -758,8 +758,10 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .rp-os .rp-leg2 h3 { margin-top: 10px; }
 .rp-os table.rp-kv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; width: 100%; }
 .rp-os table.rp-kv tbody { display: contents; }
-.rp-os table.rp-kv tr { display: grid; grid-template-columns: 46% minmax(0, 1fr); gap: 8px; border-bottom: 1px solid var(--rl1); }
-.rp-os table.rp-kv th { width: auto; color: #5f6470; font-weight: 600; }
+.rp-os table.rp-kv tr { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: 10px; border-bottom: 1px solid var(--rl1); }
+.rp-os table.rp-kv th { color: #5f6470; font-weight: 600; }
+/* the values had cmd's 34 % table width inside their grid cell – words broke mid-way ("30./novemb/er", live check 2026-12-01 19:20) */
+.rp-os table.rp-kv th, .rp-os table.rp-kv td { width: auto !important; display: block !important; padding: 5px 0 !important; margin: 0 !important; word-break: normal; overflow-wrap: break-word; hyphens: manual; }
 .rp-os .rp-charts2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px 24px; align-items: start; }
 .rp-os .rp-charts2 .rp-bar1 { grid-template-columns: minmax(0, 40%) minmax(0, 1fr) 22px minmax(0, 22%); }
 .rp-os .rp-fph { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
@@ -894,9 +896,22 @@ button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-si
   .t-aown { grid-template-columns: repeat(4, minmax(0, 1fr)); } .t-aown input { grid-column: 1 / -1; }
   .t-aown, .t-appanel { grid-column: 1 / -1; }
 }
-@container (max-width: 440px) {
+@container (max-width: 600px) {   /* in the Settings sheet four levels side by side cut "Kan godkjenne" – two by two (live check 2026-12-01) */
   .t-arow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .t-aown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .t-ipnavb { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .t-ipnav .text-btn.t-irmpart { color: var(--bad); font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.rp-os .rp-part h3 .rp-nsc { font-weight: 500; opacity: .82; }
+/* live check 2026-12-01: the finding and inspection sheets had cut choices ("KG 3 – Store konsekvens…") – a wider sheet on a PC, Cancel beside Save on a bar */
+@media (min-width: 700px) { .t-sheet.t-sheet-t-isheet { max-width: 720px; } }
+html.tz-wide .t-sheet.t-sheet-t-isheet { max-width: 720px; }
+.t-sheet .t-irow { gap: 10px; border-top: 1px solid var(--line); margin-top: 6px; }
+.t-ib2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; container-type: inline-size; }
+@media (min-width: 1000px) { .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.t-ib2 .fdv-kv th { width: 45%; }
+.t-sheet.t-sheet-t-isheet { position: relative; }
+.t-shx { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border: 0; background: transparent; border-radius: 10px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2; }
+.t-shx:hover { background: var(--card2); } .t-shx svg { width: 18px; height: 18px; }
+.t-sheet-t-isheet > h2 { padding-right: 44px; }

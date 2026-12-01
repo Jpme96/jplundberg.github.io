@@ -75,7 +75,7 @@
       function measure(doc) {
         var top0 = doc.getBoundingClientRect().top, Y = function (el, w) { var b = el.getBoundingClientRect(); return w ? b.bottom - top0 : b.top - top0; };
         var total = doc.scrollHeight;
-        var atoms = [].slice.call(doc.querySelectorAll('h2, h3, p, tr, li, .rp-f, figure, .rp-bar1, .rp-mxt, .rp-tgt, .rp-head, .rp-cvt tr, footer')).map(function (e) { return [Y(e), Y(e, 1), /^H[23]$/.test(e.tagName)]; });
+        var atoms = [].slice.call(doc.querySelectorAll('h2, h3, p, tr, li, .rp-f, figure, .rp-bar1, .rp-mxt, .rp-tgt, .rp-head, .rp-cvt tr, footer, .rp-keep, .rp-leg2')).map(function (e) { return [Y(e), Y(e, 1), /^H[23]$/.test(e.tagName)]; });
         var forced = [].slice.call(doc.querySelectorAll('.rp-newpage')).map(function (e) { return Y(e); }).concat([].slice.call(doc.querySelectorAll('.rp-cover')).map(function (e) { return Y(e, 1) + 1; })).filter(function (y) { return y > 4; }).sort(function (a, b) { return a - b; });
         var cuts = [], st = 0;
         while (st < total - 2) {
