@@ -121,7 +121,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => { const r = document.querySelector('[data-istep="b"]'); r.click(); });
   check(await until(pg, () => /Madeup Eiendom AS/.test(document.querySelector('.t-insp2').textContent)), 'the Building step shows the details');
   await pg.evaluate(() => { const r = document.querySelector('[data-istep="r"]'); r.click(); });
-  await until(pg, () => !!document.querySelector('button[data-icon]')); await pg.click('button[data-icon]');
+  await until(pg, () => !!document.querySelector('button[data-icon]')); await pg.evaluate(() => document.querySelector('button[data-icon]').click());
   await until(pg, () => !!document.querySelector('form[data-icon] textarea')); await pg.type('form[data-icon] textarea', 'Bygget er i middels stand – made-up conclusion.');
   await pg.click('form[data-icon] button[type=submit]');
   check(await until(pg, () => /middels stand/.test(document.querySelector('.t-insp2').textContent)), 'the conclusion is saved');

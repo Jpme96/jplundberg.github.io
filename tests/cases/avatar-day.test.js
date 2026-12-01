@@ -20,7 +20,7 @@ const { shared, until, sl, go } = require('../lib/browser'); const { check, done
     const sofa = Avatar.couple('sofa', L, L, {}), hold = Avatar.couple('hold', L, L, {});
     return { cold: [cold.top, cold.hat, cold.wxScarf ? 'scarf' : 'none'], warm: warm.top, earned: earned.badge || 'none', trimmed: [trimmed.badge, trimmed.neck, trimmed.pat, trimmed.topC, trimmed.hair, trimmed.hat, trimmed.glasses].join(','), seated: /scale\(1 \.56\)|av-sit/.test(sofa) && !/scale\(1 \.56\)|av-sit/.test(hold) };
   });
-  check(day.cold.join(',') === 'puffer,beanie,scarf', 'cold: a padded jacket, beanie and scarf ' + day.cold);
+  check((day.cold.join(',') === 'puffer,beanie,scarf' || (new Date().getMonth() === 11 && day.cold.join(',') === 'puffer,santa,scarf')), 'cold: a padded jacket, beanie and scarf ' + day.cold);
   check(day.warm === 'tee', 'warm: a T-shirt instead of the sweater (' + day.warm + ')');
   check(day.earned === 'none', 'no earned badges any more, even with today’s top 3 done (' + day.earned + ')');
   check(day.trimmed === ',,,#d93a3a,side,none,round', 'F0: removed settings go, removed choices become the nearest kept one, your top colour stays (' + day.trimmed + ')');

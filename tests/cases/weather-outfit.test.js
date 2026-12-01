@@ -12,7 +12,7 @@ const { open, sl } = require('../lib/browser'); const { check, done } = require(
     const person = Avatar.personLook({ id: 'p1', name: 'Test' });
     return { snow, rain, warm, umbrella: /data-f25/.test(rainSvg), person };
   });
-  check(r.snow.hat === 'beanie' && r.snow.wxScarf && r.snow.top === 'puffer', 'snow: a beanie, a scarf and a padded jacket ' + JSON.stringify([r.snow.hat, r.snow.wxScarf, r.snow.top]));
+  check((r.snow.hat === 'beanie' || (new Date().getMonth() === 11 && r.snow.hat === 'santa')) &&   /* in December the Santa hat is his winter hat (avatar.js W.santa) */ r.snow.wxScarf && r.snow.top === 'puffer', 'snow: a beanie, a scarf and a padded jacket ' + JSON.stringify([r.snow.hat, r.snow.wxScarf, r.snow.top]));
   check(r.rain.wxHold === 'umbrella' && r.umbrella, 'rain: the umbrella in the hand (2.5D)');
   check(r.warm.top === 'tee' && !r.warm.wxHold, 'warm: a T-shirt, nothing in the hand');
   check(!r.person.wxHold && r.person.hat !== 'beanie', 'the people in People are not dressed by your weather');
