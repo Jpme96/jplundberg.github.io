@@ -19,7 +19,7 @@
   Styles.prototype.id = function (o) {
     o = o || {}; var self = this, key = JSON.stringify(o); if (this.m.x[key] != null) return this.m.x[key];
     var get = function (tab, list, k0, xml) { if (tab[k0] == null) { tab[k0] = list.length; list.push(xml); } return tab[k0]; };
-    var fo = o.font || {}, fk = JSON.stringify(fo), fid = get(this.m.f, this.fonts, fk, '<font>' + (fo.b ? '<b/>' : '') + (fo.i ? '<i/>' : '') + (fo.u ? '<u/>' : '') + '<sz val="' + (fo.sz || 10) + '"/><color rgb="FF' + (fo.c || '2A2859') + '"/><name val="Arial"/></font>');
+    var fo = o.font || {}, fk = JSON.stringify(fo), fid = get(this.m.f, this.fonts, fk, '<font>' + (fo.b ? '<b/>' : '') + (fo.i ? '<i/>' : '') + (fo.u ? '<u/>' : '') + '<sz val="' + (fo.sz || 10) + '"/><color rgb="FF' + (fo.c || '18181B') + '"/><name val="Arial"/></font>');
     var flid = o.fill ? get(this.m.fl, this.fills, o.fill, '<fill><patternFill patternType="solid"><fgColor rgb="FF' + o.fill + '"/><bgColor indexed="64"/></patternFill></fill>') : 0;
     var bd = o.border || '', bid = bd ? get(this.m.b, this.borders, bd, (function () { var p = bd.split(':'), side = p[0], st = p[1] || 'thin', c = p[2] || 'D5D5DC', e = function (s) { return s === side ? '<' + s + ' style="' + st + '"><color rgb="FF' + c + '"/></' + s + '>' : '<' + s + '/>'; }; return '<border>' + e('left') + e('right') + e('top') + e('bottom') + '<diagonal/></border>'; })()) : 0;
     var nid = 0; if (o.nf) { if (this.m.n[o.nf] == null) { this.m.n[o.nf] = 164 + this.nf.length; this.nf.push('<numFmt numFmtId="' + this.m.n[o.nf] + '" formatCode="' + X(o.nf) + '"/>'); } nid = this.m.n[o.nf]; }
@@ -105,15 +105,15 @@
   }
   /* ---------- the befaring in it ---------- */
   function lum(hex) { var n = parseInt(hex, 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255; return .2126 * r + .7152 * g + .0722 * b; }
-  var TGC = { 0: ['E5FFE6', '0B5A3D'], 1: ['C7FDE9', '0B5A3D'], 2: ['FFF1D1', '8A5A00'], 3: ['FFE1DC', '9A2F05'], iu: ['ECECF2', '4B4A6E'] };   /* Oslo kommune's soft chips (JP 2026-12-01) */
+  var TGC = { 0: ['E5FFE6', '0B5A3D'], 1: ['C7FDE9', '0B5A3D'], 2: ['FFF1D1', '8A5A00'], 3: ['FFE1DC', '9A2F05'], iu: ['ECECF2', '575762'] };   /* soft grade chips – they never follow the accent */
   var TGBAR = { 0: '43F8B6', 1: '2FB98A', 2: 'F2B544', 3: 'C4441F', iu: '8A89A6' };
   var PRC = { now: 'C4441F', y1: 'E08A1E' };
   function build(D) {
-    var st = new Styles(), A = String(D.accent || '#9d174d').replace('#', '').toUpperCase(), AF = lum(A) > .6 ? '2A2859' : 'FFFFFF';
+    var st = new Styles(), A = String(D.accent || '#9d174d').replace('#', '').toUpperCase(), AF = lum(A) > .6 ? '18181B' : 'FFFFFF';
     var S = {
       h: st.id({ font: { b: 1, c: AF }, fill: A, al: { v: 'center', wrap: 1 } }), td: st.id({ al: { v: 'top', wrap: 1 } }), tdB: st.id({ font: { b: 1 }, al: { v: 'top', wrap: 1 } }), tdC: st.id({ al: { h: 'center', v: 'top' } }),
-      kr: st.id({ nf: '#,##0" kr"', al: { v: 'top' } }), link: st.id({ font: { u: 1, c: A }, al: { v: 'top' } }), mut: st.id({ font: { sz: 9, c: '4B4A6E' } }), sec: st.id({ font: { b: 1, sz: 9, c: A } }),
-      th: st.id({ font: { b: 1, sz: 9, c: '4B4A6E' }, border: 'bottom' }), thC: st.id({ font: { b: 1, sz: 9, c: '4B4A6E' }, border: 'bottom', al: { h: 'center' } }), thR: st.id({ font: { b: 1, sz: 9, c: '4B4A6E' }, border: 'bottom', al: { h: 'right' } }),
+      kr: st.id({ nf: '#,##0" kr"', al: { v: 'top' } }), link: st.id({ font: { u: 1, c: A }, al: { v: 'top' } }), mut: st.id({ font: { sz: 9, c: '575762' } }), sec: st.id({ font: { b: 1, sz: 9, c: A } }),
+      th: st.id({ font: { b: 1, sz: 9, c: '575762' }, border: 'bottom' }), thC: st.id({ font: { b: 1, sz: 9, c: '575762' }, border: 'bottom', al: { h: 'center' } }), thR: st.id({ font: { b: 1, sz: 9, c: '575762' }, border: 'bottom', al: { h: 'right' } }),
       n: st.id({ al: { h: 'center' } }), nB: st.id({ font: { b: 1 }, al: { h: 'center' }, border: 'top' }), sumL: st.id({ font: { b: 1 }, border: 'top' }), krB: st.id({ font: { b: 1, c: A }, nf: '#,##0" kr"', border: 'top' }), krR: st.id({ nf: '#,##0" kr"' }),
       title: st.id({ font: { b: 1, sz: 16 } }), h2: st.id({ font: { b: 1, sz: 13 } }), b10: st.id({ font: { b: 1 }, al: { v: 'top' } }), wrap: st.id({ al: { v: 'top', wrap: 1 } })
     };
@@ -167,9 +167,9 @@
     var cnt = function (pred) { return f.filter(pred).length; };
     var uniq = {}; f.forEach(function (x) { uniq[x.code || ''] = 1; }); var nParts = (D.d.parts || []).length || Object.keys(uniq).length;
     var tg3 = cnt(function (x) { return String(x.tg) === '3'; }), pNow = cnt(function (x) { return P.priOf(x, f).p === 'now'; }), pY1 = cnt(function (x) { return P.priOf(x, f).p === 'y1'; }), nIu = (D.d.parts || []).filter(function (p) { return ((D.d.ps || {})[p.c] || {}).st === 'iu'; }).length;
-    var cards = [[k('ui.tb-s-p', 'Building parts'), nParts, '', k('ui.tx-c-parts', 'on the list'), '2A2859'], [k('ui.tb-findings', 'Findings'), N, N ? 'COUNTA(' + R(0) + ')' : '', k('ui.tx-c-f', 'recorded'), '2A2859'], ['TG3', tg3, N ? 'COUNTIF(' + R(7) + ',3)' : '', N ? k('ui.tx-c-share', '{p} % of the findings', { p: Math.round(tg3 / N * 100) }) : '', 'C4441F'], [k('ui.tb-p-now', 'Immediate action'), pNow, N ? 'COUNTIF(' + R(15) + ',"' + P.priName('now').replace(/"/g, '') + '")' : '', k('ui.tx-c-now', 'to do now'), 'C4441F'], [k('ui.tb-p-y1', 'Within 1 year'), pY1, N ? 'COUNTIF(' + R(15) + ',"' + P.priName('y1').replace(/"/g, '') + '")' : '', k('ui.tx-c-y1', 'the next 12 months'), 'B26A00'], [k('ui.tb-ps-iu', 'Not examined'), nIu, '', k('ui.tx-c-iu', 'to check later'), '5B4B8A']];
+    var cards = [[k('ui.tb-s-p', 'Building parts'), nParts, '', k('ui.tx-c-parts', 'on the list'), '18181B'], [k('ui.tb-findings', 'Findings'), N, N ? 'COUNTA(' + R(0) + ')' : '', k('ui.tx-c-f', 'recorded'), '18181B'], ['TG3', tg3, N ? 'COUNTIF(' + R(7) + ',3)' : '', N ? k('ui.tx-c-share', '{p} % of the findings', { p: Math.round(tg3 / N * 100) }) : '', 'C4441F'], [k('ui.tb-p-now', 'Immediate action'), pNow, N ? 'COUNTIF(' + R(15) + ',"' + P.priName('now').replace(/"/g, '') + '")' : '', k('ui.tx-c-now', 'to do now'), 'C4441F'], [k('ui.tb-p-y1', 'Within 1 year'), pY1, N ? 'COUNTIF(' + R(15) + ',"' + P.priName('y1').replace(/"/g, '') + '")' : '', k('ui.tx-c-y1', 'the next 12 months'), 'B26A00'], [k('ui.tb-ps-iu', 'Not examined'), nIu, '', k('ui.tx-c-iu', 'to check later'), '5B4B8A']];
     cards.forEach(function (q, i) {
-      var c = 1 + i * 2, top = st.id({ fill: 'F1FDFF', font: { b: 1, sz: 8, c: '4B4A6E' }, border: 'top:thick:' + (q[4] === '2A2859' ? A : q[4]) }), mid = st.id({ fill: 'F1FDFF', font: { b: 1, sz: 24, c: q[4] }, al: { h: 'left', v: 'center' } }), bot = st.id({ fill: 'F1FDFF', font: { sz: 8, c: '4B4A6E' } });
+      var c = 1 + i * 2, top = st.id({ fill: 'F5F5F7', font: { b: 1, sz: 8, c: '575762' }, border: 'top:thick:' + (q[4] === '18181B' ? A : q[4]) }), mid = st.id({ fill: 'F5F5F7', font: { b: 1, sz: 24, c: q[4] }, al: { h: 'left', v: 'center' } }), bot = st.id({ fill: 'F5F5F7', font: { sz: 8, c: '575762' } });
       W.set(c, 5, String(q[0]).toUpperCase(), top); W.set(c + 1, 5, '', top); W.set(c, 6, q[1], mid, q[2]); W.set(c + 1, 6, '', mid); W.set(c, 7, q[3], bot); W.set(c + 1, 7, '', bot); W.merges.push(ref(c, 5) + ':' + ref(c + 1, 5), ref(c, 6) + ':' + ref(c + 1, 6), ref(c, 7) + ':' + ref(c + 1, 7));
     });
     W.h[6] = 38;
@@ -200,7 +200,7 @@
       [3, 6, 8, 9, 10, 11, 12].forEach(function (c) { W.set(c, r0 + 1, '', S.th); });
       top.forEach(function (x, i) { var r = r0 + 2 + i, br = rowOf[x.id] + 1, e = P.priOf(x, f), bs = st.id({ border: 'bottom:hair', al: { v: 'top' } });
         W.set(1, r, P.seqOf(x), st.id({ font: { b: 1 }, border: 'bottom:hair', al: { v: 'top' } }), "'" + B.name + "'!A" + br); W.set(2, r, P.partName(x.code, D.d), bs, "'" + B.name + "'!E" + br); W.set(3, r, '', bs);
-        W.set(4, r, x.tg === 'iu' ? 'IU' : x.tg === '' || x.tg == null ? '' : +x.tg, st.id({ font: { b: 1, c: TGC[String(x.tg)] ? TGC[String(x.tg)][1] : '2A2859' }, border: 'bottom:hair', al: { h: 'center', v: 'top' } }), "IF('" + B.name + "'!H" + br + "=\"\",\"\",'" + B.name + "'!H" + br + ")");
+        W.set(4, r, x.tg === 'iu' ? 'IU' : x.tg === '' || x.tg == null ? '' : +x.tg, st.id({ font: { b: 1, c: TGC[String(x.tg)] ? TGC[String(x.tg)][1] : '18181B' }, border: 'bottom:hair', al: { h: 'center', v: 'top' } }), "IF('" + B.name + "'!H" + br + "=\"\",\"\",'" + B.name + "'!H" + br + ")");
         W.set(5, r, P.priName(e.p), st.id({ font: { b: 1, c: PRC[e.p] || A }, border: 'bottom:hair', al: { v: 'top' } }), "'" + B.name + "'!P" + br); W.set(6, r, '', bs);
         var act = [x.atp ? P.actName(x.atp) : '', x.action].filter(Boolean).join(' – '); var bq = "'" + B.name + "'!", nq = bq + 'N' + br, oq = bq + 'O' + br;   /* kind of action – action, never a 0 when one of them is empty (JP 21:43) */
         W.set(7, r, act, bs, 'IF(AND(' + nq + '="",' + oq + '=""),"",' + nq + '&IF(AND(' + nq + '<>"",' + oq + '<>"")," – ","")&' + oq + ')'); for (var cx = 8; cx <= 12; cx++) W.set(cx, r, '', bs);
@@ -210,7 +210,7 @@
     /* done together */
     var cz = []; f.forEach(function (x) { if (x.cz && cz.indexOf(x.cz) < 0) cz.push(x.cz); });
     W.merges.push(ref(1, r1) + ':' + ref(12, r1)); W.set(1, r1, k('ui.tb-together', 'Done together – the cause first').toUpperCase(), S.sec);
-    var tog = st.id({ fill: 'FDF3DD', font: { c: '2A2859' } });
+    var tog = st.id({ fill: 'FDF3DD', font: { c: '18181B' } });
     if (cz.length) cz.forEach(function (c, i) { var r = r1 + 1 + i; for (var cx = 1; cx <= 12; cx++) W.set(cx, r, '', tog); W.merges.push(ref(1, r) + ':' + ref(12, r)); W.set(1, r, P.partName(c, D.d) + '  →  ' + P.drives(f, c).map(function (g) { return P.partName(g.code, D.d) + ' (TG' + (g.tg === 'iu' ? ' IU' : g.tg) + ')'; }).join(', '), tog); });
     else { W.merges.push(ref(1, r1 + 1) + ':' + ref(12, r1 + 1)); W.set(1, r1 + 1, k('ui.tx-tog0', 'No damage is linked to a cause.'), S.mut); }
     var r2 = r1 + 2 + Math.max(1, cz.length);
