@@ -364,7 +364,7 @@
      a part with findings keeps its place until they are deleted, so no finding is ever left without its part. Angre puts it back as it was. */
   function rmPart(id, c) {
     var r = rec(id); if (!r || !r.d || (r.d.lk && r.d.lk.at)) return false;
-    var n = findsOf(finds(id), c).length; if (n) { H.toast(k('ui.tb-rm-has', '{c} has {n} findings – delete them first, then the part can be removed.', { c: c, n: n })); return false; }
+    var n = findsOf(finds(id), c).length; if (n) { H.toast(k('ui.tb-rm-has', '{c} has {n} findings – delete them first.', { c: c, n: n })); return false; }
     var was = (r.d.parts || []).filter(function (x) { return x.c === c; })[0], wps = r.d.ps && r.d.ps[c]; if (!was) return false;
     var at = (r.d.parts || []).indexOf(was), keep = JSON.parse(JSON.stringify(was)), kps = wps ? JSON.parse(JSON.stringify(wps)) : null;
     if (IS.part && IS.part.id === id && IS.part.c === c) IS.part = null;
@@ -938,7 +938,7 @@
     if ((b = t.closest('[data-ipickx]'))) { IS.pick = ''; H.draw(); window.scrollTo(0, 0); return; }
     if ((b = t.closest('[data-ipm]'))) { IS.pm = b.dataset.ipm; IS.pg = ''; H.draw(); return; }
     if ((b = t.closest('[data-ipg]'))) { IS.pg = IS.pg === b.dataset.ipg ? '' : b.dataset.ipg; H.draw(); return; }
-    if ((b = t.closest('[data-ips]'))) { var sq2 = b.dataset.ips.split(':'); if (sq2[2] === 'ok' && findsOf(finds(sq2[0]), sq2[1]).length) { H.toast(k('ui.tb-ok-has', '{c} has findings – it can’t be unchanged. Delete the findings first if they were wrong.', { c: sq2[1] })); return; } patch(sq2[0], function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; var o = d.ps[sq2[1]] || {}; d.ps[sq2[1]] = Object.assign({}, o, { st: sq2[2] }); if (sq2[2] !== 'iu') delete d.ps[sq2[1]].why; if (!d.st) d.st = 'go'; }).then(function () { if (sq2[2] === 'chg' && !findsOf(finds(sq2[0]), sq2[1]).length) findSheet(sq2[0], '', sq2[1]); }); return; }
+    if ((b = t.closest('[data-ips]'))) { var sq2 = b.dataset.ips.split(':'); if (sq2[2] === 'ok' && findsOf(finds(sq2[0]), sq2[1]).length) { H.toast(k('ui.tb-ok-has', '{c} has findings, so it isn’t unchanged.', { c: sq2[1] })); return; } patch(sq2[0], function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; var o = d.ps[sq2[1]] || {}; d.ps[sq2[1]] = Object.assign({}, o, { st: sq2[2] }); if (sq2[2] !== 'iu') delete d.ps[sq2[1]].why; if (!d.st) d.st = 'go'; }).then(function () { if (sq2[2] === 'chg' && !findsOf(finds(sq2[0]), sq2[1]).length) findSheet(sq2[0], '', sq2[1]); }); return; }
     if ((b = t.closest('[data-iunlink]'))) { var ul0 = H.recs()[b.dataset.iunlink]; if (!ul0 || !ul0.d) return; var pr0 = rec(ul0.d.pi); if (!pr0 || locked(pr0)) return; var keepCz = ul0.d.cz;
       /* asks first and has Angre (audit 2026-11-30) */
       H.sure(k('ui.tb-unlink-q', 'Remove the link: {a} is no longer caused by {b}?', { a: seqOf(ul0.d), b: keepCz + ' ' + partName(keepCz, pr0.d) })).then(function (yes) { if (!yes) return;

@@ -5024,10 +5024,10 @@ I18N.add({
   "ui.tb-next0": ["Next not checked: {c}", "Neste ikke sjekket: {c}"],
   "ui.tb-pick-close": ["Close", "Lukk"],
   "ui.tb-from-y": ["from {y}", "fra {y}"],
-  "ui.tb-ok-has": ["{c} has findings – it can’t be unchanged. Delete the findings first if they were wrong.", "{c} har funn – den kan ikke være uendret. Slett funnene først hvis de var feil."],
+  "ui.tb-ok-has": ["{c} has findings, so it isn’t unchanged.", "{c} har funn, så den er ikke uendret."],
   "ui.tb-rm": ["Remove {c} from the inspection", "Fjern {c} fra befaringen"],
   "ui.tb-rm-done": ["{c} removed from the inspection", "{c} er fjernet fra befaringen"],
-  "ui.tb-rm-has": ["{c} has {n} findings – delete them first, then the part can be removed.", "{c} har {n} funn – slett dem først, så kan delen fjernes."],
+  "ui.tb-rm-has": ["{c} has {n} findings – delete them first.", "{c} har {n} funn – slett dem først."],
   "ui.tb-addparts": ["Add building parts", "Legg til bygningsdeler"],
   "ui.tb-pick-done0": ["Done", "Ferdig"],
   "ui.ti-nocon2": ["No conclusion yet – Write the conclusion offers a suggestion made from the findings.", "Ingen konklusjon ennå – Skriv konklusjonen gir et forslag ut fra funnene."]
