@@ -309,22 +309,21 @@
   function isWide() { var de = document.documentElement; return de.classList.contains('tz-wide') || !!(window.matchMedia && matchMedia('(min-width: 1000px)').matches); }
   function findingsHtml(r, f, ed) {
     var wide = ed && isWide(), parts = partsOf(r, f);
-    if (IS.pick === r.id && ed && (!wide || !parts.length)) return pickerHtml(r);   /* the first parts are chosen in the full picker */
-    if (IS.part && IS.part.id === r.id && parts.some(function (p) { return p.c === IS.part.c; })) return partHtml(r, f, ed, IS.part.c, parts);
+    /* adding parts is a Team sheet in the middle, on every screen (JP 2026-12-01 17:44 – the side panel didn't fit Team) */
+    var pk = IS.pick === r.id && ed ? pickSheet(r) : ''; IS.panIn = false;
+    if (IS.part && IS.part.id === r.id && parts.some(function (p) { return p.c === IS.part.c; })) return partHtml(r, f, ed, IS.part.c, parts) + pk;
     if (!parts.length) return ed ? '<p class="muted dc-help">' + esc(k('ui.tb-choose', 'How do you want to make the list of what to look at?')) + '</p><div class="dx-tools t-ichoose">' +
       '<label class="dx-tool"><i class="bi bi-file-earmark-spreadsheet"></i><span><b>' + esc(k('ui.tb-from-x', 'From the last condition survey')) + '</b><small>' + esc(k('ui.tb-from-x-s', 'Excel – one line per NS code, with the TG, KG and what was said last time')) + '</small></span><input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label>' +
-      '<button type="button" class="dx-tool" data-ipick="' + esc(r.id) + '"><i class="bi bi-list-check"></i><span><b>' + esc(k('ui.tb-from-ns', 'Start from NS 3451')) + '</b><small>' + esc(k('ui.tb-from-ns-s', 'Choose the building parts yourself – for a first inspection')) + '</small></span></button></div>'
+      '<button type="button" class="dx-tool" data-ipick="' + esc(r.id) + '"><i class="bi bi-list-check"></i><span><b>' + esc(k('ui.tb-from-ns', 'Start from NS 3451')) + '</b><small>' + esc(k('ui.tb-from-ns-s', 'Choose the building parts yourself – for a first inspection')) + '</small></span></button></div>' + pk
       : '<p class="empty kit-empty">' + esc(k('ui.tb-s-p0', 'Nothing yet')) + '</p>';
     var list = partsList(r, f, ed, parts, wide);
     /* on a PC the list has the whole width; the NS 3451 picker opens beside it only while adding (JP 2026-12-01 13:59 "still overflows, maybe rework it") */
-    if (!wide) return list;
+    if (!wide) return list + pk;
     var picking = IS.pick === r.id, head = '<div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span><span class="t-icolb">' +
       '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label>' +
       (picking ? '' : '<button type="button" class="pill-btn sm" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addparts', 'Add building parts')) + '</button>') + '</span></div>';
     /* the picker is a side panel over the page – the list never moves (JP 2026-12-01 14:40, preview "side panel") */
-    var pan = picking ? '<div class="t-ipanbg' + (IS.panIn ? ' t-ipanin' : '') + '" data-ipickx="' + esc(r.id) + '"></div><aside class="t-ipanel t-ipickcol dc-host t-insp2' + (IS.panIn ? ' t-ipanin' : '') + '" role="dialog" aria-modal="false" aria-label="' + esc(k('ui.tb-addparts', 'Add building parts')) + '">' + pickerHtml(r, true) + '</aside>' : '';
-    IS.panIn = false;
-    return '<section class="t-icol t-ilistcol t-ilistonly">' + head + list + '</section>' + pan;
+    return '<section class="t-icol t-ilistcol t-ilistonly">' + head + list + '</section>' + pk;
   }
   /* the list with many parts (JP 2026-12-01 12:17): filters (not checked / changed / with findings / all), each group folds and shows done/total,
      and "Rest unchanged" marks a group's unchecked parts as unchanged in one tap (Undo) */
@@ -357,6 +356,18 @@
     return out;
   }
   function whyName(v) { var q = WHYL().filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : ''; }
+  /* take a part out of the befaring again – also one from the last survey (JP 2026-12-01 17:45 "when it's already added I cannot remove it");
+     a part with findings keeps its place until they are deleted, so no finding is ever left without its part. Angre puts it back as it was. */
+  function rmPart(id, c) {
+    var r = rec(id); if (!r || !r.d || (r.d.lk && r.d.lk.at)) return false;
+    var n = findsOf(finds(id), c).length; if (n) { H.toast(k('ui.tb-rm-has', '{c} has {n} findings – delete them first, then the part can be removed.', { c: c, n: n })); return false; }
+    var was = (r.d.parts || []).filter(function (x) { return x.c === c; })[0], wps = r.d.ps && r.d.ps[c]; if (!was) return false;
+    var at = (r.d.parts || []).indexOf(was), keep = JSON.parse(JSON.stringify(was)), kps = wps ? JSON.parse(JSON.stringify(wps)) : null;
+    if (IS.part && IS.part.id === id && IS.part.c === c) IS.part = null;
+    patch(id, function (d) { if (d.lk && d.lk.at) return false; d.parts = (d.parts || []).filter(function (x) { return x.c !== c; }); if (d.ps) delete d.ps[c]; }).then(function (ok) { if (!ok) return;
+      H.undo(k('ui.tb-rm-done', '{c} removed from the inspection', { c: c + ' ' + partName(c, r.d) }), function () { patch(id, function (d) { d.parts = Array.isArray(d.parts) ? d.parts : []; if (!d.parts.some(function (x) { return x.c === c; })) d.parts.splice(Math.min(at, d.parts.length), 0, keep); if (kps) { d.ps = d.ps || {}; d.ps[c] = kps; } }); }); });
+    return true;
+  }
   function partHtml(r, f, ed, c, parts) {
     var d = r.d, p = parts.filter(function (x) { return x.c === c; })[0] || { c: c }, fs = findsOf(f, c), ps = pstate(d, c), st = ps.st || (fs.length ? 'chg' : '');
     var i = parts.indexOf(p), nx = parts[i + 1], pv = i > 0 ? parts[i - 1] : null;
@@ -376,6 +387,7 @@
     var nxB = nx ? '<button type="button" class="pill-btn" data-ipart="' + esc(r.id) + ':' + esc(nx.c || '~') + '" data-iswipe="next">' + esc(k('ui.tb-nextpart', 'Next: {c}', { c: (nx.c ? nx.c + ' ' : '') + (nx.c ? partName(nx.c, d) : '') })) + ' <i class="bi bi-chevron-right"></i></button>' : '<button type="button" class="pill-btn" data-istep="r">' + esc(k('ui.tb-next-r', 'Next: report')) + ' <i class="bi bi-chevron-right"></i></button>';
     var nu = null; for (var j = 1; j < parts.length && !nu; j++) { var cand = parts[(i + j) % parts.length]; if (cand && cand.c && cand.c !== c && pkind(d, f, cand.c).todo) nu = cand; }
     out += '<div class="dc-fnext t-ipnav">' + pvB + nxB + '</div>' + (nu && nu !== nx ? '<div class="t-inext0"><button type="button" class="text-btn" data-ipart="' + esc(r.id) + ':' + esc(nu.c) + '">' + esc(k('ui.tb-next0', 'Next not checked: {c}', { c: nu.c + ' ' + partName(nu.c, d) })) + ' <i class="bi bi-chevron-right"></i></button></div>' : '');
+    if (ed && c && !d.lk) out += '<div class="t-irmpart"><button type="button" class="text-btn t-danger" data-irmpart="' + esc(r.id) + ':' + esc(c) + '"><i class="bi bi-x-lg"></i> ' + esc(k('ui.tb-rm', 'Remove {c} from the inspection', { c: c })) + '</button></div>';
     return '<div class="t-ipartv">' + out + '</div>';
   }
   function findRow(r, f, x, ed) {
@@ -413,22 +425,28 @@
     var num = /^\d+$/.test(qq), hits = all.filter(function (c) { return num ? c.indexOf(qq) === 0 : [partName(c, d), NS3[c], NS3EN[c], team[c], nsName(c.slice(0, 2))].some(function (t) { return t && fold(t).indexOf(qq) >= 0; }); });
     if (!hits.length) return '<p class="muted dc-help">' + esc(k('ui.tb-pq-none', 'Nothing matches “{q}”.', { q: q })) + '</p>';
     return '<p class="fdv-h">' + esc(hits.length > 40 ? k('ui.tb-pq-n40', 'The first 40 of {n} matches', { n: hits.length }) : k('ui.tb-pq-n', '{n} matches', { n: hits.length })) + '</p><ul class="t-ileaves t-ipqres">' + hits.slice(0, 40).map(function (c) { var x = on[c], imp = x === 'x';
-      return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (x ? ' checked' : '') + (imp ? ' disabled' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c] || partName(c, d)) + '<small class="t-ipqg">' + esc(c.slice(0, 2) + ' ' + nsName(c.slice(0, 2))) + '</small></span>' + (team[c] ? '<span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span>' : '') + '</label></li>'; }).join('') + '</ul>';
+      return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (x ? ' checked' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c] || partName(c, d)) + '<small class="t-ipqg">' + esc(c.slice(0, 2) + ' ' + nsName(c.slice(0, 2))) + '</small></span>' + (team[c] ? '<span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span>' : '') + '</label></li>'; }).join('') + '</ul>';
   }
   document.addEventListener('input', function (e) { var t = e.target; if (!H || !t.matches || !t.matches('[data-ipq]')) return; var r = rec(t.dataset.ipq); if (!r) return; IS.pq = t.value; var box = t.closest('.t-ipickcol, .fdv-body') || document, res = box.querySelector('.t-ipres'), body = box.querySelector('.t-ipbody'); if (!res || !body) return; res.innerHTML = pqHtml(r, IS.pq); res.hidden = !IS.pq.trim(); body.hidden = !!IS.pq.trim(); });
+  function pickSheet(r) {
+    var n = (r.d.parts || []).length;
+    return '<div class="t-ipanbg' + (IS.panIn ? ' t-ipanin' : '') + '" data-ipickx="' + esc(r.id) + '"></div><div class="t-ipanel t-ipickcol dc-host t-insp2' + (IS.panIn ? ' t-ipanin' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(k('ui.tb-addparts', 'Add building parts')) + '">' +
+      '<div class="t-iptop"><h2>' + esc(k('ui.tb-addparts', 'Add building parts')) + '</h2><button type="button" class="t-ipx" data-ipickx="' + esc(r.id) + '" aria-label="' + esc(k('ui.tb-pick-close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
+      pickerHtml(r, true) + '<button type="button" class="t-btn t-ipdone" data-ipickx="' + esc(r.id) + '">' + esc(k('ui.tb-pick-done', 'Done · {n} chosen', { n: n })) + '</button></div>';
+  }
   function pickerHtml(r, side) {
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
     var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
-    var out = (side ? '<div class="t-ipickhead"><div class="t-icolh"><p class="t-ipickh">' + esc(k('ui.tb-addparts', 'Add building parts')) + '</p><button type="button" class="pill-btn sm" data-ipickx="' + esc(r.id) + '"><i class="bi bi-check2"></i> ' + esc(k('ui.tb-pick-done0', 'Done')) + '</button></div>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
+    var out = (side ? '<div class="t-ipickhead">' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
       '<label class="t-ipq"><i class="bi bi-search" aria-hidden="true"></i><input type="search" data-ipq="' + esc(r.id) + '" value="' + esc(IS.pq || '') + '" placeholder="' + esc(k('ui.tb-pq-ph', 'Search code or word, e.g. 362 or ventilation')) + '" aria-label="' + esc(k('ui.tb-pq', 'Search NS 3451')) + '" autocomplete="off"></label>' +
       '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>' + '\u0002';
     var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });
-    out += '<div class="t-ipres"' + (IS.pq ? '' : ' hidden') + '>' + (IS.pq ? pqHtml(r, IS.pq) : '') + '</div><div class="t-ipbody"' + (IS.pq ? ' hidden' : '') + '>';
+    out += (side ? '<div class="t-ipscroll">' : '') + '<div class="t-ipres"' + (IS.pq ? '' : ' hidden') + '>' + (IS.pq ? pqHtml(r, IS.pq) : '') + '</div><div class="t-ipbody"' + (IS.pq ? ' hidden' : '') + '>';
     out += '<p class="fdv-h">' + esc(m + ' ' + nsName(m)) + '</p><ul class="t-ipick">' + subs.map(function (s2) {
       var ls = leaves.filter(function (c) { return c.length > 2 && c.slice(0, 2) === s2 && !team[c]; }), n = ls.filter(function (c) { return on[c]; }).length + (on[s2] ? 1 : 0), open = g0 === s2;
       return '<li><button type="button" class="t-ipg" aria-expanded="' + open + '" data-ipg="' + s2 + '"><i class="bi bi-chevron-' + (open ? 'down' : 'right') + '"></i><span class="t-icode">' + s2 + '</span><span class="grow">' + esc(nsName(s2)) + '</span>' + (n ? '<span class="stt stt-plan">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' : '') + '</button>' +
-        (open ? '<div class="t-ipgall"><button type="button" class="text-btn" data-ipgall="' + esc(r.id) + ':' + s2 + '">' + esc([s2 + '0'].concat(ls).every(function (c) { return on[c]; }) ? k('ui.tb-none-all', 'Choose none') : k('ui.tb-all-pick', 'Choose all')) + '</button></div><ul class="t-ileaves">' + (on[s2] ? [s2] : []).concat([s2 + '0']).concat(ls).map(function (c) { var x = on[c], imp = x === 'x'; return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (x ? ' checked' : '') + (imp ? ' disabled' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(c.length === 2 ? k('ui.tb-whole', 'The whole group') : partName(c, d)) + '</span>' + (imp ? '<small>' + esc(k('ui.tb-fromx', 'from Excel')) + '</small>' : '') + '</label></li>'; }).join('') + '</ul>' : '') + '</li>';
+        (open ? '<div class="t-ipgall"><button type="button" class="text-btn" data-ipgall="' + esc(r.id) + ':' + s2 + '">' + esc([s2 + '0'].concat(ls).every(function (c) { return on[c]; }) ? k('ui.tb-none-all', 'Choose none') : k('ui.tb-all-pick', 'Choose all')) + '</button></div><ul class="t-ileaves">' + (on[s2] ? [s2] : []).concat([s2 + '0']).concat(ls).map(function (c) { var x = on[c], imp = x === 'x'; return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (x ? ' checked' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(c.length === 2 ? k('ui.tb-whole', 'The whole group') : partName(c, d)) + '</span>' + (imp ? '<small>' + esc(k('ui.tb-fromx', 'from Excel')) + '</small>' : '') + '</label></li>'; }).join('') + '</ul>' : '') + '</li>';
     }).join('') + '</ul>';
     var mine = Object.keys(team).filter(function (c) { return c.charAt(0) === m; }).sort();
     if (mine.length) out += '<p class="fdv-h">' + esc(k('ui.tb-own-in', 'Own in {g}', { g: m + ' ' + nsName(m) })) + '</p><ul class="t-ileaves t-iown">' + mine.map(function (c) { return '<li><label class="t-ileaf"><input type="checkbox" data-ileaf="' + esc(r.id) + ':' + esc(c) + '"' + (on[c] ? ' checked' : '') + '><span class="t-icode">' + esc(c) + '</span><span class="grow">' + esc(team[c]) + '</span><span class="stt stt-na">' + esc(k('ui.tb-own', 'Own')) + '</span></label></li>'; }).join('') + '</ul>';
@@ -438,7 +456,7 @@
        chosen, and "+ Own part" opens a small sheet */
     var ownF = '<div class="t-ipline"><span class="t-small">' + esc(k('ui.tb-n-chosen', '{n} chosen', { n: n })) + '</span>' + (H.canG('inspns', gOf(r)) ? '<button type="button" class="text-btn t-iownb" data-iownopen="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-own-b', 'Own part')) + '</button>' : '') + '</div>';
     /* Done always in view – no scrolling to the bottom (JP 21:45) */
-    if (side) return out.replace('\u0002', ownF + '</div>');   /* the head (title, main groups, count, + Own part) sticks while the codes scroll */
+    if (side) return out.replace('\u0002', ownF + '</div>') + '</div>';   /* the head (title, main groups, count, + Own part) sticks while the codes scroll */
     return out.replace('\u0002', ownF) + '<div class="dc-fnext t-ipickbar"><button type="button" class="pill-btn" data-ipickx="' + esc(r.id) + '">' + esc(k('ui.tb-pick-done', 'Done · {n} chosen', { n: n })) + '</button></div>';
   }
   function kv(rows, id) { rows = rows.filter(function (q) { return q[1] !== '' && q[1] != null; }); return rows.length ? '<table class="fdv-kv">' + rows.map(function (q) { return '<tr><th>' + esc(q[0]) + '</th><td>' + (q[1] === '\u0001' ? '<span class="muted">' + esc(k('ui.tb-notset', 'Not set')) + '</span>' + (KVID ? ' <button type="button" class="t-ilink" data-iedit="' + esc(KVID) + '">' + esc(k('ui.tb-addit', 'Add')) + '</button>' : '') : esc(q[1])) + '</td></tr>'; }).join('') + '</table>' : ''; }
@@ -637,9 +655,9 @@
       return qGet().then(function (q) { var e = q.filter(function (y) { return y.ph === x.photo; })[0]; return e ? e.b : null; }); });
     PHP[x.photo] = p; p.then(function (b) { if (!b) delete PHP[x.photo]; }, function () { delete PHP[x.photo]; }); return p;
   }
-  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('t-ipanel')) IS.panTop = t.scrollTop; }, true);
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('t-ipscroll')) IS.panTop = t.scrollTop; }, true);
   /* the side panel lives on <body>, so no card's transform or stacking can hold it (it was drawn under the page and not at the edge) */
-  function panelOut() { [].slice.call(document.querySelectorAll('body > .t-ipanbg, body > .t-ipanel')).forEach(function (x) { x.remove(); }); var bg = document.querySelector('.t-insp2 .t-ipanbg'), pn = document.querySelector('.t-insp2 .t-ipanel'); if (bg && pn) { document.body.appendChild(bg); document.body.appendChild(pn); if (IS.panTop) pn.scrollTop = IS.panTop; } }
+  function panelOut() { [].slice.call(document.querySelectorAll('body > .t-ipanbg, body > .t-ipanel')).forEach(function (x) { x.remove(); }); var bg = document.querySelector('.t-insp2 .t-ipanbg'), pn = document.querySelector('.t-insp2 .t-ipanel'); if (bg && pn) { document.body.appendChild(bg); document.body.appendChild(pn); var sc = pn.querySelector('.t-ipscroll'); if (sc && IS.panTop) sc.scrollTop = IS.panTop; } }
   window.addEventListener('hashchange', function () { if (!document.querySelector('body > .t-ipanel')) return; IS.pick = ''; [].slice.call(document.querySelectorAll('body > .t-ipanbg, body > .t-ipanel')).forEach(function (x) { x.remove(); }); });   /* leaving the page takes the panel with it */
   function fill(root) {
     panelOut();
@@ -910,7 +928,7 @@
     if ((b = t.closest('[data-irevnew]'))) { var rq = rec(b.dataset.irevnew); if (!rq) return; H.sheet('<h2>' + esc(k('ui.tb-revnew2', 'New revision {n}', { n: nextRev(rq.d) })) + '</h2><form class="t-form t-ifform" data-irev="' + esc(rq.id) + '">' + inp('text', k('ui.tb-rev-what', 'What changed in the report'), '', { req: 1, ph: k('ui.tb-rev-ph', 'e.g. Photos added for 235, cost updated') }) + '<div class="t-irow"><button class="t-btn" type="submit">' + esc(k('ui.ti-revadd', 'Add the revision')) + '</button></div></form>', 't-isheet'); setTimeout(function () { var i0 = document.querySelector('form[data-irev] input'); if (i0) i0.focus(); }, 60); return; }
     if ((b = t.closest('[data-ifind]'))) { findSheet(b.dataset.ifind, b.dataset.fid || '', b.dataset.icode || ''); return; }
     if ((b = t.closest('[data-ipart]'))) { enter(b.dataset.iswipe === 'prev' || /:$/.test(b.dataset.ipart) ? 'b' : 'f'); var pv = b.dataset.ipart, pi0 = pv.indexOf(':'), pc = pv.slice(pi0 + 1); IS.part = pc === '' ? null : { id: pv.slice(0, pi0), c: pc === '~' ? '' : pc }; H.draw(); window.scrollTo(0, 0); return; }
-    if ((b = t.closest('[data-ipick]'))) { IS.pick = b.dataset.ipick; IS.part = null; IS.panIn = true; IS.panTop = 0; var wd = isWide() && partsOf(rec(IS.pick) || { d: {} }, finds(IS.pick)).length; H.draw(); if (!wd) window.scrollTo(0, 0); return; }
+    if ((b = t.closest('[data-ipick]'))) { IS.pick = b.dataset.ipick; IS.part = null; IS.panIn = true; IS.panTop = 0; H.draw(); return; }   /* a sheet over the page – the page stays where it was */
     if ((b = t.closest('[data-ipickx]'))) { IS.pick = ''; H.draw(); window.scrollTo(0, 0); return; }
     if ((b = t.closest('[data-ipm]'))) { IS.pm = b.dataset.ipm; IS.pg = ''; H.draw(); return; }
     if ((b = t.closest('[data-ipg]'))) { IS.pg = IS.pg === b.dataset.ipg ? '' : b.dataset.ipg; H.draw(); return; }
@@ -928,6 +946,7 @@
     if ((b = t.closest('[data-iownopen]'))) { ownSheet(b.dataset.iownopen); return; }
     if ((b = t.closest('[data-ipf]'))) { IS.pf = b.dataset.ipf; H.draw(); return; }
     if ((b = t.closest('[data-ipfold]'))) { var FO = IS.pfold || (IS.pfold = {}); FO[b.dataset.ipfold] = b.getAttribute('aria-expanded') === 'true'; H.draw(); return; }
+    if ((b = t.closest('[data-irmpart]'))) { var rp = b.dataset.irmpart, rpi = rp.indexOf(':'); rmPart(rp.slice(0, rpi), rp.slice(rpi + 1)); return; }
     if ((b = t.closest('[data-irest]'))) { var rs = b.dataset.irest.split(':'), rr = rec(rs[0]); if (!rr) return; var ff = finds(rr.id), codes = partsOf(rr, ff).filter(function (p) { var g = !p.c ? '' : isNs(p.c) ? p.c.charAt(0) : '?'; return g === rs[1] && pkind(rr.d, ff, p.c).todo; }).map(function (p) { return p.c; });
       if (!codes.length) return; patch(rr.id, function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; codes.forEach(function (c) { d.ps[c] = Object.assign({}, d.ps[c] || {}, { st: 'ok' }); }); if (!d.st) d.st = 'go'; }).then(function (ok) { if (!ok) return;
         H.undo(k('ui.tb-rest-done', '{n} marked unchanged', { n: codes.length }), function () { patch(rr.id, function (d) { codes.forEach(function (c) { if (d.ps && d.ps[c] && d.ps[c].st === 'ok') delete d.ps[c].st; }); }); }); }); return; }
@@ -973,7 +992,7 @@
     if (t.matches('form[data-iform] select[name=pid]')) { fromProject(t.form); return; }
     if (t.matches('form[data-ifform] select[name=pl]')) { t.form.plnew.hidden = t.value !== '__new'; if (t.value === '__new') t.form.plnew.focus(); return; }
     if (t.matches('form[data-ifform] input[type=file]')) { var nph = [].slice.call(t.form.photo.files || []).length + [].slice.call(t.form.photo2.files || []).length, sm0 = t.form.querySelector('[data-iphn]'); if (sm0) sm0.textContent = nph ? k('ui.tb-ph-n', '{n} new photos are added when you save', { n: nph }) : ''; return; }
-    if (t.matches('[data-ileaf]')) { var lq = t.dataset.ileaf.split(':'), lon = t.checked; patch(lq[0], function (d) { if (d.lk && d.lk.at) return false; if (lon) addPart(d, lq[1], nsTeam()[lq[1]] ? 'own' : 'ns'); else d.parts = (d.parts || []).filter(function (x) { return x.c !== lq[1] || x.src === 'x'; }); }); return; }
+    if (t.matches('[data-ileaf]')) { var lq = t.dataset.ileaf.split(':'), lon = t.checked; if (!lon) { if (!rmPart(lq[0], lq[1])) t.checked = true; return; } patch(lq[0], function (d) { if (d.lk && d.lk.at) return false; addPart(d, lq[1], nsTeam()[lq[1]] ? 'own' : 'ns'); }); return; }
     if (t.matches('[data-iwhy]')) { var wq = t.dataset.iwhy.split(':'), wv = t.value; patch(wq[0], function (d) { d.ps = d.ps || {}; d.ps[wq[1]] = Object.assign({}, d.ps[wq[1]] || {}, { st: 'iu', why: wv }); }); return; }
     if (t.matches('[data-ilead]')) { var lq2 = t.dataset.ilead.split(':'), tv = t.value; if (tv) leadTo(lq2[0], lq2[1], tv); return; }
     if (t.matches('[data-iximp]')) { var xf = t.files && t.files[0]; if (xf) importSurvey(t.dataset.iximp, xf); t.value = ''; return; }

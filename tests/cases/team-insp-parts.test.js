@@ -122,21 +122,21 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await until(pg, () => /Velg ingen|Choose none/.test((document.querySelector('[data-ipgall$=":36"]') || {}).textContent || ''));
   await pg.evaluate(() => document.querySelector('[data-ipgall$=":36"]').click());
   check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && !r.d.parts.some(p => /^36/.test(p.c)); }, 8000), '… and “Velg ingen” takes them off again');
-  check(await pg.evaluate(() => getComputedStyle(document.querySelector('.t-ipickbar')).position === 'sticky' && document.querySelector('[data-iownopen]').getBoundingClientRect().top < document.querySelector('.t-ipick').getBoundingClientRect().top && !document.querySelector('.t-ipick form, .t-imains + form')), 'Done stays in view and “+ Own part” is a small link above the list (no form in the way – JP 2026-12-01)');
+  check(await pg.evaluate(() => { const pn = document.querySelector('.t-ipanel'), dn = pn && pn.querySelector('.t-ipdone'); return !!dn && dn.getBoundingClientRect().bottom <= innerHeight + 1 && document.querySelector('[data-iownopen]').getBoundingClientRect().top < document.querySelector('.t-ipick').getBoundingClientRect().top && getComputedStyle(pn).position === 'fixed'; }), 'adding parts is a Team sheet with Done always in view (JP 2026-12-01 17:44)');
   await ck('[data-ipm="5"]'); await until(pg, () => !!document.querySelector('[data-ipg="54"]')); await ck('[data-ipg="54"]');
   check(await until(pg, () => /Brannalarm|Fire alarm/.test(document.querySelector('.t-ipick').textContent) && /Adgangskontroll|Access control/.test(document.querySelector('.t-ipick').textContent)), 'alarm parts are there (541 Brannalarm, 542 Adgangskontroll)');
   await pg.evaluate(() => { const o = document.querySelector('[data-ipg][aria-expanded="true"]'); if (o) o.click(); });
   await ck('[data-ipm="2"]'); await until(pg, () => !!document.querySelector('[data-ipg="26"]')); await ck('[data-ipg="26"]');
   await until(pg, () => !!document.querySelector('[data-ileaf$=":262"]')); await ck('[data-ileaf$=":262"]');
   await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r && r.d.parts.some(p => p.c === '262'); }, 8000);
-  check(await pg.evaluate(() => document.querySelector('[data-ileaf$=":231"]') === null || document.querySelector('[data-ileaf$=":231"]').disabled), 'parts from the Excel are ticked and kept');
+  check(await pg.evaluate(() => { const b = document.querySelector('[data-ileaf$=":231"]'); return b === null || (b.checked && !b.disabled); }), 'parts from the Excel are ticked – and can be taken off (JP 17:45)');
   await ck('[data-iownopen]'); await until(pg, () => !!document.querySelector('form[data-iownns]')); await new Promise(r => setTimeout(r, 150));
   await pg.type('form[data-iownns] input[name=c]', '391'); await pg.type('form[data-iownns] input[name=n]', 'Lyskasser'); await ck('form[data-iownns] button[type=submit]');
   check(await until(pg, () => /must start with 2/.test(document.querySelector('[data-iownerr]').textContent)), 'an own code must start with the main group’s digit');
   await pg.evaluate(() => { document.querySelector('form[data-iownns] input[name=c]').value = '298'; }); await ck('form[data-iownns] button[type=submit]');
   check(await until(pg, () => { const r = window.__team.recs.cfginspns; return r && r.d && r.d.c['298'] === 'Lyskasser'; }, 8000), 'an own building part is kept for the team ' + await pg.evaluate(() => JSON.stringify((window.__team.recs.cfginspns || {}).d)));
   check(await until(pg, () => [...document.querySelectorAll('form[data-iownns]')].every(f => f.closest('.ov-ghost'))), 'the sheet closes once the part is added');
-  await ck('[data-ipickx]'); await until(pg, () => !!document.querySelector('.t-iparts'));
+  await ck('.t-ipdone'); await until(pg, () => !!document.querySelector('.t-iparts') && !document.querySelector('.t-ipanel'));
   const L2 = await pg.evaluate(() => [...document.querySelectorAll('.t-iparts .kit-main')].map(x => x.dataset.ipart.split(':')[1]));
   check(L2.join() === '217,231,2341,235,262,298,412', 'the list has the picked and own parts in order ' + L2.join());
   /* moving between parts: Previous / Next and the arrow keys (audit 2026-11-30); a part marked changed without a finding says so */
@@ -161,7 +161,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   const LW0 = await pg.evaluate(() => document.querySelector('.t-ilistonly').getBoundingClientRect().width);
   await pg.evaluate(() => document.querySelector('.t-ilistonly [data-ipick]').click());
   check(await until(pg, (w0) => { const p = document.querySelector('.t-ipanel'); return !!p && !!p.querySelector('.t-imain') && !!p.querySelector('[data-ipickx]') && Math.abs(document.querySelector('.t-ilistonly').getBoundingClientRect().width - w0) < 2; }, 8000, LW0), '“Add building parts” opens the NS 3451 picker as a side panel – the list keeps its width (JP 14:40)');
-  check(await pg.evaluate(() => { const pn = document.querySelector('.t-ipanel'), p = pn.getBoundingClientRect(); return getComputedStyle(pn).position === 'fixed' && pn.parentNode === document.body && innerWidth - p.right < 24 && p.right > document.querySelector('.t-ilistonly').getBoundingClientRect().right; }), '… from the right edge, over the page');   // the scrollbar's gutter may stay beside it
+  check(await pg.evaluate(() => { const pn = document.querySelector('.t-ipanel'), p = pn.getBoundingClientRect(); return getComputedStyle(pn).position === 'fixed' && pn.parentNode === document.body && Math.abs(p.left + p.right - innerWidth) < 20 &&   /* the scrollbar's gutter */  Math.abs(p.top + p.bottom - innerHeight) < 8 && getComputedStyle(pn).backgroundColor !== 'rgba(0, 0, 0, 0)'; }), '… as a Team sheet in the middle, solid (JP 17:44) ' + await pg.evaluate(() => { const pn = document.querySelector('.t-ipanel'), p = pn.getBoundingClientRect(); return JSON.stringify([p.left, p.right, p.top, p.bottom, innerWidth, innerHeight, document.documentElement.clientWidth, getComputedStyle(pn).backgroundColor]); }));
   /* many parts (JP 2026-12-01 12:17): search, filters, folding, rest unchanged, next not checked – and nothing sticky */
   check(await pg.evaluate(() => !document.querySelector('.t-ipickhead') || getComputedStyle(document.querySelector('.t-ipickhead')).position !== 'sticky'), 'the picker head no longer moves with the page');
   await pg.click('.t-ipickcol [data-ipq]'); await pg.keyboard.type('362');
@@ -190,6 +190,16 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await pg.evaluate(() => document.querySelector('.t-ilistonly [data-ipick]').click()); await until(pg, () => !!document.querySelector('.t-ipanel'));
   await pg.keyboard.press('Escape');
   check(await until(pg, () => !document.querySelector('.t-ipanel')), 'Esc closes the side panel');
+  /* a part that is already in the list can be taken out again – also one from the last survey (JP 17:45); one with findings stays */
+  const rmc = await pg.evaluate(() => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts), fc = new Set(Object.values(window.__team.recs).filter(x => x.k === 'inf' && x.d && !x.del).map(x => String(x.d.code || ''))); const ps = r.d.parts.map(p => p.c); return { free: (r.d.parts.find(p => p.src === 'x' && !fc.has(p.c)) || r.d.parts.find(p => !fc.has(p.c))).c, busy: ps.find(c => fc.has(c)), n: ps.length }; });
+  await pg.evaluate(c => { const o = [...document.querySelectorAll('[data-ipfold][aria-expanded="false"]')]; o.forEach(b => b.click()); }, 0); await new Promise(r => setTimeout(r, 300));
+  await pg.evaluate(c => document.querySelector('[data-ipart$=":' + c + '"]').click(), rmc.free); await until(pg, () => !!document.querySelector('[data-irmpart]'));
+  await pg.evaluate(() => document.querySelector('[data-irmpart]').click());
+  check(await until(pg, (c) => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return !r.d.parts.some(p => p.c === c) && !!document.querySelector('.t-iparts'); }, 8000, rmc.free), 'Remove takes a part out of the inspection and goes back to the list ' + rmc.free);
+  await pg.evaluate(() => { const u = [...document.querySelectorAll('#toast button, .t-toast button, [data-undo]')].find(b => /Angre|Undo/.test(b.textContent)); if (u) u.click(); });
+  check(await until(pg, (c) => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts); return r.d.parts.some(p => p.c === c); }, 8000, rmc.free), '… and Undo puts it back');
+  if (rmc.busy) { await pg.evaluate(c => document.querySelector('[data-ipart$=":' + c + '"]').click(), rmc.busy); await until(pg, () => !!document.querySelector('[data-irmpart]')); await pg.evaluate(() => document.querySelector('[data-irmpart]').click()); await new Promise(r => setTimeout(r, 800));
+    check(await pg.evaluate(c => Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.parts).d.parts.some(p => p.c === c), rmc.busy), 'a part with findings stays – they are deleted first'); }
   if (process.env.SHOT) { await new Promise(r => setTimeout(r, 400)); await pg.screenshot({ path: '/tmp/ti-list.png' }); }
   await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
   /* the server only has ciphertext */
