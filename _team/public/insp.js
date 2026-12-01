@@ -316,10 +316,13 @@
       '<button type="button" class="dx-tool" data-ipick="' + esc(r.id) + '"><i class="bi bi-list-check"></i><span><b>' + esc(k('ui.tb-from-ns', 'Start from NS 3451')) + '</b><small>' + esc(k('ui.tb-from-ns-s', 'Choose the building parts yourself – for a first inspection')) + '</small></span></button></div>'
       : '<p class="empty kit-empty">' + esc(k('ui.tb-s-p0', 'Nothing yet')) + '</p>';
     var list = partsList(r, f, ed, parts, wide);
-    /* the picker on the left, what is checked on the right (JP 2026-12-01 11:47); the main groups stay in view while the list of codes scrolls */
-    return wide ? '<div class="t-isplit"><aside class="t-icol t-ipickcol">' + pickerHtml(r, true) + '</aside><section class="t-icol t-ilistcol"><div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span>' +
-      '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label></div>' + list +
-      '</section></div>' : list;
+    /* on a PC the list has the whole width; the NS 3451 picker opens beside it only while adding (JP 2026-12-01 13:59 "still overflows, maybe rework it") */
+    if (!wide) return list;
+    var picking = IS.pick === r.id, head = '<div class="t-icolh"><span class="fdv-h">' + esc(k('ui.tb-s-p', 'Building parts')) + '</span><span class="t-icolb">' +
+      '<label class="pill-btn ghost sm dc-file"><i class="bi bi-file-earmark-spreadsheet"></i> ' + esc(r.d.src ? k('ui.tb-from-x2', 'Import the last survey again') : k('ui.tb-from-x', 'From the last condition survey')) + '<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-iximp="' + esc(r.id) + '" hidden></label>' +
+      (picking ? '' : '<button type="button" class="pill-btn sm" data-ipick="' + esc(r.id) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.tb-addparts', 'Add building parts')) + '</button>') + '</span></div>';
+    if (!picking) return '<section class="t-icol t-ilistcol t-ilistonly">' + head + list + '</section>';
+    return '<div class="t-isplit"><aside class="t-icol t-ipickcol">' + pickerHtml(r, true) + '</aside><section class="t-icol t-ilistcol">' + head + list + '</section></div>';
   }
   /* the list with many parts (JP 2026-12-01 12:17): filters (not checked / changed / with findings / all), each group folds and shows done/total,
      and "Rest unchanged" marks a group's unchecked parts as unchanged in one tap (Undo) */
@@ -415,7 +418,7 @@
     var d = r.d, on = {}; (d.parts || []).forEach(function (p) { on[p.c] = p.src || 'ns'; });
     var m = IS.pm || '2', g0 = IS.pg || '', team = nsTeam(), mains = ['2', '3', '4', '5', '6', '7'];
     var leaves = Object.keys(NS3).concat(Object.keys(team)).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
-    var out = (side ? '<div class="t-ipickhead"><p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
+    var out = (side ? '<div class="t-ipickhead"><div class="t-icolh"><p class="fdv-h t-ipickh">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</p><button type="button" class="pill-btn sm" data-ipickx="' + esc(r.id) + '"><i class="bi bi-check2"></i> ' + esc(k('ui.tb-pick-done0', 'Done')) + '</button></div>' : '<button type="button" class="text-btn t-iback2" data-ipickx="' + esc(r.id) + '"><i class="bi bi-chevron-left"></i> ' + esc(k('ui.tb-s-p', 'Building parts')) + '</button><h3 class="t-iph">' + esc(k('ui.tb-pick-h', 'Choose from NS 3451')) + '</h3>') +
       '<label class="t-ipq"><i class="bi bi-search" aria-hidden="true"></i><input type="search" data-ipq="' + esc(r.id) + '" value="' + esc(IS.pq || '') + '" placeholder="' + esc(k('ui.tb-pq-ph', 'Search code or word, e.g. 362 or ventilation')) + '" aria-label="' + esc(k('ui.tb-pq', 'Search NS 3451')) + '" autocomplete="off"></label>' +
       '<div class="t-imains" role="group">' + mains.map(function (x) { return '<button type="button" class="t-imain' + (x === m ? ' on' : '') + '" aria-pressed="' + (x === m) + '" data-ipm="' + x + '"><b>' + x + '</b><small>' + esc(nsName(x)) + '</small></button>'; }).join('') + '</div>' + '\u0002';
     var subs = NS.filter(function (q) { return q[0].length === 2 && q[0].charAt(0) === m; }).map(function (q) { return q[0]; });

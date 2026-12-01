@@ -157,7 +157,9 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(/Bygningsdeler/.test(no) && /Ikke undersøkt – Låst/.test(no) && /Årsak/.test(no) && /Følgeskade/.test(no) && !/undefined|NaN|\bnull\b/.test(no), 'in Norwegian, without undefined/NaN/null');
   /* on a PC the list and the picker stand side by side (JP 2026-12-01) */
   await pg.setViewport({ width: 1400, height: 900 }); await pg.reload(); await until(pg, () => !!document.querySelector('.t-iparts'), 20000);
-  check(await until(pg, () => { const s = document.querySelector('.t-isplit'); return !!s && !!s.querySelector('.t-ilistcol .t-iparts') && !!s.querySelector('.t-ipickcol .t-imain') && !s.querySelector('[data-ipickx]'); }, 8000), 'on a PC the parts list and the NS 3451 picker stand side by side');
+  check(await until(pg, () => !!document.querySelector('.t-ilistonly .t-iparts') && !document.querySelector('.t-ipickcol'), 8000), 'on a PC the list has the whole width until you add parts (JP 13:59)');
+  await pg.evaluate(() => document.querySelector('.t-ilistonly [data-ipick]').click());
+  check(await until(pg, () => { const s = document.querySelector('.t-isplit'); return !!s && !!s.querySelector('.t-ilistcol .t-iparts') && !!s.querySelector('.t-ipickcol .t-imain') && !!s.querySelector('.t-ipickcol [data-ipickx]'); }, 8000), '“Add building parts” opens the NS 3451 picker beside the list, with Done');
   check(await pg.evaluate(() => { const a = document.querySelector('.t-ilistcol').getBoundingClientRect(), b = document.querySelector('.t-ipickcol').getBoundingClientRect(); return a.left > b.right - 2 && Math.abs(a.top - b.top) < 4; }), '… the picker on the left, the checked parts on the right (JP 11:47)');
   /* many parts (JP 2026-12-01 12:17): search, filters, folding, rest unchanged, next not checked – and nothing sticky */
   check(await pg.evaluate(() => !document.querySelector('.t-ipickhead') || getComputedStyle(document.querySelector('.t-ipickhead')).position !== 'sticky'), 'the picker head no longer moves with the page');
@@ -182,6 +184,9 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ileaf$=":442"]').click());
   check(await until(pg, () => !!document.querySelector('.t-ilistcol [data-ipart$=":442"]'), 8000), 'a part ticked in the picker shows in the list beside it at once');
   if (process.env.SHOT) { await new Promise(r => setTimeout(r, 400)); await pg.screenshot({ path: '/tmp/ti-split.png' }); }
+  await pg.evaluate(() => document.querySelector('.t-ipickcol [data-ipickx]').click());
+  check(await until(pg, () => !document.querySelector('.t-ipickcol') && !!document.querySelector('.t-ilistonly')), 'Done closes the picker and the list takes the whole width again');
+  if (process.env.SHOT) { await new Promise(r => setTimeout(r, 400)); await pg.screenshot({ path: '/tmp/ti-list.png' }); }
   await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs); });

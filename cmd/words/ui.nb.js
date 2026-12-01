@@ -5020,5 +5020,7 @@ I18N.add({
   "ui.tb-rest": ["Rest unchanged ({n})", "Resten uendret ({n})"],
   "ui.tb-rest-done": ["{n} marked unchanged", "{n} satt til uendret"],
   "ui.tb-next0": ["Next not checked: {c}", "Neste ikke sjekket: {c}"],
+  "ui.tb-addparts": ["Add building parts", "Legg til bygningsdeler"],
+  "ui.tb-pick-done0": ["Done", "Ferdig"],
   "ui.ti-nocon2": ["No conclusion yet – Write the conclusion offers a suggestion made from the findings.", "Ingen konklusjon ennå – Skriv konklusjonen gir et forslag ut fra funnene."]
 });
