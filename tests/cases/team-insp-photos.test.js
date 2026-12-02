@@ -37,11 +37,7 @@ function withExif(jpg, when) {
   const ck = sel => pg.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent) || document.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); }, sel);
   const recs = (k) => pg.evaluate(k => Object.values(window.__team.recs).filter(r => !r.del && r.d && r.k === k).map(r => ({ id: r.id, d: r.d })), k);
   await pg.setCookie({ name: 'who', value: 'owner%40x.no', domain: 'localhost', path: '/' });
-  /* a camera for the test: a canvas stream stands in for the phone's camera */
-  await pg.evaluateOnNewDocument(() => { if (!localStorage.getItem('team.lang')) localStorage.setItem('team.lang', 'en');
-    const c = document.createElement('canvas'); c.width = 640; c.height = 480; let f = 0;
-    setInterval(() => { const x = c.getContext('2d'); x.fillStyle = 'hsl(' + (f++ * 20 % 360) + ',40%,50%)'; x.fillRect(0, 0, 640, 480); }, 50);
-    navigator.mediaDevices = navigator.mediaDevices || {}; navigator.mediaDevices.getUserMedia = () => Promise.resolve(c.captureStream(10)); });
+  await pg.evaluateOnNewDocument(() => { if (!localStorage.getItem('team.lang')) localStorage.setItem('team.lang', 'en'); });
   await pg.goto(T); await pg.waitForSelector('form[data-form=setup]');
   await pg.type('input[name=name]', 'Kari'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
   await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
@@ -49,28 +45,33 @@ function withExif(jpg, when) {
   /* start a photo round: only the name, the camera opens at once */
   await ck('.t-insp2 [data-iquick]'); await until(pg, () => !!document.querySelector('form[data-iquickf]'));
   await pg.type('form[data-iquickf] input[name=name]', 'Madeupveien 12'); await ck('form[data-iquickf] button[type=submit]');
-  check(await until(pg, () => !!document.querySelector('.t-cam video') && document.querySelector('.t-cam video').videoWidth > 0, 15000), '“Start a photo round” makes the inspection and opens Team\'s own camera');
+  check(await until(pg, () => !!document.querySelector('.t-cam [data-camnat][capture]') && /Take photo/.test(document.querySelector('.t-camgo').textContent), 15000), '“Start a photo round” makes the inspection and opens the photo bar – “Take photo” opens the phone\'s own camera');
   const pi = (await recs('insp'))[0].id;
-  check(await pg.evaluate(() => /Take photos · Madeupveien 12/.test(document.querySelector('.t-camtop').textContent)), 'the camera says which inspection');
-  await pg.evaluate(() => { const c = [...document.querySelectorAll('.t-camchip')]; return c.length; });
+  check(await pg.evaluate(() => /Take photos · Madeupveien 12/.test(document.querySelector('.t-camhead').textContent) && !document.querySelector('video')), 'the bar says which inspection, and there is no live camera of Team\'s own');
+  const camJpg = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const x = c.getContext('2d'); x.fillStyle = '#6a9'; x.fillRect(0, 0, 1200, 900); return c.toDataURL('image/jpeg', .8).split(',')[1]; });
+  const c1 = path.join(tmp, 'IMG_0001.jpg'), c2 = path.join(tmp, 'IMG_0002.jpg'); fs.writeFileSync(c1, Buffer.from(camJpg, 'base64')); fs.writeFileSync(c2, Buffer.from(camJpg, 'base64'));
+  await (await pg.$('.t-cam [data-camnat]')).uploadFile(c1);
+  check(await until(pg, () => /1 taken/.test(document.querySelector('.t-camcnt').textContent) && /Take next/.test(document.querySelector('.t-camgo').textContent) && /url\(/.test(document.querySelector('.t-camth').style.backgroundImage), 15000), 'back from the camera the bar shows the photo, “1 taken” and “Take next”');
   await ck('[data-camplus]'); await until(pg, () => !!document.querySelector('[data-camnew]'));
   await pg.type('[data-camnew]', 'Kjeller'); await pg.keyboard.press('Enter');
   check(await until(pg, () => /Kjeller/.test((document.querySelector('.t-camchip.on') || {}).textContent || '')), '+ New place adds a place chip on the spot and chooses it');
-  await shot(pg, 'cam'); await ck('[data-camshut]'); await sl(300); await ck('[data-camshut]');
-  check(await until(pg, () => /2 taken/.test(document.querySelector('.t-camcnt').textContent)), 'the shutter takes photo after photo');
-  /* on a phone: the chosen place is in view, the last photo shows, a message sits under the title – never over the chips (JP 11:15) */
+  check(await until(pg, () => Object.values(window.__team.recs).some(r => !r.del && r.k === 'iph' && r.d && r.d.pl === 'Kjeller'), 10000), 'choosing a place after the shot tags the photo just taken');
+  await (await pg.$('.t-cam [data-camnat]')).uploadFile(c2);
+  check(await until(pg, () => /2 taken · the last one in Kjeller/.test(document.querySelector('.t-camcnt').textContent), 15000), 'the next photo keeps the place');
+  /* on a phone: the chosen place is in view and a message sits at the top – never over the bar (JP 11:15) */
   await pg.setViewport({ width: 393, height: 852, isMobile: false, hasTouch: true }); await sl(300);
   await pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = '2 photos deleted'; t.classList.add('on'); });
   await sl(400); await shot(pg, 'cam-phone');
-  const lay = await pg.evaluate(() => { const r = e => e.getBoundingClientRect(), row = r(document.querySelector('.t-camchips')), on = r(document.querySelector('.t-camchip.on')), t = r(document.getElementById('toast'));
-    return { inView: on.left >= row.left - 1 && on.right <= row.right + 1, apart: t.bottom <= row.top || t.top >= row.bottom, th: getComputedStyle(document.querySelector('.t-camth')).opacity === '1', alt: r(document.querySelector('.t-camalt')).right <= innerWidth }; });
-  check(lay.inView && lay.apart && lay.th && lay.alt, 'camera on a phone: the chosen place in view, the last photo shown, a message not over the chips ' + JSON.stringify(lay));
+  const lay = await pg.evaluate(() => { const r = e => e.getBoundingClientRect(), row = r(document.querySelector('.t-camchips')), on = r(document.querySelector('.t-camchip.on')), t = r(document.getElementById('toast')), bar = r(document.querySelector('.t-cam'));
+    return { inView: on.left >= row.left - 1 && on.right <= row.right + 1, apart: t.bottom <= bar.top, fits: bar.left >= 0 && bar.right <= innerWidth + 1 && bar.bottom <= innerHeight + 1 }; });
+  check(lay.inView && lay.apart && lay.fits, 'the bar on a phone: the chosen place in view, a message not over it ' + JSON.stringify(lay));
+  await pg.evaluate(() => document.getElementById('toast').classList.remove('on'));
   await pg.setViewport({ width: 820, height: 1180, isMobile: false, hasTouch: true }); await sl(200);
   await ck('[data-camdone]');
   check(await until(pg, async () => true) && await until(pg, (id) => Object.values(window.__team.recs).filter(r => !r.del && r.k === 'iph' && r.d && r.d.pi === id && r.d.pf && r.d.pf.fid).length === 2, 20000, pi), 'two photo records with their files');
   let ph = await recs('iph');
   check(ph.every(p => p.d.pl === 'Kjeller' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(p.d.dt) && p.d.to === ''), 'each keeps its place, the moment it was taken, and lies in the pile');
-  check(!(await pg.$('.t-cam')) && await until(pg, () => /2 photos to sort/.test((document.querySelector('.t-phpile') || {}).textContent || '')), 'Done closes the camera; Building parts shows “2 photos to sort”');
+  check(await until(pg, () => !document.querySelector('.t-cam')) && await until(pg, () => /2 photos to sort/.test((document.querySelector('.t-phpile') || {}).textContent || '')), 'Done closes the bar; Building parts shows “2 photos to sort”');
   /* upload: a PNG becomes JPG, the camera date comes from EXIF */
   const jpgB64 = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#58a'; x.fillRect(0, 0, 800, 600); return c.toDataURL('image/jpeg', .8).split(',')[1]; });
   const pngB64 = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#a85'; x.fillRect(0, 0, 900, 600); return c.toDataURL('image/png').split(',')[1]; });

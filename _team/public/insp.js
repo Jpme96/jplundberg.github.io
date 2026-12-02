@@ -772,16 +772,16 @@
     var r = rec(pi); if (!r || locked(r)) return Promise.resolve(false); var g = gOf(r), ph = uid('ph'), id = uid('pp'); PHP[ph] = Promise.resolve(blob);
     var d = { pi: pi, ph: ph, dt: dt || isoNow(), pl: pl || '', to: '', by: (H.me() || {}).email || '' };
     return H.send(blob, g).then(function (c) { d.pf = { fid: c.fid, n: c.n, e: c.e }; return H.put('iph', id, d, g); },
-      function () { d.pq = 1; return qGet().then(function (q) { return qSet(q.concat([{ pr: id, ph: ph, g: g, b: blob }])); }).then(function () { return H.put('iph', id, d, g); }); });
+      function () { d.pq = 1; return qGet().then(function (q) { return qSet(q.concat([{ pr: id, ph: ph, g: g, b: blob }])); }).then(function () { return H.put('iph', id, d, g); }); }).then(function () { return { id: id, b: blob }; });
   }
-  function addFiles(pi, files, pl) {
-    var fs = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name); }).slice(0, 300); if (!fs.length) return;
-    var ok = 0, bad = 0; IS.phup = { n: 0, of: fs.length }; H.draw();
-    fs.reduce(function (pr, f) { return pr.then(function () {
+  function addFiles(pi, files, pl, quiet) {
+    var fs = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name); }).slice(0, 300); if (!fs.length) return Promise.resolve([]);
+    var ok = 0, bad = 0, got = []; IS.phup = { n: 0, of: fs.length }; if (!quiet) H.draw();
+    return fs.reduce(function (pr, f) { return pr.then(function () {
       return f.slice(0, 262144).arrayBuffer().then(function (buf) { return exifDate(buf); }, function () { return ''; }).then(function (dt) {
-        return shrink(f).then(function (b) { return addPic(pi, b, dt || isoNow(f.lastModified), pl).then(function () { ok++; }); }, function () { bad++; });
+        return shrink(f).then(function (b) { return addPic(pi, b, dt || isoNow(f.lastModified), pl).then(function (x) { ok++; if (x) got.push(x); }); }, function () { bad++; });
       }).then(function () { IS.phup.n++; var el = document.querySelector('.t-phprog'); if (el) el.textContent = k('ui.tb-ph-making', 'Making JPG … {n} of {m}', { n: IS.phup.n, m: IS.phup.of }); });
-    }); }, Promise.resolve()).then(function () { IS.phup = null; H.draw(); H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: ok }) + (bad ? ' – ' + k('ui.tb-ph-bad', '{n} could not be read', { n: bad }) : '')); });
+    }); }, Promise.resolve()).then(function () { IS.phup = null; H.draw(); if (!quiet || bad) H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: ok }) + (bad ? ' – ' + k('ui.tb-ph-bad', '{n} could not be read', { n: bad }) : '')); return got; });
   }
   /* the name a photo gets: the team's rule (Settings → The team → Photo names); empty pieces are skipped */
   var PHN = ['bno', 'an', 'pl', 'dt', 'n'];
@@ -881,46 +881,47 @@
     var S0 = IS.ps, r = rec(S0.pi); if (!r || locked(r)) return; var ps = phSel(); if (!ps.length) return; var g = gOf(r), keep = ps.map(function (p) { return [p.id, (H.recs()[p.id] || {}).d]; });
     S0.sel = {}; Promise.all(ps.map(function (p) { return H.del(p.id); })).then(function () { phRedraw(); H.draw(); H.undo(k('ui.tb-ph-deld', '{n} photos deleted', { n: ps.length }), function () { Promise.all(keep.map(function (w) { return w[1] ? H.put('iph', w[0], w[1], g) : null; })).then(function () { phRedraw(); H.draw(); }); }); });
   }
-  /* Team's own live camera – the place chips stay over the shutter; the phone's own camera is the backup */
+  /* Taking photos uses the phone's own camera (JP 2026-12-02 11:18 – Team's live camera felt heavy): one photo per trip, and back in
+     Team a light bar shows it with the place chips – a chip puts that place on the last photo and the next ones – and "Take next". */
   var CAM = null;
-  function camOpen(pi) {
-    var r = rec(pi); if (!r || locked(r)) return; camClose();
+  function camOpen(pi, shoot) {
+    var r = rec(pi); if (!r || locked(r)) return; camClose(true);
     var places = placesOf(r.d), pl = IS.camPl && places.indexOf(IS.camPl) >= 0 ? IS.camPl : places[0] || '';
     var el = document.createElement('div'); el.className = 't-cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', k('ui.tb-ph-take', 'Take photos'));
-    el.innerHTML = '<div class="t-camvf"><video playsinline muted autoplay></video><div class="t-camflash"></div><p class="t-camno" hidden></p><div class="t-camtop"><b>' + esc(k('ui.tb-ph-take', 'Take photos') + ' · ' + r.d.name) + '</b><button type="button" data-camdone>' + esc(k('ui.done', 'Done')) + '</button></div></div>' +
-      '<div class="t-cambot"><div class="t-camchips"></div><div class="t-camrow"><span class="t-camlast"><span class="t-camth"></span><span class="t-camcnt"></span></span><button type="button" class="t-camshut" data-camshut aria-label="' + esc(k('ui.tb-cover-cam', 'Take photo')) + '"><span></span></button><label class="t-camalt" title="' + esc(k('ui.tb-ph-native', 'Use the phone\'s camera')) + '"><i class="bi bi-phone"></i><small>' + esc(k('ui.tb-ph-native-s', 'Phone camera')) + '</small><input type="file" accept="image/*" capture="environment" hidden data-camnat></label></div></div>';
-    document.body.appendChild(el); CAM = { el: el, pi: pi, pl: pl, n: 0, stream: null }; document.documentElement.classList.add('t-camon'); [].forEach.call(document.querySelectorAll('.t-toast.on'), function (t) { t.classList.remove('on'); });
-    camChips();
-    var md = navigator.mediaDevices;
-    (md && md.getUserMedia ? md.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }) : Promise.reject(new Error('no camera'))).then(function (s) {
-      if (!CAM || CAM.el !== el) { s.getTracks().forEach(function (t) { t.stop(); }); return; } CAM.stream = s; var v = el.querySelector('video'); v.srcObject = s; var pr = v.play && v.play(); if (pr && pr.catch) pr.catch(function () {});
-    }, function () { var no = el.querySelector('.t-camno'); no.hidden = false; no.textContent = k('ui.tb-ph-nocam', 'The camera could not be opened here – use the phone\'s camera below, or allow the camera for Team.'); el.querySelector('[data-camshut]').disabled = true; });
+    el.innerHTML = '<div class="t-camhead"><b>' + esc(k('ui.tb-ph-take', 'Take photos') + ' · ' + r.d.name) + '</b><button type="button" class="t-btn ghost sm" data-camdone>' + esc(k('ui.done', 'Done')) + '</button></div>' +
+      '<div class="t-camlast" hidden><span class="t-camth"></span><span class="t-camcnt"></span></div>' +
+      '<p class="t-camq">' + esc(k('ui.tb-ph-where', 'Where are you? The place goes on the last photo and the next ones.')) + '</p><div class="t-camchips"></div>' +
+      '<label class="t-camgo"><i class="bi bi-camera"></i> <span>' + esc(k('ui.tb-ph-shoot', 'Take photo')) + '</span><input type="file" accept="image/*" capture="environment" hidden data-camnat></label>';
+    document.body.appendChild(el); CAM = { el: el, pi: pi, pl: pl, n: 0, last: [] }; document.documentElement.classList.add('t-camon'); [].forEach.call(document.querySelectorAll('.t-toast.on'), function (t) { t.classList.remove('on'); });
+    camChips(); if (shoot) el.querySelector('[data-camnat]').click();   /* from a tap: straight to the phone's camera, in the same tap */
   }
-  function camChips() { if (!CAM) return; var r = rec(CAM.pi); if (!r) return; var places = placesOf(r.d);
-    CAM.el.querySelector('.t-camchips').innerHTML = places.map(function (p) { return '<button type="button" class="t-camchip' + (p === CAM.pl ? ' on' : '') + '" data-campl="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + (can('insp', r) ? (CAM.addPl ? '<input class="t-camnew" data-camnew maxlength="60" placeholder="' + esc(k('ui.tb-pl-new-ph', 'The new place, e.g. Oppgang C')) + '">' : '<button type="button" class="t-camchip t-camplus" data-camplus>' + esc(k('ui.tb-pl-new', '+ New place …')) + '</button>') : '');
-    CAM.el.querySelector('.t-camcnt').textContent = CAM.n ? k('ui.tb-ph-taken', '{n} taken', { n: CAM.n }) : ''; var ni = CAM.el.querySelector('[data-camnew]'); if (ni) ni.focus();
-    var on = CAM.el.querySelector('.t-camchip.on'), row = CAM.el.querySelector('.t-camchips'); if (on && row) { var l = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo ? row.scrollTo({ left: Math.max(0, l), behavior: CAM.scrolled ? 'smooth' : 'auto' }) : (row.scrollLeft = l); CAM.scrolled = 1; } }
-  function camShoot() {
-    if (!CAM) return; var v = CAM.el.querySelector('video'); if (!v || !v.videoWidth) return; var s = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    var fl = CAM.el.querySelector('.t-camflash'); fl.classList.add('on'); setTimeout(function () { fl.classList.remove('on'); }, 90);
-    var pi = CAM.pi, pl = CAM.pl, cm = CAM; CAM.n++; camChips(); c.toBlob(function (b) { if (!b) return; addPic(pi, b, isoNow(), pl); if (CAM === cm) { if (cm.th) URL.revokeObjectURL(cm.th); cm.th = URL.createObjectURL(b); var th = cm.el.querySelector('.t-camth'); th.style.backgroundImage = 'url(' + cm.th + ')'; th.classList.add('on'); } }, 'image/jpeg', .85);
+  function camChips() { if (!CAM) return; var r = rec(CAM.pi); if (!r) return; var places = placesOf(r.d), el = CAM.el;
+    el.querySelector('.t-camchips').innerHTML = places.map(function (p) { return '<button type="button" class="t-camchip' + (p === CAM.pl ? ' on' : '') + '" data-campl="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + (can('insp', r) ? (CAM.addPl ? '<input class="t-camnew" data-camnew maxlength="60" placeholder="' + esc(k('ui.tb-pl-new-ph', 'The new place, e.g. Oppgang C')) + '">' : '<button type="button" class="t-camchip t-camplus" data-camplus>' + esc(k('ui.tb-pl-new', '+ New place …')) + '</button>') : '');
+    el.querySelector('.t-camlast').hidden = !CAM.n; el.querySelector('.t-camcnt').textContent = CAM.n ? k('ui.tb-ph-lastat', '{n} taken · the last one in {p}', { n: CAM.n, p: CAM.pl || '–' }) : '';
+    el.querySelector('.t-camgo span').textContent = CAM.n ? k('ui.tb-ph-next', 'Take next') : k('ui.tb-ph-shoot', 'Take photo');
+    var ni = el.querySelector('[data-camnew]'); if (ni) ni.focus();
+    var on = el.querySelector('.t-camchip.on'), row = el.querySelector('.t-camchips'); if (on && row) { var l = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; if (row.scrollTo) row.scrollTo({ left: Math.max(0, l), behavior: CAM.scrolled ? 'smooth' : 'auto' }); else row.scrollLeft = l; CAM.scrolled = 1; } }
+  function camPlace(v) {   /* the chosen place goes on the last photo(s) too – tagging after the shot */
+    if (!CAM) return; CAM.pl = v; IS.camPl = v; var r = rec(CAM.pi), g = r ? gOf(r) : '';
+    CAM.last.forEach(function (id) { var x = H.recs()[id]; if (x && !x.del && x.d && x.d.pl !== v && !x.d.to) H.put('iph', id, Object.assign({}, x.d, { pl: v }), g); }); camChips();
   }
-  function camClose() { if (!CAM) return; var c = CAM; CAM = null; document.documentElement.classList.remove('t-camon'); if (c.th) URL.revokeObjectURL(c.th); if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); c.el.remove(); if (c.n) { H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: c.n })); } H.draw(); }
+  function camClose(quiet) { if (!CAM) return; var c = CAM; CAM = null; document.documentElement.classList.remove('t-camon'); if (c.th) URL.revokeObjectURL(c.th); c.el.remove(); if (c.n && !quiet) { H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: c.n })); } H.draw(); }
   document.addEventListener('click', function (e) {
     if (!CAM) return; var b = e.target.closest('button'); if (!b || !CAM.el.contains(b)) return;
     if (b.hasAttribute('data-camdone')) camClose();
-    else if (b.hasAttribute('data-camshut')) camShoot();
-    else if (b.dataset.campl != null) { CAM.pl = b.dataset.campl; IS.camPl = CAM.pl; camChips(); }
+    else if (b.dataset.campl != null) camPlace(b.dataset.campl);
     else if (b.hasAttribute('data-camplus')) { CAM.addPl = true; camChips(); }
   });
   document.addEventListener('keydown', function (e) {
     if (!CAM) return; var t = e.target;
-    if (t && t.hasAttribute && t.hasAttribute('data-camnew') && e.key === 'Enter') { e.preventDefault(); var v = String(t.value || '').trim().slice(0, 60); CAM.addPl = false; if (!v) { camChips(); return; } var pi = CAM.pi; CAM.pl = v; IS.camPl = v; patch(pi, function (d) { d.pl = Array.isArray(d.pl) ? d.pl : []; if (d.pl.indexOf(v) < 0) d.pl.push(v); }).then(camChips); camChips(); return; }
+    if (t && t.hasAttribute && t.hasAttribute('data-camnew') && e.key === 'Enter') { e.preventDefault(); var v = String(t.value || '').trim().slice(0, 60); CAM.addPl = false; if (!v) { camChips(); return; } var pi = CAM.pi; patch(pi, function (d) { d.pl = Array.isArray(d.pl) ? d.pl : []; if (d.pl.indexOf(v) < 0) d.pl.push(v); }).then(camChips); camPlace(v); return; }
     if (e.key === 'Escape') camClose();
   });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!t || !t.hasAttribute) return;
-    if (t.hasAttribute('data-camnat') && CAM) { addFiles(CAM.pi, t.files, CAM.pl); CAM.n += (t.files || []).length; t.value = ''; camChips(); return; }
+    if (t.hasAttribute('data-camnat') && CAM) { var cm = CAM, fl = [].slice.call(t.files || []); t.value = ''; if (!fl || !fl.length) return; cm.el.classList.add('t-cambusy');
+      addFiles(cm.pi, fl, cm.pl, true).then(function (got) { cm.el.classList.remove('t-cambusy'); if (CAM !== cm || !got.length) return; cm.n += got.length; cm.last = got.map(function (x) { return x.id; });
+        if (cm.th) URL.revokeObjectURL(cm.th); cm.th = URL.createObjectURL(got[got.length - 1].b); var th = cm.el.querySelector('.t-camth'); th.style.backgroundImage = 'url(' + cm.th + ')'; camChips(); }); return; }
     if (t.dataset && t.dataset.iphup) { addFiles(t.dataset.iphup, t.files, ''); t.value = ''; return; }
     if (t.dataset && t.dataset.iphflt != null && IS.ps) { IS.ps.flt = t.dataset.iphflt; IS.ps.sel = {}; phRedraw(); }
   });
@@ -932,7 +933,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-iphsort],[data-iphcam],[data-iphsel],[data-iphto],[data-iphadd],[data-iphaddx],[data-iphnew],[data-iphdel],[data-iphdl],[data-iphtab],[data-iphall]'); if (!b || !H) return;
     if (b.dataset.iphsort) { var q = b.dataset.iphsort.split(':'); phOpen(q[0], q[1]); return; }
-    if (b.dataset.iphcam) { camOpen(b.dataset.iphcam); return; }
+    if (b.dataset.iphcam) { camOpen(b.dataset.iphcam, true); return; }
     if (b.dataset.iphtab) { var tq = b.dataset.iphtab.split(':'), on = tq[1] === '1'; H.closeSheet(); patch(tq[0], function (d) { if (d.lk && d.lk.at) return false; if (on) d.phtab = 1; else delete d.phtab; }).then(function () { IS.tab = on ? 'i' : 'p'; IS.part = null; H.draw(); window.scrollTo(0, 0); if (on) H.toast(k('ui.tb-ph-tabon', 'Photos is now a tab of its own in this inspection')); else H.undo(k('ui.tb-ph-taboff', 'The tab is closed – the photos are behind “All photos”'), function () { patch(tq[0], function (d) { d.phtab = 1; }).then(function () { IS.tab = 'i'; H.draw(); }); }); }); return; }
     if (!IS.ps) return;
     if (b.dataset.iphsel) { var id = b.dataset.iphsel; IS.ps.sel[id] = !IS.ps.sel[id]; b.classList.toggle('on', IS.ps.sel[id]); b.setAttribute('aria-pressed', String(!!IS.ps.sel[id])); var ck = b.querySelector('.t-phck'); if (ck) ck.textContent = IS.ps.sel[id] ? '✓' : ''; phRedraw('where'); return; }
