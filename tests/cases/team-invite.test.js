@@ -27,6 +27,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.goto(U); await own.waitForSelector('form[data-form=setup]');
   await own.type('input[name=name]', 'Owner'); await own.type('input[name=pass]', 'owner-pass-1'); await own.type('input[name=pass2]', 'owner-pass-1');
   await own.click('button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
+  /* a short page doesn't scroll or bounce (JP 2026-12-02 15:07) */
+  await own.evaluate(() => { location.hash = '#meetings'; }); await sl(700);
+  check(await own.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && getComputedStyle(document.documentElement).overscrollBehaviorY === 'none' && /dvh|px/.test(getComputedStyle(document.body).minHeight + ' ' + (document.body.style.minHeight || 'px'))), 'a short page is no taller than the screen and does not rubber-band');
   /* the team has a work role, and two projects (made-up records on this device only – the list reads them) */
   await own.evaluate(() => fetch('/api/access', { method: 'POST', headers: { 'x-team': '1', 'content-type': 'application/json' }, body: JSON.stringify({ wr: { r: [{ id: 'fdv1', n: 'FDV team', lv: { insp: 'none', docs: 'approve' } }], p: {} } }) }));
   await own.reload(); await until(own, () => !!document.querySelector('.t-tabs') && (window.__team.acc.wr.r || []).length === 1, 20000);

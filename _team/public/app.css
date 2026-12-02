@@ -15,7 +15,7 @@
   --ok: #43f8b6; --ok-soft: rgba(67, 248, 182, .14); --neutral: #c4c4cc; --neutral-soft: rgba(255, 255, 255, .07); --blue: #c4c4cc; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: calc(var(--tvh, 1vh) * 100); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: calc(var(--tvh, 1dvh) * 100); }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--acc); }
 #app { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 100px); }
@@ -1091,3 +1091,7 @@ html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 
 /* the team colour as a thin line along the top (JP 2026-12-02 14:27 "calmer") */
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--acc-fill, var(--acc)); z-index: 40; pointer-events: none; }
 @media print { body::before { display: none; } }
+
+/* a page that fits the screen does not scroll or bounce (JP 2026-12-02 15:07): the body is as tall as what you see (dvh – on a phone 100vh is
+   taller than the visible part), and the page itself never rubber-bands; lists and sheets inside still scroll as before */
+html, body { overscroll-behavior-y: none; }
