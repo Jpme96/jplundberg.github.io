@@ -1097,7 +1097,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 html, body { overscroll-behavior-y: none; }
 
 /* the magnifier on a photo and the large view (JP 2026-12-02 15:48) */
-.t-ph .t-phzoom { position: absolute; left: 6px; bottom: 6px; width: 30px; height: 30px; border-radius: 8px; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 14px; }
+.t-ph .t-phzoom { position: absolute; left: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 8px; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 17px; }
 .t-ph .t-phzoom:hover { background: rgba(0,0,0,.75); }
 .t-phview { position: fixed; inset: 0; z-index: 70; background: rgba(10, 10, 14, .94); color: #fff; display: grid; grid-template-rows: auto 1fr auto; animation: tcambg .18s ease; }
 .t-pvtop, .t-pvbot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; font-size: 14px; }
