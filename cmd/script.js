@@ -601,7 +601,7 @@
   function linkIcon(url, name) {
     var map = [['linkedin', 'linkedin'], ['instagram', 'instagram'], ['github', 'github'], ['jplundberg', 'house'],
       ['pagescms', 'pencil-square'], ['tally', 'ui-checks'], ['claude', 'stars'], ['sharepoint', 'microsoft'],
-      ['office', 'microsoft'], ['outlook', 'envelope'], ['mail', 'envelope'], ['plania', 'buildings'], ['teams', 'microsoft-teams'],
+      ['office', 'microsoft'], ['outlook', 'envelope'], ['mail', 'envelope'], ['teams', 'microsoft-teams'],
       ['youtube', 'youtube'], ['spotify', 'spotify'], ['google', 'google'], ['facebook', 'facebook'], ['strava', 'activity'], ['notion', 'journal-text'],
       ['dnb', 'bank'], ['nordea', 'bank'], ['sparebank', 'bank'], ['vipps', 'phone'], ['finn.no', 'tag'], ['ruter', 'bus-front'], ['entur', 'train-front'], ['yr.no', 'cloud-sun'], ['altinn', 'building'], ['nav.no', 'building'], ['helsenorge', 'heart-pulse'], ['chatgpt', 'chat-dots'], ['drive.google', 'google'], ['dropbox', 'dropbox'], ['slack', 'slack'], ['whatsapp', 'whatsapp'], ['x.com', 'twitter-x'], ['netflix', 'film']];
     var u = (url + ' ' + name).toLowerCase();

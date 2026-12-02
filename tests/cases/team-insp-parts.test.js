@@ -95,8 +95,8 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await pg.evaluate(() => /Immediate action/.test(document.querySelector('.t-if').textContent) && /Caused by 217/.test(document.querySelector('.t-if').textContent)), 'TG3 × KG2 is suggested Immediate action; the row says it is damage from 217');
   st = await recs(); ins = st.find(r => r.id === pi);
   check(ins.d.ps['231'].st === 'chg' && ins.d.st === 'go', 'the part is marked changed and the inspection in progress');
-  /* a part from the survey file is an anlegg as in Plania: everything found on it keeps 231.000, and a condition has several tiltak (JP 2026-12-02) */
-  check(await pg.evaluate(() => /Anlegg from Plania/.test(document.querySelector('.t-iptags').textContent) && /New condition on 231\.000/.test(document.querySelector('[data-ifind][data-icode="231"]').textContent)), 'the part says it is an anlegg from Plania, and the button adds a new condition on 231.000');
+  /* a part from the survey file is an anlegg as in the FDV system: everything found on it keeps 231.000, and a condition has several tiltak (JP 2026-12-02) */
+  check(await pg.evaluate(() => /Anlegg from import/.test(document.querySelector('.t-iptags').textContent) && /New condition on 231\.000/.test(document.querySelector('[data-ifind][data-icode="231"]').textContent)), 'the part says it is an anlegg from the FDV system, and the button adds a new condition on 231.000');
   await ck('[data-ifind][data-icode="231"]'); await until(pg, () => !!document.querySelector('form[data-ifform] .t-itr'));
   check(await pg.evaluate(() => document.querySelectorAll('form[data-ifform] .t-itr').length === 1), 'the sheet starts with one tiltak row');
   await pg.type('form[data-ifform] textarea[name=text]', 'Riss i pussen – made-up.');
@@ -194,7 +194,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   const rpt = await pg.evaluate(() => { const d = document.querySelector('.t-insp2 .rp-doc'), rows = [...d.querySelectorAll('.rp-pst tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, t: d.innerText }; });
   check(rpt.rows.some(r => /^412\.000 .*Not examined.*Locked.*1 Oct 2020.*TG IU.*3 Nov 2026 · Kari/.test(r)) && rpt.rows.some(r => /^231\.000 .*Changed.*Kari/.test(r)) && rpt.rows.some(r => /Not checked/.test(r)), 'Not examined (with why), Changed and Not checked are in it, with the date and who ' + JSON.stringify(rpt.rows));
   check(/Planned date/.test(rpt.t) && /Carried out/.test(rpt.t) && /Seen \d/.test(rpt.t), 'the report has the planned date, the day it was carried out and the day each finding was seen');
-  /* the Excel's “To Plania” sheet: the import's columns, one row per tiltak, an anlegg checked unchanged too (JP 2026-12-02) */
+  /* the Excel's “For import” sheet: the import's columns, one row per tiltak, an anlegg checked unchanged too (JP 2026-12-02) */
   await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   await ck('[data-ipart$=":2341"]'); await until(pg, () => !!document.querySelector('[data-ips$=":2341:ok"]')); await ck('[data-ips$=":2341:ok"]');
   await until(pg, () => /Condition today: Unchanged/.test((document.querySelector('.t-ipsl') || {}).textContent || ''));
@@ -204,7 +204,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await until(pg, () => window.__got.length === 1, 60000), 'the Excel is made');
   const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
   const zf = unzip(Buffer.from(xb, 'base64')), wbx = zf['xl/workbook.xml'] || '', tp = zf['xl/worksheets/sheet5.xml'] || '';
-  check(/To Plania/.test(wbx) && /Anlegg nr/.test(tp) && /Tiltaksbeskr\./.test(tp) && /Tilstandsbeskrivelse/.test(tp), 'the Excel has a “To Plania” sheet with the import\'s columns');
+  check(/For import/.test(wbx) && /Anlegg nr/.test(tp) && /Tiltaksbeskr\./.test(tp) && /Tilstandsbeskrivelse/.test(tp), 'the Excel has a “For import” sheet with the import\'s columns');
   const cnt = (re) => (tp.match(re) || []).length;
   check(cnt(/>231\.000</g) === 4 && /Pusse om – 8,000 kr/.test(tp) && /Male fasaden – 12,000 kr/.test(tp), 'every tiltak is a row under 231.000 – the condition with two tiltak gives two rows ' + cnt(/>231\.000</g));
   check(/>2341\.000</.test(tp) && /Unchanged since 2021 – checked/.test(tp), 'an anlegg checked unchanged is a row too');

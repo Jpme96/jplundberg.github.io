@@ -168,7 +168,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   /* the Excel tab opens the Excel itself (JP 21:44) */
   await pg.evaluate(() => document.querySelector('[data-irtab="x"]').click()); await until(pg, () => !!document.querySelector('[data-ixsheet]'));
   if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('.t-ixopen').scrollIntoView({ block: 'start' })); await sl(400); await pg.screenshot({ path: '/tmp/ti-xtab.png' }); }
-  check(await pg.evaluate(() => document.querySelector('.t-ixopen button').textContent.trim() === 'Open' && document.querySelectorAll('.t-ixl [data-ixsheet]').length === 5), 'the Excel tab has one “Open” and lists the five sheets, To Plania too');
+  check(await pg.evaluate(() => document.querySelector('.t-ixopen button').textContent.trim() === 'Open' && document.querySelectorAll('.t-ixl [data-ixsheet]').length === 5), 'the Excel tab has one “Open” and lists the five sheets, For import too');
   await pg.evaluate(() => { try { localStorage.setItem('dash.xvZoom', '1'); } catch (e) {} document.querySelector('[data-ixsheet="2"]').click(); });
   check(await until(pg, () => !!document.querySelector('.xv') && /Fukt i gulvet/.test(document.querySelector('.xv').textContent), 30000), 'a sheet in the Excel tab opens in the Excel viewer');
   check(await until(pg, () => document.querySelectorAll('.xv .xv-obj img').length >= 1, 8000), 'the viewer shows the photos on their rows');

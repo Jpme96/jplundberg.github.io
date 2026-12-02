@@ -242,8 +242,8 @@
     var dl = Array.isArray(D.d.dl) ? D.d.dl : [];
     if (dl.length) { head(k('ui.tb-docs', 'Documents it rests on')); dl.forEach(function (x) { line(P.dkName(x.k), x.n + ' – ' + (x.ok ? k('ui.tb-dk-ok', 'Read') : k('ui.tb-dk-no', 'Not read'))); }); }
     orow++; O.set(1, orow, D.foot || '', S.mut);
-    /* ---- Til Plania: the import's own columns, one row per tiltak (JP 2026-12-02) – the befaring goes straight back into Plania ---- */
-    var TP = new Sheet(k('ui.tx-plania', 'To Plania')); TP.freeze = [0, 1]; TP.land = true; TP.fitH = 0; TP.titles = 1;
+    /* ---- Til import: the import's own columns, one row per tiltak (JP 2026-12-02) – the befaring goes straight back into the FDV system ---- */
+    var TP = new Sheet(k('ui.tx-forimp', 'For import')); TP.freeze = [0, 1]; TP.land = true; TP.fitH = 0; TP.titles = 1;
     var PH = [['Anlegg nr', 12], ['Anleggsnavn', 34], ['Tilstandsgrad', 12], ['KG', 6], ['KT', 16], ['Tilstandsdato', 13], ['Tilstandsbeskrivelse', 60], ['Bygg nr.', 10], ['Byggnavn', 24], ['Tiltaksbeskr.', 44]];
     PH.forEach(function (h, c) { TP.set(c, 0, h[0], S.h); TP.cols[c] = h[1]; });
     var KTP = { safety: 'S - Sikkerhet', health: 'H - Helse', env: 'M - Miljø', cost: 'Ø - Økonomi', look: 'E - Estetikk', order: 'P - Pålegg', uu: 'U - Universell utforming' }, tr = 1;
@@ -251,7 +251,7 @@
     f.forEach(function (x) { if (x.fx) return; var tt = P.tiltak(x), nm = x.code ? P.partName(x.code, D.d) : '', dt = P.fdate(x);
       if (tt.length) tt.forEach(function (q) { prow(P.seqOf(x), nm, x.tg, x.kg, x.kt, dt, x.text, [q.a, +q.c ? P.nf(+q.c) + ' kr' : ''].filter(Boolean).join(' – ')); });
       else prow(P.seqOf(x), nm, x.tg, x.kg, x.kt, dt, x.text, ''); });
-    /* an anlegg checked and unchanged gets a row too, so Plania sees it was checked (JP 2026-12-02) */
+    /* an anlegg checked and unchanged gets a row too, so the FDV system sees it was checked (JP 2026-12-02) */
     (D.d.parts || []).forEach(function (p) { var q = (D.d.ps || {})[p.c] || {}; if (q.st !== 'ok' || f.some(function (x) { return x.code === p.c && !x.fx; })) return; var L = p.last || {};
       prow(P.anOf(p), P.partName(p.c, D.d), L.tg, L.kg, L.kt, q.dt || '', k('ui.tx-pl-ok', 'Unchanged since {y} – checked {d}', { y: String(L.dt || '').slice(0, 4) || '–', d: q.dt ? P.fmt(q.dt, { day: 'numeric', month: 'short', year: 'numeric' }) : '' }), ''); });
     if (tr === 1) TP.set(0, 1, k('ui.tx-none', 'No findings yet.'), S.mut);

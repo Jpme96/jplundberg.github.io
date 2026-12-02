@@ -332,7 +332,7 @@
     mount: $t('learning'), feature: 'learning', key: 'learning', title: I18N.k('ui.courses-certificates', 'Courses & certificates'), icon: 'mortarboard',
     addTitle: 'Add course or certificate',
     fields: [
-      { k: 'title', type: 'title', label: 'Title', ph: 'e.g. Varme arbeider, NS 3456, Plania advanced', req: true },
+      { k: 'title', type: 'title', label: 'Title', ph: 'e.g. Varme arbeider, NS 3456, FDV-systemet', req: true },
       { k: 'kind', label: 'Type', type: 'select', options: KINDS, def: 'course' },
       { k: 'provider', label: 'From', ph: 'Provider or author' },
       { k: 'status', label: 'Status', type: 'select', options: STATUS, def: 'planned' },
