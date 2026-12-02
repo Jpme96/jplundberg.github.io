@@ -672,7 +672,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '8e2fd3abeae4';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '9dde545b8faf';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2194,8 +2194,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   setInterval(lockIdle, 30000);
   /* the names photos from a befaring's photo round get (JP 2026-12-02): pieces on or off, in the order you set – one rule for the team */
   /* the standard follows the FDVU specification's photo rule (JP 2026-12-02 23:20) – insp.js PHN0 */
-  var PHNP = [['bno', 'Building number', 'Byggnummer', '10027'], ['pl', 'Place', 'Sted', 'Teknisk rom'], ['an', 'Anlegg', 'Anlegg', '360.000'], ['pn', 'Building part', 'Bygningsdel', 'Luftbehandling'], ['dt', 'Date taken', 'Dato tatt', '2026-12-02'], ['n', 'Running number', 'Løpenummer', '001']];
-  function phnCfg() { var r = S.recs && S.recs.cfginspphname, d = r && !r.del && r.d ? r.d : {}; return { p: d.p && typeof d.p === 'object' ? d.p : { bno: 1, pl: 2, an: 3, pn: 4, dt: 5, n: 0 }, sep: d.sep === '-' || d.sep === '_' || d.sep === ' ' ? d.sep : '–' }; }
+  var PHNP = [['eno', 'Property number', 'Eiendomsnummer', '4512'], ['bno', 'Building number', 'Byggnummer', '10027'], ['pl', 'Place', 'Sted', 'Teknisk rom'], ['an', 'Anlegg', 'Anlegg', '360.000'], ['pn', 'Building part', 'Bygningsdel', 'Luftbehandling'], ['dt', 'Date taken', 'Dato tatt', '2026-12-02'], ['n', 'Running number', 'Løpenummer', '001']];
+  function phnCfg() { var r = S.recs && S.recs.cfginspphname, d = r && !r.del && r.d ? r.d : {}; return { p: d.p && typeof d.p === 'object' ? d.p : { eno: 1, bno: 0, pl: 2, an: 3, pn: 4, dt: 5, n: 0 }, sep: d.sep === '-' || d.sep === '_' || d.sep === ' ' ? d.sep : '–' }; }
   function phnEx(c) { return PHNP.filter(function (q) { return +c.p[q[0]] > 0; }).sort(function (a, b) { return c.p[a[0]] - c.p[b[0]]; }).map(function (q) { return c.sep === '–' || q[0] === 'dt' ? q[3] : q[3].replace(/ /g, '-'); }).join(c.sep) + '.jpg'; }
   function phnAdmin() {
     if (rank() < 3) return ''; var c = phnCfg(), n = PHNP.length;

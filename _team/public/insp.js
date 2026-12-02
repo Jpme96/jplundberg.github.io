@@ -794,8 +794,8 @@
   }
   /* the name a photo gets: the team's rule (Settings → The team → Photo names); empty pieces are skipped */
   /* the standard is the photo rule of the FDVU specification JP works to (4.5.3, table 3: forvaltningsenhetsnummer–etasje–leilighets-/romnummer–fritekst–dato, JP 2026-12-02 23:20):
-     building number – place – anlegg and its name (the free text) – date, joined with "–"; a running number only when two would get the same name */
-  var PHN = ['bno', 'pl', 'an', 'pn', 'dt', 'n'], PHN0 = { bno: 1, pl: 2, an: 3, pn: 4, dt: 5, n: 0 };
+     property number (forvaltningsenhetsnummer = eiendomsnummer, JP 23:38) – place – anlegg and its name (the free text) – date, joined with "–"; a running number only when two would get the same name */
+  var PHN = ['eno', 'bno', 'pl', 'an', 'pn', 'dt', 'n'], PHN0 = { eno: 1, bno: 0, pl: 2, an: 3, pn: 4, dt: 5, n: 0 };
   function phRule() { var r = H.recs().cfginspphname, d = r && !r.del && r.d ? r.d : {}, p = d.p && typeof d.p === 'object' ? d.p : PHN0;
     return { keys: PHN.filter(function (x) { return +p[x] > 0; }).sort(function (a, b) { return p[a] - p[b]; }), sep: d.sep === '-' || d.sep === '_' || d.sep === ' ' ? d.sep : '–' }; }
   function clean(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''); }   /* commas and semicolons out of file and folder names (JP 2026-12-02 22:22 – "Dører,-yttervegger") */
@@ -803,7 +803,7 @@
     var d = r.d, rule = phRule(), parts = d.parts || [], cnt = {}, out = {};
     list.forEach(function (p) { var key = p.to || '~'; cnt[key] = (cnt[key] || 0) + 1; var pt = parts.filter(function (x) { return x.c === p.to; })[0];
       var an = p.to === 'gen' ? k('ui.tb-ph-gen', 'General') : !p.to ? k('ui.tb-ph-pile', 'Unsorted') : pt && pt.src === 'x' ? anOf(pt) : p.to;
-      var v = { bno: d.bid || '', an: an, pn: p.to && p.to !== 'gen' ? partName(p.to, d) : '', pl: p.pl || '', dt: String(p.dt || '').slice(0, 10), n: ('00' + cnt[key]).slice(-3) };
+      var v = { eno: d.eid || '', bno: d.bid || '', an: an, pn: p.to && p.to !== 'gen' ? partName(p.to, d) : '', pl: p.pl || '', dt: String(p.dt || '').slice(0, 10), n: ('00' + cnt[key]).slice(-3) };
       var cl = function (x) { var t = clean(v[x]); return rule.sep === '–' ? t.replace(/-/g, x === 'dt' ? '-' : ' ').replace(/^ +| +$/g, '') : t; };   /* with "–" between the pieces, words inside a piece keep their spaces (the dates their hyphens) */
       out[p.id] = rule.keys.map(cl).filter(Boolean).join(rule.sep); });
     var used = {}; Object.keys(out).forEach(function (id) { var b = out[id], nm = b, i = 1; while (used[nm.toLowerCase()]) nm = b + rule.sep + (++i); used[nm.toLowerCase()] = 1; out[id] = nm + '.jpg'; });   /* never two with the same name */

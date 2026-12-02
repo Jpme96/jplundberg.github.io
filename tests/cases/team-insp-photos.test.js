@@ -148,7 +148,8 @@ function withExif(jpg, when) {
   check(await until(pg, () => !!document.querySelector('select[data-phnp="pl"]') && /332|360\.000/.test(document.querySelector('.t-phnex').textContent)), 'Settings → The team has “Photo names” with an example');
   const setSel = (sel, v) => pg.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
   await setSel('select[data-phnp="pl"]', '0'); await until(pg, () => !/Teknisk/.test(document.querySelector('.t-phnex').textContent));
-  await setSel('select[data-phnp="bno"]', '0'); await until(pg, () => !/^10027/.test(document.querySelector('.t-phnex code').textContent));
+  check(/^4512–/.test(await pg.evaluate(() => document.querySelector('.t-phnex code').textContent)), 'the standard name starts with the property number (forvaltningsenhetsnummer = eiendomsnummer, JP 23:38)');
+  await setSel('select[data-phnp="eno"]', '0'); await until(pg, () => !/^4512/.test(document.querySelector('.t-phnex code').textContent));
   await setSel('select[data-phnsep]', '-');
   check(await until(pg, () => document.querySelector('.t-phnex code').textContent === '360.000-Luftbehandling-2026-12-02.jpg'), 'turning pieces off and changing the separator shows at once ' + await pg.evaluate(() => document.querySelector('.t-phnex code').textContent));
   await pg.keyboard.press('Escape'); await pg.evaluate(() => { const x = document.querySelector('.t-sheet [data-act=close]'); if (x) x.click(); }); await sl(400);
