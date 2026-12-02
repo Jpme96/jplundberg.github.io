@@ -198,9 +198,18 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   await ck('[data-ipart$=":2341"]'); await until(pg, () => !!document.querySelector('[data-ips$=":2341:ok"]')); await ck('[data-ips$=":2341:ok"]');
   await until(pg, () => /Condition today: Unchanged/.test((document.querySelector('.t-ipsl') || {}).textContent || ''));
+  check(await pg.evaluate(() => /\d+ of \d+ checked/.test(document.querySelector('[data-istep="p"] small').textContent)), 'the Building parts step says how far you are ' + await pg.evaluate(() => document.querySelector('[data-istep="p"] small').textContent));
   await ck('[data-istep="r"]'); await until(pg, () => !!document.querySelector('[data-idlm]'), 20000);
+  /* the report has findings but no conclusion: Download asks first (JP 17:38) – Write it now opens the conclusion */
   await pg.evaluate(() => { window.__got = []; window.PagedPdf.share = f => { window.__got.push(f); }; document.querySelector('[data-idlm]').click(); });
+  await until(pg, () => !!document.querySelector('[data-idlgo]')); await pg.evaluate(() => document.querySelector('[data-idlgo]').click());
+  check(await until(pg, () => /no conclusion/i.test((document.querySelector('.ask-ov') || {}).textContent || '')), 'downloading a report without a conclusion asks first');
+  await pg.evaluate(() => document.querySelector('.ask-ov .ask-no').click());
+  check(await until(pg, () => !!document.querySelector('form[data-icon]')) && await pg.evaluate(() => !window.__got.length), '“Write it now” opens the conclusion and nothing is downloaded');
+  await pg.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click()); await sl(300);
+  await pg.evaluate(() => document.querySelector('[data-idlm]').click());
   await until(pg, () => !!document.querySelector('[data-idls="pdf"]')); await pg.evaluate(() => { document.querySelector('[data-idls="pdf"]').click(); document.querySelector('[data-idlgo]').click(); });
+  check(await pg.evaluate(() => !document.querySelector('.ask-ov')), 'the Excel alone is downloaded without asking');
   check(await until(pg, () => window.__got.length === 1, 60000), 'the Excel is made');
   const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
   const zf = unzip(Buffer.from(xb, 'base64')), wbx = zf['xl/workbook.xml'] || '', tp = zf['xl/worksheets/sheet5.xml'] || '';
@@ -285,6 +294,15 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
     if (process.env.SHOT) await pg.screenshot({ path: '/tmp/tl-actions.png' });
   }
   await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true });
+  /* the same building twice (JP 17:38): a new inspection with the same name asks first; “Open the one there is” makes nothing new */
+  await pg.goto(T + '#insp'); await until(pg, () => !!document.querySelector('.t-insp2 [data-inew]'), 15000);
+  const nIns = (await pg.evaluate(() => Object.values(window.__team.recs).filter(r => r.k === 'insp' && !r.del).length));
+  await ck('.t-insp2 [data-inew]'); await until(pg, () => !!document.querySelector('form[data-iform]'));
+  await pg.type('form[data-iform] input[name=name]', 'Madeup blokk'); await ck('form[data-iform] button[type=submit]');
+  check(await until(pg, () => /already an inspection|finnes allerede/.test((document.querySelector('.ask-ov') || {}).textContent || '')), 'a second inspection with the same name is asked first');
+  await pg.evaluate(() => document.querySelector('.ask-ov .ask-no').click());
+  check(await until(pg, h => location.hash === h, 8000, '#in=' + pi), '“Open the one there is” opens it');
+  check(await pg.evaluate(n => Object.values(window.__team.recs).filter(r => r.k === 'insp' && !r.del).length === n, nIns), 'and nothing new is made');
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs); });
   check(!/Lyskasser|Oppgang C|Drenering|saltutslag/.test(srvRec), 'the server has no readable building parts, places or findings');

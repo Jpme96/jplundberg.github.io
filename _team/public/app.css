@@ -1034,7 +1034,7 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-phflt { margin: 10px 0 6px; }
 .t-phtabh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; margin: 0 0 6px; } .t-phtabh p { margin: 0; }
 .t-phmini { display: flex; gap: 4px; align-items: center; border: 0; background: none; padding: 0; cursor: pointer; margin: 0 0 6px; } .t-phmini img { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; background: var(--line); } .t-phmini span { font-size: 13px; color: var(--muted); padding-left: 4px; }
-.dc-fsteps button.t-phwait small { color: var(--phw, #a35f00); font-weight: 600; }
+.dc-fsteps button.t-phwait small, .dc-fsteps small .t-phw { color: var(--phw, #a35f00); font-weight: 600; }
 .t-phnlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 6px 0; }
 .t-phnp { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; }
 .t-phnex code { font-size: 13px; }
@@ -1107,3 +1107,15 @@ html, body { overscroll-behavior-y: none; }
 .t-pvimg img { display: block; width: 100%; height: 100%; object-fit: contain; }   /* the box decides the size – max-height: 100% let a tall photo run under the caption (live audit 2026-12-02) */
 .t-pvnav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 12px; background: rgba(255,255,255,.12); color: #fff; font-size: 30px; cursor: pointer; }
 .t-pvnav.l { left: 10px; } .t-pvnav.r { right: 10px; }
+
+/* JP 17:38: zoom in the large photo, waiting uploads, a bigger sort sheet on a PC */
+.t-pvimg { touch-action: none; cursor: zoom-in; }
+.t-pvimg img { transform-origin: 50% 50%; will-change: transform; user-select: none; -webkit-user-drag: none; }
+.t-phview.t-pvzoomed .t-pvimg { cursor: grab; }
+.t-phview.t-pvzoomed .t-pvnav, .t-phview.t-pvzoomed .t-pvhint { opacity: 0; pointer-events: none; }
+.t-pvhint { color: rgba(255,255,255,.6); font-size: 12px; white-space: nowrap; }
+.t-phwaitq { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.t-phwaitq .bi { color: var(--phw, #a35f00); font-size: 16px; }
+@media (min-width: 1000px) { .t-sheet.t-phsh { max-width: min(1100px, 92vw); } .t-phsh .t-phgrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; } }
+html.tz-wide .t-sheet.t-phsh { max-width: min(1100px, 92vw); } html.tz-wide .t-phsh .t-phgrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.t-sheet-t-isheet .t-phshh { padding-right: 40px; }   /* room for the ✕ beside Open as a tab */

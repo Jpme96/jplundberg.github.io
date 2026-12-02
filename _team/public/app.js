@@ -665,7 +665,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'a2fd92ee20d9';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'fab4b12c69e5';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2127,7 +2127,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function openSheet(html, cls) {
     var fromSet = cls !== 'set' && !!(S.sheet && (S.sheet.querySelector('.t-settabs') || S.sheet.__ret));   /* opened from Settings (a person, an invite): closing it goes back there */
     closeSheet(true);
-    if (cls === 't-isheet') html = '<button type="button" class="t-shx" data-act="close" aria-label="' + L('Close', 'Lukk') + '">' + ic('x') + '</button>' + html;   /* the Befaring forms get a ✕ (live check 2026-12-01: only Esc closed them) */
+    if (/(^| )t-isheet( |$)/.test(cls || '')) html = '<button type="button" class="t-shx" data-act="close" aria-label="' + L('Close', 'Lukk') + '">' + ic('x') + '</button>' + html;   /* the Befaring forms get a ✕ (live check 2026-12-01: only Esc closed them) */
     var bg = document.createElement('div'); bg.className = 't-sheetbg'; bg.innerHTML = '<div class="t-sheet' + (cls ? ' t-sheet-' + cls : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
     document.body.appendChild(bg); S.sheet = bg; bg.__ret = fromSet;
     var f = bg.querySelector('input:not([readonly]), select'); if (f && cls !== 'set' && !/Mobi/.test(navigator.userAgent)) f.focus();   /* Settings never puts the cursor in a field by itself (live check 2026-12-01: Roller opened in a role's name) */

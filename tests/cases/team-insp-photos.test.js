@@ -93,6 +93,17 @@ function withExif(jpg, when) {
   await sl(700); await shot(pg, 'view'); await ck('.t-phview [data-pvgo="1"]'); await until(pg, () => /2 \/ 4/.test(document.querySelector('.t-pvtop').textContent));
   check(await pg.evaluate(() => !document.querySelector('.t-phview button[data-pvsel]') && getComputedStyle(document.querySelector('.t-phview')).backgroundColor === 'rgb(14, 14, 18)'), '› goes to the next one; the large view only shows – no Choose button, and nothing shows through it (JP 16:37)');
   check(await pg.evaluate(() => { const i = document.querySelector('.t-pvimg img').getBoundingClientRect(), b = document.querySelector('.t-pvbot').getBoundingClientRect(), t = document.querySelector('.t-pvtop').getBoundingClientRect(); return i.bottom <= b.top + 1 && i.top >= t.bottom - 1; }), 'the photo stays between the top line and the caption');
+  /* zoom (JP 17:38): a double-tap zooms in where you tap, 0 (or a double-tap) goes back, the wheel zooms too */
+  const bx = await pg.evaluate(() => { const r = document.querySelector('.t-pvimg').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await pg.mouse.click(bx.x + 40, bx.y + 20); await sl(60); await pg.mouse.click(bx.x + 40, bx.y + 20); await sl(200);
+  check(await pg.evaluate(() => document.querySelector('.t-phview').classList.contains('t-pvzoomed') && /scale\(2\.5\)/.test(document.querySelector('.t-pvimg img').style.transform) && !!document.querySelector('.t-phview')), 'a double-tap zooms the photo in (2.5×) and the view stays open'); await shot(pg, 'zoom');
+  await pg.mouse.move(bx.x, bx.y); await pg.mouse.down(); await pg.mouse.move(bx.x - 60, bx.y - 30, { steps: 4 }); await pg.mouse.up(); await sl(100);
+  check(await pg.evaluate(() => /translate\(-?\d/.test(document.querySelector('.t-pvimg img').style.transform) && /2 \/ 4/.test(document.querySelector('.t-pvtop').textContent)), 'dragging moves the zoomed photo – it does not go to the next one');
+  await pg.keyboard.press('0'); await sl(100);
+  check(await pg.evaluate(() => !document.querySelector('.t-phview').classList.contains('t-pvzoomed') && !document.querySelector('.t-pvimg img').style.transform), '0 shows the whole photo again');
+  await pg.mouse.move(bx.x, bx.y); await pg.mouse.wheel({ deltaY: -300 }); await sl(150);
+  check(await pg.evaluate(() => document.querySelector('.t-phview').classList.contains('t-pvzoomed')), 'the mouse wheel zooms');
+  await pg.keyboard.press('0'); await sl(60);
   await pg.keyboard.press('Escape');
   check(await until(pg, () => !document.querySelector('.t-phview') && !!document.querySelector('.t-sheet') && !document.querySelector('.t-sheet .t-ph.on')), 'Esc closes the large view and the sheet stays');
   check(await pg.evaluate(() => /Download all 4 photos/.test(document.querySelector('.t-sheet').innerText)), 'with nothing chosen the sheet offers all photos as a zip');
@@ -155,6 +166,24 @@ function withExif(jpg, when) {
   const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
   const zf = unzip(Buffer.from(xb, 'base64'));
   check(/Photo list/.test(zf['xl/workbook.xml'] || '') && /332-\d{4}-\d{2}-\d{2}-001\.jpg/.test(zf['xl/worksheets/sheet6.xml'] || ''), 'the Excel has the photo list with the file names');
+  /* JP 17:38: the sort sheet is bigger on a PC, photos waiting to upload are said, the same name twice is asked and tagged */
+  await pg.setViewport({ width: 1400, height: 900 }); await pg.goto(T + '#in=' + pi); await until(pg, () => !!document.querySelector('[data-istep="p"]'), 15000); await ck('[data-istep="p"]'); await sl(500);
+  await pg.evaluate(() => { const b = document.querySelector('[data-iphsort]'); if (b) b.click(); }); await until(pg, () => !!document.querySelector('.t-sheet .t-phgrid'));
+  check(await pg.evaluate(() => { const w = document.querySelector('.t-sheet').getBoundingClientRect().width / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1 || 1), t = document.querySelector('.t-sheet .t-ph').getBoundingClientRect().width; return w > 900 && t >= 170; }), 'on a PC the sort sheet is wide and the photos big'); await shot(pg, 'sort-pc');
+  check(await pg.evaluate(() => !!document.querySelector('.t-sheet .t-shx')), 'the sort sheet has its ✕ (it was missing – the class list had two names)');
+  await pg.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click()); await sl(300);
+  await pg.evaluate(() => { const r = Object.values(window.__team.recs).find(x => x.k === 'iph' && !x.del); r.d.pq = 1; location.hash = '#insp'; }); await sl(600);
+  await pg.evaluate(p => { location.hash = '#in=' + p; }, pi); await until(pg, () => !!document.querySelector('[data-istep="p"]')); await ck('[data-istep="p"]');
+  check(await until(pg, () => /1 photo is waiting to upload/.test((document.querySelector('.t-phwaitq') || {}).textContent || '')), 'a photo still waiting to upload is said under the photo buttons'); await shot(pg, 'waiting');
+  await pg.goto(T + '#insp'); await until(pg, () => !!document.querySelector('.t-insp2 [data-iquick]'), 15000);
+  await ck('.t-insp2 [data-iquick]'); await until(pg, () => !!document.querySelector('form[data-iquickf]'));
+  await pg.type('form[data-iquickf] input[name=name]', 'Madeupveien 12'); await ck('form[data-iquickf] button[type=submit]');
+  check(await until(pg, () => /already an inspection/.test((document.querySelector('.ask-ov') || {}).textContent || '')), 'a photo round with the name of another inspection asks first');
+  await pg.evaluate(() => document.querySelector('.ask-ov .ask-ok').click());
+  check(await until(pg, () => Object.values(window.__team.recs).filter(r => r.k === 'insp' && !r.del).length === 2, 15000), '“Make a new one” makes it');
+  await pg.evaluate(() => { const c = document.querySelector('[data-camx], .t-cam [data-act=close]'); if (c) c.click(); }); await sl(300);
+  await pg.goto(T + '#insp'); await until(pg, () => document.querySelectorAll('.t-insp2 .t-irow2').length === 2, 15000);
+  check(await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 .t-irow2')].every(li => /Same name as/.test(li.textContent))), 'the list tags both with “Same name as …”'); await shot(pg, 'twins');
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs.filter(r => r.k === 'iph')); });
   check(/"k":"iph"/.test(srvRec) && !/Kjeller|332/.test(srvRec), 'the server only has the photo records encrypted');

@@ -252,10 +252,11 @@
     var filt = !all.length ? '' : '<div class="t-pick t-ifilt t-noprint" role="group" aria-label="' + esc(k('ui.tb-filter', 'Show')) + '">' + [['all', k('ui.tb-all', 'All'), all.length]].concat(ST.map(function (q) { return [q[0] || 'none', k(q[1], q[2]), n(q[0])]; })).map(function (q) { var v = q[0] === 'none' ? '' : q[0], on = q[0] === 'all' ? flt === 'all' : flt === v; return '<label><input type="radio" name="iflt" data-iflt="' + q[0] + '"' + (on ? ' checked' : '') + '>' + esc(q[1]) + ' <span class="t-n">' + q[2] + '</span></label>'; }).join('') + '</div>';
     /* one row like Documentation's lists: the status filter on the left, New inspection on the right (JP 21:47) */
     var out = '<div class="t-ilhead">' + filt + '<span class="spacer"></span>' + acts + '</div>';
+    var twin = function (r) { var o = all.filter(function (x) { return x.id !== r.id && normN(x.d.name) === normN(r.d.name); })[0]; return o ? '<span class="stt stt-na" title="' + esc(k('ui.tb-twin-t', 'Two inspections have this name')) + '">' + esc(k('ui.tb-twin', 'Same name as {no}', { no: o.d.no || fmt(o.d.date) })) + '</span>' : ''; };
     var rows = mine.map(function (r) { var f = finds(r.id), w = worstOf(f), t3 = f.filter(function (x) { return String(x.tg) === '3'; }).length, pn = r.d.pid ? H.projName(r.d.pid) : '', wh = who(r, f);
       return '<li class="kit-item dx-row t-irow2"><button type="button" class="kit-main" data-iopen="' + esc(r.id) + '"><span class="kit-ic" style="--c:var(--acc)"><i class="bi bi-clipboard2-check"></i></span>' +
         '<span class="kit-x"><b>' + esc(r.d.name) + '</b><small>' + esc([r.d.no, siteOf(r.d), r.d.date ? fmt(r.d.date) : '', pn].filter(Boolean).join(' · ')) + '</small>' +
-        '<span class="t-itags">' + stTag(r.d) + (function () { var np = pile(r.id).length; return np ? '<span class="stt stt-soon">' + esc(phN(np)) + '</span>' : ''; })() + (locked(r) ? '<span class="stt stt-na"><i class="bi bi-lock-fill"></i> ' + esc(k('ui.tb-locked', 'Locked')) + '</span>' : '') + '<span class="stt stt-na">' + esc(f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length })) + '</span>' + (t3 ? '<span class="stt stt-bad">' + t3 + ' TG3</span>' : w ? tgChip(w) : '') + '</span>' +
+        '<span class="t-itags">' + stTag(r.d) + twin(r) + (function () { var np = pile(r.id).length; return np ? '<span class="stt stt-soon">' + esc(phN(np)) + '</span>' : ''; })() + (locked(r) ? '<span class="stt stt-na"><i class="bi bi-lock-fill"></i> ' + esc(k('ui.tb-locked', 'Locked')) + '</span>' : '') + '<span class="stt stt-na">' + esc(f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length })) + '</span>' + (t3 ? '<span class="stt stt-bad">' + t3 + ' TG3</span>' : w ? tgChip(w) : '') + '</span>' +
         (wh.length ? '<small class="t-iwho"><i class="bi bi-people"></i> ' + esc(wh.join(', ')) + '</small>' : '') + '</span><i class="bi bi-chevron-right fdv-go"></i></button></li>'; }).join('');
     if (rows) out += '<ul class="kit-list dx-list">' + rows + '</ul>';
     else if (all.length) out += '<div class="t-inone"><i class="bi bi-funnel"></i><span>' + esc(k('ui.tb-none-st', 'None with this status.')) + '</span><button type="button" class="pill-btn ghost sm" data-iflt="all">' + esc(k('ui.tb-show-all', 'Show all')) + '</button></div>';
@@ -280,8 +281,10 @@
       '<div class="fdv-title"><h2>' + esc(d.name) + '</h2><small>' + esc([d.no, siteOf(d), d.date ? fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ')) + '</small>' + (function () { var wh = who(r, finds(r.id)); return wh.length ? '<small class="t-iwho t-iwho2"><i class="bi bi-people"></i> ' + esc(wh.join(', ')) + '</small>' : ''; })() + '</div>' +
       '<span class="dc-verdict dc-v-' + q[3] + '">' + (lk ? '<i class="bi bi-lock-fill"></i> ' : '') + esc(k(q[1], q[2])) + '</span>' + menu + '</div>';
     var sub = { b: [siteOf(d) || d.address || [btName(d.btype), d.built ? k('ui.tx-built', 'Built {y}', { y: d.built }) : '', d.bta ? 'BTA ' + d.bta + ' m²' : ''].filter(Boolean).join(' · '), k('ui.tb-s-b0', 'Fill in the building')]   /* any building fact counts, not only the address (audit 2026-11-30) */, p: [f.length === 1 ? k('ui.tb-nf1', '1 finding') : k('ui.ti-nf', '{n} findings', { n: f.length }), k('ui.tb-s-p0', 'Nothing yet')], r: [d.conclusion ? k('ui.tb-s-r1', 'Conclusion written') : '', k('ui.tb-s-r0', 'PDF and Excel')], i: [npl ? phN(npl) : '', k('ui.tb-ph-nall', '{n} photos', { n: pics(id).length })] };
-    if (!d.phtab && npl) sub.p = [phN(npl), sub.p[1]];
-    var nav = '<nav class="dc-fsteps" role="tablist" aria-label="' + esc(k('ui.dx-steps', 'Steps')) + '">' + stepsOf(d).map(function (s, i) { var sm = sub[s[0]]; return '<button type="button" role="tab" aria-selected="' + (s[0] === step) + '" data-istep="' + s[0] + '"' + ((s[0] === 'i' || (s[0] === 'p' && !d.phtab)) && npl ? ' class="t-phwait"' : '') + '><b><span class="dc-fn">' + (i + 1) + '</span><span class="dc-fname">' + esc(k(s[1], s[2])) + '</span></b><small>' + esc((s[0] === 'p' && !(npl && !d.phtab) ? (f.length ? sm[0] : '') : sm[0]) || sm[1]) + '</small></button>'; }).join('') + '</nav>';
+    var pp = partsOf(r, f), pdone = pp.filter(function (x) { return x.c && (pstate(d, x.c).st || findsOf(f, x.c).length); }).length;
+    if (pp.length) sub.p[0] = k('ui.tb-s-pchk', '{a} of {b} checked', { a: pdone, b: pp.length });   /* how far you are, also while photos wait (JP 17:38) */
+    var pwait = !d.phtab && npl ? (npl === 1 ? k('ui.dcn-bk-ph1', '1 photo') : k('ui.tb-ph-nall', '{n} photos', { n: npl })) : '';
+    var nav = '<nav class="dc-fsteps" role="tablist" aria-label="' + esc(k('ui.dx-steps', 'Steps')) + '">' + stepsOf(d).map(function (s, i) { var sm = sub[s[0]]; return '<button type="button" role="tab" aria-selected="' + (s[0] === step) + '" data-istep="' + s[0] + '"' + (s[0] === 'i' && npl ? ' class="t-phwait"' : '') + '><b><span class="dc-fn">' + (i + 1) + '</span><span class="dc-fname">' + esc(k(s[1], s[2])) + '</span></b><small>' + (s[0] === 'p' ? esc((pp.length || f.length ? sm[0] : '') || (pwait ? '' : sm[1])) + (pwait ? ((pp.length || f.length) ? ' · ' : '') + '<span class="t-phw">' + esc(pwait) + '</span>' : '') : esc(sm[0] || sm[1])) + '</small></button>'; }).join('') + '</nav>';
     /* four numbers under the steps, the same tiles as a Documentation project (JP 2026-12-01: "bland and inconsistent") */
     var tiles = '';
     if ((f.length || (d.parts || []).length) && IS.pick !== id && !(IS.part && IS.part.id === id)) {
@@ -614,6 +617,11 @@
     return '<div class="t-ixopen"><button type="button" class="t-btn ghost sm" data-ixsheet="1">' + esc(k('ui.tb-xl-open', 'Open')) + '</button></div><ul class="kit-list dx-list t-ixl">' + [['1', k('ui.tx-dash', 'Dashboard'), k('ui.tb-xl-1', 'Key numbers, condition grade and priority per main group, the most important actions, done together, cost per NS code – with charts')], ['2', k('ui.tx-parts', 'Building parts'), (n === 1 ? k('ui.tb-xl-2one', '1 row – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost') : k('ui.tb-xl-2', '{n} rows – one per finding, with its photo, cause, leads to, action, priority, remaining life and cost', { n: n }))], ['3', k('ui.tx-sum', 'Summary'), k('ui.tb-xl-3', 'The conclusion, per main group, done together, the action plan, not examined, the documents')], ['4', k('ui.tb-photos', 'Photos'), (ph === 1 ? k('ui.tb-xl-4one', '1 photo, in the same 4:3 frame as the report') : k('ui.tb-xl-4', '{n} photos, each in the same 4:3 frame', { n: ph }))], ['5', k('ui.tx-forimp', 'For import'), k('ui.tb-xl-5', 'The import file\'s own columns, one row per tiltak – can be imported straight back')]].map(function (q) {
       return '<li class="kit-item dx-row"><button type="button" class="kit-main" data-ixsheet="' + q[0] + '"><span class="kit-ic" style="--c:var(--ok)"><b>' + q[0] + '</b></span><span class="kit-x"><b>' + esc(q[1]) + '</b><small>' + esc(q[2]) + '</small></span><i class="bi bi-chevron-right fdv-go"></i></button></li>'; }).join('') + '</ul><p class="muted dc-help">' + esc(k('ui.tb-xl-note', 'The numbers on the Dashboard are worked out from Building parts, so they follow if someone changes a row in Excel.')) + '</p>';
   }
+  /* a report with findings but no conclusion: ask once per inspection before it is downloaded (JP 17:38) – write it now, or download anyway */
+  function conFirst(id, what) { var r = rec(id); if (!r || !what.pdf || r.d.conclusion || !finds(id).length || !window.Ask || !can('insp', r) || locked(r)) return Promise.resolve(true);
+    IS.conAsk = IS.conAsk || {}; if (IS.conAsk[id]) return Promise.resolve(true);
+    return window.Ask.confirm(k('ui.tb-con-q', 'The report has {n} findings but no conclusion yet. The conclusion is what most people read first.', { n: finds(id).length }), { title: k('ui.tb-con-qt', 'No conclusion yet'), ok: k('ui.tb-con-dl', 'Download anyway'), cancel: k('ui.tb-con-write', 'Write it now'), dismiss: null })
+      .then(function (yes) { if (yes === true) { IS.conAsk[id] = 1; return true; } if (yes === false) conSheet(id); return false; }); }
   function dlMenu(r) {
     var sel = IS.dls || { pdf: 1, x: 1 }, nph = pics(r.id).length, n = (sel.pdf ? 1 : 0) + (sel.x ? 1 : 0) + (sel.ph && nph ? 1 : 0), open = IS.dlm === r.id;
     var it = function (key, icon, label, sub) { return '<label class="dc-dlit"><input type="checkbox" data-idls="' + key + '"' + (sel[key] ? ' checked' : '') + '><i class="bi bi-' + icon + '"></i><span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span></label>'; };
@@ -817,7 +825,9 @@
     return out + phButtons(r, ed, all.length);
   }
   function phButtons(r, ed, n, tab) {
-    return '<div class="dc-facts t-phbtns">' + (ed ? '<button type="button" class="pill-btn" data-iphcam="' + esc(r.id) + '"><i class="bi bi-camera"></i> ' + esc(k('ui.tb-ph-take', 'Take photos')) + '</button><label class="pill-btn ghost"><i class="bi bi-upload"></i> ' + esc(k('ui.tb-ph-up', 'Upload photos')) + '<input type="file" accept="image/*,.heic,.heif" multiple hidden data-iphup="' + esc(r.id) + '"></label>' : '') +
+    var all = pics(r.id), out = '', nq = all.filter(function (p) { return p.pq; }).length; finds(r.id).forEach(function (x) { photosOf(x).forEach(function (q) { if (q.pq) nq++; }); }); if (r.d.cv && r.d.cv.pq) nq++;
+    if (nq) out = '<p class="t-phwaitq"><i class="bi bi-cloud-arrow-up"></i> ' + esc(nq === 1 ? k('ui.tb-ph-q1', '1 photo is waiting to upload – it goes by itself when the phone it was taken on has signal') : k('ui.tb-ph-qn', '{n} photos are waiting to upload – they go by themselves when the phone they were taken on has signal', { n: nq })) + '</p>';   /* JP 17:38 */
+    return out + '<div class="dc-facts t-phbtns">' + (ed ? '<button type="button" class="pill-btn" data-iphcam="' + esc(r.id) + '"><i class="bi bi-camera"></i> ' + esc(k('ui.tb-ph-take', 'Take photos')) + '</button><label class="pill-btn ghost"><i class="bi bi-upload"></i> ' + esc(k('ui.tb-ph-up', 'Upload photos')) + '<input type="file" accept="image/*,.heic,.heif" multiple hidden data-iphup="' + esc(r.id) + '"></label>' : '') +
       (!tab && n ? '<button type="button" class="pill-btn ghost" data-iphsort="' + esc(r.id) + ':all"><i class="bi bi-images"></i> ' + esc(k('ui.tb-ph-all', 'All photos ({n})', { n: n })) + '</button>' : '') + (IS.phup ? '<small class="t-phprog">' + esc(k('ui.tb-ph-making', 'Making JPG … {n} of {m}', { n: IS.phup.n, m: IS.phup.of })) + '</small>' : '') + '</div>';
   }
   /* the grid, grouped by the day it was taken – the same in the sheet and the tab */
@@ -834,16 +844,40 @@
     var p0 = (H.recs()[id] || {}).d; if (!p0) return; var pi = p0.pi, r = rec(pi); if (!r) return;
     var flt = IS.ps && IS.ps.flt === 'todo' ? function (p) { return !p.to; } : function () { return true; }, list = pics(pi).filter(flt), i = Math.max(0, list.map(function (p) { return p.id; }).indexOf(id));
     if (!PV0) { var el = document.createElement('div'); el.className = 't-phview'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); PV0 = { el: el, url: '' };
-      var x0 = null; el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true }); el.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) phViewGo(dx < 0 ? 1 : -1); }); }
+      pvGestures(el); }
     PV0.list = list; PV0.i = i; phViewDraw();
   }
-  function phViewGo(d) { if (!PV0) return; var n = PV0.list.length; if (!n) return; PV0.i = (PV0.i + d + n) % n; phViewDraw(); }
+  /* zoom in the large view (JP 17:38 "all"): double-tap / double-click zooms in where you tap (2.5×) and back, pinch and the mouse wheel zoom
+     round the fingers or the pointer (1–5×), one finger or the mouse moves a zoomed photo; a swipe goes to the next photo only when not zoomed */
+  function pvZ() { return PV0 && PV0.z ? PV0.z : (PV0.z = { s: 1, x: 0, y: 0 }); }
+  function pvApply() { var im = PV0 && PV0.el.querySelector('.t-pvimg img'), z = pvZ(); if (!im) return; var bx = PV0.el.querySelector('.t-pvimg').getBoundingClientRect(), mx = bx.width * (z.s - 1) / 2, my = bx.height * (z.s - 1) / 2;
+    z.x = Math.max(-mx, Math.min(mx, z.x)); z.y = Math.max(-my, Math.min(my, z.y)); im.style.transform = z.s > 1 ? 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')' : ''; PV0.el.classList.toggle('t-pvzoomed', z.s > 1); }
+  function pvZoomAt(ns, cx, cy) { var z = pvZ(), bx = PV0.el.querySelector('.t-pvimg').getBoundingClientRect(); ns = Math.max(1, Math.min(5, ns)); var px = cx - (bx.left + bx.width / 2), py = cy - (bx.top + bx.height / 2);
+    z.x = px - (px - z.x) * ns / z.s; z.y = py - (py - z.y) * ns / z.s; z.s = ns; if (ns === 1) { z.x = 0; z.y = 0; } pvApply(); }
+  function pvGestures(el) {
+    var pts = {}, last = { t: 0, x: 0, y: 0 }, st = null, moved = false;
+    var n = function () { return Object.keys(pts).length; }, two = function () { var a = Object.keys(pts).map(function (k0) { return pts[k0]; }); return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 }; };
+    el.addEventListener('pointerdown', function (e) { if (!e.target.closest('.t-pvimg')) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId); } catch (x) {}
+      var z = pvZ(); moved = false; st = n() === 2 ? Object.assign(two(), { s: z.s }) : { x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, s: z.s }; });
+    el.addEventListener('pointermove', function (e) { if (!pts[e.pointerId] || !st) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY }; var z = pvZ();
+      if (n() === 2 && st.d) { var t = two(); pvZoomAt(st.s * t.d / st.d, t.x, t.y); moved = true; return; }
+      var dx = e.clientX - st.x, dy = e.clientY - st.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (z.s > 1) { z.x = st.zx + dx; z.y = st.zy + dy; pvApply(); } });
+    var up = function (e) { if (!pts[e.pointerId]) return; var one = n() === 1, p0 = st; delete pts[e.pointerId];
+      if (n() === 1) { var k1 = Object.keys(pts)[0], z1 = pvZ(); st = { x: pts[k1].x, y: pts[k1].y, zx: z1.x, zy: z1.y, s: z1.s }; return; }
+      st = null; if (!one || !p0 || e.type === 'pointercancel') return; var dx = e.clientX - p0.x, now = Date.now();
+      if (!moved) { if (now - last.t < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { last.t = 0; var z = pvZ(); if (z.s > 1) pvZoomAt(1, e.clientX, e.clientY); else pvZoomAt(2.5, e.clientX, e.clientY); } else last = { t: now, x: e.clientX, y: e.clientY }; return; }
+      if (pvZ().s === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - p0.y)) phViewGo(dx < 0 ? 1 : -1); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', function (e) { if (!e.target.closest('.t-pvimg')) return; e.preventDefault(); pvZoomAt(pvZ().s * Math.exp(-e.deltaY * .002), e.clientX, e.clientY); }, { passive: false });
+    el.addEventListener('click', function (e) { if (moved || pvZ().s > 1 || Date.now() - last.t < 320) { if (e.target.classList && e.target.classList.contains('t-pvimg')) e.stopPropagation(); } }, true);
+  }
+  function phViewGo(d) { if (!PV0) return; var n = PV0.list.length; if (!n) return; PV0.i = (PV0.i + d + n) % n; PV0.z = null; phViewDraw(); }
   function phViewClose() { if (!PV0) return; if (PV0.url) URL.revokeObjectURL(PV0.url); PV0.el.remove(); PV0 = null; }
   function phViewDraw() {
     var p = PV0.list[PV0.i], r = rec(p.pi), n = PV0.list.length;
     PV0.el.innerHTML = '<div class="t-pvtop"><span>' + esc((PV0.i + 1) + ' / ' + n) + '</span><button type="button" class="t-pvx" data-pvx aria-label="' + esc(k('ui.close', 'Close')) + '">✕</button></div>' +
       '<div class="t-pvimg"><img alt=""></div>' + (n > 1 ? '<button type="button" class="t-pvnav l" data-pvgo="-1" aria-label="‹">‹</button><button type="button" class="t-pvnav r" data-pvgo="1" aria-label="›">›</button>' : '') +
-      '<div class="t-pvbot"><span>' + esc([phDay(p) + ' ' + phTime(p), p.pl, p.to ? phLabel(r, p.to) : k('ui.tb-ph-pile', 'Unsorted')].filter(Boolean).join(' · ')) + '</span>' + '</div>';
+      '<div class="t-pvbot"><span>' + esc([phDay(p) + ' ' + phTime(p), p.pl, p.to ? phLabel(r, p.to) : k('ui.tb-ph-pile', 'Unsorted')].filter(Boolean).join(' · ')) + '</span><small class="t-pvhint">' + esc(k('ui.tb-pv-hint', 'Double-tap or pinch to zoom')) + '</small></div>';
     var me = PV0; photoBlob({ photo: p.ph, pf: p.pf }).then(function (b) { if (!b || PV0 !== me || me.list[me.i] !== p) return; if (me.url) URL.revokeObjectURL(me.url); me.url = URL.createObjectURL(b); var im = me.el.querySelector('.t-pvimg img'); if (im) im.src = me.url; });
   }
   document.addEventListener('click', function (e) {
@@ -852,7 +886,7 @@
     if (b.hasAttribute('data-pvx')) phViewClose();
     else if (b.dataset.pvgo) phViewGo(+b.dataset.pvgo);
   });
-  document.addEventListener('keydown', function (e) { if (!PV0) return; if (e.key === 'Escape') { e.stopPropagation(); phViewClose(); } else if (e.key === 'ArrowRight') phViewGo(1); else if (e.key === 'ArrowLeft') phViewGo(-1); }, true);
+  document.addEventListener('keydown', function (e) { if (!PV0) return; if (e.key === 'Escape') { e.stopPropagation(); phViewClose(); } else if (e.key === 'ArrowRight') phViewGo(1); else if (e.key === 'ArrowLeft') phViewGo(-1); else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { var bx = PV0.el.querySelector('.t-pvimg').getBoundingClientRect(), z = pvZ(); pvZoomAt(e.key === '0' ? 1 : e.key === '-' ? z.s / 1.5 : z.s * 1.5, bx.left + bx.width / 2, bx.top + bx.height / 2); } }, true);
   function phWhere(r, ed) {
     var S0 = IS.ps, ids = Object.keys(S0.sel).filter(function (x) { return S0.sel[x]; }); if (!ids.length) return '<p class="muted dc-help">' + esc(k('ui.tb-ph-tap', 'Tap the photos you want to sort or move.')) + '</p>' + (pics(r.id).length ? '<p><button type="button" class="text-btn" data-iphdlall="' + esc(r.id) + '"><i class="bi bi-download"></i> ' + esc(k('ui.tb-ph-dlall', 'Download all {n} photos (.zip)', { n: pics(r.id).length })) + '</button></p>' : '');
     var all = pics(r.id), moved = all.some(function (p) { return S0.sel[p.id] && p.to; }), parts = partsOf(r, finds(r.id)), q = (S0.q || '').toLowerCase();
@@ -1000,6 +1034,12 @@
       '<div class="t-irow"><button class="t-btn ghost" type="button" data-act="close">' + esc(k('ui.cancel', 'Cancel')) + '</button><button class="t-btn" type="submit">' + esc(k('ui.save', 'Save')) + '</button></div></form>', 't-isheet');
   }
   var FK = ['name', 'no', 'date', 'address', 'client', 'level', 'present', 'weather', 'btype', 'built', 'renov', 'bta', 'area', 'floors', 'structure', 'found', 'roofc', 'heat', 'gnr', 'owner', 'bnotes', 'purpose', 'limits', 'docs', 'notes', 'bid', 'bname', 'eid', 'ename', 'co'];
+  /* the same building twice (JP 17:38): a new inspection with the name, address or building number of another one is asked first */
+  function normN(v) { return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function sameIns(d, except) { return H.list('insp').filter(function (x) { return x.id !== except && x.d && x.d.v === 2 && !x.del && ((normN(x.d.name) && normN(x.d.name) === normN(d.name)) || (normN(d.address) && normN(x.d.address) === normN(d.address)) || (normN(d.bid) && normN(x.d.bid) === normN(d.bid))); })[0]; }
+  function askTwin(d) { var o = sameIns(d, ''); if (!o || !window.Ask) return Promise.resolve(true);
+    return window.Ask.confirm(k('ui.tb-twin-q', 'There is already an inspection of this building: “{n}” ({no}, {d}). Make a new one anyway?', { n: o.d.name, no: o.d.no || '–', d: o.d.date ? fmt(o.d.date) : '–' }), { ok: k('ui.tb-twin-new', 'Make a new one'), cancel: k('ui.tb-twin-open', 'Open the one there is'), dismiss: null })
+      .then(function (yes) { if (yes === false) { H.closeSheet(); location.hash = '#in=' + o.id; } return yes === true; }); }
   function saveEdit(f) {
     var id = f.dataset.iform, r = id ? rec(id) : null, d = Object.assign({}, r ? r.d : { v: 2, by: H.me().email, revs: [], st: '' });
     if (r && locked(r)) return;
@@ -1008,8 +1048,8 @@
     try { localStorage.setItem('team.inspCo', d.co || ''); } catch (e) {}
     var nid = id || uid('in'), g = d.pid ? H.gOfPid(d.pid) : '';
     if (!H.canG('insp', g)) { H.toast(k('ui.ti-noacc', 'Your role does not allow this.')); return; }
-    H.busy(f, true);
-    H.put('insp', nid, d, g).then(function (ok) { if (!ok) { H.busy(f, false); return; } H.closeSheet(); if (!id) { IS.tab = 'b'; location.hash = '#in=' + nid; } else H.draw(); });
+    (id ? Promise.resolve(true) : askTwin(d)).then(function (go) { if (!go) return; H.busy(f, true);
+    H.put('insp', nid, d, g).then(function (ok) { if (!ok) { H.busy(f, false); return; } H.closeSheet(); if (!id) { IS.tab = 'b'; location.hash = '#in=' + nid; } else H.draw(); }); });
   }
   /* a project chosen in the form fills in its building and property numbers (only the empty fields) */
   function fromProject(f) {
@@ -1266,8 +1306,8 @@
     if ((b = t.closest('[data-ixsheet]'))) { var ir0 = t.closest('[data-insp]'); if (ir0) xlView(ir0.dataset.insp, +b.dataset.ixsheet); return; }
     if ((b = t.closest('button[data-iflt]'))) { IS.flt = 'all'; try { sessionStorage.setItem('team.inspFlt', 'all'); } catch (x) {} H.draw(); return; }
     if ((b = t.closest('[data-idlm]'))) { IS.dlm = IS.dlm === b.dataset.idlm ? '' : b.dataset.idlm; var dl0 = b.parentNode.querySelector('.dc-addlist'); if (dl0) dl0.hidden = IS.dlm !== b.dataset.idlm; b.setAttribute('aria-expanded', String(IS.dlm === b.dataset.idlm)); return; }
-    if ((b = t.closest('[data-idlall]'))) { IS.dlm = ''; download(b.dataset.idlall, { pdf: 1, x: 1, zip: 1, ph: 1 }); H.draw(); return; }
-    if ((b = t.closest('[data-idlgo]'))) { IS.dlm = ''; download(b.dataset.idlgo, IS.dls || { pdf: 1, x: 1 }); H.draw(); return; }
+    if ((b = t.closest('[data-idlall]'))) { IS.dlm = ''; H.draw(); conFirst(b.dataset.idlall, { pdf: 1 }).then(function (go) { if (go) download(b.dataset.idlall, { pdf: 1, x: 1, zip: 1, ph: 1 }); }); return; }
+    if ((b = t.closest('[data-idlgo]'))) { IS.dlm = ''; var wh = IS.dls || { pdf: 1, x: 1 }; H.draw(); conFirst(b.dataset.idlgo, wh).then(function (go) { if (go) download(b.dataset.idlgo, wh); }); return; }
     if ((b = t.closest('[data-irtab]'))) { IS.rtab = b.dataset.irtab; H.draw(); return; }
     if ((b = t.closest('[data-ipview]'))) { if (PV.file) window.PagedPdf.view(PV.file); return; }
     if ((b = t.closest('[data-ifdel]'))) { var fr = H.recs()[b.dataset.ifdel]; if (!fr || !fr.d) return; var keep = Object.assign({}, fr.d), pr = rec(fr.d.pi), g0 = gOf(pr);
@@ -1338,7 +1378,7 @@
     var f = e.target; if (!H || !f.matches) return;
     if (f.matches('[data-iform]')) { e.preventDefault(); saveEdit(f); return; }
     if (f.matches('[data-ifform]')) { e.preventDefault(); saveFind(f); return; }
-    if (f.matches('[data-iquickf]')) { e.preventDefault(); var qn = f.name.value.trim().slice(0, 200); if (!qn) return; var qid = uid('in'); H.busy(f, true); H.put('insp', qid, { v: 2, by: H.me().email, revs: [], st: 'go', name: qn, no: nextNo(), date: today(), level: '1', co: coLast() }, '').then(function (ok) { H.busy(f, false); if (!ok) return; H.closeSheet(); IS.tab = 'p'; IS.part = null; location.hash = '#in=' + qid; setTimeout(function () { camOpen(qid); }, 300); }); return; }   /* a photo round without preparation (JP 2026-12-02) */
+    if (f.matches('[data-iquickf]')) { e.preventDefault(); var qn = f.name.value.trim().slice(0, 200); if (!qn) return; var qid = uid('in'); askTwin({ name: qn }).then(function (go) { if (!go) return; H.busy(f, true); H.put('insp', qid, { v: 2, by: H.me().email, revs: [], st: 'go', name: qn, no: nextNo(), date: today(), level: '1', co: coLast() }, '').then(function (ok) { H.busy(f, false); if (!ok) return; H.closeSheet(); IS.tab = 'p'; IS.part = null; location.hash = '#in=' + qid; setTimeout(function () { camOpen(qid); }, 300); }); }); return; }   /* a photo round without preparation (JP 2026-12-02) */
     if (f.matches('[data-ipsdtf]')) { e.preventDefault(); var dq2 = f.dataset.ipsdtf.split(':'), v = f.dt.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; H.busy(f, true); patch(dq2[0], function (d) { if (d.lk && d.lk.at) return false; d.ps = d.ps || {}; d.ps[dq2[1]] = Object.assign({}, d.ps[dq2[1]] || {}, { dt: v }); }).then(function (ok) { H.busy(f, false); if (ok !== false) H.closeSheet(); }); return; }
     if (f.matches('[data-iownns]')) { e.preventDefault(); var oc = String(f.c.value || '').replace(/\D/g, ''), on0 = String(f.n.value || '').trim().slice(0, 80), er = f.querySelector('[data-iownerr]'), m0 = IS.pm || '2', T0 = nsTeam();
       var bad = !oc || !on0 ? k('ui.tb-own-e1', 'Write both a code and a name.') : oc.charAt(0) !== m0 ? k('ui.tb-own-e2', 'The code must start with {g}.', { g: m0 }) : oc.length < 2 ? k('ui.tb-own-e3', 'At least two digits, e.g. {g}9.', { g: m0 }) : (NS3[oc] || T0[oc] || NS.some(function (q) { return q[0] === oc; })) ? k('ui.tb-own-e4', '{c} is already there.', { c: oc }) : '';

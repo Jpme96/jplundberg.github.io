@@ -154,15 +154,15 @@
         done(r);
       };
       var yes = function () { close(kind === 'prompt' ? inp.value : kind === 'confirm' ? true : undefined); };
-      var no = function () { close(kind === 'prompt' ? null : kind === 'confirm' ? false : undefined); };
+      var no = function () { close(kind === 'prompt' ? null : kind === 'confirm' ? false : undefined); }, esc0 = function () { 'dismiss' in o ? close(o.dismiss) : no(); };   /* o.dismiss: what Esc / a tap beside gives when both buttons are choices */
       var key = function (e) {
-        if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); no(); }
+        if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); esc0(); }
         else if (e.key === 'Enter' && kind === 'prompt' && e.target === inp) { e.stopPropagation(); e.preventDefault(); yes(); }
       };
       var dn = null; ov.addEventListener('pointerdown', function (e) { dn = e.target; });
       ov.addEventListener('click', function (e) {
         if (e.target.closest('.ask-ok')) yes();
-        else if (e.target.closest('.ask-no') || (e.target === ov && dn === ov)) no();
+        else if (e.target.closest('.ask-no')) no(); else if (e.target === ov && dn === ov) esc0();
       });
       document.addEventListener('keydown', key, true);
       document.body.appendChild(ov); document.documentElement.classList.add('fdz-modal');
