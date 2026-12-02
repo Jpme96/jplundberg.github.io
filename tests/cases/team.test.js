@@ -23,7 +23,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     await p.setCookie({ name: 'who', value: encodeURIComponent(email), domain: 'localhost', path: '/' });
     p.on('pageerror', e => errs.push(email + ': ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(email + ' console: ' + m.text().slice(0, 200)); });
-    await p.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'en'); localStorage.setItem('dash.dcOldView', '1'); window.confirm = () => true; new MutationObserver(() => { const y = document.querySelector('.ask-ov .ask-ok'); if (y) y.click(); }).observe(document, { childList: true, subtree: true }); });
+    await p.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'en'); localStorage.setItem('dash.dcOldView', '1'); window.confirm = () => true; new MutationObserver(() => { const y = !window.__noAuto && document.querySelector('.ask-ov .ask-ok'); if (y) y.click(); }).observe(document, { childList: true, subtree: true }); });
     p.ctx = ctx; return p;
   }
   const text = p => p.evaluate(() => document.body.innerText);
@@ -105,6 +105,15 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     check(!nm.fade && nm.behind, 'New meeting opens over Oversikt, no page fade ' + JSON.stringify(nm));
     check(/^[0-9a-f]{12}$/.test(nm.ver), 'the release has a version.txt that a tab compares with its own build (it reloads itself to a new one) ' + nm.ver);
     await own.evaluate(() => { const c = document.querySelector('[data-act=cancelEdit]'); c && c.click(); }); await sl(400); }
+  /* Cancel in a new meeting with text in it asks first (JP 2026-12-02 21:11); untouched it just closes (above) */
+  { await own.goto(U + '#overview'); await own.waitForSelector('[data-act=newMeeting]'); await own.click('[data-act=newMeeting]'); await own.waitForSelector('form[data-form=meeting]'); await sl(300);
+    await own.evaluate(() => { window.__noAuto = true; });
+    await own.type('form[data-form=meeting] input[name=title]', 'Draft that must not vanish'); await own.evaluate(() => document.querySelector('[data-act=cancelEdit]').click());
+    check(await until(own, () => /Throw away|Forkaste/.test((document.querySelector('.ask-ov') || {}).textContent || '')), 'Cancel with text in it asks “Throw away what you have written?”');
+    await own.evaluate(() => document.querySelector('.ask-ov .ask-no').click()); await sl(300);
+    check(await own.evaluate(() => document.querySelector('form[data-form=meeting] input[name=title]').value === 'Draft that must not vanish'), '“Keep writing” keeps the text');
+    await own.evaluate(() => document.querySelector('[data-act=cancelEdit]').click()); await until(own, () => !!document.querySelector('.ask-ov .ask-ok')); await own.evaluate(() => document.querySelector('.ask-ov .ask-ok').click());
+    check(await until(own, () => !document.querySelector('form[data-form=meeting]')), '“Throw away” closes it'); await own.evaluate(() => { window.__noAuto = false; }); }
   await own.goto(U + '#meetings'); await own.waitForSelector('[data-act=newMeeting]'); await own.click('[data-act=newMeeting]');
   await own.waitForSelector('form[data-form=meeting]');
   await own.type('input[name=title]', 'Weekly site meeting MARK-SECRET-1');

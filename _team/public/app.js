@@ -668,7 +668,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'acdf72d1d877';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'd02e2a4ae895';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -723,6 +723,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }
     S.vkey = vkey; S.wasEdit = !!S.edit; try { if (S.me && S.me.team && S.me.team.name) localStorage.setItem('team.lastName', S.me.team.name); } catch (e) {} if (window.__teamSwitchDone) setTimeout(window.__teamSwitchDone, 350);
     document.documentElement.classList.toggle('t-modal', !!S.edit);
+    if (S.edit && S.edit.snap == null) S.edit.snap = edSnap();
+
     [].forEach.call($app.querySelectorAll('details'), function (d) { var w = dWas[dKey(d)]; if (w !== undefined && d.open !== w) d.open = w; if (d.hasAttribute('data-accd')) S.accOpen = d.open; });
     if (window.TeamInsp) window.TeamInsp.after($app);
     if (tab === 'docs' && !S.edit) { docsReady(); if (S.dtab === 'files') loadUploads(); }
@@ -910,6 +912,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (location.hash !== '#m=' + id) history.replaceState(null, '', '#m=' + id);
     draw(); if (!isNew) window.scrollTo(0, 0);
   }
+  /* what the meeting form holds now – Cancel asks only when it differs from when the editor opened */
+  function edSnap() { var f = document.querySelector('form[data-form=meeting]'); if (!f) return null; return [].map.call(f.elements, function (e) { return e.name ? e.name + '=' + (e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value) : ''; }).join('|'); }
+  document.addEventListener('focusin', function (e) { if (S.edit && S.edit.snap == null && e.target.closest && e.target.closest('form[data-form=meeting]')) S.edit.snap = edSnap(); }, true);   /* before the first change, also when the editor was drawn some other way */
   function endEdit(quiet) { if (!S.edit) return; var id = S.edit.id; S.edit = null; clearInterval(S.hb); api('lock', { method: 'POST', body: { id: id, on: false } }).catch(function () {}); if (!quiet) draw(); }
   function viewEdit() {
     var d = S.edit.d;
@@ -2329,7 +2334,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'newTeam') { location.href = '/?new=1'; return; }
     if (a === 'newMeeting') return startEdit(rid(), true);
     if (a === 'edit') return startEdit(t.dataset.id);
-    if (a === 'cancelEdit') { var wasNew = S.edit && S.edit.isNew; endEdit(); if (wasNew) location.hash = '#meetings'; return; }
+    if (a === 'cancelEdit') { var wasNew = S.edit && S.edit.isNew, go = function () { endEdit(); if (wasNew) location.hash = '#meetings'; };
+      if (S.edit && S.edit.snap != null && edSnap() !== S.edit.snap && window.Ask) { window.Ask.confirm(L('Throw away what you have written?', 'Forkaste det du har skrevet?'), { ok: L('Throw away', 'Forkast'), cancel: L('Keep writing', 'Fortsett å skrive'), danger: true }).then(function (yes) { if (yes) go(); }); return; }   /* JP 2026-12-02 21:11 */
+      go(); return; }
     if (a === 'delMeeting') { if (!(await sure(L('Delete this meeting? You can undo it right after.', 'Slette dette møtet? Du kan angre rett etterpå.')))) return; var mid = S.edit.id, ttl = S.recs[mid] && S.recs[mid].d ? S.recs[mid].d.title : ''; var mkeep = S.recs[mid] && { k: S.recs[mid].k, d: S.recs[mid].d }; if (await delRec(mid, L('Meeting: ', 'Møte: ') + ttl)) { endEdit(true); location.hash = '#meetings'; draw(); if (mkeep && mkeep.d) undoToast(L('Meeting deleted.', 'Møtet er slettet.'), function () { return putRec(mkeep.k, mid, mkeep.d, L('Restored – meeting: ', 'Gjenopprettet – møte: ') + ttl).then(function () { draw(); }); }); } return; }
     if (a === 'print') return window.print();
     if (a === 'newAction') return actionSheet(null, t.dataset.meeting);
