@@ -14,6 +14,8 @@ const ID = /^[a-z0-9]{8,40}$/, TID = /^(team|[a-z0-9]{12})$/, GID = /^[a-z0-9]{4
    an admin can change them, and give a person another role – or none – on one project. A project is a group id (g) the app
    puts on its records, so the Worker never needs to read them. Admins and the owner always have everything. */
 const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin', insp: 'edit', delinsp: 'admin', inspns: 'edit' };   /* inspns: the team's own building parts and places in befaringer (JP 2026-11-30 17:55) */   /* insp: make and change befaringer and their findings; delinsp: delete a whole befaring (JP 2026-11-30 14:50) */   /* codes: the team's code template in file naming (JP 2026-11-25) */
+const DUR = { '24h': 864e5, '1w': 7 * 864e5, '1m': 30 * 864e5, '3m': 91 * 864e5 };   /* how long access lasts (JP 2026-12-02 19:20) */
+const XWAIT = 864e5;   /* after a no, a new request for more time after a day */
 const WLV = ['read', 'edit', 'approve'];   /* the levels a work role can give (never admin) */
 const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
 /* menu areas (JP 2026-12-01 15:19–15:29): a work role gives each a level, 'none' = no access – the area is gone from their menu and nothing from it is sent or taken */
@@ -90,7 +92,7 @@ export default {
       const out = [];
       await Promise.all(ids.map(async (id, i) => {
         const r = await (await env.TEAM.get(env.TEAM.idFromName(id)).fetch(new Request('https://team/api/reqs', { headers: h }))).json().catch(() => ({}));
-        if (r && Array.isArray(r.requests) && r.keys) out[i] = { id, requests: r.requests, epoch: r.epoch, keys: r.keys, priv: r.priv };
+        if (r && Array.isArray(r.requests) && r.keys) out[i] = { id, requests: r.requests, more: Array.isArray(r.more) ? r.more : [], epoch: r.epoch, keys: r.keys, priv: r.priv };
       }));
       return json({ teams: out.filter(Boolean) });
     }
@@ -229,8 +231,13 @@ export class TeamStore {
       if (p === 'join' && m === 'POST') return this.join(email, me, b);
       if (p === 'join' && m === 'DELETE') { await this.s.delete('q:' + email); return json({ ok: true }); }
       if (!me) return json({ error: 'not a member' }, 403);
+      /* time-limited access (JP 2026-12-02 19:20–19:26): after the end they get nothing and change nothing – only ask for more time; their work stays */
+      const expired = me.role !== 'admin' && me.until && Date.now() > me.until;
+      if (p === 'more' && m === 'POST') return this.askMore(email, me, team, b);
+      if (p === 'more' && m === 'DELETE') { await this.s.delete('x:' + email); return json({ ok: true }); }
+      if (expired) return json({ error: 'expired', until: me.until }, 403);
       /* who waits to join, for Settings → Requests across all teams (JP 2026-11-26 00:00) – admins only, without marking you as seen */
-      if (p === 'reqs' && m === 'GET') { const qs = []; if (isAdmin) for (const [, v] of await this.s.list({ prefix: 'q:' })) qs.push({ email: v.email, name: v.name, pub: v.pub, at: v.at, role: v.role, set: v.set }); return json({ requests: qs, epoch: team.epoch, keys: isAdmin ? me.keys || {} : undefined, priv: isAdmin ? me.priv : undefined }); }
+      if (p === 'reqs' && m === 'GET') { const qs = [], more = []; if (isAdmin) { for (const [, v] of await this.s.list({ prefix: 'q:' })) qs.push({ email: v.email, name: v.name, pub: v.pub, at: v.at, role: v.role, set: v.set }); for (const [, v] of await this.s.list({ prefix: 'x:' })) more.push(v); } return json({ requests: qs, more, epoch: team.epoch, keys: isAdmin ? me.keys || {} : undefined, priv: isAdmin ? me.priv : undefined }); }
       await this.touch(me);
       if (p === 'priv' && m === 'POST') { if (!blob(b.priv)) return json({ error: 'bad key' }, 400); me.priv = b.priv; await this.s.put('m:' + email, me); return json({ ok: true }); }
       if (p === 'members' && m === 'GET') return this.members(isAdmin);
@@ -280,6 +287,7 @@ export class TeamStore {
       if (p === 'invites' && m === 'GET') return this.invites();
       if (p === 'invites' && m === 'DELETE') { const id = url.searchParams.get('id') || ''; if (!/^[a-f0-9]{16}$/.test(id)) return json({ error: 'bad id' }, 400); for (const [k, v] of await this.s.list({ prefix: 'i:' })) if (k.slice(2, 18) === id) await this.s.delete(k); return json({ ok: true }); }
       if (p === 'approve' && m === 'POST') return this.approve(email, team, b);
+      if (p === 'until' && m === 'POST') return this.setUntil(email, b);
       if (p === 'rename' && m === 'POST') { const nm = str(b.name, 60); if (!nm) return json({ error: 'a name is needed' }, 400); const old = team.name; team.name = nm; await this.s.put('team', team); await this.log(email, 'rename', { name: nm, from: old }); return json({ ok: true }); }
       if (p === 'wipe' && m === 'POST') { if (!owner || email !== owner) return json({ error: 'only the owner can delete a team' }, 403); if (typeof b.confirm !== 'string' || b.confirm.trim() !== team.name) return json({ error: 'type the team name to delete it' }, 409); await this.wipeFiles(); await this.s.deleteAll(); return json({ ok: true }); }
       if (p === 'decline' && m === 'POST') { const q = await this.s.get('q:' + low(b.email)); if (!q) return json({ error: 'no request' }, 404); await this.s.delete('q:' + q.email); await this.log(email, 'decline', { who: q.email, name: q.name }); return json({ ok: true }); }
@@ -330,7 +338,7 @@ export class TeamStore {
 
   async meInfo(email, owner, team, me, join) {
     const out = { email, isOwner: !!owner && email === owner, team: team ? { name: team.name, epoch: team.epoch } : null };
-    if (me) { await this.touch(me); out.member = { name: me.name, role: me.role, pub: me.pub, priv: me.priv, keys: me.keys }; }
+    if (me) { await this.touch(me); out.member = { name: me.name, role: me.role, pub: me.pub, priv: me.priv, keys: me.keys }; if (me.until && me.role !== 'admin') { out.member.until = me.until; out.member.joined = me.joined || 0; const x = await this.s.get('x:' + email); if (x) out.member.ask = { ask: x.ask, d: x.d, at: x.at }; if (me.xd) out.member.xd = me.xd; } }
     else if (team) { const q = await this.s.get('q:' + email); if (q) out.pending = { name: q.name, at: q.at, pub: q.pub, priv: q.priv }; }
     /* someone who isn't in the team, isn't waiting and has no live invite doesn't learn its name (JP 2026-11-25 23:14) */
     if (team && !me && !out.pending && !out.isOwner) {
@@ -371,6 +379,7 @@ export class TeamStore {
     if (typeof v.wr === 'string' && /^[a-z0-9]{1,16}$/.test(v.wr)) out.wr = v.wr;
     else if (v.wr && typeof v.wr === 'object') { const lv = {}; for (const ar of AREAS) if (WLVN.includes(v.wr.lv && v.wr.lv[ar])) lv[ar] = v.wr.lv[ar]; if (Object.keys(lv).length) out.wr = { n: nm(v.wr.n) || 'Egen', lv }; }
     if (v.tr === 'none') out.tr = 'none';
+    if (DUR[v.ul]) out.ul = v.ul; else if (typeof v.ud === 'number' && v.ud > Date.now() && v.ud < Date.now() + 3 * 365 * 864e5) out.ud = v.ud;   /* how long they may stay: a length from approval, or a date */
     const pp = {}; let n = 0; for (const g of Object.keys(v.pp || {})) if (GID.test(g) && ['read', 'edit', 'approve'].includes(v.pp[g]) && ++n <= 500) pp[g] = v.pp[g];
     if (n) out.pp = pp;
     return Object.keys(out).length ? out : null;
@@ -397,7 +406,8 @@ export class TeamStore {
 
   async members(isAdmin) {
     const ms = [], qs = [];
-    for (const [, v] of await this.s.list({ prefix: 'm:' })) ms.push({ email: v.email, name: v.name, role: v.role, seen: v.seen || 0, joined: v.joined || 0, pub: isAdmin ? v.pub : undefined, epochs: isAdmin ? Object.keys(v.keys || {}).map(Number) : undefined });
+    const xs = {}; if (isAdmin) for (const [, v] of await this.s.list({ prefix: 'x:' })) xs[v.email] = v;
+    for (const [, v] of await this.s.list({ prefix: 'm:' })) ms.push({ email: v.email, name: v.name, role: v.role, seen: v.seen || 0, joined: v.joined || 0, pub: isAdmin ? v.pub : undefined, epochs: isAdmin ? Object.keys(v.keys || {}).map(Number) : undefined, until: isAdmin && v.role !== 'admin' ? v.until || 0 : undefined, ask: isAdmin && xs[v.email] ? { ask: xs[v.email].ask, d: xs[v.email].d, at: xs[v.email].at } : undefined });
     if (isAdmin) for (const [, v] of await this.s.list({ prefix: 'q:' })) qs.push({ email: v.email, name: v.name, pub: v.pub, at: v.at, role: v.role, set: v.set });
     return json({ members: ms, requests: isAdmin ? qs : undefined });
   }
@@ -411,8 +421,9 @@ export class TeamStore {
     if (!keys || !blob(keys[team.epoch])) return json({ error: 'the team key for this member is missing' }, 400);
     for (const e of Object.keys(keys)) if (!/^\d{1,4}$/.test(e) || +e > team.epoch || !blob(keys[e])) return json({ error: 'bad key' }, 400);
     await this.s.delete('q:' + q.email);
-    await this.s.put('m:' + q.email, { email: q.email, name: q.name, role, pub: q.pub, priv: q.priv, keys, joined: Date.now(), seen: 0 });
-    { const set = b.set !== undefined ? this.cleanSet(b.set, role) : q.set; if (set && role !== 'admin') {   /* what the invite chose (or the approver changed): work role, menu, projects (JP 2026-12-02 12:15) */
+    const set0 = b.set !== undefined ? this.cleanSet(b.set, role) : q.set, until = role === 'admin' || !set0 ? 0 : set0.ud || (DUR[set0.ul] ? Date.now() + DUR[set0.ul] : 0);
+    await this.s.put('m:' + q.email, Object.assign({ email: q.email, name: q.name, role, pub: q.pub, priv: q.priv, keys, joined: Date.now(), seen: 0 }, until ? { until } : {}));
+    { const set = set0; if (set && role !== 'admin') {   /* what the invite chose (or the approver changed): work role, menu, projects (JP 2026-12-02 12:15) */
       const ac = (await this.s.get('acc')) || {}; ac.pp = ac.pp || {}; ac.tr = ac.tr || {}; ac.wr = ac.wr || { r: [], p: {} }; ac.wr.r = ac.wr.r || []; ac.wr.p = ac.wr.p || {};
       if (typeof set.wr === 'string' && ac.wr.r.some(x => x.id === set.wr)) ac.wr.p[q.email] = set.wr; else if (set.wr && typeof set.wr === 'object') ac.wr.p[q.email] = set.wr;
       if (set.tr === 'none') ac.tr[q.email] = 'none';
@@ -429,9 +440,41 @@ export class TeamStore {
     if (!ROLES.includes(b.role)) return json({ error: 'bad role' }, 400);
     if (t.email === owner && b.role !== 'admin') return json({ error: 'the owner stays admin' }, 409);
     if (t.role === 'admin' && b.role !== 'admin' && (await this.admins()) < 2) return json({ error: 'the team needs an admin' }, 409);
-    t.role = b.role; await this.s.put('m:' + t.email, t);
+    t.role = b.role; if (t.role === 'admin') { delete t.until; await this.s.delete('x:' + t.email); } await this.s.put('m:' + t.email, t);
     await this.log(email, 'role', { who: t.email, name: t.name, role: b.role });
     return json({ ok: true });
+  }
+  /* someone asks for more time (themselves, also after the end): how much, a date, and why – the why sealed with the team key (the Worker can't read it) */
+  async askMore(email, me, team, b) {
+    if (me.role === 'admin') return json({ error: 'admins have no limit' }, 409);
+    if (me.xd && !me.xd.ok && Date.now() - me.xd.at < XWAIT) return json({ error: 'wait', after: me.xd.at + XWAIT }, 429);
+    const ask = DUR[b.ask] ? b.ask : b.ask === 'date' && typeof b.d === 'number' && b.d > Date.now() && b.d < Date.now() + 3 * 365 * 864e5 ? 'date' : '';
+    if (!ask) return json({ error: 'how long?' }, 400);
+    const x = { email, name: me.name, ask, at: Date.now(), until: me.until || 0 }; if (ask === 'date') x.d = b.d;
+    if (blob(b) && b.ct.length < 4000 && /^\d{1,4}$/.test(String(b.e || ''))) { x.iv = b.iv; x.ct = b.ct; x.e = +b.e; }
+    await this.s.put('x:' + email, x);
+    this.ctx.waitUntil(this.pushAdmins(team, me.name + ' · more time'));
+    return json({ ok: true, at: x.at });
+  }
+  /* an admin sets, extends or ends someone's time, or answers a request for more (ext = a length added to what is left, d = a date, until 0 = no limit, no = decline) */
+  async setUntil(by, b) {
+    const t = await this.s.get('m:' + low(b.email)); if (!t) return json({ error: 'no such member' }, 404);
+    if (t.role === 'admin') return json({ error: 'admins have no limit' }, 409);
+    const now = Date.now(), x = await this.s.get('x:' + t.email);
+    if (b.no) { if (x) await this.s.delete('x:' + t.email); t.xd = { at: now, ok: 0 }; await this.s.put('m:' + t.email, t); return json({ ok: true }); }
+    const was = t.until || 0;
+    if (DUR[b.ext]) t.until = Math.max(now, t.until || now) + DUR[b.ext];
+    else if (typeof b.d === 'number' && b.d > now && b.d < now + 3 * 365 * 864e5) t.until = b.d;
+    else if (b.until === 0) delete t.until;
+    else return json({ error: 'how long?' }, 400);
+    if (x) { await this.s.delete('x:' + t.email); t.xd = { at: now, ok: 1, until: t.until || 0 }; } else if (!t.until || t.until > was) delete t.xd;   /* more time from the admin clears an old no (a shorter end keeps it) */
+    await this.s.put('m:' + t.email, t);
+    return json({ ok: true, until: t.until || 0 });
+  }
+  async pushAdmins(team, body) {
+    const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return; const v = await this.vapid(), adm = {};
+    for (const [, m] of await this.s.list({ prefix: 'm:' })) if (m.role === 'admin') adm[m.email] = 1;
+    for (const [k, x] of subs) { if (!adm[x.email]) continue; const r = await webPush(v, x.sub, { title: team.name, body, tag: 'team-req', url: '/#req' }).catch(() => null); if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
   }
   async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} } }; }
   /* work roles (JP 2026-11-30 17:53–17:55): a person's role per area – a preset one from the team's list, or one of their own – carries an access level for Documentation and for Befaringer */
@@ -465,7 +508,7 @@ export class TeamStore {
     const rest = [];
     for (const [, v] of await this.s.list({ prefix: 'm:' })) if (v.email !== who) rest.push(v);
     for (const v of rest) if (!blob(r.keys[v.email])) return json({ error: 'the new key is missing for a member' }, 400);
-    await this.s.delete('m:' + who);
+    await this.s.delete('m:' + who); await this.s.delete('x:' + who);
     { const ac = await this.s.get('acc'); if (ac && ((ac.pp && ac.pp[who]) || (ac.tr && ac.tr[who]) || (ac.wr && ac.wr.p && ac.wr.p[who]))) { if (ac.pp) delete ac.pp[who]; if (ac.tr) delete ac.tr[who]; if (ac.wr && ac.wr.p) delete ac.wr.p[who]; await this.s.put('acc', ac); } }   /* their access goes with them */
     for (const v of rest) { v.keys = Object.assign({}, v.keys, { [next]: r.keys[v.email] }); await this.s.put('m:' + v.email, v); }
     team.epoch = next; await this.s.put('team', team);
@@ -660,6 +703,7 @@ export class TeamStore {
     for (const [k, x] of subs) {
       const m = mem[x.email];
       if (!m) { await this.s.delete(k); continue; }   /* no longer in the team: no more pushes (audit 2026-11-29) */
+      if (m.role !== 'admin' && m.until && now > m.until) continue;   /* their time has run out: no news */
       if (kinds.every(kk => (all ? [''] : gs).every(g => this.roleIn(m, acc, g, areaK(kk)) === 'none'))) continue;   /* only about what they can see – projects and areas */   /* only about projects they can see */
       if (x.email === by || now - (x.last || 0) < 180e3) continue;   /* not to the one who did it, at most every 3 minutes */
       x.last = now; await this.s.put(k, x);

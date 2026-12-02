@@ -1119,3 +1119,16 @@ html, body { overscroll-behavior-y: none; }
 @media (min-width: 1000px) { .t-sheet.t-phsh { max-width: min(1100px, 92vw); } .t-phsh .t-phgrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; } }
 html.tz-wide .t-sheet.t-phsh { max-width: min(1100px, 92vw); } html.tz-wide .t-phsh .t-phgrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 .t-sheet-t-isheet .t-phshh { padding-right: 40px; }   /* room for the ✕ beside Open as a tab */
+/* time-limited access (JP 2026-12-02 19:20): the line in the last week, the length pills, the admin's box and the requests */
+.t-xbar { display: flex; align-items: center; gap: 12px; background: var(--warn-soft); color: var(--ink); border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; font-size: 14px; }
+.t-xbar svg { width: 22px; height: 22px; flex: none; color: var(--phw, #a35f00); }
+.t-xbar .grow { flex: 1; min-width: 0; } .t-xbar b { display: block; } .t-xbar small { color: var(--muted); }
+.t-xpills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.t-xpills button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 14px; cursor: pointer; }
+.t-xpills button[aria-checked="true"] { background: var(--acc-fill, var(--acc)); border-color: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); font-weight: 600; }
+.t-xpills + input[type=date], .t-xmd input[type=date] { margin-top: 8px; }
+.t-xtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.t-xbox { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
+.t-xnote { background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: 14px; margin: 8px 0; }
+.t-xform { text-align: left; margin-top: 10px; } .t-screen .t-xform textarea { width: 100%; }
+@media (max-width: 520px) { .t-xbar { flex-wrap: wrap; } .t-xbar .t-btn { margin-left: 34px; } }

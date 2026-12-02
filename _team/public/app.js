@@ -120,6 +120,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
 
   /* ---------- icons (inline, so nothing is fetched from elsewhere) ---------- */
   var IC = {
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
@@ -282,6 +283,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var over = idleOver(); if (over) { S.lockedAfter = over; try { await kclear(); } catch (x) {} }   /* unused for longer than the team allows: the passcode again */
       if (!(await loadKeys())) return screenUnlock();
       try { sessionStorage.removeItem('team.join'); } catch (e) {}
+      if (xOver()) return screenExpired();   /* the time an admin gave has run out: ask for more (JP 2026-12-02) */
       return startApp();
     }
     if (me.pending) return screenWaiting();
@@ -422,6 +424,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       flush().catch(function () {});
       var before = S.seq, ep = S.me.team.epoch;
       await pull(false); if (S.offline) { S.offline = false; S.me = await api('me').catch(function () { return S.me; }); }
+      if (xMe() && Date.now() - (S.meAt || 0) > 120000) { S.meAt = Date.now(); var me0 = await api('me').catch(function () { return null; }); if (me0 && me0.member) { var was = JSON.stringify([S.me.member.until, S.me.member.ask, S.me.member.xd]); S.me = me0; if (JSON.stringify([me0.member.until, me0.member.ask, me0.member.xd]) !== was) S.stale = true; } }   /* an admin's answer about your time shows without a reload */
       if (S.tab() === 'team' || rank() >= 3) await loadMembers();
       var st0 = accStamp(); await loadAccess();
       if (S.me.team.epoch !== ep) { S.me = await api('me'); await loadKeys(); await pull(true); }
@@ -429,7 +432,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       if (S.docsDirty) autoDone().catch(function () {});
       if (S.tab() === 'docs' && !S.edit) { if (S.docsDirty) { S.docsDirty = false; window.dispatchEvent(new Event('tools:change')); } }
       else if (!typing() && !S.sheet && !S.edit) { if (S.seq !== before || S.stale || Date.now() - (S.pollDraw || 0) > 60000) { S.stale = false; S.pollDraw = Date.now(); draw(); } }   /* only when something changed – or once a minute for times like "5 min ago" (audit 2026-11-29) */ else if (S.seq !== before) S.stale = true;
-    } catch (e) { if (e.status === 403) { S.me = await api('me').catch(function () { return S.me; }); if (!S.me.member) { stopPoll(); route(); } } }
+    } catch (e) { if (e.status === 403) { S.me = await api('me').catch(function () { return S.me; }); if (!S.me.member || xOver()) { stopPoll(); route(); } } }
   }
   async function fromRaw(raw, seq) { await pull(true, { recs: raw, seq: seq, epoch: S.me.team.epoch, locks: {} }, true); }
   async function pull(all, given, quiet) {
@@ -665,7 +668,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'fab4b12c69e5';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '8fade2870328';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -706,7 +709,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var tab = S.tab();
     var dKey = function (d) { var sm = d.querySelector('summary'); return d.className + '|' + (sm ? sm.textContent.trim() : ''); }, dWas = {};
     [].forEach.call($app.querySelectorAll('details'), function (d) { if (!d.closest('.dc-host, #wkDocCtl, #wkDocReq')) dWas[dKey(d)] = d.open; });   /* a box you opened or closed stays that way when the page is drawn again (JP 2026-11-17 19:59) */
-    var html = body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
+    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
       return '<button type="button" data-go="' + t[0] + '" aria-current="' + (tab === t[0]) + '">' + ic(t[1]) + '<span>' + t[2] + '</span></button>';
     }).join('') + '</nav>';
     if (html === S.lastHtml && $app.querySelector(':scope > .t-tabs')) return;   /* nothing changed: leave the page alone – redrawing it every 15 s made Team stutter (JP 2026-11-17 21:35) */
@@ -1012,6 +1015,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (adm && S.requests.length) out += '<button class="t-card acc t-link t-rqlink" type="button" data-act="settab" data-settab="req"><b>' + L(S.requests.length + ' waiting to join', S.requests.length + ' venter på å bli med') + '</b><span class="t-small">' + L('See Requests', 'Se Forespørsler') + '</span></button>';
     out += '<p class="t-h">' + L('Members', 'Medlemmer') + ' <span class="t-small tnum">' + S.members.length + '</span></p><ul class="t-list">' + S.members.slice().sort(function (a, b) { return ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || a.name.localeCompare(b.name); }).map(function (m) {
       var inner = '<span class="grow"><span>' + esc(m.email === S.me.email ? m.name + ' (' + L('you', 'deg') + ')' : m.name) + '</span><small>' + esc((wrName(m.email) ? wrName(m.email) + ' · ' : '') + (adm ? m.email + ' · ' : '')) + esc(L('Used: ', 'Brukt: ') + ago(m.seen)) + '</small></span><span class="t-chip' + (m.role === 'admin' ? ' acc' : '') + '">' + roleName(m.role) + '</span>';
+      if (adm && m.until) { var xl = m.until - Date.now(); inner = inner.replace('</small></span>', '</small><span class="t-xtags">' + (xl <= 0 ? '<span class="stt stt-bad">' + esc(L('Ran out ' + xDay(m.until), 'Utløpt ' + xDay(m.until))) + '</span>' : xl < 7 * 864e5 ? '<span class="stt stt-soon">' + esc(L('Ends in ' + xLeft(m.until), 'Utløper om ' + xLeft(m.until))) + '</span>' : '<span class="stt stt-na">' + esc(L('Until ', 'Til ') + xDay(m.until)) + '</span>') + (m.ask ? '<span class="stt stt-plan">' + esc(L('Asks for ' + xAskTxt(m.ask), 'Ber om ' + xAskTxt(m.ask))) + '</span>' : '') + '</span></span>'); }
       return '<li>' + (adm && m.email !== S.me.email ? '<button class="t-row" type="button" data-act="member" data-email="' + esc(m.email) + '">' + inner + '</button>' : inner) + '</li>';
     }).join('') + '</ul>';
     if (adm) out += '<p class="t-small">' + L('Tap a person to change their role or remove them. Removing gives the team a new key at once.', 'Trykk på en person for å endre rolle eller fjerne dem. Når noen fjernes, får teamet en ny nøkkel med en gang.') + '</p>';
@@ -1040,7 +1044,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
      Like Account it is the same in every team. Approving gives the new person that team's key, so that team's keys must be on this
      device: the team you are in has them; another team uses what this device kept for it, else asks for its passcode in the row. */
   var RQ = { teams: [], at: 0, ask: {} };
-  function rqCount() { return RQ.teams.reduce(function (n, t) { return n + t.requests.length; }, 0); }
+  function rqCount() { return RQ.teams.reduce(function (n, t) { return n + t.requests.length + (t.more || []).length; }, 0); }
   function rqAdmin() { return (S.teams || []).some(function (t) { return t.role === 'admin'; }) || rank() >= 3; }
   async function loadRq() {
     if (!rqAdmin()) { RQ.teams = []; rqBadge(); return; }
@@ -1083,11 +1087,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   function rqBody() {
     if (!RQ.at) return '<p class="t-small" id="rqWait">' + L('Looking in your teams …', 'Ser i teamene dine …') + '</p>';
-    var ts = RQ.teams.filter(function (t) { return t.requests.length; });
-    if (!ts.length) return '<p class="t-small t-rqnone">' + L('Nobody is waiting to join any of your teams.', 'Ingen venter på å bli med i noen av teamene dine.') + '</p>';
-    return '<p class="t-small">' + L('Everyone waiting to join the teams where you are admin. Ask them to read their check code to you before you approve.', 'Alle som venter på å bli med i teamene der du er admin. Be dem lese opp kontrollkoden sin før du godkjenner.') + '</p>' +
+    var ts = RQ.teams.filter(function (t) { return t.requests.length || (t.more || []).length; });
+    if (!ts.length) return '<p class="t-small t-rqnone">' + L('Nobody is waiting to join any of your teams, and nobody asks for more time.', 'Ingen venter på å bli med i noen av teamene dine, og ingen ber om mer tid.') + '</p>';
+    return '<p class="t-small">' + L('Everyone waiting to join the teams where you are admin, and anyone asking for more time. Ask new people to read their check code to you before you approve.', 'Alle som venter på å bli med i teamene der du er admin, og alle som ber om mer tid. Be nye lese opp kontrollkoden sin før du godkjenner.') + '</p>' +
       ts.map(function (t) {
-        return '<p class="t-h">' + esc(tName(t.id)) + (t.id === S.tid ? ' <span class="t-small">' + L('You are here', 'Du er her') + '</span>' : '') + '</p>' + t.requests.map(function (q) {
+        return '<p class="t-h">' + esc(tName(t.id)) + (t.id === S.tid ? ' <span class="t-small">' + L('You are here', 'Du er her') + '</span>' : '') + '</p>' + xRqHtml(t) + t.requests.map(function (q) {
           var key = t.id + '|' + q.email, ask = RQ.ask[key];
           return '<div class="t-card acc t-rq" data-rq="' + esc(key) + '"><h2>' + esc(q.name) + '</h2><p class="t-small">' + esc(q.email) + ' · ' + esc(fmtTime(q.at)) + '</p>' +
             '<p class="t-small">' + L('Check code:', 'Kontrollkode:') + ' <span class="t-code" data-rqcode="' + esc(key) + '">…</span></p>' +
@@ -1109,6 +1113,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return out + '<p class="t-small">' + L('Chosen in the invite – put in place when you approve. Change it later in Settings → Roles.', 'Valgt i invitasjonen – settes når du godkjenner. Endre senere i Innstillinger → Roller.') + '</p></div>';
   }
   async function rqCodes() {
+    xNotes().catch(function () {});
     for (var i = 0; i < RQ.teams.length; i++) for (var j = 0; j < RQ.teams[i].requests.length; j++) {
       var t = RQ.teams[i], q = t.requests[j], el = document.querySelector('[data-rqcode="' + CSS.escape(t.id + '|' + q.email) + '"]');
       if (el) el.textContent = await checkCode(q.pub);
@@ -1168,6 +1173,62 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   /* the invite chooses everything the person gets (JP 2026-12-02 12:15, preview approved): access role, work role, the menu – a change there makes their own
      role – and the whole team or only chosen projects; it is kept with the invite and put in place when they are approved (the Worker's cleanSet) */
+  /* ---------- time-limited access (JP 2026-12-02 19:20–19:26) ----------
+     An admin gives someone access for a while (on the invite or on their row in Members); the last week a line at the top says when it ends,
+     after the end the screen asks for more time instead of opening Team – like joining the first time – and the admin answers in Forespørsler.
+     Nothing they made is ever removed. */
+  function xLbl(k) { return ({ none: L('No limit', 'Ingen grense'), '24h': L('24 hours', '24 timer'), '1w': L('1 week', '1 uke'), '1m': L('1 month', '1 måned'), '3m': L('3 months', '3 måneder'), date: L('Choose a date', 'Velg dato') })[k] || ''; }
+  function xDay(t) { return new Date(t).toLocaleDateString(nb ? 'nb-NO' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function xLeft(t) { var ms = t - Date.now(), h = Math.round(ms / 36e5), d = Math.round(ms / 864e5); if (ms <= 0) return L('now', 'nå'); if (h < 24) return h <= 1 ? L('within an hour', 'innen en time') : L(h + ' hours', h + ' timer'); return d === 1 ? L('1 day', '1 dag') : L(d + ' days', d + ' dager'); }
+  function xDate(v) { var d = v ? new Date(v + 'T23:59:00') : null; return d && !isNaN(d) ? d.getTime() : 0; }
+  function xAskTxt(a) { return a ? (a.ask === 'date' ? L('time until ' + xDay(a.d), 'tid til ' + xDay(a.d)) : L(xLbl(a.ask).toLowerCase() + ' more', xLbl(a.ask).toLowerCase() + ' til')) : ''; }
+  function xPills(attr, cur, keys) { return '<div class="t-xpills" role="radiogroup">' + keys.map(function (k) { return '<button type="button" role="radio" aria-checked="' + (cur === k) + '" ' + attr + '="' + k + '">' + esc(xLbl(k)) + '</button>'; }).join('') + '</div>'; }
+  function xMe() { var m = S.me && S.me.member; return m && m.role !== 'admin' && m.until ? m : null; }
+  function xOver() { var m = xMe(); return !!(m && Date.now() > m.until); }
+  function xWait(m) { return m.xd && !m.xd.ok && Date.now() - m.xd.at < 864e5 ? m.xd.at + 864e5 : 0; }
+  /* the line at the top in the last week (all the time when they only got a week or less) */
+  function xBar() {
+    var m = xMe(); if (!m || xOver()) return ''; var left = m.until - Date.now(), short = m.joined && m.until - m.joined <= 7 * 864e5 + 36e5;
+    if (left > 7 * 864e5 && !short) return '';
+    var st = m.ask ? '<span class="stt stt-plan">' + esc(L('Asked for ' + xAskTxt(m.ask) + ' – waiting', 'Spurt om ' + xAskTxt(m.ask) + ' – venter')) + '</span>' : xWait(m) ? '<span class="t-small">' + esc(L('Declined – you can ask again ' + fmtTime(xWait(m)), 'Avslått – du kan spørre igjen ' + fmtTime(xWait(m)))) + '</span>' : '<button class="t-btn ghost sm" type="button" data-x="asksheet">' + L('Ask for more time', 'Be om mer tid') + '</button>';
+    return '<div class="t-xbar t-noprint" role="status">' + ic('clock') + '<span class="grow"><b>' + esc(L('Your access ends ' + xDay(m.until), 'Tilgangen din går ut ' + xDay(m.until))) + '</b><small>' + esc(L('In ' + xLeft(m.until) + '. Need more time?', 'Om ' + xLeft(m.until) + '. Trenger du mer tid?')) + '</small></span>' + st + '</div>';
+  }
+  var XA = { ask: '1w', d: '' };
+  function xAskForm() {
+    return '<div class="t-lbl">' + L('How much more', 'Hvor mye mer') + xPills('data-xask', XA.ask, ['24h', '1w', '1m', 'date']) + (XA.ask === 'date' ? '<input type="date" data-xaskd value="' + esc(XA.d) + '" min="' + new Date(Date.now() + 864e5).toISOString().slice(0, 10) + '">' : '') + '</div>' +
+      '<label class="t-lbl">' + L('Why (optional – the admins see it)', 'Hvorfor (valgfritt – adminene ser det)') + '<textarea data-xnote maxlength="400" rows="3"></textarea></label><p class="t-err"></p>';
+  }
+  function xAskSheet() { XA = { ask: '1w', d: '' }; openSheet('<h2>' + L('Ask for more time', 'Be om mer tid') + '</h2><div class="t-form t-xform">' + xAskForm() + '<div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="button" data-x="send">' + L('Send', 'Send') + '</button></div></div>'); }
+  /* after the end: the same kind of screen as joining – ask, then wait for an admin */
+  function screenExpired() {
+    var m = S.me.member, w = xWait(m), head = '<h1>' + (m.ask ? L('Waiting for approval', 'Venter på godkjenning') : L('Your access has run out', 'Tilgangen din har gått ut')) + '</h1>';
+    var body = m.ask ? '<p>' + esc(L('You asked for ' + xAskTxt(m.ask) + '. An admin has been told. This page opens by itself when they answer.', 'Du ba om ' + xAskTxt(m.ask) + '. En admin har fått beskjed. Siden åpner seg selv når de svarer.')) + '</p><button class="t-btn ghost sm" type="button" data-x="withdraw">' + L('Withdraw my request', 'Trekk tilbake forespørselen') + '</button>'
+      : '<p>' + esc(L('Your access to ' + S.me.team.name + ' ended ' + xDay(m.until) + '. What you made is still in the team.', 'Tilgangen din til ' + S.me.team.name + ' gikk ut ' + xDay(m.until) + '. Det du har laget, er fortsatt i teamet.')) + '</p>' +
+        (w ? '<p class="t-locknote">' + esc(L('An admin declined your last request. You can ask again ' + fmtTime(w) + '.', 'En admin avslo forespørselen din. Du kan spørre igjen ' + fmtTime(w) + '.')) + '</p>' : '<div class="t-form t-xform">' + xAskForm() + '<button class="t-btn wide" type="button" data-x="send">' + L('Ask for more time', 'Be om mer tid') + '</button></div>');
+    screen(teamsBack() + '<p class="t-small">' + esc(S.me.team.name) + '</p>' + head + body + '<button class="t-btn ghost t-alt" type="button" data-act="signout">' + L('Sign in with another e-mail', 'Logg inn med en annen e-post') + '</button>');
+    stopPoll(); S.timer = setInterval(async function () { try { var me = await api('me'); S.me = me; if (!me.member || !xOver() || (!!me.member.ask) !== (!!m.ask)) { stopPoll(); route(); } } catch (e) {} }, m.ask ? 8000 : 15000);
+  }
+  async function xSend(btn) {
+    var box = btn.closest('.t-xform, .t-sheet, .t-screen'), err = box && box.querySelector('.t-err'), note = ((box && box.querySelector('[data-xnote]')) || {}).value || '', body = { ask: XA.ask };
+    if (XA.ask === 'date') { body.d = xDate(XA.d); if (!body.d || body.d < Date.now()) { if (err) err.textContent = L('Choose a date after today.', 'Velg en dato etter i dag.'); return; } }
+    btn.disabled = true;
+    try {
+      note = note.trim().slice(0, 400); var e = S.me.team.epoch;
+      if (note && S.keys && S.keys[e]) { var sb = await seal({ t: note }, 'more|' + S.me.email, e); body.iv = sb.iv; body.ct = sb.ct; body.e = e; }
+      await api('more', { method: 'POST', body: body });
+      S.me = await api('me'); toast(L('Sent to the admins', 'Sendt til adminene'));
+      if (xOver()) route(); else { closeSheet(); S.lastHtml = ''; draw(); }
+    } catch (x) { btn.disabled = false; if (err) err.textContent = x.status === 429 ? L('An admin declined it – you can ask again tomorrow.', 'En admin avslo – du kan spørre igjen i morgen.') : failMsg(x); }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-x], [data-xask]'); if (!b) return;
+    if (b.dataset.xask) { XA.ask = b.dataset.xask; var box = b.closest('.t-xform'), keep = box.querySelector('[data-xnote]').value; box.querySelector('.t-lbl').outerHTML = xAskForm().split('<label')[0]; box.querySelector('[data-xnote]').value = keep; return; }
+    var a = b.dataset.x;
+    if (a === 'asksheet') xAskSheet();
+    else if (a === 'send') xSend(b);
+    else if (a === 'withdraw') api('more', { method: 'DELETE' }).then(function () { return api('me'); }).then(function (me) { S.me = me; route(); }).catch(function (x) { toast(failMsg(x)); });
+  });
+  document.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('[data-xaskd]')) XA.d = e.target.value; });
   var INV = null;
   function invLv(ar) { var X = INV; if (X.own) return X.own[ar] || X.role; var r = (S.acc.wr && S.acc.wr.r || []).filter(function (x) { return x.id === X.wr; })[0], v = r && r.lv ? r.lv[ar] : ''; return WLVN.indexOf(v) >= 0 ? v : X.role; }
   function invMenu(X) {
@@ -1176,7 +1237,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   function invWrName(X) { if (X.own) return L('Own work role', 'Egen fagrolle'); var r = (S.acc.wr && S.acc.wr.r || []).filter(function (x) { return x.id === X.wr; })[0]; return r ? r.n : ''; }
   function invSum(X, head) { var n = Object.keys(X.pp).length, wn = invWrName(X);
-    return '<div class="t-invsum"><p class="t-h">' + esc(head || L('They get', 'De får')) + '</p><div class="t-vchips"><span class="t-vchip on">' + esc(roleName(X.role)) + '</span>' + (wn ? '<span class="t-vchip">' + esc(wn) + '</span>' : '') + '<span class="t-vchip">' + esc(X.sc === 'some' ? (n === 1 ? L('1 project', '1 prosjekt') : L(n + ' projects', n + ' prosjekter')) : L('The whole team', 'Hele teamet')) + '</span></div><div class="t-vchips">' + invMenu(X) + '</div></div>'; }
+    return '<div class="t-invsum"><p class="t-h">' + esc(head || L('They get', 'De får')) + '</p><div class="t-vchips"><span class="t-vchip on">' + esc(roleName(X.role)) + '</span>' + (wn ? '<span class="t-vchip">' + esc(wn) + '</span>' : '') + '<span class="t-vchip">' + esc(X.sc === 'some' ? (n === 1 ? L('1 project', '1 prosjekt') : L(n + ' projects', n + ' prosjekter')) : L('The whole team', 'Hele teamet')) + '</span>' + (X.ul && X.ul !== 'none' ? '<span class="t-vchip">' + esc(X.ul === 'date' ? (X.ud ? L('Until ', 'Til ') + xDay(xDate(X.ud)) : L('Choose a date', 'Velg dato')) : L(xLbl(X.ul) + ' from approval', xLbl(X.ul) + ' fra godkjenning')) + '</span>' : '') + '</div><div class="t-vchips">' + invMenu(X) + '</div></div>'; }
   function invBody() {
     var X = INV, R = (S.acc.wr && S.acc.wr.r) || [], P = accProjects(), q = (X.q || '').toLowerCase();
     var sel = function (attr, cur, opts) { return '<select ' + attr + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
@@ -1193,13 +1254,14 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         (P.length ? list.map(function (p) { var on = X.pp[p.g]; return '<label class="t-invrow t-invp"><input type="checkbox" data-invp="' + p.g + '"' + (on ? ' checked' : '') + '><span>' + esc(p.name) + '</span>' + (on ? sel('data-invpl="' + p.g + '" aria-label="' + esc(p.name) + '"', on, ['read', 'edit', 'approve'].map(function (r) { return [r, roleName(r)]; })) : '') + '</label>'; }).join('') || '<p class="t-small t-invrow">' + L('No match.', 'Ingen treff.') + '</p>' : '<p class="t-small t-invrow">' + L('No projects yet.', 'Ingen prosjekter ennå.') + '</p>') + '</div>' +
         '<small class="t-small">' + L('Good for contractors and people from outside – they see only what you tick. Inspections in those projects come along.', 'Fint for entreprenører og folk utenfra – de ser bare det du krysser av. Befaringer i de prosjektene følger med.') + '</small>';
     }
-    h += '</div><label class="t-lbl">' + L('The link runs out after', 'Lenken går ut etter') + sel('name="ttl" data-invttl', X.ttl, [['15m', L('15 minutes', '15 minutter')], ['1d', L('1 day', '1 dag')], ['7d', L('7 days', '7 dager')]]) + '</label>' + invSum(X);
+    h += '</div><div class="t-lbl">' + L('Access lasts', 'Tilgang varer') + xPills('data-invul', X.ul, ['none', '24h', '1w', '1m', '3m', 'date']) + (X.ul === 'date' ? '<input type="date" data-invud value="' + esc(X.ud) + '" min="' + new Date(Date.now() + 864e5).toISOString().slice(0, 10) + '">' : '') + '<small class="t-small">' + (X.ul === 'none' ? L('They stay until an admin removes them.', 'De er med til en admin fjerner dem.') : L('From when you approve them. At the end they get nothing new and can change nothing – they can ask for more time, and you extend with one tap. Nothing they made is removed.', 'Fra du godkjenner dem. Når tiden er ute, får de ikke noe nytt og kan ikke endre noe – de kan be om mer tid, og du forlenger med ett trykk. Ingenting de har laget, blir fjernet.')) + '</small></div><label class="t-lbl">' + L('The link runs out after', 'Lenken går ut etter') + sel('name="ttl" data-invttl', X.ttl, [['15m', L('15 minutes', '15 minutter')], ['1d', L('1 day', '1 dag')], ['7d', L('7 days', '7 dager')]]) + '</label>' + invSum(X);
     return h;
   }
   function invDraw() { var b = document.querySelector('.t-invbody'); if (!b) return; var a = document.activeElement, k = a && a.matches && a.matches('[data-invq]') ? a.selectionStart : -1; b.innerHTML = invBody(); if (k >= 0) { var n = b.querySelector('[data-invq]'); if (n) { n.focus(); n.setSelectionRange(k, k); } } }
-  function invSet(X) { if (X.sc === 'some') return Object.keys(X.pp).length ? { tr: 'none', pp: X.pp } : { tr: 'none' }; if (X.own) return { wr: { n: X.label || L('Own', 'Egen'), lv: X.own } }; return X.wr ? { wr: X.wr } : null; }
+  function invSet0(X) { if (X.sc === 'some') return Object.keys(X.pp).length ? { tr: 'none', pp: X.pp } : { tr: 'none' }; if (X.own) return { wr: { n: X.label || L('Own', 'Egen'), lv: X.own } }; return X.wr ? { wr: X.wr } : null; }
+  function invSet(X) { var o = invSet0(X) || {}; if (X.ul === 'date' && xDate(X.ud) > Date.now()) o.ud = xDate(X.ud); else if (X.ul && X.ul !== 'none' && X.ul !== 'date') o.ul = X.ul; return Object.keys(o).length ? o : null; }
   function inviteSheet() {
-    INV = { label: '', role: 'edit', wr: '', own: null, sc: 'all', pp: {}, ttl: '1d', q: '' };
+    INV = { label: '', role: 'edit', wr: '', own: null, sc: 'all', pp: {}, ttl: '1d', q: '', ul: 'none', ud: '' };
     openSheet('<h2>' + L('Invite someone', 'Inviter noen') + '</h2><form class="t-form" data-form="invite"><div class="t-invbody">' + invBody() + '</div>' +
       '<p class="t-err"></p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Make the link', 'Lag lenken') + '</button></div></form>');
   }
@@ -1211,11 +1273,13 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     else if (t.dataset.invp) { if (t.checked) X.pp[t.dataset.invp] = X.role; else delete X.pp[t.dataset.invp]; }
     else if (t.dataset.invpl) X.pp[t.dataset.invpl] = t.value;
     else if (t.hasAttribute('data-invttl')) { X.ttl = t.value; return; }
+    else if (t.hasAttribute('data-invud')) X.ud = t.value;
     else return;
     invDraw();
   });
   document.addEventListener('input', function (e) { var t = e.target, X = INV; if (!X || !t.closest || !t.closest('.t-invbody')) return; if (t.hasAttribute('data-invlabel')) X.label = t.value; else if (t.hasAttribute('data-invq')) { X.q = t.value; invDraw(); } });
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-invsc]'); if (!b || !INV) return; e.preventDefault(); INV.sc = b.dataset.invsc; invDraw(); });
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-invul]'); if (!b || !INV) return; e.preventDefault(); INV.ul = b.dataset.invul; invDraw(); });
   async function onInvite(f) {
     busy(f, true);
     try {
@@ -1227,13 +1291,53 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       loadMembers().then(function () { if (!S.sheet) draw(); });
     } catch (e) { busy(f, false); setErr(failMsg(e)); }
   }
+  /* an admin sets, extends or ends someone's time (their row in Members) */
+  var XM = { k: '1w', d: '' };
+  function xMemberBox(m) {
+    XM = { k: m.until ? '1w' : '1m', d: '' };
+    var now = m.until ? (m.until < Date.now() ? L('Ran out ' + xDay(m.until), 'Utløpt ' + xDay(m.until)) : L('Until ' + xDay(m.until) + ' – ' + xLeft(m.until) + ' left', 'Til ' + xDay(m.until) + ' – ' + xLeft(m.until) + ' igjen')) : L('No limit', 'Ingen grense');
+    return '<div class="t-xbox" data-xem="' + esc(m.email) + '"><p class="t-h">' + L('Access lasts', 'Tilgang varer') + '</p><p class="t-small">' + esc(now) + '</p>' +
+      (m.ask ? '<p class="t-small"><b>' + esc(L(m.name + ' asks for ' + xAskTxt(m.ask), m.name + ' ber om ' + xAskTxt(m.ask))) + '</b> – ' + L('answer in Requests or below.', 'svar i Forespørsler eller under.') + '</p>' : '') +
+      '<div class="t-lbl">' + (m.until ? L('Extend by', 'Forleng med') : L('Set a limit', 'Sett en grense')) + xPills('data-xm', XM.k, ['24h', '1w', '1m', '3m', 'date'].concat(m.until ? ['none'] : [])) + '<span class="t-xmd"></span></div>' +
+      '<p class="t-err"></p><div class="t-btns">' + (m.ask ? '<button class="t-btn ghost" type="button" data-xadm="no">' + L('Decline the request', 'Avslå forespørselen') + '</button>' : '') + '<button class="t-btn" type="button" data-xadm="save">' + L('Save the time', 'Lagre tiden') + '</button></div></div>';
+  }
+  async function xSet(tid, email, body, after) {
+    try { var j = await api('until', { method: 'POST', body: Object.assign({ email: email }, body), tid: tid }); if (tid === S.tid) await loadMembers().catch(function () {}); await loadRq(); toast(body.no ? L('Declined – they see the answer', 'Avslått – de ser svaret') : j.until ? L('Access until ' + xDay(j.until), 'Tilgang til ' + xDay(j.until)) : L('No limit any more', 'Ingen grense lenger')); if (after) after(); return true; }
+    catch (x) { toast(failMsg(x)); return false; }
+  }
+  function xBody(k, d) { return k === 'none' ? { until: 0 } : k === 'date' ? { d: xDate(d) } : { ext: k }; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-xm], [data-xadm], [data-xrq]'); if (!b) return;
+    if (b.dataset.xm) { XM.k = b.dataset.xm; var box = b.closest('.t-xbox, .t-rq'); [].forEach.call(box.querySelectorAll('[data-xm]'), function (x) { x.setAttribute('aria-checked', String(x === b)); }); box.querySelector('.t-xmd').innerHTML = XM.k === 'date' ? '<input type="date" data-xmd min="' + new Date(Date.now() + 864e5).toISOString().slice(0, 10) + '">' : ''; return; }
+    if (b.dataset.xadm) { var bx = b.closest('.t-xbox'), em = bx.dataset.xem; if (b.dataset.xadm === 'save' && XM.k === 'date' && !(xDate(XM.d) > Date.now())) { bx.querySelector('.t-err').textContent = L('Choose a date after today.', 'Velg en dato etter i dag.'); return; } b.disabled = true; xSet(S.tid, em, b.dataset.xadm === 'no' ? { no: 1 } : xBody(XM.k, XM.d), function () { closeSheet(); draw(); }).then(function () { b.disabled = false; }); return; }
+    /* Forespørsler: give what they asked, another length, or decline */
+    var row = b.closest('.t-rq'), tid = row.dataset.tid, email = row.dataset.email, f = (RQ.teams.filter(function (t) { return t.id === tid; })[0] || { more: [] }).more.filter(function (x) { return x.email === email; })[0]; if (!f) return;
+    var act = b.dataset.xrq, again = function () { if (S.setTab === 'req' && S.sheet) settingsSheet(); };
+    if (act === 'other') { XM = { k: '1m', d: '' }; row.querySelector('.t-xother').innerHTML = '<div class="t-lbl">' + L('Give instead', 'Gi heller') + xPills('data-xm', '1m', ['24h', '1w', '1m', '3m', 'date']) + '<span class="t-xmd"></span></div><div class="t-btns"><button class="t-btn" type="button" data-xrq="give">' + L('Give this', 'Gi dette') + '</button></div>'; return; }
+    if (act === 'give' && XM.k === 'date' && !(xDate(XM.d) > Date.now())) { toast(L('Choose a date after today.', 'Velg en dato etter i dag.')); return; }
+    b.disabled = true;
+    xSet(tid, email, act === 'no' ? { no: 1 } : act === 'yes' ? (f.ask === 'date' ? { d: f.d } : { ext: f.ask }) : xBody(XM.k, XM.d), again).then(function () { b.disabled = false; });
+  });
+  document.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('[data-xmd]')) XM.d = e.target.value; });
+  function xRqHtml(t) {
+    return (t.more || []).map(function (x) {
+      return '<div class="t-card acc t-rq t-xrq" data-tid="' + esc(t.id) + '" data-email="' + esc(x.email) + '"><h2>' + esc(L(x.name + ' asks for ' + xAskTxt(x), x.name + ' ber om ' + xAskTxt(x))) + '</h2><p class="t-small">' + esc(x.email) + ' · ' + esc(fmtTime(x.at)) + (x.until ? ' · ' + esc(x.until < Date.now() ? L('ran out ', 'gikk ut ') : L('ends ', 'går ut ')) + esc(xDay(x.until)) : '') + '</p>' +
+        (x.ct ? '<p class="t-xnote" data-xnotefor="' + esc(t.id + '|' + x.email) + '">…</p>' : '') + '<div class="t-xother"></div>' +
+        '<div class="t-btns"><button class="t-btn ghost" type="button" data-xrq="no">' + L('Decline', 'Avslå') + '</button><button class="t-btn ghost" type="button" data-xrq="other">' + L('Another length …', 'Annen lengde …') + '</button><button class="t-btn" type="button" data-xrq="yes">' + esc(x.ask === 'date' ? L('Give time until ' + xDay(x.d), 'Gi tid til ' + xDay(x.d)) : L('Give ' + xLbl(x.ask).toLowerCase() + ' more', 'Gi ' + xLbl(x.ask).toLowerCase() + ' til')) + '</button></div></div>';
+    }).join('');
+  }
+  /* what they wrote is sealed with the team key: read here for the team you are in (another team's note shows when you open that team) */
+  async function xNotes() {
+    for (var i = 0; i < RQ.teams.length; i++) { var t = RQ.teams[i]; for (var j = 0; j < (t.more || []).length; j++) { var x = t.more[j], el = document.querySelector('[data-xnotefor="' + CSS.escape(t.id + '|' + x.email) + '"]'); if (!el) continue;
+      var o = t.id === S.tid ? await unseal({ iv: x.iv, ct: x.ct }, 'more|' + x.email, x.e) : null; el.textContent = o && o.t ? '«' + o.t + '»' : L('(a message – open ' + tName(t.id) + ' to read it)', '(en melding – åpne ' + tName(t.id) + ' for å lese den)'); } }
+  }
   function memberSheet(email) {
     var m = S.members.filter(function (x) { return x.email === email; })[0]; if (!m) return;
     openSheet('<h2>' + esc(m.name) + '</h2><p class="t-small">' + esc(m.email) + '</p><form class="t-form" data-form="role" data-email="' + esc(email) + '">' +
       '<label class="t-lbl">' + L('Role', 'Rolle') + '<select name="role">' + ROLES.map(function (r) { return '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + roleName(r) + '</option>'; }).join('') + '</select></label>' +
       '<p class="t-small">' + L('Can read: sees everything. Can edit: also writes meetings and actions. Can approve: also approves documents. Admin: also invites and removes people.', 'Kan lese: ser alt. Kan redigere: skriver også møter og oppgaver. Kan godkjenne: godkjenner også dokumenter. Admin: inviterer og fjerner også folk.') + '</p>' +
       '<p class="t-err"></p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button></div>' +
-      '<button class="t-btn danger wide" type="button" data-act="remove" data-email="' + esc(email) + '">' + L('Remove from the team', 'Fjern fra teamet') + '</button></form>');
+      '</form>' + (m.role !== 'admin' ? xMemberBox(m) : '') + '<button class="t-btn danger wide" type="button" data-act="remove" data-email="' + esc(email) + '">' + L('Remove from the team', 'Fjern fra teamet') + '</button><p class="t-small">' + L('Removing takes away their access only – what they made stays in the team.', 'Å fjerne tar bare bort tilgangen deres – det de har laget, blir i teamet.') + '</p>');
   }
   async function onRole(f) {
     busy(f, true);
@@ -1294,6 +1398,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       '<div class="t-set2">' +
       '<label class="t-lbl">' + L('Appearance', 'Utseende') + '<select data-themepick>' + [['light', L('Light', 'Lys')], ['dark', L('Dark', 'Mørk')], ['auto', L('Like the device', 'Som enheten')]].map(function (o) { var cur = 'light'; try { cur = localStorage.getItem('team.theme') || 'light'; } catch (e) {} return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="t-lbl">' + L('Language', 'Språk') + '<select data-lang><option value="en"' + (nb ? '' : ' selected') + '>English</option><option value="nb"' + (nb ? ' selected' : '') + '>Norsk</option></select></label>' + '</div>' +
+      (function () { var m = xMe(); if (!m) return ''; return '<div class="t-setrow t-xyou"><span><b>' + esc(L('Access until ' + xDay(m.until), 'Tilgang til ' + xDay(m.until))) + '</b><small>' + esc(m.ask ? L('You asked for ' + xAskTxt(m.ask) + ' – waiting for an admin', 'Du har bedt om ' + xAskTxt(m.ask) + ' – venter på en admin') : xWait(m) ? L('Declined – you can ask again ' + fmtTime(xWait(m)), 'Avslått – du kan spørre igjen ' + fmtTime(xWait(m))) : L(xLeft(m.until) + ' left', xLeft(m.until) + ' igjen')) + '</small></span>' + (m.ask || xWait(m) ? '' : '<button class="t-btn ghost sm" type="button" data-x="asksheet">' + L('Ask for more time', 'Be om mer tid') + '</button>') + '</div>'; })() +
       '<label class="t-switch"><span><b>' + L('Push when Team is closed', 'Push når Team er lukket') + '</b><small>' + L('Only that someone changed something in this team – never what was written. On this device.', 'Bare at noen endret noe i dette teamet – aldri hva som ble skrevet. På denne enheten.') + '</small></span><input type="checkbox" data-push' + (pushOn() ? ' checked' : '') + '></label>' +
       '<label class="t-switch t-inline"><span><b>' + L('Notifications while Team is open', 'Varsler mens Team er åpent') + '</b><small>' + L('On this device', 'På denne enheten') + '</small></span><input type="checkbox" data-act="notify"' + (nOn ? ' checked' : '') + '></label>'
       : tab === 'team' || tab === 'members' || tab === 'roles' ? teamTabHtml(tab)
