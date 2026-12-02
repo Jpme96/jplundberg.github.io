@@ -149,7 +149,7 @@ css = [re.sub(r'(?<![\w.-])(\d+(?:\.\d+)?)([dsl]?)vh\b', lambda m: 'calc(var(--t
 # one type scale inside Team (JP 2026-11-26): the in-between sizes from cmd snap to 12 / 13 / 14 / 15 px
 _SNAP = {'11': '12', '11.5': '12', '12.5': '12', '13.5': '14', '14.5': '15', '15.5': '15', '17': '16', '19': '20'}
 css = [re.sub(r'font-size:\s*(\d+(?:\.\d+)?)px', lambda m: 'font-size: ' + _SNAP.get(m.group(1), m.group(1)) + 'px', c) for c in css]
-put('dc.css', re.sub(r'background(-color)?: var\(--accent(, #[0-9a-f]+)?\)', lambda m: 'background' + (m.group(1) or '') + ': var(--accent-fill, var(--accent))', '\n'.join(css)) + '\n')
+put('dc.css', re.sub(r'background(-color)?: var\(--accent(, #[0-9a-f]+)?\)', lambda m: 'background' + (m.group(1) or '') + ': var(--accent-fill, var(--accent))', '\n'.join(css)).replace('font-family: "Poppins", sans-serif', 'font-family: inherit').replace('font-family: "Roboto", sans-serif', 'font-family: inherit') + '\n')   # Team has only Inter: cmd's Poppins/Roboto fell back to the system font (live audit 2026-12-02)
 
 # the icon font
 put('bi/bi.css', rd(os.path.join(CMD, 'assets', 'bi', 'bi.css')))

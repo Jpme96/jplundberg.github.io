@@ -31,6 +31,9 @@ const OLD_KB = 243;      /* i18n-nb.js after naming every page's texts (2026-11-
   const bad = Object.entries(W).filter(([k, v]) => !Array.isArray(v) || v.length !== 2 || !v[0] || !v[1] || /undefined|NaN|null/.test(v[1]));
   check(!bad.length, Object.keys(W).length + ' names, each with English and Norwegian ' + bad.slice(0, 3).map(x => x[0]).join(', '));
   const kb = Math.round(fs.statSync(path.join(DIR, 'i18n-nb.js')).size / 1024);
+  /* a name written twice in a words file: the second silently wins (2026-12-02 live audit – "{n} photos to sort" read "Usorterte") */
+  const twice = []; for (const f of fs.readdirSync(path.join(DIR, 'words'))) if (f.endsWith('.nb.js')) { const seen = new Set(); for (const m of fs.readFileSync(path.join(DIR, 'words', f), 'utf8').matchAll(/^\s*"([^"]+)":\s*\[/gm)) { if (seen.has(m[1])) twice.push(f + ' ' + m[1]); seen.add(m[1]); } }
+  check(!twice.length, 'every name is written once in the words files ' + twice.slice(0, 4).join(', '));
   check(kb <= OLD_KB, 'the old sentence list is ' + kb + ' kB (at most ' + OLD_KB + ' – it only shrinks)');
   await done();
 })();

@@ -92,6 +92,7 @@ function withExif(jpg, when) {
   check(await until(pg, () => { const i = document.querySelector('.t-phview .t-pvimg img'); return !!i && /^blob:/.test(i.src) && /1 \/ 4/.test(document.querySelector('.t-pvtop').textContent); }), 'the magnifier shows the photo large, 1 / 4');
   await sl(700); await shot(pg, 'view'); await ck('.t-phview [data-pvgo="1"]'); await until(pg, () => /2 \/ 4/.test(document.querySelector('.t-pvtop').textContent));
   check(await pg.evaluate(() => !document.querySelector('.t-phview button[data-pvsel]') && getComputedStyle(document.querySelector('.t-phview')).backgroundColor === 'rgb(14, 14, 18)'), '› goes to the next one; the large view only shows – no Choose button, and nothing shows through it (JP 16:37)');
+  check(await pg.evaluate(() => { const i = document.querySelector('.t-pvimg img').getBoundingClientRect(), b = document.querySelector('.t-pvbot').getBoundingClientRect(), t = document.querySelector('.t-pvtop').getBoundingClientRect(); return i.bottom <= b.top + 1 && i.top >= t.bottom - 1; }), 'the photo stays between the top line and the caption');
   await pg.keyboard.press('Escape');
   check(await until(pg, () => !document.querySelector('.t-phview') && !!document.querySelector('.t-sheet') && !document.querySelector('.t-sheet .t-ph.on')), 'Esc closes the large view and the sheet stays');
   check(await pg.evaluate(() => /Download all 4 photos/.test(document.querySelector('.t-sheet').innerText)), 'with nothing chosen the sheet offers all photos as a zip');
