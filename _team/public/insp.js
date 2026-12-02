@@ -12,7 +12,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nb() { return !!(window.I18N && window.I18N.lang === 'nb'); }
   /* a number typed in either language: spaces are thousands; a comma is the decimal mark in Norwegian, a thousands mark in English */
-  function accOf() { return H.accent ? H.accent() : '#9d174d'; }
+  function accOf() { return H.accent ? H.accent() : '#2a2859'; }
   /* dark letters on a light accent, white on a dark one */
   function onAcc(h) { var n = parseInt(String(h).replace('#', ''), 16); if (!isFinite(n)) return '#fff'; var l = .2126 * (n >> 16) + .7152 * (n >> 8 & 255) + .0722 * (n & 255); return l > 160 ? '#18181b' : '#fff'; }
   function numIn(v) { v = String(v || '').replace(/\s/g, ''); return parseFloat(nb() ? v.replace(',', '.') : v.replace(/,/g, '')); }

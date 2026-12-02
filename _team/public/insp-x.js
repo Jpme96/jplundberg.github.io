@@ -109,7 +109,7 @@
   var TGBAR = { 0: '43F8B6', 1: '2FB98A', 2: 'F2B544', 3: 'C4441F', iu: '8A89A6' };
   var PRC = { now: 'C4441F', y1: 'E08A1E' };
   function build(D) {
-    var st = new Styles(), A = String(D.accent || '#9d174d').replace('#', '').toUpperCase(), AF = lum(A) > .6 ? '18181B' : 'FFFFFF';
+    var st = new Styles(), A = String(D.accent || '#2a2859').replace('#', '').toUpperCase(), AF = lum(A) > .6 ? '18181B' : 'FFFFFF';
     var S = {
       h: st.id({ font: { b: 1, c: AF }, fill: A, al: { v: 'center', wrap: 1 } }), td: st.id({ al: { v: 'top', wrap: 1 } }), tdB: st.id({ font: { b: 1 }, al: { v: 'top', wrap: 1 } }), tdC: st.id({ al: { h: 'center', v: 'top' } }),
       kr: st.id({ nf: '#,##0" kr"', al: { v: 'top' } }), link: st.id({ font: { u: 1, c: A }, al: { v: 'top' } }), mut: st.id({ font: { sz: 9, c: '575762' } }), sec: st.id({ font: { b: 1, sz: 9, c: A } }),

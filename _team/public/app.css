@@ -3,13 +3,14 @@
 @font-face { font-family: Inter; src: url(/fonts/inter-Medium.woff2) format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/inter-SemiBold.woff2) format('woff2'); font-weight: 600; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/inter-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
-:root { --bg: #f5f5f7; --card: #ffffff; --card2: #eeeff2; --ink: #18181b; --head: #0b0c0e; --muted: #575762; --t-muted: #575762; --line: rgba(0, 0, 0, .1);
-  --acc: #9d174d; --acc-rgb: 157, 23, 77; --acc-ink: #ffffff; --acc-soft: rgba(157, 23, 77, .09); --warn: #2a2859; --warn-soft: rgba(249, 198, 107, .45); --bad: #b93a0b; --bad-soft: rgba(255, 130, 116, .3);
-  --ok: #034b45; --ok-soft: rgba(67, 248, 182, .32);   /* status colours from Oslo kommune's palette (JP 2026-11-24) */ --neutral: #4b4b55; --neutral-soft: rgba(0, 0, 0, .06); --blue: #4b4b55; color-scheme: light; }
-/* Team's look (JP 2026-11-19, option C): light by default with a deep berry accent; dark is a choice in Settings, with a lighter pink.
-   The accent is for the one main action, the chosen menu item and tab; the error colour leans orange so it is never mistaken for the pink. */
+:root { --bg: #f8f0dd; --card: #ffffff; --card2: #fbf7ee; --ink: #2a2859; --head: #2a2859; --muted: #5d5c80; --t-muted: #5d5c80; --line: rgba(42, 40, 89, .13);
+  --acc: #2a2859; --acc-rgb: 42, 40, 89; --acc-ink: #ffffff; --acc-soft: rgba(111, 233, 255, .24); --warn: #2a2859; --warn-soft: rgba(249, 198, 107, .45); --bad: #b93a0b; --bad-soft: rgba(255, 130, 116, .3);
+  --ok: #034b45; --ok-soft: rgba(67, 248, 182, .32); --neutral: #4b4a6e; --neutral-soft: rgba(42, 40, 89, .06); --blue: #4b4a6e; --focus: #e0adff; --hov: #1f42aa;
+  --shadow: 0 1px 2px rgba(42, 40, 89, .06), 0 4px 14px rgba(42, 40, 89, .05); color-scheme: light; }
+/* Team's standard look (JP 2026-12-02 13:19 – the same for every team): a light beige page with white cards that lift off it, dark blue text and
+   main colour, warm blue on hover, a light blue tint for what is chosen and a purple focus ring; the team colour is dark blue, warm blue or dark green */
 :root[data-theme="dark"] { --bg: #0e0f11; --card: #17181c; --card2: #1f2125; --ink: #ededf0; --head: #ffffff; --muted: #b3b3bd; --t-muted: #b3b3bd; --line: rgba(237, 237, 240, .11);
-  --acc: #f06595; --acc-rgb: 240, 101, 149; --acc-ink: #2b0716; --acc-soft: rgba(240, 101, 149, .15); --warn: #f9c66b; --warn-soft: rgba(249, 198, 107, .16); --bad: #ff8274; --bad-soft: rgba(255, 130, 116, .16);
+  --acc: #6fe9ff; --acc-rgb: 111, 233, 255; --acc-ink: #2a2859; --acc-soft: rgba(111, 233, 255, .14); --focus: #e0adff; --hov: #b3f5ff; --shadow: none; --warn: #f9c66b; --warn-soft: rgba(249, 198, 107, .16); --bad: #ff8274; --bad-soft: rgba(255, 130, 116, .16);
   --ok: #43f8b6; --ok-soft: rgba(67, 248, 182, .14); --neutral: #c4c4cc; --neutral-soft: rgba(255, 255, 255, .07); --blue: #c4c4cc; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
@@ -44,7 +45,8 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-icon { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--card); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--ink); }
 .t-title { margin: 2px 0 14px; } .t-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; color: var(--head); } .t-title p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .t-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 4px 8px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.t-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.t-card { background: var(--card); border: 1px solid transparent; box-shadow: var(--shadow); border-radius: 16px; padding: 16px; }
+:root[data-theme="dark"] .t-card { border-color: var(--line); }
 .t-card + .t-card { margin-top: 10px; }
 .t-card h2 { margin: 0 0 4px; font-size: 16px; color: var(--head); }
 .t-card.acc { border-color: var(--acc); background: var(--acc-soft); }
@@ -1079,3 +1081,6 @@ html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 
 .t-vchip.on { background: var(--acc); color: var(--acc-ink, #fff); }
 .t-vchip.no { background: none; border: 1px dashed var(--line); color: var(--muted); text-decoration: line-through; }
 .t-rqset { display: grid; gap: 6px; }
+
+/* keyboard focus is the purple ring everywhere */
+:focus-visible { outline: 3px solid var(--focus, #e0adff); outline-offset: 2px; }
