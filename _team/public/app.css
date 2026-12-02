@@ -1053,3 +1053,26 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-cambusy .t-camgo { opacity: .55; pointer-events: none; }
 html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); }   /* messages sit at the top while the bar is open */
 .rp-os .rp-fdoc .rp-fph figcaption { font-size: 9px; word-break: break-all; }
+
+/* the invite (JP 2026-12-02 12:15): fields fill the sheet, menu rows, the whole team / chosen projects, and what they get */
+.t-sheet > .t-form { max-width: none; }
+.t-invbody { display: flex; flex-direction: column; gap: 14px; }
+.t-invbody small.t-small { font-weight: 400; }
+.t-invbox { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.t-invrow { display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 48px; color: var(--ink); font-size: 15px; margin: 0; }
+.t-invrow + .t-invrow { border-top: 1px solid var(--line); }
+.t-invrow > span { flex: 1; min-width: 0; }
+.t-invrow select { width: auto; min-width: 9.5em; height: 38px; font-size: 14px; }
+.t-invrow.t-small { color: var(--muted); font-size: 13px; min-height: 40px; }
+.t-invp input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--acc); }
+.t-invq { border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; width: 100%; }
+.t-invseg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0,0,0,.05); }
+.t-invseg button { border: 0; background: none; border-radius: 9px; min-height: 40px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
+.t-invseg button[aria-checked="true"] { background: var(--card, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.08); font-weight: 600; }
+.t-invsum { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.t-invsum .t-h { margin: 0; }
+.t-vchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.t-vchip { border-radius: 999px; padding: 3px 10px; font-size: 13px; background: rgba(0,0,0,.06); color: var(--ink); }
+.t-vchip.on { background: var(--acc); color: var(--acc-ink, #fff); }
+.t-vchip.no { background: none; border: 1px dashed var(--line); color: var(--muted); text-decoration: line-through; }
+.t-rqset { display: grid; gap: 6px; }

@@ -661,7 +661,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '380a47b186c7';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'fe2511d0e877';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1087,12 +1087,22 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
           var key = t.id + '|' + q.email, ask = RQ.ask[key];
           return '<div class="t-card acc t-rq" data-rq="' + esc(key) + '"><h2>' + esc(q.name) + '</h2><p class="t-small">' + esc(q.email) + ' · ' + esc(fmtTime(q.at)) + '</p>' +
             '<p class="t-small">' + L('Check code:', 'Kontrollkode:') + ' <span class="t-code" data-rqcode="' + esc(key) + '">…</span></p>' +
-            '<label class="t-lbl">' + L('Role', 'Rolle') + '<select data-rqrole>' + ROLES.map(function (r) { return '<option value="' + r + '"' + ((q.role || 'edit') === r ? ' selected' : '') + '>' + roleName(r) + '</option>'; }).join('') + '</select></label>' +
+            '<label class="t-lbl">' + L('Role', 'Rolle') + '<select data-rqrole>' + ROLES.map(function (r) { return '<option value="' + r + '"' + ((q.role || 'edit') === r ? ' selected' : '') + '>' + roleName(r) + '</option>'; }).join('') + '</select></label>' + rqSetHtml(t, q) +
             (ask ? '<div class="t-rqpass"><p><b>' + esc(L(tName(t.id) + ' is locked on this device', tName(t.id) + ' er låst på denne enheten')) + '</b><br>' + esc(L('Type the passcode you chose when you made or joined ' + tName(t.id) + ' (not the code from the e-mail), then Unlock and approve.', 'Skriv koden du valgte da du lagde eller ble med i ' + tName(t.id) + ' (ikke koden fra e-posten), og trykk Lås opp og godkjenn.')) + '</p>' +
               '<label class="t-lbl">' + esc(L('Your passcode for ' + tName(t.id), 'Koden din for ' + tName(t.id))) + '<input name="rqpass" type="password" autocomplete="current-password" data-rqenter></label></div>' : '') +
             '<p class="t-err"></p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="rqno" data-tid="' + esc(t.id) + '" data-email="' + esc(q.email) + '">' + L('Decline', 'Avslå') + '</button><button class="t-btn" type="button" data-act="rqok" data-tid="' + esc(t.id) + '" data-email="' + esc(q.email) + '">' + (ask ? L('Unlock and approve', 'Lås opp og godkjenn') : L('Approve', 'Godkjenn')) + '</button></div></div>';
         }).join('');
       }).join('');
+  }
+  /* what the invite chose beside the role – filled in, and the work role can be changed before approving (only for this team: the list is this team's) */
+  function rqSetHtml(t, q) {
+    var x = q.set; if (!x) return '';
+    var here = t.id === S.tid, R = here ? (S.acc.wr && S.acc.wr.r) || [] : [], n = x.pp ? Object.keys(x.pp).length : 0, out = '<div class="t-rqset">';
+    if (x.tr === 'none') out += '<p class="t-small"><b>' + L('Sees', 'Ser') + ':</b> ' + esc(n === 1 ? L('only 1 project', 'bare 1 prosjekt') : L('only ' + n + ' projects', 'bare ' + n + ' prosjekter')) + '</p>';
+    else if (x.wr && typeof x.wr === 'object') out += '<p class="t-small"><b>' + L('Work role', 'Fagrolle') + ':</b> ' + esc(L('own', 'egen')) + ' – ' + esc(WAREAS.map(function (w) { var v = x.wr.lv[w[0]]; return L(w[1], w[2]) + ' ' + (v ? lvName(v).toLowerCase() : roleName(q.role || 'edit').toLowerCase()); }).join(', ')) + '</p>';
+    else if (x.wr && here) out += '<label class="t-lbl">' + L('Work role', 'Fagrolle') + '<select data-rqwr><option value="">' + L('No work role', 'Ingen fagrolle') + '</option>' + R.map(function (r) { return '<option value="' + esc(r.id) + '"' + (x.wr === r.id ? ' selected' : '') + '>' + esc(r.n) + '</option>'; }).join('') + '</select></label>';
+    else if (x.wr) out += '<p class="t-small"><b>' + L('Work role', 'Fagrolle') + ':</b> ' + L('from the invite', 'fra invitasjonen') + '</p>';
+    return out + '<p class="t-small">' + L('Chosen in the invite – put in place when you approve. Change it later in Settings → Roles.', 'Valgt i invitasjonen – settes når du godkjenner. Endre senere i Innstillinger → Roller.') + '</p></div>';
   }
   async function rqCodes() {
     for (var i = 0; i < RQ.teams.length; i++) for (var j = 0; j < RQ.teams[i].requests.length; j++) {
@@ -1123,7 +1133,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     try {
       var role = (row.querySelector('select[data-rqrole]') || {}).value || 'edit', keys = {};
       for (var e in ks) keys[e] = await wrapFor(f.q.pub, ks[e], e);
-      await api('approve', { method: 'POST', body: { email: email, role: role, keys: keys }, tid: tid });
+      var body = { email: email, role: role, keys: keys }, wsel = row.querySelector('select[data-rqwr]'); if (wsel && f.q.set) { var st = Object.assign({}, f.q.set); if (wsel.value) st.wr = wsel.value; else delete st.wr; body.set = st; }
+      await api('approve', { method: 'POST', body: body, tid: tid });
       delete RQ.ask[tid + '|' + email];
       toast(L(f.q.name + ' is in ' + tName(tid), f.q.name + ' er med i ' + tName(tid)));
       await rqAfter(tid);
@@ -1151,20 +1162,63 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     for (var i = 0; i < j.log.length; i++) { var l = j.log[i]; if (l.s) { var x = await unseal(l.s, 'log', l.s.e); l.sum = x ? x.t : ''; } }
     S.log = j.log;
   }
+  /* the invite chooses everything the person gets (JP 2026-12-02 12:15, preview approved): access role, work role, the menu – a change there makes their own
+     role – and the whole team or only chosen projects; it is kept with the invite and put in place when they are approved (the Worker's cleanSet) */
+  var INV = null;
+  function invLv(ar) { var X = INV; if (X.own) return X.own[ar] || X.role; var r = (S.acc.wr && S.acc.wr.r || []).filter(function (x) { return x.id === X.wr; })[0], v = r && r.lv ? r.lv[ar] : ''; return WLVN.indexOf(v) >= 0 ? v : X.role; }
+  function invMenu(X) {
+    if (X.sc === 'some') { var n = Object.keys(X.pp).length; return [L('Overview', 'Oversikt')].concat(n ? [L('Documentation', 'Dokumentasjon'), L('Inspections', 'Befaringer')] : []).map(function (t) { return '<span class="t-vchip">' + esc(t) + '</span>'; }).join('') + '<span class="t-small">' + (n ? L('only in the projects chosen', 'bare i prosjektene som er valgt') : L('no projects chosen yet', 'ingen prosjekter valgt ennå')) + '</span>'; }
+    return '<span class="t-vchip">' + esc(L('Overview', 'Oversikt')) + '</span>' + WAREAS.map(function (w) { var v = invLv(w[0]); return '<span class="t-vchip' + (v === 'none' ? ' no' : '') + '">' + esc(L(w[1], w[2])) + (v === 'none' ? '' : ' · ' + esc(lvName(v).replace(/^(Can|Kan) /, ''))) + '</span>'; }).join('');
+  }
+  function invWrName(X) { if (X.own) return L('Own work role', 'Egen fagrolle'); var r = (S.acc.wr && S.acc.wr.r || []).filter(function (x) { return x.id === X.wr; })[0]; return r ? r.n : ''; }
+  function invSum(X, head) { var n = Object.keys(X.pp).length, wn = invWrName(X);
+    return '<div class="t-invsum"><p class="t-h">' + esc(head || L('They get', 'De får')) + '</p><div class="t-vchips"><span class="t-vchip on">' + esc(roleName(X.role)) + '</span>' + (wn ? '<span class="t-vchip">' + esc(wn) + '</span>' : '') + '<span class="t-vchip">' + esc(X.sc === 'some' ? (n === 1 ? L('1 project', '1 prosjekt') : L(n + ' projects', n + ' prosjekter')) : L('The whole team', 'Hele teamet')) + '</span></div><div class="t-vchips">' + invMenu(X) + '</div></div>'; }
+  function invBody() {
+    var X = INV, R = (S.acc.wr && S.acc.wr.r) || [], P = accProjects(), q = (X.q || '').toLowerCase();
+    var sel = function (attr, cur, opts) { return '<select ' + attr + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
+    var h = '<label class="t-lbl">' + L('Who is it for (only you see this)', 'Hvem er den til (bare du ser dette)') + '<input name="label" maxlength="60" placeholder="' + esc(L('e.g. Kari', 'f.eks. Kari')) + '" value="' + esc(X.label) + '" data-invlabel></label>' +
+      '<label class="t-lbl">' + L('Role', 'Rolle') + sel('name="role" data-invrole', X.role, ['read', 'edit', 'approve'].map(function (r) { return [r, roleName(r)]; })) + '<small class="t-small">' + L('You make someone admin after they have joined.', 'Admin gjør du noen til etter at de er med.') + '</small></label>';
+    if (X.sc !== 'some') {
+      h += '<label class="t-lbl">' + L('Work role', 'Fagrolle') + sel('data-invwr', X.own ? '__own' : X.wr, [['', L('No work role – follows the role', 'Ingen fagrolle – følger rollen')]].concat(R.map(function (r) { return [r.id, r.n]; })).concat(X.own ? [['__own', L('Own for this person', 'Egen for denne personen')]] : [])) + '<small class="t-small">' + L('Fills in the menu below – change something there and it becomes their own work role.', 'Fyller ut menyen under – endrer du noe der, blir det en egen fagrolle for denne personen.') + '</small></label>' +
+        '<div class="t-lbl">' + L('Menu – what they see and may do', 'Meny – hva de ser og kan gjøre') + '<div class="t-invbox">' + WAREAS.map(function (w) { return '<div class="t-invrow"><span>' + esc(L(w[1], w[2])) + '</span>' + sel('data-invar="' + w[0] + '" aria-label="' + esc(L(w[1], w[2])) + '"', invLv(w[0]), WLVN.map(function (v) { return [v, lvName(v)]; })) + '</div>'; }).join('') + '<div class="t-invrow t-small">' + L('Overview is always there.', 'Oversikt er alltid med.') + '</div></div></div>';
+    }
+    h += '<div class="t-lbl">' + L('What they can see', 'Hva kan de se') + '<div class="t-invseg" role="radiogroup"><button type="button" role="radio" aria-checked="' + (X.sc !== 'some') + '" data-invsc="all">' + L('The whole team', 'Hele teamet') + '</button><button type="button" role="radio" aria-checked="' + (X.sc === 'some') + '" data-invsc="some">' + L('Only chosen projects', 'Bare valgte prosjekter') + '</button></div>';
+    if (X.sc === 'some') {
+      var list = P.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) >= 0; });
+      h += '<div class="t-invbox">' + (P.length > 6 ? '<input class="t-invq" data-invq placeholder="' + esc(L('Search projects', 'Søk prosjekter')) + '" value="' + esc(X.q || '') + '">' : '') +
+        (P.length ? list.map(function (p) { var on = X.pp[p.g]; return '<label class="t-invrow t-invp"><input type="checkbox" data-invp="' + p.g + '"' + (on ? ' checked' : '') + '><span>' + esc(p.name) + '</span>' + (on ? sel('data-invpl="' + p.g + '" aria-label="' + esc(p.name) + '"', on, ['read', 'edit', 'approve'].map(function (r) { return [r, roleName(r)]; })) : '') + '</label>'; }).join('') || '<p class="t-small t-invrow">' + L('No match.', 'Ingen treff.') + '</p>' : '<p class="t-small t-invrow">' + L('No projects yet.', 'Ingen prosjekter ennå.') + '</p>') + '</div>' +
+        '<small class="t-small">' + L('Good for contractors and people from outside – they see only what you tick. Inspections in those projects come along.', 'Fint for entreprenører og folk utenfra – de ser bare det du krysser av. Befaringer i de prosjektene følger med.') + '</small>';
+    }
+    h += '</div><label class="t-lbl">' + L('The link runs out after', 'Lenken går ut etter') + sel('name="ttl" data-invttl', X.ttl, [['15m', L('15 minutes', '15 minutter')], ['1d', L('1 day', '1 dag')], ['7d', L('7 days', '7 dager')]]) + '</label>' + invSum(X);
+    return h;
+  }
+  function invDraw() { var b = document.querySelector('.t-invbody'); if (!b) return; var a = document.activeElement, k = a && a.matches && a.matches('[data-invq]') ? a.selectionStart : -1; b.innerHTML = invBody(); if (k >= 0) { var n = b.querySelector('[data-invq]'); if (n) { n.focus(); n.setSelectionRange(k, k); } } }
+  function invSet(X) { if (X.sc === 'some') return Object.keys(X.pp).length ? { tr: 'none', pp: X.pp } : { tr: 'none' }; if (X.own) return { wr: { n: X.label || L('Own', 'Egen'), lv: X.own } }; return X.wr ? { wr: X.wr } : null; }
   function inviteSheet() {
-    openSheet('<h2>' + L('Invite someone', 'Inviter noen') + '</h2><form class="t-form" data-form="invite">' +
-      '<label class="t-lbl">' + L('Who is it for (only you see this)', 'Hvem er den til (bare du ser dette)') + '<input name="label" maxlength="60" placeholder="' + esc(L('e.g. Kari', 'f.eks. Kari')) + '"></label>' +
-      '<label class="t-lbl">' + L('Role', 'Rolle') + '<select name="role">' + ['read', 'edit', 'approve'].map(function (r) { return '<option value="' + r + '"' + (r === 'edit' ? ' selected' : '') + '>' + roleName(r) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="t-lbl">' + L('The link runs out after', 'Lenken går ut etter') + '<select name="ttl"><option value="15m">' + L('15 minutes', '15 minutter') + '</option><option value="1d">' + L('1 day', '1 dag') + '</option><option value="7d">' + L('7 days', '7 dager') + '</option></select></label>' +
+    INV = { label: '', role: 'edit', wr: '', own: null, sc: 'all', pp: {}, ttl: '1d', q: '' };
+    openSheet('<h2>' + L('Invite someone', 'Inviter noen') + '</h2><form class="t-form" data-form="invite"><div class="t-invbody">' + invBody() + '</div>' +
       '<p class="t-err"></p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Make the link', 'Lag lenken') + '</button></div></form>');
   }
+  document.addEventListener('change', function (e) {
+    var t = e.target, X = INV; if (!X || !t.closest || !t.closest('.t-invbody')) return;
+    if (t.hasAttribute('data-invrole')) X.role = t.value;
+    else if (t.hasAttribute('data-invwr')) { if (t.value !== '__own') { X.wr = t.value; X.own = null; } }
+    else if (t.dataset.invar) { var cur = {}; WAREAS.forEach(function (w) { cur[w[0]] = invLv(w[0]); }); cur[t.dataset.invar] = t.value; X.own = cur; }
+    else if (t.dataset.invp) { if (t.checked) X.pp[t.dataset.invp] = X.role; else delete X.pp[t.dataset.invp]; }
+    else if (t.dataset.invpl) X.pp[t.dataset.invpl] = t.value;
+    else if (t.hasAttribute('data-invttl')) { X.ttl = t.value; return; }
+    else return;
+    invDraw();
+  });
+  document.addEventListener('input', function (e) { var t = e.target, X = INV; if (!X || !t.closest || !t.closest('.t-invbody')) return; if (t.hasAttribute('data-invlabel')) X.label = t.value; else if (t.hasAttribute('data-invq')) { X.q = t.value; invDraw(); } });
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-invsc]'); if (!b || !INV) return; e.preventDefault(); INV.sc = b.dataset.invsc; invDraw(); });
   async function onInvite(f) {
     busy(f, true);
     try {
-      var j = await api('invites', { method: 'POST', body: { role: f.role.value, ttl: f.ttl.value, label: f.label.value.trim() } });
+      var X = INV || { role: f.role.value, ttl: f.ttl.value, sc: 'all', pp: {} }, set = invSet(X), j = await api('invites', { method: 'POST', body: { role: f.role.value, ttl: f.ttl.value, label: f.label.value.trim(), set: set } });
       var link = location.origin + '/?join=' + j.code + (S.tid !== 'team' ? '&t=' + S.tid : '');
       openSheet('<h2>' + L('Send this link', 'Send denne lenken') + '</h2><p class="t-small">' + L('For one person. It works once and runs out ', 'For én person. Den virker én gang og går ut ') + esc(fmtTime(j.exp)) + '. ' + L('They sign in with their email, and you approve them here.', 'De logger inn med e-posten sin, og du godkjenner dem her.') + '</p>' +
-        '<input readonly id="invLink" value="' + esc(link) + '" aria-label="' + esc(L('Invite link', 'Invitasjonslenke')) + '">' +
+        '<input readonly id="invLink" value="' + esc(link) + '" aria-label="' + esc(L('Invite link', 'Invitasjonslenke')) + '">' + (INV ? invSum(INV, INV.label ? L('When you approve, ' + INV.label + ' gets', 'Når du godkjenner, får ' + INV.label) : L('When you approve, they get', 'Når du godkjenner, får de')) : '') +
         '<div class="t-btns">' + (navigator.share ? '<button class="t-btn" type="button" data-act="shareInvite">' + L('Share', 'Del') + '</button>' : '') + '<button class="t-btn ghost" type="button" data-act="copyInvite">' + L('Copy', 'Kopier') + '</button></div><button class="t-btn ghost wide" type="button" data-act="close">' + L('Done', 'Ferdig') + '</button>');
       loadMembers().then(function () { if (!S.sheet) draw(); });
     } catch (e) { busy(f, false); setErr(failMsg(e)); }
