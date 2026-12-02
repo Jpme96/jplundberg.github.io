@@ -966,3 +966,17 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .t-actr .t-row { flex-wrap: wrap; } .t-amain { flex-basis: 100%; } .t-awho2 { width: auto; } .t-aquick small { display: none; }
   .t-lcard { padding: 12px 12px; }
 }
+/* a part's state: one line with a small menu, the day it was checked beside it (JP 2026-12-02 "number 4") */
+.t-ipsl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 14px 0 6px; }
+.t-ipsb { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 8px 0; min-height: 44px; font: inherit; font-size: 16px; color: var(--ink); cursor: pointer; }
+.t-ipsb b { color: var(--acc); font-weight: 700; }
+.t-ipsb i { font-size: 13px; color: var(--muted); }
+.t-ipsb:disabled { cursor: default; }
+.t-ipsm .dc-addlist { left: 0; right: auto; width: 240px; transform-origin: top left; }
+.t-ipsdt { font-size: 14px; color: var(--muted); }
+.t-ipsdt .text-btn { font-size: 14px; }
+.rp-os .rp-pss { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #eef0f3; color: #5f6470; font-weight: 600; white-space: nowrap; }
+.rp-os .rp-pss-ok { background: #e8f6ee; color: #1d6b43; }
+.rp-os .rp-pss-chg { background: #fff4e5; color: #8a5300; }
+.rp-os .rp-pss-iu { background: #eef0f3; color: #3f434c; }
+.rp-os .rp-pst { margin-bottom: 14px; }

@@ -119,7 +119,7 @@
     };
     var f = D.f, P = D.ctx, nb = D.nb;
     /* ---- Bygningsdeler ---- */
-    var B = new Sheet(k('ui.tx-parts', 'Building parts')), H0 = [[k('ui.tx-id', 'ID (NS 3451)'), 12], [k('ui.photo', 'Photo'), 17], [k('ui.tb-photos', 'Photos'), 9], [k('ui.tx-main', 'Main group'), 14], [k('ui.tx-part', 'Building part'), 24], [k('ui.tx-status', 'Status'), 13], [k('ui.tb-where', 'Where'), 14], ['TG', 6], ['KG', 6], [k('ui.tb-kt', 'Consequence type'), 16], [k('ui.tx-desc', 'Description'), 48], [k('ui.tx-cause', 'Cause (fixed first)'), 22], [k('ui.tx-leads', 'Leads to'), 18], [k('ui.tb-at', 'Kind of action'), 16], [k('ui.action-2', 'Action'), 28], [k('ui.tb-pri', 'Priority'), 15], [k('ui.tx-priset', 'Priority set'), 17], [k('ui.tb-life', 'Remaining life (years)'), 10], [k('ui.tb-ev', 'Repeated maintenance'), 16], [k('ui.tb-cost', 'Cost (kr, excl. VAT)'), 14], [k('ui.tb-tags', 'Tags'), 16], [k('ui.tx-lasttg', 'TG last time'), 10]];
+    var B = new Sheet(k('ui.tx-parts', 'Building parts')), H0 = [[k('ui.tx-id', 'ID (NS 3451)'), 12], [k('ui.photo', 'Photo'), 17], [k('ui.tb-photos', 'Photos'), 9], [k('ui.tx-main', 'Main group'), 14], [k('ui.tx-part', 'Building part'), 24], [k('ui.tx-status', 'Status'), 13], [k('ui.tb-where', 'Where'), 14], ['TG', 6], ['KG', 6], [k('ui.tb-kt', 'Consequence type'), 16], [k('ui.tx-desc', 'Description'), 48], [k('ui.tx-cause', 'Cause (fixed first)'), 22], [k('ui.tx-leads', 'Leads to'), 18], [k('ui.tb-at', 'Kind of action'), 16], [k('ui.action-2', 'Action'), 28], [k('ui.tb-pri', 'Priority'), 15], [k('ui.tx-priset', 'Priority set'), 17], [k('ui.tb-life', 'Remaining life (years)'), 10], [k('ui.tb-ev', 'Repeated maintenance'), 16], [k('ui.tb-cost', 'Cost (kr, excl. VAT)'), 14], [k('ui.tb-tags', 'Tags'), 16], [k('ui.tx-lasttg', 'TG last time'), 10], [k('ui.tb-fdate', 'Date seen'), 12]];
     H0.forEach(function (h, c) { B.set(c, 0, h[0], S.h); B.cols[c] = h[1]; });
     B.h[0] = 30; B.freeze = [5, 1]; B.land = true; B.fitH = 0; B.titles = 1;   /* printed: one page wide, the heading on every page (audit 2026-11-30) */
     var N = f.length, last = N; B.filter = 'A1:' + col(H0.length - 1) + Math.max(2, N + 1);
@@ -137,6 +137,7 @@
       B.set(13, r, x.atp ? P.actName(x.atp) : '', S.td); B.set(14, r, x.action || '', S.wrap); B.set(15, r, e.p ? P.priName(e.p) : '', priS[e.p] || S.td); B.set(16, r, e.own ? k('ui.tx-own', 'Set by hand') : e.up ? k('ui.tx-lift', 'Lifted (cause)') : e.p ? k('ui.tx-sug', 'Suggested (TG × KG)') : '', S.td);
       B.set(17, r, x.life === '' || x.life == null ? '' : +x.life, S.tdC); B.set(18, r, x.ev ? P.evName(x.ev) : '', S.td); B.set(19, r, +x.cost || '', S.kr); B.set(20, r, (x.tags || []).join(', '), S.td);
       var pl0 = (D.d.parts || []).filter(function (p) { return p.c === x.code; })[0]; B.set(21, r, pl0 && pl0.last && pl0.last.tg !== '' && pl0.last.tg != null ? (pl0.last.tg === 'iu' ? 'IU' : +pl0.last.tg) : '', S.tdC);
+      B.set(22, r, P.fdate && !x.fx ? (P.fdate(x) ? P.fmt(P.fdate(x), { day: 'numeric', month: 'short', year: 'numeric' }) : '') : '', S.tdC);   /* the day it was seen (JP 2026-12-02) */
     });
     if (!N) B.set(0, 1, k('ui.tx-none', 'No findings yet.'), S.mut);
     /* ---- Bilder ---- */

@@ -59,8 +59,17 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   /* a part: last time, today, a finding with its cause */
   await ck('[data-ipart$=":231"]');
   check(await until(pg, () => /Last time \(2021\)/.test(document.querySelector('.t-ilastbox').textContent) && !!document.querySelector('.t-ilastd')), 'the part shows last time with the old text folded away');
-  await ck('[data-ips$=":231:chg"]');
-  check(await until(pg, () => !!document.querySelector('form[data-ifform]')), '“Changed / new finding” opens a new finding');
+  /* the state is one line with a small menu (JP 2026-12-02 "number 4"); choosing only sets it and keeps the day and who */
+  check(await pg.evaluate(() => /Condition today: Not checked/.test(document.querySelector('.t-ipsl').textContent) && !document.querySelector('.t-ips button') && document.querySelector('.t-ipsm .dc-addlist').hidden), 'the part says “Condition today: Not checked” with its menu closed – no boxed buttons');
+  await pg.click('[data-ipsm]'); check(await until(pg, () => !document.querySelector('.t-ipsm .dc-addlist').hidden && document.querySelectorAll('.t-ipsm [data-ips]').length === 3), 'tapping it opens the menu with the three states');
+  await pg.click('[data-ips$=":231:chg"]');
+  const today = await pg.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); });
+  check(await until(pg, () => /Condition today: Changed/.test(document.querySelector('.t-ipsl').textContent) && /checked .* by Kari/.test(document.querySelector('.t-ipsdt').textContent)), 'choosing Changed sets it, with the day it was checked and who');
+  await sl(500); check(!(await pg.$('form[data-ifform]')), '… and opens nothing by itself (JP 2026-12-02)');
+  check((await recs()).find(r => r.id === pi).d.ps['231'].dt === today, 'the state keeps today\'s date');
+  await ck('[data-ifind][data-icode="231"]');
+  check(await until(pg, () => !!document.querySelector('form[data-ifform]')), '“New finding” opens a new finding');
+  check(await pg.evaluate(t => document.querySelector('form[data-ifform] input[name=dt]').value === t, today), 'the finding has a date seen, today by default');
   check(await pg.evaluate(() => { const f = document.querySelector('form[data-ifform]'); return f.tg.value === '2' && f.kg.value === '2' && f.kt.value === 'cost' && /231\.000/.test(document.querySelector('.t-sheet h2').textContent); }), 'it starts from last time’s grades and is numbered 231.000');
   check(await pg.evaluate(() => { const o = [...document.querySelectorAll('form[data-ifform] select[name=cz] optgroup')]; return o[0] && /Usual/.test(o[0].label) && o[0].querySelector('option').value === '217'; }), 'the usual causes come first (217 Drainage for an outer wall)');
   await pg.select('form[data-ifform] select[name=tg]', '3');
@@ -74,6 +83,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('form[data-ifform] button[type=submit]');
   check(await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 1, 20000), 'the finding is saved on the part');
   st = await recs(); const f231 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '231'), f217 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '217');
+  check(f231 && f231.d.dt === today, 'the finding keeps the day it was seen');
   check(f231 && f231.d.seq === 0 && f231.d.cz === '217' && f231.d.pl === 'Kjeller' && f231.d.cost === 35000 && f231.d.life === 2 && f231.d.photos.length === 2 && f231.d.photos.every(p => p.pf && p.pf.fid), 'the finding keeps its number, cause, place, cost, remaining life and two photos ' + JSON.stringify(f231 && Object.assign({}, f231.d, { photos: (f231.d.photos || []).length })));
   check(f217 && f217.d.atp === 'exam' && /231\.000/.test(f217.d.text), 'the cause gets a finding of its own (closer examination)');
   check(await until(pg, () => /\+1/.test((document.querySelector('.t-ifpn') || {}).textContent || '')), 'the row shows the first photo and “+1”');
@@ -106,6 +116,12 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('[data-ips$=":412:iu"]'); await until(pg, () => !!document.querySelector('[data-iwhy]'));
   await setSel('[data-iwhy]', 'locked');
   await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.ps && x.d.ps['412']); return r && r.d.ps['412'].why === 'locked'; }, 8000);
+  /* the day can be changed – written up at the office the day after */
+  await until(pg, () => !!document.querySelector('[data-ipsdt]')); if (process.env.SHOT) await pg.screenshot({ path: '/tmp/ti-psline.png' });
+  await ck('[data-ipsdt]'); check(await until(pg, () => !!document.querySelector('form[data-ipsdtf] input[name=dt]')), 'Change date opens a sheet with the date');
+  await pg.evaluate(() => { const i = document.querySelector('form[data-ipsdtf] input[name=dt]'); i.value = '2026-11-03'; });
+  await ck('form[data-ipsdtf] button[type=submit]');
+  check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.ps && x.d.ps['412']); return r && r.d.ps['412'].dt === '2026-11-03' && r.d.ps['412'].why === 'locked' && /3 Nov 2026/.test(document.querySelector('.t-ipsdt').textContent); }, 8000), 'the new date is kept and shown');
   await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   check(await pg.evaluate(() => /Not examined – Locked/.test([...document.querySelectorAll('.t-iparts .kit-main')].find(x => /:412$/.test(x.dataset.ipart)).textContent)), 'the list shows “Not examined – Locked”');
   check(await pg.evaluate(() => /4 of 5 building parts checked · 4 findings/.test(document.querySelector('.fdv-body').textContent)), 'the progress line counts what has been checked');
@@ -149,6 +165,13 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('[data-ipart$=":298"]')); await ck('[data-ipart$=":298"]'); await until(pg, () => !!document.querySelector('[data-ips$=":298:chg"]'));
   await ck('[data-ips$=":298:chg"]');
   check(await until(pg, () => !!document.querySelector('.t-ichg0')), 'a part marked changed without a finding says so');
+  /* the report says every part's state, when it was checked and who, and when the befaring was carried out (JP 2026-12-02) */
+  await ck('[data-istep="r"]');
+  check(await until(pg, () => { const d = document.querySelector('.t-insp2 .rp-doc'); return !!d && !!d.querySelector('.rp-pst'); }, 20000), 'the report has the table of building parts examined');
+  const rpt = await pg.evaluate(() => { const d = document.querySelector('.t-insp2 .rp-doc'), rows = [...d.querySelectorAll('.rp-pst tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, t: d.innerText }; });
+  check(rpt.rows.some(r => /^412 .*Not examined.*Locked.*Kari/.test(r)) && rpt.rows.some(r => /^231 .*Changed.*Kari/.test(r)) && rpt.rows.some(r => /Not checked/.test(r)), 'Not examined (with why), Changed and Not checked are in it, with the date and who ' + JSON.stringify(rpt.rows));
+  check(/Planned date/.test(rpt.t) && /Carried out/.test(rpt.t) && /Seen \d/.test(rpt.t), 'the report has the planned date, the day it was carried out and the day each finding was seen');
+  await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   /* nothing wider than the phone, words in Norwegian */
   const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.dc-fsteps'); }).map(e => e.className).slice(0, 5));
   check(!wide.length, 'nothing is wider than the phone ' + JSON.stringify(wide));
