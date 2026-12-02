@@ -4791,6 +4791,7 @@ I18N.add({
   "ui.tb-prog": ["{a} of {b} building parts checked · {n} findings", "{a} av {b} bygningsdeler sjekket · {n} funn"],
   "ui.tb-src": ["From {n}", "Fra {n}"],
   "ui.tb-ps-ok": ["Unchanged", "Uendret"],
+  "ui.tb-pt-last": ["Last assessed", "Sist vurdert"],
   "ui.tb-co": ["Company (carried out by)", "Firma (utført av)"],
   "ui.tb-pt-n": ["Findings", "Funn"],
   "ui.tb-tin": ["condition {i} of {n}", "tilstand {i} av {n}"],

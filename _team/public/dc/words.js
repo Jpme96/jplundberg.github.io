@@ -1332,6 +1332,7 @@ window.DC_NB = {
 "ui.tb-ps-iu": "Ikke undersøkt",
 "ui.tb-ps-ok": "Uendret",
 "ui.tb-pt-h": "Bygningsdeler som er vurdert",
+"ui.tb-pt-last": "Sist vurdert",
 "ui.tb-pt-n": "Funn",
 "ui.tb-pt-when": "Sjekket",
 "ui.tb-purpose-ph": "Byggets fellesarealer …",

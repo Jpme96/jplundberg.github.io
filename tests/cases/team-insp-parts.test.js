@@ -192,7 +192,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await until(pg, () => { const d = document.querySelector('.t-insp2 .rp-doc'); return !!d && !!d.querySelector('.rp-pst'); }, 20000), 'the report has the table of building parts examined');
   if (process.env.SHOT) { await pg.setViewport({ width: 1100, height: 1300 }); await pg.evaluate(() => { const t = document.querySelector('.t-insp2 .rp-doc .rp-tt'); if (t) t.closest('.rp-f').scrollIntoView(); }); await sl(500); await pg.screenshot({ path: '/tmp/ti-tt-rep.png' }); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(400); }
   const rpt = await pg.evaluate(() => { const d = document.querySelector('.t-insp2 .rp-doc'), rows = [...d.querySelectorAll('.rp-pst tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, t: d.innerText }; });
-  check(rpt.rows.some(r => /^412\.000 .*Not examined.*Locked.*Kari/.test(r)) && rpt.rows.some(r => /^231\.000 .*Changed.*Kari/.test(r)) && rpt.rows.some(r => /Not checked/.test(r)), 'Not examined (with why), Changed and Not checked are in it, with the date and who ' + JSON.stringify(rpt.rows));
+  check(rpt.rows.some(r => /^412\.000 .*Not examined.*Locked.*1 Oct 2020.*TG IU.*3 Nov 2026 · Kari/.test(r)) && rpt.rows.some(r => /^231\.000 .*Changed.*Kari/.test(r)) && rpt.rows.some(r => /Not checked/.test(r)), 'Not examined (with why), Changed and Not checked are in it, with the date and who ' + JSON.stringify(rpt.rows));
   check(/Planned date/.test(rpt.t) && /Carried out/.test(rpt.t) && /Seen \d/.test(rpt.t), 'the report has the planned date, the day it was carried out and the day each finding was seen');
   /* the Excel's “To Plania” sheet: the import's columns, one row per tiltak, an anlegg checked unchanged too (JP 2026-12-02) */
   await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
@@ -237,6 +237,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   const left0 = await pg.evaluate(() => document.querySelectorAll('.t-ilistcol .t-iparts .kit-main').length);
   await pg.evaluate(() => document.querySelector('.t-ilistcol [data-irest]').click());
   check(await until(pg, (n) => document.querySelectorAll('.t-ilistcol .t-iparts .kit-main').length < n || !!document.querySelector('.t-ipf0'), 8000, left0), '“Rest unchanged” marks a group’s unchecked parts as unchanged in one tap');
+  check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.ps && Object.values(x.d.ps).some(q => q.st === 'ok')); return !!r && Object.values(r.d.ps).filter(q => q.st === 'ok').every(q => /^\d{4}-\d{2}-\d{2}$/.test(q.dt || '') && q.by); }, 8000), '… with today\'s date and who, like one marked by hand (JP 2026-12-02)');
   await pg.evaluate(() => document.querySelector('[data-ipf=""]').click());
   const ex0 = await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').getAttribute('aria-expanded'));
   await pg.evaluate(() => document.querySelector('.t-ilistcol [data-ipfold]').click());
