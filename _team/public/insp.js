@@ -276,7 +276,7 @@
       (can('insp', r) && !lk ? ST.map(function (s) { return '<button type="button" class="dc-additem" role="menuitemradio" aria-checked="' + (s[0] === (d.st || '')) + '" data-ist="' + esc(id) + ':' + s[0] + '"><i class="bi bi-' + (s[0] === (d.st || '') ? 'check-circle' : 'circle') + '"></i><span>' + esc(k(s[1], s[2])) + '</span></button>'; }).join('') : '') +
       (can('insp', r) && !lk ? '<button type="button" class="dc-additem" role="menuitem" data-ilock="' + esc(id) + '"><i class="bi bi-lock"></i><span>' + esc(k('ui.tb-lock', 'Lock')) + '<small>' + esc(k('ui.tb-lock-s', 'Nothing can be changed – the report stays as it is')) + '</small></span></button>' : '') +
       (canUnlock(r) ? '<button type="button" class="dc-additem" role="menuitem" data-iunlock="' + esc(id) + '"><i class="bi bi-unlock"></i><span>' + esc(k('ui.tb-unlock', 'Unlock')) + '</span></button>' : '') +
-      (can('delinsp', r) ? '<button type="button" class="dc-additem" role="menuitem" data-idel="' + esc(id) + '"><i class="bi bi-trash3"></i><span>' + esc(k('ui.tb-del', 'Delete the inspection')) + '</span></button>' : '') + '</span></span>';
+      (H.canG('delinsp', gOf(r), [id]) ? '<button type="button" class="dc-additem" role="menuitem" data-idel="' + esc(id) + '"><i class="bi bi-trash3"></i><span>' + esc(k('ui.tb-del', 'Delete the inspection')) + '</span></button>' : '') + '</span></span>';
     var head = '<div class="fdv-top"><button type="button" class="fdv-back" data-iback><i class="bi bi-chevron-left"></i> ' + esc(k('ui.ti-list', 'Inspections')) + '</button>' +
       '<div class="fdv-title"><h2>' + esc(d.name) + '</h2><small>' + esc([d.no, siteOf(d), d.date ? fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ')) + '</small>' + (function () { var wh = who(r, finds(r.id)); return wh.length ? '<small class="t-iwho t-iwho2"><i class="bi bi-people"></i> ' + esc(wh.join(', ')) + '</small>' : ''; })() + '</div>' +
       '<span class="dc-verdict dc-v-' + q[3] + '">' + (lk ? '<i class="bi bi-lock-fill"></i> ' : '') + esc(k(q[1], q[2])) + '</span>' + menu + '</div>';
@@ -796,7 +796,7 @@
   var PHN = ['bno', 'an', 'pl', 'dt', 'n'];
   function phRule() { var r = H.recs().cfginspphname, d = r && !r.del && r.d ? r.d : {}, p = d.p && typeof d.p === 'object' ? d.p : { bno: 1, an: 2, pl: 3, dt: 4, n: 5 };
     return { keys: PHN.filter(function (x) { return +p[x] > 0; }).sort(function (a, b) { return p[a] - p[b]; }), sep: d.sep === '-' || d.sep === '–' || d.sep === ' ' ? d.sep : '_' }; }
-  function clean(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''); }
+  function clean(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''); }   /* commas and semicolons out of file and folder names (JP 2026-12-02 22:22 – "Dører,-yttervegger") */
   function phNames(r, list) {
     var d = r.d, rule = phRule(), parts = d.parts || [], cnt = {}, out = {};
     list.forEach(function (p) { var key = p.to || '~'; cnt[key] = (cnt[key] || 0) + 1; var pt = parts.filter(function (x) { return x.c === p.to; })[0];

@@ -145,12 +145,16 @@
     return o + '</svg>';
   }
   /* lays the pictures and charts over the cells they start in (not while the rows are filtered or sorted) */
+  /* the zoom (JP 2026-12-02 22:22 "when I zoom I cannot see all the row"): the columns, rows, letters and pictures are sized from it –
+     never CSS zoom, which Safari left the columns out of, so text grew inside narrow columns */
+  var ZZ = 1;
   function placeDraw(grid, sh, vw) {
+    var old = grid.querySelector('.xv-draw'); if (old) old.remove();
     var t = grid.querySelector('.xv-t'); if (!t || !sh.draw || !sh.draw.length || (vw && (vw.q || vw.c))) return;
     var lay = document.createElement('div'); lay.className = 'xv-draw'; lay.style.left = t.offsetLeft + 'px'; lay.style.top = t.offsetTop + 'px'; lay.style.width = t.offsetWidth + 'px'; lay.style.height = t.offsetHeight + 'px'; t.parentNode.insertBefore(lay, t); grid.classList.add('xv-hasdraw');
     sh.draw.forEach(function (d) { var td = t.querySelector('[data-xvr="' + colName(d.c) + d.r + '"]') || cellAt(t, d.c, d.r); if (!td) return;
       var el = document.createElement('div'); el.className = 'xv-obj'; el.style.left = td.offsetLeft + 'px'; el.style.top = td.offsetTop + 'px';
-      var w = d.w || 200, h = d.h || 150; if (d.img) el.innerHTML = '<img src="' + d.img + '" alt="" style="width:' + w + 'px;height:' + h + 'px">'; else el.innerHTML = chartSvg(d.chart, Math.round(w), Math.round(h));
+      var w = (d.w || 200) * ZZ, h = (d.h || 150) * ZZ; if (d.img) el.innerHTML = '<img src="' + d.img + '" alt="" style="width:' + w + 'px;height:' + h + 'px">'; else el.innerHTML = chartSvg(d.chart, Math.round(w), Math.round(h));
       lay.appendChild(el); });
   }
   function cellAt(t, c, r) { var row = t.querySelector('[data-xvr$="' + r + '"]'); if (!row) return null; var tr = row.parentNode, x = 0; for (var i = 1; i < c; i++) { var q = tr.querySelector('[data-xvr="' + colName(i) + r + '"]'); if (q) x = q; } return x || row; }
@@ -272,14 +276,14 @@
   function sheetHtml(sh, X, edits, vw) {
     var R = Math.max(sh.maxR, 1) + 3, C = Math.max(sh.maxC, 1) + 1, skip = {}, span = {}, rowsShown = viewRows(sh, X, edits, vw), plain = vw && (vw.q || vw.c);
     if (!plain) sh.merges.forEach(function (m) { span[colName(m[0]) + m[1]] = ' colspan="' + (m[2] - m[0] + 1) + '" rowspan="' + (m[3] - m[1] + 1) + '"'; for (var r = m[1]; r <= m[3]; r++) for (var c = m[0]; c <= m[2]; c++) if (r !== m[1] || c !== m[0]) skip[colName(c) + r] = 1; });
-    var h = '<table class="xv-t"><colgroup><col style="width:38px">';
-    for (var c = 1; c <= C; c++) if (!sh.hideC[c]) h += '<col style="width:' + Math.round(Math.max(28, Math.min(480, (sh.cols[c] || 8.43) * 7 + 5))) + 'px">';
+    var h = '<table class="xv-t"><colgroup><col data-w="38" style="width:' + Math.round(38 * ZZ) + 'px">';
+    for (var c = 1; c <= C; c++) if (!sh.hideC[c]) { var w0 = Math.round(Math.max(28, Math.min(480, (sh.cols[c] || 8.43) * 7 + 5))); h += '<col data-w="' + w0 + '" style="width:' + Math.round(w0 * ZZ) + 'px">'; }
     h += '</colgroup><thead><tr><th></th>';
     for (c = 1; c <= C; c++) if (!sh.hideC[c]) h += '<th data-xvc="' + c + '" title="' + esc(k('ui.xv-sort', 'Sort by this column (only the view)')) + '">' + colName(c) + (vw && vw.c === c ? ' <i class="bi bi-sort-' + (vw.dir < 0 ? 'down' : 'up') + '"></i>' : '') + '</th>';
     h += '</tr></thead><tbody>';
     for (var ri = 0; ri < rowsShown.length; ri++) {
       var r = rowsShown[ri], row = sh.rows[r] || {};
-      h += '<tr' + (row.ht ? ' style="height:' + Math.round(row.ht * 1.333) + 'px"' : '') + '><th>' + r + '</th>';
+      h += '<tr' + (row.ht ? ' data-h="' + Math.round(row.ht * 1.333) + '" style="height:' + Math.round(row.ht * 1.333 * ZZ) + 'px"' : '') + '><th>' + r + '</th>';
       for (c = 1; c <= C; c++) {
         if (sh.hideC[c]) continue; var ref = colName(c) + r; if (skip[ref]) continue;
         var L = look(sh, X, edits, ref);
@@ -312,7 +316,7 @@
         tb('bold', 'type-bold', k('ui.xv-bold', 'Bold')) + tb('fill', 'paint-bucket', k('ui.xv-fill', 'Fill colour'), ' aria-haspopup="true"') + tb('clear', 'backspace', k('ui.xv-clear', 'Clear the cells')) + '<span class="xv-sep"></span>' +
         tb('copy', 'copy', k('ui.xv-copy', 'Copy')) + tb('paste', 'clipboard', k('ui.xv-paste', 'Paste')) + '<span class="xv-sep"></span>' +
         tb('rowins', 'plus-square', k('ui.xv-row-ins', 'Insert a row above')) + tb('rowdel', 'dash-square', k('ui.xv-row-del', 'Delete the rows')) + '<span class="xv-sep"></span>' +
-        '<span class="xv-zoom" role="group" aria-label="' + esc(k('ui.xv-zoom', 'Zoom')) + '">' + tb('zout', 'zoom-out', k('ui.xv-zoom-out', 'Zoom out')) + '<button type="button" class="xv-tb xv-zv" data-xv="z100" title="' + esc(k('ui.xv-zoom-100', 'Back to 100 %')) + '">100 %</button>' + tb('zin', 'zoom-in', k('ui.xv-zoom-in', 'Zoom in')) + '</span><span class="xv-sep"></span>' +
+        '<span class="xv-zoom" role="group" aria-label="' + esc(k('ui.xv-zoom', 'Zoom')) + '">' + tb('zout', 'zoom-out', k('ui.xv-zoom-out', 'Zoom out')) + '<button type="button" class="xv-tb xv-zv" data-xv="z100" title="' + esc(k('ui.xv-zoom-100', 'Back to 100 %')) + '">100 %</button>' + tb('zin', 'zoom-in', k('ui.xv-zoom-in', 'Zoom in')) + tb('zfit', 'arrows-angle-expand', k('ui.xv-zoom-fit', 'Fit the width')) + '</span><span class="xv-sep"></span>' +
         '<label class="xv-find"><i class="bi bi-funnel"></i><input type="search" data-xvq placeholder="' + esc(k('ui.xv-filter', 'Filter rows')) + '" aria-label="' + esc(k('ui.xv-filter', 'Filter rows')) + '"></label>' +
         '<div class="xv-sw" hidden>' + SW.map(function (w) { return '<button type="button" data-xvfill="' + w[0] + '" title="' + esc(k(w[1], w[2])) + '" aria-label="' + esc(k(w[1], w[2])) + '" style="--sw:' + (w[0] || 'transparent') + '"></button>'; }).join('') + '</div></div>' +
       '<div class="xv-bar"><span class="xv-ref">–</span><textarea class="xv-in" rows="1" disabled placeholder="' + esc(k('ui.xv-tap', 'Tap a cell to change it')) + '"></textarea></div>' +
@@ -403,10 +407,15 @@
     try { zoom = +localStorage.getItem('dash.xvZoom') || 1; } catch (e) {}
     function setZoom(z) {
       zoom = Math.max(.5, Math.min(2, Math.round(z * 100) / 100));
-      grid.style.setProperty('--xvz', zoom);
+      ZZ = zoom; grid.style.setProperty('--xvz', zoom);
+      [].forEach.call(grid.querySelectorAll('.xv-t col[data-w]'), function (c) { c.style.width = Math.round(c.dataset.w * zoom) + 'px'; });
+      [].forEach.call(grid.querySelectorAll('.xv-t tr[data-h]'), function (r) { r.style.height = Math.round(r.dataset.h * zoom) + 'px'; });
+      if (grid.querySelector('.xv-t') && book) placeDraw(grid, sh(), vw);
       var zv = box.querySelector('.xv-zv'); if (zv) zv.textContent = Math.round(zoom * 100) + ' %';
       try { localStorage.setItem('dash.xvZoom', String(zoom)); } catch (e) {}
     }
+    /* fit the width: the whole sheet across the window, never so small it can't be read (50 % at least) */
+    function fitZoom() { var cs = grid.querySelectorAll('.xv-t col[data-w]'), w = 0; [].forEach.call(cs, function (c) { w += +c.dataset.w; }); if (w) setZoom(Math.min(1.5, (grid.clientWidth - 4) / w)); }
     function stepZoom(d) { var i = 0; while (i < ZS.length - 1 && ZS[i] < zoom - .001) i++; if (d > 0) setZoom(ZS[Math.min(ZS.length - 1, ZS[i] > zoom + .001 ? i : i + 1)]); else setZoom(ZS[Math.max(0, i - 1)]); }
     setZoom(zoom);
     /* Ctrl/⌘ + wheel (and a trackpad pinch) zooms towards the mouse, not the corner; Shift + wheel goes side to side – a Windows mouse
@@ -420,6 +429,7 @@
       if (a === 'zin') return stepZoom(1);
       if (a === 'zout') return stepZoom(-1);
       if (a === 'z100') return setZoom(1);
+      if (a === 'zfit') return fitZoom();
       if (a === 'undo') return back(undo, redo, 'before');
       if (a === 'redo') return back(redo, undo, 'after');
       if (!A) { flash(k('ui.xv-pick', 'Pick a cell first')); return; }

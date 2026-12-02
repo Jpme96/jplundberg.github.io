@@ -21,6 +21,8 @@ const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
 /* menu areas (JP 2026-12-01 15:19–15:29): a work role gives each a level, 'none' = no access – the area is gone from their menu and nothing from it is sent or taken */
 const AREAS = ['docs', 'insp', 'meet', 'act'], WLVN = ['none'].concat(WLV);
 const areaK = (k, id) => /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
+/* who made a record: kept as `cb` since 2026-12-02; an older record that was never changed since reads its only writer */
+function madeBy(r) { return r ? r.cb || (r.v === 1 ? r.by : '') : ''; }
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
 const MAXREC = 900000, MAXLOG = 2000, LOCKMS = 90000, MAXBATCH = 600;
 const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept 30 days, so a device that was away catches the delete (JP 2026-11-29: no history) */
@@ -562,7 +564,8 @@ export class TeamStore {
       const act = b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' || b.k === 'iph' ? 'insp' : '';
       const ak = areaK(b.k, b.id), role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf|iph)$/.test(b.k) ? g : '', ak === '-' ? (/^(dct|dcr)$/.test(b.k) || (b.k === 'cfg' && /^cfg(ncodes|learn)$/.test(b.id)) ? 'docs' : '-') : ak);   /* clocking in and other team things follow the team role, not an area */   /* a befaring linked to a project follows that project's access */
       if (role === 'none' && !/^(mine|lrn|here)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
-      if (act && ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return { error: 'your role does not allow this', status: 403 };
+      const mine0 = (act === 'delp' || act === 'delinsp') && old && madeBy(old) === email && ROLES.indexOf(role) >= 1;   /* what you started yourself you may delete (JP 2026-12-02 22:22) – Kan redigere and up */
+      if (act && ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act]) && !mine0) return { error: 'your role does not allow this', status: 403 };
       if (!act && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && b.k !== 'here' && ROLES.indexOf(role) < 1) return { error: 'read only', status: 403 };
     }
     /* the naming code template (cfgncodes) follows the access matrix's "codes" (admin by default); other settings: admins */
@@ -575,6 +578,7 @@ export class TeamStore {
     const rec = del ? { id: b.id, k: b.k, del: 1, v: (old ? old.v : 0) + 1, t: Date.now(), by: email, seq }
       : { id: b.id, k: b.k, e: b.e, iv: b.iv, ct: b.ct, v: (old ? old.v : 0) + 1, t: Date.now(), by: email, seq };
     if (g) rec.g = g;
+    { const cb = old ? madeBy(old) : email; if (cb) rec.cb = cb; }   /* who first saved it – kept on every version and on the deleted mark */
     if (!del) delete rec.del;
     await this.s.put('r:' + b.id, rec); await this.s.put('seq', seq);
     return { v: rec.v, seq, t: rec.t, g: rec.g || '', a: del ? 'del' : old ? (old.del ? 'restore' : 'edit') : 'new' };

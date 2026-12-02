@@ -4569,6 +4569,7 @@ I18N.add({
   "ui.xv-zoom": ["Zoom", "Zoom"],
   "ui.xv-zoom-out": ["Zoom out", "Zoom ut"],
   "ui.xv-zoom-in": ["Zoom in", "Zoom inn"],
+  "ui.xv-zoom-fit": ["Fit the width", "Tilpass bredden"],
   "ui.xv-zoom-100": ["Back to 100 %", "Tilbake til 100 %"],
   "ui.dx-dup-t": ["Same content – group {i} of {n}", "Samme innhold – gruppe {i} av {n}"],
   "ui.dx-dup-help": ["These files have exactly the same content. Look at them, choose the one to keep, then remove the others from the list. The files on your computer are not touched.", "Disse filene har nøyaktig samme innhold. Se på dem, velg hvilken du vil beholde, og fjern de andre fra listen. Filene på maskinen din røres ikke."],

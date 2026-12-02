@@ -192,6 +192,7 @@ a.t-icon { text-decoration: none; }
 .t-mx th, .t-mx td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
 .t-mx th:first-child, .t-mx td:first-child { text-align: left; }
 .t-mx thead th { font-size: 12px; font-weight: 600; opacity: .75; }
+.t-mx .t-mxown { display: block; font-size: 12px; margin-top: 1px; }
 .t-mx input[type=checkbox] { width: 18px; height: 18px; }
 .t-mxp td:first-child { white-space: nowrap; }
 .t-mxp select { font-size: 13px; padding: 4px; max-width: 150px; }
@@ -705,7 +706,6 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .xv-draw { position: absolute; pointer-events: none; z-index: 1; }
 .xv-obj { position: absolute; }
 .xv-obj img, .xv-obj svg { display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-.xv-grid .xv-draw { zoom: var(--xvz, 1); }   /* the drawings follow the sheet zoom, like the table */
 
 /* the report in the team's colour (JP 2026-12-01 11:08 "just follow the team color, even on the reports"): --ra the accent, --ron text on it, --rl1/2/3 light mixes made in insp.js (html2canvas can't read color-mix); grades as soft chips */
 .rp-os { color: #1d2228; display: flow-root; }   /* its own block: a first heading's margin never leaks out, so the PDF's cuts land where they were measured */

@@ -442,7 +442,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
        (2026-11-29: files added while a save was on its way vanished, and the next save sent the list without them) */
     var mine = function (id) { return S.pend && S.pend[id] > 0 && keep[id] && keep[id].d; };
     for (var i = 0; i < j.recs.length; i++) {
-      var r = j.recs[i]; S.raw[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, seq: r.seq, g: r.g } : r;   /* a deleted one keeps only its mark, also on the device */
+      var r = j.recs[i]; S.raw[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, seq: r.seq, g: r.g, cb: r.cb } : r;   /* a deleted one keeps only its mark, also on the device */
       if (DK[r.k]) { S.docsDirty = true; S.docGen++; }
       if (mine(r.id)) { S.recs[r.id] = keep[r.id]; continue; }
       if (r.del) { S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1 }; continue; }
@@ -478,7 +478,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function accMin(a, A) { A = A || S.acc; var d = ACTS.filter(function (x) { return x[0] === a; })[0]; return (A.m && A.m[a]) || (d ? d[3] : 'edit'); }
   function gOfRaw(raw) { return raw ? drid('g', raw) : ''; }
   function roleIn(g, ar) { var me = S.me && S.me.member; if (!me) return 'none'; if (me.role === 'admin') return 'admin'; var pp = S.acc.pp[S.me.email] || {}; if (g && pp[g]) return pp[g]; return S.acc.tr[S.me.email] === 'none' ? 'none' : wlv(S.me.email, ar || 'docs') || me.role; }
-  function canDo(a, raw) { if (a === 'see' || a === 'tools') return true; var r = roleIn(gOfRaw(raw), WAREA(a)); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
+  function canDo(a, raw, own) { if (a === 'see' || a === 'tools') return true; var r = roleIn(gOfRaw(raw), WAREA(a)); return r !== 'none' && (ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)) || ownDel(a, r, own)); }
+  /* deleting what you made yourself (JP 2026-12-02 22:22 "they should be able to delete what they have created themselves"): Kan redigere and up may delete a project or befaring they started,
+     even when the matrix keeps deleting for admins – the Worker checks the same (`cb` on the record, the one who first saved it; an older record never changed since reads its writer) */
+  function madeBy(id) { var w = S.raw[id]; return w ? w.cb || (w.v === 1 ? w.by : '') : ''; }
+  function ownDel(a, r, own) { if (!/^(delp|delinsp)$/.test(a) || !own || ROLES.indexOf(r) < 1) return false; var ids = [].concat(own).filter(Boolean); return ids.length > 0 && ids.every(function (id) { return !S.raw[id] || madeBy(id) === S.me.email; }) && ids.some(function (id) { return S.raw[id]; }); }
   /* may this person see a menu area? Admins always; 'Ikke tilgang' in their work role hides it – unless a project of their own lives there */
   function anyPP() { var pp = S.acc.pp[S.me.email] || {}; return Object.keys(pp).some(function (g) { return pp[g] && pp[g] !== 'none'; }); }
   function sees(ar) { var me = S.me && S.me.member; if (!me || me.role === 'admin') return true; if (roleIn('', ar) !== 'none') return true; return (ar === 'docs' || ar === 'insp') && anyPP(); }
@@ -534,7 +538,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     h += '<details class="t-card t-acc" data-accd' + (S.accOpen ? ' open' : '') + '><summary><span><b>' + L('What each access role can do', 'Hva hver tilgangsrolle kan') + '</b><small class="t-small">' + grp.map(function (g) { return g[1] + ' ' + ACTS.filter(function (a) { return WAREA(a[0]) === g[0]; }).length + L(' rules', ' regler'); }).join(' · ') + ' · ' + (nCh ? L(nCh + ' changed', nCh + ' endret') : L('standard', 'standard')) + '</small></span></summary>';
     h += '<div class="t-mxw"><table class="t-mx"><thead><tr><th></th>' + roles.map(function (r) { return '<th>' + roleName(r) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       '<tr><td>' + L('See projects, lists and files · use the one-off tools', 'Se prosjekter, lister og filer · bruke engangsverktøyene') + '</td>' + roles.map(function () { return '<td><input type="checkbox" checked disabled></td>'; }).join('') + '</tr>' +
-      grp.map(function (g) { return '<tr class="t-mxg"><th colspan="' + (roles.length + 1) + '">' + g[1] + '</th></tr>' + ACTS.filter(function (a) { return WAREA(a[0]) === g[0]; }).map(function (a) { var mn = ROLES.indexOf(accMin(a[0], E)); return '<tr><td>' + L(a[1], a[2]) + '</td>' + roles.map(function (r, i) { return '<td><input type="checkbox" data-accm="' + a[0] + ':' + r + '"' + (i >= mn ? ' checked' : '') + (r === 'admin' ? ' disabled' : '') + ' aria-label="' + esc(L(a[1], a[2]) + ' – ' + roleName(r)) + '"></td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div>';
+      grp.map(function (g) { return '<tr class="t-mxg"><th colspan="' + (roles.length + 1) + '">' + g[1] + '</th></tr>' + ACTS.filter(function (a) { return WAREA(a[0]) === g[0]; }).map(function (a) { var mn = ROLES.indexOf(accMin(a[0], E)); return '<tr><td>' + L(a[1], a[2]) + (/^(delp|delinsp)$/.test(a[0]) ? '<small class="t-small t-mxown">' + esc(L('Their own: everyone who can edit', 'Egne: alle som kan redigere')) + '</small>' : '') + '</td>' + roles.map(function (r, i) { return '<td><input type="checkbox" data-accm="' + a[0] + ':' + r + '"' + (i >= mn ? ' checked' : '') + (r === 'admin' ? ' disabled' : '') + ' aria-label="' + esc(L(a[1], a[2]) + ' – ' + roleName(r)) + '"></td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div>';
     h += '<p class="t-small">' + L('Admins can always do everything. A role that can do something can also do it with the roles above it.', 'Admin kan alltid alt. Det en rolle kan, kan også rollene over den.') + '</p></details>';
     var dirty = JSON.stringify(E) !== JSON.stringify(S.acc);
     h += '<div class="t-btns t-asave"><button class="t-btn ghost" type="button" data-act="accstd">' + L('Back to the standard', 'Tilbake til standard') + '</button><button class="t-btn" type="button" data-act="accsave"' + (dirty ? '' : ' disabled') + '>' + L('Save access', 'Lagre tilgang') + '</button></div>';
@@ -668,7 +672,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'cd88cda83f19';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '5a6892b36f88';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1528,7 +1532,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         learn: { mine: function () { var r = S.recs[lrnId()]; return r && !r.del && r.d ? r.d.o || null : null; }, saveMine: function (o) { return putRec('lrn', lrnId(), { o: o }); },
           rules: function () { var r = S.recs.cfglearn; return r && !r.del && r.d && r.d.r ? r.d.r : {}; }, saveRules: function (r) { return canDo('codes') ? putRec('cfg', 'cfglearn', { r: r }) : Promise.resolve(false); },
           all: function () { var out = []; Object.keys(S.recs).forEach(function (id) { var r = S.recs[id]; if (r && !r.del && r.k === 'lrn' && r.d && r.d.o) out.push({ o: r.d.o, me: r.by === S.me.email }); }); return out; } },
-        nsShared: true, nsCan: function () { return rank() >= 3; }, nsSave: function (m) { var d = m ? { m: Object.assign({}, teamNs(), m) } : { m: {} }; for (var nk in d.m) if (d.m[nk] == null || d.m[nk] === '') delete d.m[nk];   /* null or empty removes a code */ return putRec('cfg', 'cfgnsnames', d, L('NS code names', 'NS-kodenavn')).then(function (ok) { draw(); return ok; }); }, profile: function () { return { name: S.me.member.name, employer: S.me.team.name }; }, team: true, store: DStore, rank: function () { return rank(); }, can: function (a, raw) { return canDo(a, raw); }, flowOn: function () { return flowCfgOn(); },
+        nsShared: true, nsCan: function () { return rank() >= 3; }, nsSave: function (m) { var d = m ? { m: Object.assign({}, teamNs(), m) } : { m: {} }; for (var nk in d.m) if (d.m[nk] == null || d.m[nk] === '') delete d.m[nk];   /* null or empty removes a code */ return putRec('cfg', 'cfgnsnames', d, L('NS code names', 'NS-kodenavn')).then(function (ok) { draw(); return ok; }); }, profile: function () { return { name: S.me.member.name, employer: S.me.team.name }; }, team: true, store: DStore, rank: function () { return rank(); }, can: function (a, raw, own) { return canDo(a, raw, Array.isArray(own) ? own.map(function (x) { return x && x.length === 2 ? drid('p', x[0], x[1]) : ''; }) : null); }, flowOn: function () { return flowCfgOn(); },
         uplinks: function (pid) { return links().filter(function (r) { return r.d && r.d.pid === pid && !r.d.off && r.d.exp > Date.now(); }).map(function (r) { return { id: r.id, exp: new Date(r.d.exp).toISOString().slice(0, 10) }; }); },
         uplinkOff: function (id) { upOff(id); },
         linkFiles: function (pid) { var L0 = list('upl').filter(function (r) { return r.d && r.d.pid === pid && r.d.key; }); return L0.reduce(function (pr, r) { return pr.then(function (acc) { return linkFiles(r).then(function (fs) { return acc.concat(fs); }, function () { return acc; }); }); }, Promise.resolve([])); },
@@ -1712,7 +1716,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       }
       try {
         var res = await api('batch', { method: 'PUT', body: { recs: recs, s: i ? undefined : sum } });
-        res.results.forEach(function (x) { var r = S.recs[x.id]; if (x.error) { failed++; return; } if (r) { r.v = x.v; r.t = x.t; r.by = S.me.email; r.e = e; } var r0 = recs.filter(function (q) { return q.id === x.id; })[0]; if (r0) S.raw[x.id] = r0.del ? Object.assign({}, S.raw[x.id] || { id: x.id, k: r0.k }, { del: 1, v: x.v }) : { id: x.id, k: r0.k, e: r0.e, iv: r0.iv, ct: r0.ct, v: x.v, t: x.t, by: S.me.email, seq: x.seq }; }); saveCache();
+        res.results.forEach(function (x) { var r = S.recs[x.id]; if (x.error) { failed++; return; } if (r) { r.v = x.v; r.t = x.t; r.by = S.me.email; r.e = e; } var r0 = recs.filter(function (q) { return q.id === x.id; })[0]; if (r0) S.raw[x.id] = r0.del ? Object.assign({}, S.raw[x.id] || { id: x.id, k: r0.k }, { del: 1, v: x.v }) : { id: x.id, k: r0.k, e: r0.e, iv: r0.iv, ct: r0.ct, v: x.v, t: x.t, by: S.me.email, seq: x.seq, cb: (S.raw[x.id] || {}).cb || (x.v === 1 ? S.me.email : undefined) }; }); saveCache();
       } catch (err) {
         if (err.offline) { recs.forEach(function (r0) { enqueue(Object.assign({}, r0, { s: undefined })); }); continue; }   /* no signal: each change waits */
         toast(failMsg(err)); failed += part.length; if (err.status === 403) break;
@@ -1751,7 +1755,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (!inspP) { docsReady(); inspP = docsP.then(function () { return window.TeamInsp ? 0 : loadJs('/insp.js?v=' + BUILD); }).then(function () { window.TeamInsp.init(inspHost()); S.lastHtml = ''; draw(); }, function () { inspP = null; }); }
     return inspP;
   }
-  function canG(a, g) { var r = roleIn(g, WAREA(a)); return r !== 'none' && ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)); }
+  function canG(a, g, own) { var r = roleIn(g, WAREA(a)); return r !== 'none' && (ROLES.indexOf(r) >= ROLES.indexOf(accMin(a)) || ownDel(a, r, own)); }
   function inspHost() {
     return { recs: function () { return S.recs; }, list: list, ic: ic, canG: canG, gOfPid: gOfPid, projects: projects, projName: function (pid) { var p = projects().filter(function (x) { return x.id === pid; })[0]; return p ? p.name : ''; },
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },

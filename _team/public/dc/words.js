@@ -1650,6 +1650,7 @@ window.DC_NB = {
 "ui.xv-yellow": "Gul",
 "ui.xv-zoom": "Zoom",
 "ui.xv-zoom-100": "Tilbake til 100 %",
+"ui.xv-zoom-fit": "Tilpass bredden",
 "ui.xv-zoom-in": "Zoom inn",
 "ui.xv-zoom-out": "Zoom ut",
 "ui.yes": "Ja",

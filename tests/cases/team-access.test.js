@@ -45,6 +45,11 @@ const { check, done } = require('../lib/check');
   check(t1.j.results[0].status === 403, 'own project types are for admins by default (JP 15:03 – only admin does the admin things)');
   const d1 = await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: pB.id, k: 'dcp', del: true, v: 1 }] });
   check(d1.j.results[0].status === 403, 'deleting a project is for admins by default');
+  /* … but what you made yourself you may delete (JP 2026-12-02 22:22) – also after it has been changed, and the deleted mark keeps who made it */
+  const pK = rec('dcp', 'gk0000003'); await call('kari@x.no', 'batch', 'PUT', { recs: [pK] });
+  await call(OWNER, 'batch', 'PUT', { recs: [Object.assign({}, pK, { v: 1 })] });
+  const dK = await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: pK.id, k: 'dcp', del: true, v: 2 }] });
+  check(dK.j.results[0].v === 3 && mem.get('r:' + pK.id).cb === 'kari@x.no', 'Can edit deletes a project she made herself, even after the admin changed it ' + JSON.stringify(dK.j.results[0]));
   check((await call('kari@x.no', 'access', 'POST', { m: {} })).s === 403, 'only admins change access');
   /* the admin changes it: types for Can edit; Kari no access to B; the contractor only on A, as Can edit */
   const sv = await call(OWNER, 'access', 'POST', { m: { types: 'edit' }, pp: { 'kari@x.no': { gb0000002: 'none' }, 'con@x.no': { ga0000001: 'edit' }, 'owner@x.no': { ga0000001: 'none' } }, tr: { 'con@x.no': 'none' } });
@@ -66,8 +71,10 @@ const { check, done } = require('../lib/check');
   check((await call('con@x.no', 'batch', 'PUT', { recs: [rec('inf')] })).j.results[0].status === 403, 'Can read (in the team) cannot add a finding to a befaring on its own');
   check(!(await call('con@x.no', 'batch', 'PUT', { recs: [rec('inf', 'ga0000001')] })).j.results[0].error, '… but can on project A, where the contractor is Can edit');
   check((await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: fT.id, k: 'inf', del: true, v: 1 }] })).j.results[0].v === 2, 'Can edit removes a finding');
-  check((await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: iT.id, k: 'insp', del: true, v: 1 }] })).j.results[0].status === 403, 'deleting a whole befaring is for admins');
-  check((await call(OWNER, 'batch', 'PUT', { recs: [{ id: iT.id, k: 'insp', del: true, v: 1 }] })).j.results[0].v === 2, 'the admin deletes it');
+  const iO = rec('insp'); await call(OWNER, 'batch', 'PUT', { recs: [iO] });
+  check((await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: iO.id, k: 'insp', del: true, v: 1 }] })).j.results[0].status === 403, 'deleting someone else’s whole befaring is for admins');
+  check((await call('kari@x.no', 'batch', 'PUT', { recs: [{ id: iT.id, k: 'insp', del: true, v: 1 }] })).j.results[0].v === 2, '… her own she deletes herself (JP 2026-12-02)');
+  check((await call(OWNER, 'batch', 'PUT', { recs: [{ id: iO.id, k: 'insp', del: true, v: 1 }] })).j.results[0].v === 2, 'the admin deletes the other');
   const iB = rec('insp', 'gb0000002'); await call(OWNER, 'batch', 'PUT', { recs: [iB] });
   check(!(await seen('kari@x.no')).includes(iB.id) && (await seen(OWNER)).includes(iB.id), 'a befaring on project B is not sent to Kari, the admin has it');
   const ka = (await call('kari@x.no', 'access')).j;
