@@ -3,14 +3,15 @@
 @font-face { font-family: Inter; src: url(/fonts/inter-Medium.woff2) format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/inter-SemiBold.woff2) format('woff2'); font-weight: 600; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/inter-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
-:root { --bg: #f8f0dd; --card: #ffffff; --card2: #fbf7ee; --ink: #2a2859; --head: #2a2859; --muted: #5d5c80; --t-muted: #5d5c80; --line: rgba(42, 40, 89, .13);
-  --acc: #2a2859; --acc-rgb: 42, 40, 89; --acc-ink: #ffffff; --acc-soft: rgba(111, 233, 255, .24); --warn: #2a2859; --warn-soft: rgba(249, 198, 107, .45); --bad: #9a2e07; --bad-soft: rgba(255, 130, 116, .3);
+:root { --bg: #f6f6f8; --card: #ffffff; --card2: #f0f0f4; --ink: #2a2859; --head: #2a2859; --muted: #5d5c80; --t-muted: #5d5c80; --line: rgba(42, 40, 89, .13);
+  --acc: #2a2859; --acc-fill: #2a2859; --acc-rgb: 42, 40, 89; --acc-ink: #ffffff; --acc-soft: rgba(111, 233, 255, .24); --warn: #2a2859; --warn-soft: rgba(249, 198, 107, .45); --bad: #9a2e07; --bad-soft: rgba(255, 130, 116, .3);
   --ok: #034b45; --ok-soft: rgba(67, 248, 182, .32); --neutral: #4b4a6e; --neutral-soft: rgba(42, 40, 89, .06); --blue: #4b4a6e; --focus: #e0adff; --hov: #1f42aa;
   --shadow: 0 1px 2px rgba(42, 40, 89, .06), 0 4px 14px rgba(42, 40, 89, .05); color-scheme: light; }
-/* Team's standard look (JP 2026-12-02 13:19 – the same for every team): a light beige page with white cards that lift off it, dark blue text and
-   main colour, warm blue on hover, a light blue tint for what is chosen and a purple focus ring; the team colour is dark blue, warm blue or dark green */
+/* Team's look (JP 2026-12-02 14:25–14:27): a light grey page with white cards, dark blue text; the team colour is one of the design manual's ten –
+   --acc-fill is the colour itself (buttons, chosen chips, bars), --acc the readable text colour (the colour, or dark blue / dark green when it is light),
+   --acc-ink the text on the colour. In dark mode the bright version is the accent. A thin line in the team colour runs along the top. */
 :root[data-theme="dark"] { --bg: #0e0f11; --card: #17181c; --card2: #1f2125; --ink: #ededf0; --head: #ffffff; --muted: #b3b3bd; --t-muted: #b3b3bd; --line: rgba(237, 237, 240, .11);
-  --acc: #6fe9ff; --acc-rgb: 111, 233, 255; --acc-ink: #2a2859; --acc-soft: rgba(111, 233, 255, .14); --focus: #e0adff; --hov: #b3f5ff; --shadow: none; --warn: #f9c66b; --warn-soft: rgba(249, 198, 107, .16); --bad: #ff8274; --bad-soft: rgba(255, 130, 116, .16);
+  --acc: #6fe9ff; --acc-fill: #6fe9ff; --acc-rgb: 111, 233, 255; --acc-ink: #2a2859; --acc-soft: rgba(111, 233, 255, .14); --focus: #e0adff; --hov: #b3f5ff; --shadow: none; --warn: #f9c66b; --warn-soft: rgba(249, 198, 107, .16); --bad: #ff8274; --bad-soft: rgba(255, 130, 116, .16);
   --ok: #43f8b6; --ok-soft: rgba(67, 248, 182, .14); --neutral: #c4c4cc; --neutral-soft: rgba(255, 255, 255, .07); --blue: #c4c4cc; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
@@ -29,7 +30,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--acc); }
 input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0; accent-color: var(--acc); flex: none; margin: 0; }
 .t-err { margin: 0; min-height: 1.2em; color: var(--bad); font-size: 14px; }
 .t-small { font-size: 14px; color: var(--muted); }
-.t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 12px; line-height: 1.2; text-align: center; box-sizing: border-box; background: var(--acc); color: var(--acc-ink); font-weight: 600; cursor: pointer; text-decoration: none; font-size: 15px; }
+.t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 12px; line-height: 1.2; text-align: center; box-sizing: border-box; background: var(--acc-fill, var(--acc)); color: var(--acc-ink); font-weight: 600; cursor: pointer; text-decoration: none; font-size: 15px; }
 .t-btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .t-btn.danger { background: var(--bad-soft); color: var(--bad); }
 .t-btn.sm { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
@@ -45,7 +46,7 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-icon { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--card); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--ink); }
 .t-title { margin: 2px 0 14px; } .t-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; color: var(--head); } .t-title p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .t-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 4px 8px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.t-card { background: var(--card); border: 1px solid transparent; box-shadow: var(--shadow); border-radius: 16px; padding: 16px; }
+.t-card { background: var(--card); border: 1px solid rgba(42, 40, 89, .06); box-shadow: var(--shadow); border-radius: 16px; padding: 16px; }
 :root[data-theme="dark"] .t-card { border-color: var(--line); }
 .t-card + .t-card { margin-top: 10px; }
 .t-card h2 { margin: 0 0 4px; font-size: 16px; color: var(--head); }
@@ -72,7 +73,7 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-warn { color: var(--warn); } .t-bad { color: var(--bad); }
 .t-banner { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--acc-soft); color: var(--ink); font-size: 14px; margin: 0 0 12px; }
 .t-banner.warn { background: var(--warn-soft); }
-.t-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; }
+.t-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc-fill, var(--acc)); flex: none; }
 .t-lines { margin: 0; padding-left: 20px; } .t-lines li { margin: 3px 0; }
 .t-pre { white-space: pre-wrap; margin: 0; overflow-wrap: anywhere; }
 .t-grid3 { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; align-items: center; font-size: 14px; }
@@ -82,7 +83,7 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-tabs button { flex: 1; max-width: 130px; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; color: var(--muted); padding: 6px 0; min-height: 52px; border-radius: 12px; cursor: pointer; font-size: 12px; }
 .t-tabs button[aria-current="true"] { color: var(--acc); background: var(--acc-soft); font-weight: 600; }
 .t-tabs svg, .t-icon svg { width: 22px; height: 22px; }
-.t-badge { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--acc); color: var(--acc-ink); font-size: 12px; font-weight: 700; align-items: center; justify-content: center; }
+.t-badge { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--acc-fill, var(--acc)); color: var(--acc-ink); font-size: 12px; font-weight: 700; align-items: center; justify-content: center; }
 .t-sheetbg { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .t-sheet { width: 100%; max-width: 560px; max-height: calc(var(--tvh, 1vh) * 92); overflow: auto; background: var(--bg); border-radius: 20px 20px 0 0; padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); display: flex; flex-direction: column; gap: 12px; }
 .t-sheet h2 { margin: 0; font-size: 20px; color: var(--head); }
@@ -215,7 +216,7 @@ a.t-icon { text-decoration: none; }
 .t-pkeys span { display: inline-flex; align-items: center; gap: 6px; }
 .t-pkeys b { color: var(--ink); font-weight: 600; }
 .t-pkeys i { width: 9px; height: 9px; border-radius: 3px; min-width: 0; }
-.s-ok { background: var(--acc); } .s-cmt { background: color-mix(in srgb, var(--acc) 55%, var(--warn)); } .s-recv { background: repeating-linear-gradient(135deg, var(--blue) 0 2px, transparent 2px 5px); }   /* to check: striped, so a project at 0 % no longer looks full (audit 2026-11-29) */ .s-rej { background: var(--bad); } .s-missing { background: rgba(127, 127, 127, .35); } .s-na { background: transparent; border: 1px solid rgba(127, 127, 127, .5); }
+.s-ok { background: var(--acc-fill, var(--acc)); } .s-cmt { background: color-mix(in srgb, var(--acc) 55%, var(--warn)); } .s-recv { background: repeating-linear-gradient(135deg, var(--blue) 0 2px, transparent 2px 5px); }   /* to check: striped, so a project at 0 % no longer looks full (audit 2026-11-29) */ .s-rej { background: var(--bad); } .s-missing { background: rgba(127, 127, 127, .35); } .s-na { background: transparent; border: 1px solid rgba(127, 127, 127, .5); }
 .t-pdue { font-size: 13px; color: var(--muted); }
 .t-pdue.t-warn { color: var(--warn); font-weight: 600; }
 /* A computer gets a computer layout (JP 2026-11-17 11:43 "looks like it's for the phone"): the tabs become a menu on the left,
@@ -351,7 +352,7 @@ html.t-still :is(.t-sheetbg, .t-edov, .dcn-ov, .dx-tov, .fdz-ov, .dc-enter, #app
 .ov-ghost.ov-ghost > * { animation: sh-out .18s cubic-bezier(.4, 0, 1, 1) both !important; }   /* held until the popup or page has been drawn (2026-11-26) */
 html, body { scrollbar-gutter: stable; }   /* a page that grows past the screen doesn't jump sideways when its scrollbar appears */
 @media (prefers-reduced-motion: reduce) { .t-sheetbg, .t-edov, .t-sheetbg > .t-sheet, .t-edov > .t-edsheet, #app.t-enter > :not(.t-tabs) { animation: none !important; } }
-.t-upd { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 2147482200; border: 0; border-radius: 999px; padding: 10px 18px; background: var(--acc); color: var(--acc-ink); font: inherit; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
+.t-upd { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 2147482200; border: 0; border-radius: 999px; padding: 10px 18px; background: var(--acc-fill, var(--acc)); color: var(--acc-ink); font: inherit; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
 
 
 /* a laptop shown at 200 % is under 1000 px wide, so the media queries give it the tablet layout – but scaled down it has room for the
@@ -378,7 +379,7 @@ html.tz-wide { --sn-pad: 208px; }
 /* settings switches look like switches – one kind of control (live review 2026-11-25: bare checkboxes next to a "Slå på" button) */
 .t-switch input[type="checkbox"] { -webkit-appearance: none; appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--line, rgba(127,127,127,.35)); position: relative; cursor: pointer; transition: background var(--dur-1, .15s); border: 0; margin: 0; }
 .t-switch input[type="checkbox"]::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform var(--dur-1, .15s); }
-.t-switch input[type="checkbox"]:checked { background: var(--acc); }
+.t-switch input[type="checkbox"]:checked { background: var(--acc-fill, var(--acc)); }
 .t-switch input[type="checkbox"]:checked::before { transform: translateX(18px); }
 .t-switch input[type="checkbox"]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .t-switch input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
@@ -546,7 +547,7 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 .t-idocn { text-align: left; }
 /* step 2 – the building parts (NS 3451): the list, one part, the picker 2–7 (JP 2026-11-30) */
 .t-iprog { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin: 2px 0 6px; }
-.t-iprog span { display: block; height: 100%; background: var(--acc); border-radius: 3px; }
+.t-iprog span { display: block; height: 100%; background: var(--acc-fill, var(--acc)); border-radius: 3px; }
 .t-icode { flex: none; min-width: 42px; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--head); }
 .t-iparts .kit-main { align-items: center; }
 .t-ilast { flex: none; margin-left: 6px; }
@@ -708,15 +709,15 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 
 /* the report in the team's colour (JP 2026-12-01 11:08 "just follow the team color, even on the reports"): --ra the accent, --ron text on it, --rl1/2/3 light mixes made in insp.js (html2canvas can't read color-mix); grades as soft chips */
 .rp-os { color: #1d2228; display: flow-root; }   /* its own block: a first heading's margin never leaks out, so the PDF's cuts land where they were measured */
-.rp-os h1, .rp-os h3, .rp-os .rp-tgt td b, .rp-os .rp-bar1 b, .rp-os .rp-chart figcaption { color: var(--ra); }
-.rp-os h2 { color: var(--ra) !important; font-size: 19px !important; font-weight: 800; border-bottom: 2px solid var(--ra) !important; padding-bottom: 6px; margin-top: 18px; }
+.rp-os h1, .rp-os h3, .rp-os .rp-tgt td b, .rp-os .rp-bar1 b, .rp-os .rp-chart figcaption { color: var(--rt, var(--ra)); }
+.rp-os h2 { color: var(--rt, var(--ra)) !important; font-size: 19px !important; font-weight: 800; border-bottom: 2px solid var(--ra) !important; padding-bottom: 6px; margin-top: 18px; }
 .rp-os .rp-sec > h2:first-child { margin-top: 4px; }
 .rp-os h3 { font-size: 14px; font-weight: 700; }
 .rp-os .rp-part > h3 { background: var(--ra); color: var(--ron) !important; padding: 7px 12px; border-radius: 4px; margin: 16px 0 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rp-os .rp-f { border: 1px solid var(--rl2); border-radius: 6px; padding: 10px 12px; margin: 8px 0; background: #fff; }
 .rp-os .rp-where { color: #5f6470; font-weight: 600; }
 .rp-os .rp-tg { background: var(--b, #ececf2) !important; color: var(--c) !important; border-radius: 4px; font-weight: 700; }
-.rp-os .rp-tg.rp-kg { background: #fff !important; border: 1px solid #b3b2c8; color: var(--ra) !important; }
+.rp-os .rp-tg.rp-kg { background: #fff !important; border: 1px solid #b3b2c8; color: var(--rt, var(--ra)) !important; }
 .rp-os .rp-grid th, .rp-os .rp-ctab th, .rp-os .rp-cvt th, .rp-os .rp-tgt th, .rp-os .rp-todo th, .rp-os .rp-mxt th { color: #5f6470; border-color: var(--rl2); }
 .rp-os .rp-grid td, .rp-os .rp-ctab td, .rp-os .rp-todo td { border-color: var(--rl1); }
 .rp-os .rp-todo thead th { border-bottom: 2px solid var(--ra); }
@@ -816,7 +817,7 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 :is(.t-isplit, .t-ilistonly) .t-iparts { border-top: 1px solid var(--line); }
 :is(.t-isplit, .t-ilistonly) .t-iparts .kit-main { min-height: 38px; padding: 4px 6px; border-radius: 0; }
 :is(.t-isplit, .t-ilistonly) .t-iparts .kit-main::before { content: ''; flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--line); }
-:is(.t-isplit, .t-ilistonly) .t-iparts .t-ichk .kit-main::before { background: var(--acc); }
+:is(.t-isplit, .t-ilistonly) .t-iparts .t-ichk .kit-main::before { background: var(--acc-fill, var(--acc)); }
 :is(.t-isplit, .t-ilistonly) .t-iparts .kit-item:has(.stt-na:only-child) { border-style: solid; }
 :is(.t-isplit, .t-ilistonly) .t-iparts .kit-item:not(.t-ichk) .kit-x > b { font-weight: 500; color: var(--muted); }
 .t-ipickcol .t-ipg { min-height: 38px; padding: 6px 8px; font-size: 14px; }
@@ -924,7 +925,7 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-pn { color: var(--muted); font-size: 13px; }
 .t-lgh { margin: 14px 0 2px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .t-lgh.bad { color: var(--bad); }
-.t-atag.ok { background: var(--ok-soft); color: var(--ok); } .t-atag.soon { background: var(--warn-soft); color: var(--warn); } .t-atag.bad { background: var(--bad-soft); color: var(--bad); } .t-atag.acc { background: var(--acc); color: var(--acc-ink); }
+.t-atag.ok { background: var(--ok-soft); color: var(--ok); } .t-atag.soon { background: var(--warn-soft); color: var(--warn); } .t-atag.bad { background: var(--bad-soft); color: var(--bad); } .t-atag.acc { background: var(--acc-fill, var(--acc)); color: var(--acc-ink); }
 .t-achev { color: var(--muted); font-size: 18px; flex: none; }
 .t-mtiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
 .t-mtiles > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; min-width: 0; }
@@ -936,7 +937,7 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-mrow:hover .t-mtitle b { text-decoration: underline; }
 .t-mdate { width: 50px; height: 50px; flex: none; border-radius: 12px; background: var(--acc-soft); color: var(--acc); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .t-mdate b { font-size: 18px; } .t-mdate small { font-size: 12px; font-weight: 600; margin-top: 2px; text-transform: uppercase; }
-.t-mdate.next { background: var(--acc); color: var(--acc-ink); } .t-mdate.past { background: var(--card2); color: var(--muted); }
+.t-mdate.next { background: var(--acc-fill, var(--acc)); color: var(--acc-ink); } .t-mdate.past { background: var(--card2); color: var(--muted); }
 .t-mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .t-mtitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .t-mtitle b { font-size: 15px; overflow-wrap: anywhere; }
 .t-mmain > small { font-size: 13px; color: var(--muted); }
@@ -1015,9 +1016,9 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .t-ph.on { outline: 3px solid var(--acc); outline-offset: -3px; }
 .t-ph .t-phck { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px; }
-.t-ph.on .t-phck { background: var(--acc); }
+.t-ph.on .t-phck { background: var(--acc-fill, var(--acc)); }
 .t-ph .t-phto, .t-ph .t-phpl { position: absolute; left: 6px; top: 6px; max-width: calc(100% - 44px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #fff; color: #18181b; }
-.t-ph .t-phto { background: var(--acc); color: #fff; }
+.t-ph .t-phto { background: var(--acc-fill, var(--acc)); color: #fff; }
 .t-ph .t-phtm { position: absolute; right: 6px; bottom: 6px; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; }
 .t-ph .t-phq { position: absolute; left: 6px; bottom: 6px; font-size: 13px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; }
 .t-phwhere { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -1048,13 +1049,13 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-camchips { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 14px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
 .t-camchips::-webkit-scrollbar { display: none; }
 .t-camchip { flex: none; height: 38px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
-.t-camchip.on { background: var(--acc); color: var(--acc-ink, #fff); border-color: var(--acc); font-weight: 600; }
+.t-camchip.on { background: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); border-color: var(--acc); font-weight: 600; }
 .t-camplus { color: var(--acc); }
 .t-camaddrow { display: flex; gap: 8px; align-items: center; padding: 0 16px 14px; } .t-camaddrow[hidden] { display: none; }   /* the new place gets its own row – inside the chips it was cut off (JP 12:41) */
 .t-camnew { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--acc); background: var(--card, #fff); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; }
 .t-camnone:not(.on) { color: var(--muted); }
 .t-cambg { position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.28); animation: tcambg .2s ease; } @keyframes tcambg { from { opacity: 0; } }
-.t-camgo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 16px; height: 52px; border-radius: 14px; background: var(--acc); color: var(--acc-ink, #fff); font-size: 16px; font-weight: 600; cursor: pointer; }
+.t-camgo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 16px; height: 52px; border-radius: 14px; background: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); font-size: 16px; font-weight: 600; cursor: pointer; }
 .t-cambusy .t-camgo { opacity: .55; pointer-events: none; }
 html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); }   /* messages sit at the top while the bar is open */
 .rp-os .rp-fdoc .rp-fph figcaption { font-size: 9px; word-break: break-all; }
@@ -1078,7 +1079,7 @@ html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 
 .t-invsum .t-h { margin: 0; }
 .t-vchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .t-vchip { border-radius: 999px; padding: 3px 10px; font-size: 13px; background: rgba(0,0,0,.06); color: var(--ink); }
-.t-vchip.on { background: var(--acc); color: var(--acc-ink, #fff); }
+.t-vchip.on { background: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); }
 .t-vchip.no { background: none; border: 1px dashed var(--line); color: var(--muted); text-decoration: line-through; }
 .t-rqset { display: grid; gap: 6px; }
 
@@ -1086,3 +1087,7 @@ html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 
 :focus-visible { outline: 3px solid var(--focus, #e0adff); outline-offset: 2px; }
 /* four number tiles make a 2 × 2 on a phone – in three columns "Bygningsdeler" broke in the middle of the word (audit 2026-12-02) */
 @media (max-width: 699px) { .kit-tiles:has(> .kit-tile:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* the team colour as a thin line along the top (JP 2026-12-02 14:27 "calmer") */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--acc-fill, var(--acc)); z-index: 40; pointer-events: none; }
+@media print { body::before { display: none; } }

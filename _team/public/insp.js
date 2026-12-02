@@ -100,7 +100,7 @@
   function mix(h, t) { var n = parseInt(String(h).replace('#', ''), 16); if (!isFinite(n)) return '#f4f5f7'; return '#' + [n >> 16, n >> 8 & 255, n & 255].map(function (c) { return ('0' + Math.round(255 - (255 - c) * t).toString(16)).slice(-2); }).join(''); }
   var RC = { 3: '#9a2f05', 2: '#8a5a00', 1: '#0b5a3d', 0: '#0b5a3d', iu: '#4b4a6e' }, RCB = { 3: '#ffe1dc', 2: '#fff1d1', 1: '#c7fde9', 0: '#e5ffe6', iu: '#ececf2' }, RPC = { now: '#9a2f05', y1: '#a4521a', y3: '#8a5a00', y5: '#1f42aa', y10: '#1f42aa', watch: '#6a698b' };
   /* the report in Oslo kommune's colours (JP 2026-12-01 – it was the team's colour from 2026-11-30 21:41): app.css styles .rp-os */
-  function report(r) { var a = accOf(); return '<div class="rp-os" style="--ra:' + a + ';--ron:' + onAcc(a) + ';--rl1:' + mix(a, .06) + ';--rl2:' + mix(a, .16) + '">' + tr(report0(r)) + '</div>'; }
+  function report(r) { var a = accOf(); return '<div class="rp-os" style="--ra:' + a + ';--rt:' + (H.accentText ? H.accentText() : a) + ';--ron:' + onAcc(a) + ';--rl1:' + mix(a, .06) + ';--rl2:' + mix(a, .16) + '">' + tr(report0(r)) + '</div>'; }
   function tr(h) { return String(h).replace(/data-t="(ui\.[\w.-]+)">([^<]*)</g, function (m, key, en) { return 'data-t="' + key + '">' + esc(k(key, en)) + '<'; }); }
   /* the cover: its own A4 page edge to edge (PagedPdf's .rp-bleed) – the photo in the 4:3 frame from step 1, the address as the
      title on a dark band over it, then client / date / report no., four numbers, the contents and who made it (JP 2026-12-01) */

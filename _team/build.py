@@ -126,7 +126,7 @@ css = ['/* Built by _team/build.py from cmd/styles.css and cmd/work/page.css –
        # light = cmd's dark tokens with the light ones over them, as the cascade does in cmd – the light block alone lacks --warn-rgb, --ok-rgb … (JP 2026-11-24: the new-files line had no colour in Team)
        '.dc-host {' + dark + light + '}', ':root[data-theme="dark"] .dc-host, :root[data-theme="dark"] .dc-host.dcn-ov {' + dark + '}',
        # Team's own colours win inside Documentation too: the accent, text on it, the error colour, the grey text; blue and violet tags go neutral (JP 2026-11-19)
-       '.dc-host, :root[data-theme="dark"] .dc-host, :root[data-theme="dark"] .dc-host.dcn-ov { --text: var(--ink); --heading: var(--head); --accent: var(--acc); --accent-rgb: var(--acc-rgb); --on-accent: var(--acc-ink); --accent-soft: var(--acc-soft); --glow: rgba(var(--acc-rgb), .3); --danger: var(--bad); --muted: var(--t-muted); --blue: var(--neutral); --violet: var(--neutral); --pink: var(--acc); }',
+       '.dc-host, :root[data-theme="dark"] .dc-host, :root[data-theme="dark"] .dc-host.dcn-ov { --text: var(--ink); --heading: var(--head); --accent: var(--acc); --accent-fill: var(--acc-fill, var(--acc)); --accent-rgb: var(--acc-rgb); --on-accent: var(--acc-ink); --accent-soft: var(--acc-soft); --glow: rgba(var(--acc-rgb), .3); --danger: var(--bad); --muted: var(--t-muted); --blue: var(--neutral); --violet: var(--neutral); --pink: var(--acc); }',
        # status colours from Oslo kommune's palette (JP 2026-11-24 20:36 "change that to oslo farger"): text in dark green / dark blue on the
        # light Oslo tints (the design manual's rule); in dark mode the bright Oslo colour is the text on a faint tint
        '.dc-host { --ok: #034b45; --ok-rgb: 67, 248, 182; --warn: #2a2859; --warn-rgb: 249, 198, 107; --danger-rgb: 255, 130, 116; --orange: #2a2859; --orange-rgb: 224, 173, 255; --blue: #2a2859; --blue-rgb: 111, 233, 255; --slate: #2a2859; --slate-rgb: 208, 191, 174; --stt-fg: 100%; --stt-bg: .34; }',
@@ -149,7 +149,7 @@ css = [re.sub(r'(?<![\w.-])(\d+(?:\.\d+)?)([dsl]?)vh\b', lambda m: 'calc(var(--t
 # one type scale inside Team (JP 2026-11-26): the in-between sizes from cmd snap to 12 / 13 / 14 / 15 px
 _SNAP = {'11': '12', '11.5': '12', '12.5': '12', '13.5': '14', '14.5': '15', '15.5': '15', '17': '16', '19': '20'}
 css = [re.sub(r'font-size:\s*(\d+(?:\.\d+)?)px', lambda m: 'font-size: ' + _SNAP.get(m.group(1), m.group(1)) + 'px', c) for c in css]
-put('dc.css', '\n'.join(css) + '\n')
+put('dc.css', re.sub(r'background(-color)?: var\(--accent(, #[0-9a-f]+)?\)', lambda m: 'background' + (m.group(1) or '') + ': var(--accent-fill, var(--accent))', '\n'.join(css)) + '\n')
 
 # the icon font
 put('bi/bi.css', rd(os.path.join(CMD, 'assets', 'bi', 'bi.css')))

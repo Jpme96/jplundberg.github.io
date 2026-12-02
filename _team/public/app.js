@@ -39,23 +39,32 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   fit(); window.addEventListener('resize', function () { if (!raf) raf = requestAnimationFrame(fit); }); if (mq && mq.addEventListener) mq.addEventListener('change', fit);
   window.__teamFit = fit; })();
 (function () { function theme() { var t = 'light'; try { t = localStorage.getItem('team.theme') || 'light'; } catch (e) {} var dk = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.setAttribute('data-theme', dk ? 'dark' : 'light'); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dk ? '#0e0f11' : '#f8f0dd'); }
+  document.documentElement.setAttribute('data-theme', dk ? 'dark' : 'light'); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dk ? '#0e0f11' : '#f6f6f8'); }
   theme(); window.__teamTheme = theme;
   /* each team's colours (JP 2026-11-23): an admin picks a palette; built from Oslo kommune's public colours (Punkt) – dark blue
      #2a2859, warm blue #1f42aa, dark green #034b45, green #43f8b6, yellow #f9c66b, red #ff8274, purple #e0adff, beige #d0bfae, blue #6fe9ff.
      Light accents carry text in dark blue (the design manual's rule); in dark mode the bright colour is the accent. */
-  var PAL = {   /* the standard is dark blue (app.css); a team may pick warm blue or dark green instead – an older choice outside these reads as the standard */
+  /* the design manual's ten colours (JP 2026-12-02 14:25). l: [text colour, its rgb, text on the colour, chosen tint, page, the colour], d: [bright accent, rgb, text on it, tint] */
+  var DB = '#2a2859', DG = '#034b45';
+  var PAL = {
     std: null,
-    wblue: { n: ['Warm blue', 'Varm blå'], sw: '#1f42aa', l: ['#1f42aa', '31, 66, 170', '#ffffff', 'rgba(31, 66, 170, .1)', '#f8f0dd'], d: ['#9db4ff', '157, 180, 255', '#0d1a40', 'rgba(157, 180, 255, .15)'] },
-    dgreen: { n: ['Dark green', 'Mørkegrønn'], sw: '#034b45', l: ['#034b45', '3, 75, 69', '#ffffff', 'rgba(67, 248, 182, .2)', '#f8f0dd'], d: ['#43f8b6', '67, 248, 182', '#034b45', 'rgba(67, 248, 182, .14)'] }
+    blue: { n: ['Blue', 'Blå'], sw: '#6fe9ff', l: [DB, '42, 40, 89', DB, 'rgba(111, 233, 255, .22)', '#f6f6f8', '#6fe9ff'], d: ['#6fe9ff', '111, 233, 255', DB, 'rgba(111, 233, 255, .14)'] },
+    lblue: { n: ['Light blue', 'Lys blå'], sw: '#b3f5ff', l: [DB, '42, 40, 89', DB, 'rgba(179, 245, 255, .45)', '#f6f6f8', '#b3f5ff'], d: ['#b3f5ff', '179, 245, 255', DB, 'rgba(179, 245, 255, .14)'] },
+    dgreen: { n: ['Dark green', 'Mørkegrønn'], sw: DG, l: [DG, '3, 75, 69', '#ffffff', 'rgba(67, 248, 182, .2)', '#f6f6f8', DG], d: ['#43f8b6', '67, 248, 182', DG, 'rgba(67, 248, 182, .14)'] },
+    green: { n: ['Green', 'Grønn'], sw: '#43f8b6', l: [DG, '3, 75, 69', DG, 'rgba(67, 248, 182, .2)', '#f6f6f8', '#43f8b6'], d: ['#43f8b6', '67, 248, 182', DG, 'rgba(67, 248, 182, .14)'] },
+    lgreen: { n: ['Light green', 'Lys grønn'], sw: '#c7f6c9', l: [DG, '3, 75, 69', DG, 'rgba(199, 246, 201, .5)', '#f6f6f8', '#c7f6c9'], d: ['#c7f6c9', '199, 246, 201', DG, 'rgba(199, 246, 201, .14)'] },
+    yellow: { n: ['Yellow', 'Gul'], sw: '#f9c66b', l: [DB, '42, 40, 89', DB, 'rgba(249, 198, 107, .3)', '#f6f6f8', '#f9c66b'], d: ['#f9c66b', '249, 198, 107', DB, 'rgba(249, 198, 107, .15)'] },
+    red: { n: ['Red', 'Rød'], sw: '#ff8274', l: [DB, '42, 40, 89', DB, 'rgba(255, 130, 116, .2)', '#f6f6f8', '#ff8274'], d: ['#ff8274', '255, 130, 116', DB, 'rgba(255, 130, 116, .15)'] },
+    dbeige: { n: ['Dark beige', 'Mørk beige'], sw: '#d0bfae', l: [DB, '42, 40, 89', DB, 'rgba(208, 191, 174, .35)', '#f6f6f8', '#d0bfae'], d: ['#d0bfae', '208, 191, 174', DB, 'rgba(208, 191, 174, .15)'] },
+    lbeige: { n: ['Light beige', 'Lys beige'], sw: '#f8f0dd', l: [DB, '42, 40, 89', DB, 'rgba(208, 191, 174, .3)', '#f6f6f8', '#f8f0dd'], d: ['#f8f0dd', '248, 240, 221', DB, 'rgba(248, 240, 221, .12)'] }
   };
   window.__teamPals = PAL;
   window.__teamPal = function (id) {
     var p = PAL[id] || null, st = document.getElementById('tPal');
     if (!p) { if (st) st.remove(); document.documentElement.removeAttribute('data-pal'); return; }
     if (!st) { st = document.createElement('style'); st.id = 'tPal'; document.head.appendChild(st); }
-    st.textContent = ':root { --acc: ' + p.l[0] + '; --acc-rgb: ' + p.l[1] + '; --acc-ink: ' + p.l[2] + '; --acc-soft: ' + p.l[3] + '; --bg: ' + p.l[4] + '; }\n' +
-      ':root[data-theme="dark"] { --acc: ' + p.d[0] + '; --acc-rgb: ' + p.d[1] + '; --acc-ink: ' + p.d[2] + '; --acc-soft: ' + p.d[3] + '; }';
+    st.textContent = ':root { --acc: ' + p.l[0] + '; --acc-fill: ' + p.l[5] + '; --acc-rgb: ' + p.l[1] + '; --acc-ink: ' + p.l[2] + '; --acc-soft: ' + p.l[3] + '; --bg: ' + p.l[4] + '; }\n' +
+      ':root[data-theme="dark"] { --acc: ' + p.d[0] + '; --acc-fill: ' + p.d[0] + '; --acc-rgb: ' + p.d[1] + '; --acc-ink: ' + p.d[2] + '; --acc-soft: ' + p.d[3] + '; }';
     document.documentElement.setAttribute('data-pal', id);
   };
   try { var t0 = localStorage.getItem('team.cur') || 'team'; window.__teamPal(localStorage.getItem('team.pal.' + t0) || ''); } catch (e) {} if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme); } catch (e) {} })();
@@ -626,7 +635,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return '<p class="t-h">' + L('Colours', 'Farger') + '</p><div class="t-pals" role="radiogroup" aria-label="' + L('The team\'s colours', 'Teamets farger') + '">' + ids.map(function (id) {
       var p = P[id], name = id === 'std' ? L('Dark blue (standard)', 'Mørkeblå (standard)') : L(p.n[0], p.n[1]), sw = id === 'std' ? '#2a2859' : p.sw;
       return '<button type="button" class="t-pal" role="radio" aria-checked="' + (id === cur) + '" data-act="pal" data-pal="' + id + '"><span class="t-palsw" style="background:' + sw + '"></span>' + esc(name) + '</button>'; }).join('') +
-      '</div><p class="t-small">' + L('Everyone in the team sees this colour – on buttons, the menu and the reports. Grades and statuses keep their own colours.', 'Alle i teamet ser denne fargen – på knapper, menyen og rapportene. Tilstandsgrader og statuser beholder sine egne farger.') + '</p>';
+      '</div><p class="t-small">' + L('Everyone in the team sees this colour – on buttons, the menu, the line at the top and the reports. Light colours get dark text on them. Grades and statuses keep their own colours.', 'Alle i teamet ser denne fargen – på knapper, menyen, streken øverst og rapportene. Lyse farger får mørk tekst på seg. Tilstandsgrader og statuser beholder sine egne farger.') + '</p>';
   }
   /* a dropdown that is open is never redrawn under you (JP 2026-11-25 "boxes … do not keep themselves open"): from the press on a <select> until
      you pick, leave it or press Escape, a redraw waits and runs right after */
@@ -656,7 +665,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'cc05395424ec';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'a6e45becdeed';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1638,7 +1647,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
       put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined); }, del: function (id) { return delRec(id); },
       send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
-      admin: function () { return rank() >= 3; }, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
+      admin: function () { return rank() >= 3; }, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
   }
   function viewInsp(id) {
     var r = S.recs[id];
