@@ -184,6 +184,17 @@ function withExif(jpg, when) {
   await pg.evaluate(() => { const c = document.querySelector('[data-camx], .t-cam [data-act=close]'); if (c) c.click(); }); await sl(300);
   await pg.goto(T + '#insp'); await until(pg, () => document.querySelectorAll('.t-insp2 .t-irow2').length === 2, 15000);
   check(await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 .t-irow2')].every(li => /Same name as/.test(li.textContent))), 'the list tags both with “Same name as …”'); await shot(pg, 'twins');
+  /* deleting a befaring takes its photo-round photos too, and Angre brings them back (live audit 2026-12-02: they were left behind) */
+  const nPh = async () => pg.evaluate(p => Object.values(window.__team.recs).filter(r => r.k === 'iph' && !r.del && r.d && r.d.pi === p).length, pi);
+  const ph0 = await nPh(); await pg.goto(T + '#in=' + pi); await until(pg, () => !!document.querySelector('.t-insp2 [data-imenu]'), 15000);
+  await pg.evaluate(() => document.querySelector('.t-insp2 [data-imenu]').click()); await until(pg, () => !!document.querySelector('[data-idel]'));
+  await pg.evaluate(() => document.querySelector('[data-idel]').click()); await until(pg, () => !!document.querySelector('.ask-ok'), 5000); await pg.evaluate(() => document.querySelector('.ask-ok').click());
+  check(ph0 > 0 && await until(pg, p => !Object.values(window.__team.recs).some(r => r.k === 'iph' && !r.del && r.d && r.d.pi === p), 15000, pi), 'deleting the befaring removes its photos too (' + ph0 + ')');
+  await until(pg, () => !!document.querySelector('#toast .t-undo')); await pg.evaluate(() => document.querySelector('#toast .t-undo').click());
+  check(await until(pg, async n => true) && await until(pg, (a) => Object.values(window.__team.recs).filter(r => r.k === 'iph' && !r.del && r.d && r.d.pi === a[0]).length === a[1], 15000, [pi, ph0]), 'Angre brings the photos back');
+  /* photos left behind by an older delete (their befaring gone) are cleared once a session, after an hour – here the befaring is gone on this device and the photos made old by hand */
+  await pg.evaluate(p => { const R = window.__team.recs; Object.values(R).filter(r => r.k === 'iph' && r.d && r.d.pi === p).forEach(r => { r.t = Date.now() - 2 * 36e5; }); R[p] = { id: p, k: 'insp', del: 1 }; window.TeamInsp.sweep(); }, pi);
+  check(await until(pg, p => !Object.values(window.__team.recs).some(r => r.k === 'iph' && !r.del && r.d && r.d.pi === p), 15000, pi), 'photos whose befaring is gone are cleared');
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs.filter(r => r.k === 'iph')); });
   check(/"k":"iph"/.test(srvRec) && !/Kjeller|332/.test(srvRec), 'the server only has the photo records encrypted');
