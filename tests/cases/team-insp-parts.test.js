@@ -103,6 +103,14 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(ins.d.ps['231'].st === 'chg' && ins.d.st === 'go', 'the part is marked changed and the inspection in progress');
   /* a part from the survey file is an anlegg as in the FDV system: everything found on it keeps 231.000, and a condition has several tiltak (JP 2026-12-02) */
   check(await pg.evaluate(() => /Anlegg from import/.test(document.querySelector('.t-iptags').textContent) && /New condition on 231\.000/.test(document.querySelector('[data-ifind][data-icode="231"]').textContent)), 'the part says it is an anlegg from the FDV system, and the button adds a new condition on 231.000');
+  /* a part's name can be changed – a typo from the survey file (JP 2026-12-02 23:19); empty goes back to the standard's name */
+  await ck('[data-ipren="' + pi + ':231"]'); await until(pg, () => !!document.querySelector('form[data-iprenf] input[name=n]'));
+  await pg.evaluate(() => { const i = document.querySelector('form[data-iprenf] input[name=n]'); i.value = 'Yttervegger, made-up'; document.querySelector('form[data-iprenf]').requestSubmit(); });
+  check(await until(pg, async () => !document.querySelector('form[data-iprenf]') && /Yttervegger, made-up/.test(document.querySelector('.t-iph').textContent)), 'the part gets its new name');
+  st = await recs(); ins = st.find(r => r.id === pi); check((ins.d.parts.find(x => x.c === '231') || {}).n === 'Yttervegger, made-up', 'the new name is saved on the part');
+  await ck('[data-ipren="' + pi + ':231"]'); await until(pg, () => !!document.querySelector('form[data-iprenf] input[name=n]'));
+  await pg.evaluate(() => { document.querySelector('form[data-iprenf] input[name=n]').value = ''; document.querySelector('form[data-iprenf]').requestSubmit(); });
+  check(await until(pg, () => !document.querySelector('form[data-iprenf]') && !/made-up/.test(document.querySelector('.t-iph').textContent)), 'an empty name goes back to the name it had');
   await ck('[data-ifind][data-icode="231"]'); await until(pg, () => !!document.querySelector('form[data-ifform] .t-itr'));
   check(await pg.evaluate(() => document.querySelectorAll('form[data-ifform] .t-itr').length === 1), 'the sheet starts with one tiltak row');
   await pg.type('form[data-ifform] textarea[name=text]', 'Riss i pussen – made-up.');

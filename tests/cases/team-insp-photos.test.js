@@ -141,7 +141,7 @@ function withExif(jpg, when) {
   check(await until(pg, () => window.__got.length === 1, 30000), 'the photo zip is made');
   const zb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return { name: f.name, b64: btoa(s) }; });
   const zn = Object.keys(unzip(Buffer.from(zb.b64, 'base64'), true));
-  check(zn.length === 4 && zn.some(n => /^Unsorted\/Unsorted_[^/]*\.jpg$/.test(n)) && zn.filter(n => /^332[^/]*\/332_Kjeller_\d{4}-\d{2}-\d{2}_00[12]\.jpg$/.test(n)).length === 2 && zn.includes('General/General_2026-11-28_001.jpg'), 'all photos: a folder per anlegg, the unsorted in their own, names by the rule: anlegg_place_date_number.jpg ' + JSON.stringify(zn));
+  check(zn.length === 4 && zn.some(n => /^Unsorted\/Unsorted[^/]*\.jpg$/.test(n)) && zn.filter(n => /^332[^/]*\/Kjeller–332–[^/–]+–\d{4}-\d{2}-\d{2}\.jpg$/.test(n)).length === 1 && zn.filter(n => /^332[^/]*\/Kjeller–332–[^/–]+–\d{4}-\d{2}-\d{2}–2\.jpg$/.test(n)).length === 1 && zn.includes('General/General–2026-11-28.jpg'), 'all photos: a folder per anlegg, the unsorted in their own, names by the FDVU rule (place–anlegg–part–date, “–2” only when two would be the same) ' + JSON.stringify(zn));
   /* the team's rule changes the names */
   await pg.evaluate(() => { location.hash = '#overview'; }); await until(pg, () => !!document.querySelector('[data-act=settings]'), 15000);
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'), 8000); await pg.evaluate(() => document.querySelector('[data-settab=team]').click());
@@ -150,7 +150,7 @@ function withExif(jpg, when) {
   await setSel('select[data-phnp="pl"]', '0'); await until(pg, () => !/Teknisk/.test(document.querySelector('.t-phnex').textContent));
   await setSel('select[data-phnp="bno"]', '0'); await until(pg, () => !/^10027/.test(document.querySelector('.t-phnex code').textContent));
   await setSel('select[data-phnsep]', '-');
-  check(await until(pg, () => document.querySelector('.t-phnex code').textContent === '360.000-2026-12-02-001.jpg'), 'turning pieces off and changing the separator shows at once ' + await pg.evaluate(() => document.querySelector('.t-phnex code').textContent));
+  check(await until(pg, () => document.querySelector('.t-phnex code').textContent === '360.000-Luftbehandling-2026-12-02.jpg'), 'turning pieces off and changing the separator shows at once ' + await pg.evaluate(() => document.querySelector('.t-phnex code').textContent));
   await pg.keyboard.press('Escape'); await pg.evaluate(() => { const x = document.querySelector('.t-sheet [data-act=close]'); if (x) x.click(); }); await sl(400);
   await pg.goto(T + '#in=' + pi); await until(pg, () => !!document.querySelector('[data-idlm]'), 20000);
   await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); }); await sl(200);
@@ -158,14 +158,14 @@ function withExif(jpg, when) {
   await until(pg, () => window.__got.length === 1, 30000);
   const zb2 = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
   const zn2 = Object.keys(unzip(Buffer.from(zb2, 'base64'), true));
-  check(zn2.some(n => /\/332-\d{4}-\d{2}-\d{2}-001\.jpg$/.test(n)), 'the team\'s photo name rule is followed ' + JSON.stringify(zn2));
+  check(zn2.some(n => /\/332-[^/]+-\d{4}-\d{2}-\d{2}\.jpg$/.test(n)) && !zn2.some(n => / /.test(n.split('/').pop())), 'the team\'s photo name rule is followed ' + JSON.stringify(zn2));
   /* the Excel has the photo list */
   await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); }); await sl(200);
   await pg.evaluate(() => { const set = (k, on) => { const c = document.querySelector('[data-idls="' + k + '"]'); if (c && c.checked !== on) c.click(); }; set('pdf', false); set('x', true); set('ph', false); document.querySelector('[data-idlgo]').click(); });
   check(await until(pg, () => window.__got.length === 1, 60000), 'the Excel is made');
   const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
   const zf = unzip(Buffer.from(xb, 'base64'));
-  check(/Photo list/.test(zf['xl/workbook.xml'] || '') && /332-\d{4}-\d{2}-\d{2}-001\.jpg/.test(zf['xl/worksheets/sheet6.xml'] || ''), 'the Excel has the photo list with the file names');
+  check(/Photo list/.test(zf['xl/workbook.xml'] || '') && /332-[^<]*\d{4}-\d{2}-\d{2}\.jpg/.test(zf['xl/worksheets/sheet6.xml'] || ''), 'the Excel has the photo list with the file names');
   /* JP 17:38: the sort sheet is bigger on a PC, photos waiting to upload are said, the same name twice is asked and tagged */
   await pg.setViewport({ width: 1400, height: 900 }); await pg.goto(T + '#in=' + pi); await until(pg, () => !!document.querySelector('[data-istep="p"]'), 15000); await ck('[data-istep="p"]'); await sl(500);
   await pg.evaluate(() => { const b = document.querySelector('[data-iphsort]'); if (b) b.click(); }); await until(pg, () => !!document.querySelector('.t-sheet .t-phgrid'));
