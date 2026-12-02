@@ -632,6 +632,7 @@ html.tz-wide .t-edsheet .t-form > :is(.t-err, .t-btn, .t-btns, .t-top, p, .t-h) 
 /* live audit 2026-11-30: three steps share the width (no cut "Bygningsinfor…"), the finding sheet uses the sheet's width with room between
    fields, Save sits on the sheet's own background, the life stepper keeps 44 px buttons */
 .t-insp2 .dc-fsteps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.t-insp2 .dc-fsteps:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }   /* the Photos tab makes four steps – one row */
 .t-insp2 .dc-fsteps .dc-fname { white-space: normal; overflow: visible; text-overflow: clip; }
 .t-sheet .t-ifform { max-width: none; }
 .t-sheet .t-igrid { gap: 12px 12px; }
@@ -1000,3 +1001,55 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rp-os .rp-tt td.n { white-space: nowrap; }
 .rp-os .rp-ti { display: block; font-size: 10px; color: #5f6470; white-space: nowrap; }
 .t-ixopen { margin: 12px 0 8px; }
+/* the photo round (JP 2026-12-02): the pile on Bygningsdeler, the grid, sorting, Team's own camera */
+.t-phpile { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0 0 10px; }
+.t-phpile .grow { flex: 1 1 200px; } .t-phpile b { display: block; font-size: 15px; } .t-phpile small { color: var(--muted); font-size: 13px; }
+.t-phstack { display: flex; flex: none; } .t-phstack img { width: 52px; height: 39px; object-fit: cover; border-radius: 7px; border: 2px solid var(--card); margin-left: -14px; background: var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.2); } .t-phstack img:first-child { margin-left: 0; }
+.t-phbtns { margin: 0 0 12px; align-items: center; } .t-phbtns label { cursor: pointer; }
+.t-phprog { color: var(--muted); font-size: 13px; }
+.t-phday { margin: 16px 0 6px; text-transform: capitalize; }
+.t-phgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.t-ph { position: relative; aspect-ratio: 4 / 3; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: var(--line); cursor: pointer; }
+.t-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.t-ph.on { outline: 3px solid var(--acc); outline-offset: -3px; }
+.t-ph .t-phck { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px; }
+.t-ph.on .t-phck { background: var(--acc); }
+.t-ph .t-phto, .t-ph .t-phpl { position: absolute; left: 6px; top: 6px; max-width: calc(100% - 44px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #fff; color: #18181b; }
+.t-ph .t-phto { background: var(--acc); color: #fff; }
+.t-ph .t-phtm { position: absolute; right: 6px; bottom: 6px; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; }
+.t-ph .t-phq { position: absolute; left: 6px; bottom: 6px; font-size: 13px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; }
+.t-phwhere { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.t-phq2 { margin: 0 0 8px; font-size: 14px; }
+.t-phsearch { width: 100%; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 6px; background: var(--card); color: var(--ink); }
+.t-phparts { max-height: calc(var(--tvh, 1vh) * 34); overflow: auto; }
+.t-phprow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: 10px 4px; min-height: 46px; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
+.t-phprow:hover { background: rgba(0,0,0,.03); }
+.t-phprow b { width: 76px; flex: none; font-variant-numeric: tabular-nums; } .t-phprow span { flex: 1; } .t-phprow small { color: var(--muted); font-size: 12px; }
+.t-phadd { color: var(--acc); font-weight: 600; } .t-phprow.t-phadd b { width: auto; }
+.t-phaddbox { background: rgba(0,0,0,.035); border-radius: 12px; padding: 10px; margin: 8px 0; }
+.t-phsheet .t-phshh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .t-phsheet .t-phshh h2 { flex: 1; margin: 0; }
+.t-phflt { margin: 10px 0 6px; }
+.t-phtabh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; margin: 0 0 6px; } .t-phtabh p { margin: 0; }
+.t-phmini { display: flex; gap: 4px; align-items: center; border: 0; background: none; padding: 0; cursor: pointer; margin: 0 0 6px; } .t-phmini img { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; background: var(--line); } .t-phmini span { font-size: 13px; color: var(--muted); padding-left: 4px; }
+.dc-fsteps button.t-phwait small { color: #a35f00; font-weight: 600; }
+.t-phnlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 6px 0; }
+.t-phnp { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; }
+.t-phnex code { font-size: 13px; }
+.t-cam { position: fixed; inset: 0; z-index: 60; background: #0d0f10; color: #fff; display: flex; flex-direction: column; }
+.t-camvf { flex: 1; position: relative; overflow: hidden; background: #1c2321; }
+.t-camvf video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.t-camflash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; } .t-camflash.on { opacity: .7; transition: none; }
+.t-camtop { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px; background: linear-gradient(rgba(0,0,0,.55), transparent); }
+.t-camtop b { font-size: 15px; } .t-camtop button { border: 0; background: rgba(255,255,255,.18); color: #fff; height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.t-camno { position: absolute; left: 16px; right: 16px; top: 40%; text-align: center; font-size: 15px; }
+.t-cambot { padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+.t-camchips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.t-camchip { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: none; color: #fff; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.t-camchip.on { background: #fff; color: #111; border-color: #fff; font-weight: 700; }
+.t-camnew { height: 36px; border-radius: 999px; border: 1px solid #fff; background: none; color: #fff; padding: 0 14px; font: inherit; font-size: 16px; min-width: 200px; }
+.t-camrow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.t-camalt { font-size: 13px; color: #cfd6d3; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.t-camshut { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; background: none; padding: 4px; cursor: pointer; } .t-camshut span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
+.t-camshut:active span { transform: scale(.92); } .t-camshut:disabled { opacity: .35; }
+.t-camcnt { text-align: right; font-size: 13px; color: #cfd6d3; }
+.rp-os .rp-fdoc .rp-fph figcaption { font-size: 9px; word-break: break-all; }

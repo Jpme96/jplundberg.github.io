@@ -1,0 +1,143 @@
+/* The photo round (JP 2026-12-02, preview approved 10:18): start a photo round with only a name, take photos in Team's own camera with a
+   place chip, upload photos (made JPG, the camera's own date from EXIF), lay them on an anlegg – a new NS part made while sorting – or as
+   general, two people's records apart, "Open as a tab" and close it, only sorted photos in the report's photo documentation, the zip with
+   the team's names and the Excel's photo list. Made-up data only. */
+const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs'); const http = require('http'); const os = require('os');
+const zlib = require('zlib');
+function unzip(buf, namesOnly) { const out = {}; let e = buf.length - 22; while (e > 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; let p = buf.readUInt32LE(e + 16); const n = buf.readUInt16LE(e + 10);
+  for (let i = 0; i < n; i++) { const m = buf.readUInt16LE(p + 10), cs = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42), name = buf.slice(p + 46, p + 46 + nl).toString();
+    if (!namesOnly) { const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28), raw = buf.slice(ds, ds + cs), d = m === 8 ? zlib.inflateRawSync(raw) : raw; out[name] = /\.(xml|rels)$/.test(name) ? d.toString('utf8') : d; } else out[name] = 1; p += 46 + nl + xl + cl; }
+  return out; }
+const puppeteer = require('puppeteer');
+const { check, done } = require('../lib/check');
+const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path: '/tmp/tph-' + n + '.png' }); };
+const sl = ms => new Promise(r => setTimeout(r, ms));
+const TPORT = (+process.env.PORT || 8770) + 680, T = 'http://localhost:' + TPORT + '/';
+const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
+process.on('exit', () => srv.kill());
+function raw(p) { return new Promise(res => { http.get(T.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
+async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return true; await sl(150); } return false; }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tph-'));
+/* a JPEG with the camera's date in it: an APP1 Exif segment with DateTimeOriginal */
+function withExif(jpg, when) {
+  const ascii = Buffer.from(when + '\0', 'latin1');   /* 20 bytes */
+  const t = Buffer.alloc(8 + 2 + 12 + 4 + 2 + 12 + 4 + ascii.length); let o = 0;
+  t.write('II', 0, 'latin1'); t.writeUInt16LE(42, 2); t.writeUInt32LE(8, 4); o = 8;
+  t.writeUInt16LE(1, o); o += 2; t.writeUInt16LE(0x8769, o); t.writeUInt16LE(4, o + 2); t.writeUInt32LE(1, o + 4); t.writeUInt32LE(26, o + 8); o += 12; t.writeUInt32LE(0, o); o += 4;
+  t.writeUInt16LE(1, o); o += 2; t.writeUInt16LE(0x9003, o); t.writeUInt16LE(2, o + 2); t.writeUInt32LE(ascii.length, o + 4); t.writeUInt32LE(44, o + 8); o += 12; t.writeUInt32LE(0, o); o += 4;
+  ascii.copy(t, o);
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), t]), seg = Buffer.alloc(4); seg.writeUInt16BE(0xFFE1, 0); seg.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([jpg.slice(0, 2), seg, body, jpg.slice(2)]);
+}
+(async () => {
+  for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
+  const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const pg = await b.newPage(); await pg.setViewport({ width: 820, height: 1180, isMobile: false, hasTouch: true });
+  const errs = []; pg.on('pageerror', e => { errs.push(e.message); if (process.env.DBG) console.log('PAGEERR', e.stack); });
+  const ck = sel => pg.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent) || document.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); }, sel);
+  const recs = (k) => pg.evaluate(k => Object.values(window.__team.recs).filter(r => !r.del && r.d && r.k === k).map(r => ({ id: r.id, d: r.d })), k);
+  await pg.setCookie({ name: 'who', value: 'owner%40x.no', domain: 'localhost', path: '/' });
+  /* a camera for the test: a canvas stream stands in for the phone's camera */
+  await pg.evaluateOnNewDocument(() => { if (!localStorage.getItem('team.lang')) localStorage.setItem('team.lang', 'en');
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480; let f = 0;
+    setInterval(() => { const x = c.getContext('2d'); x.fillStyle = 'hsl(' + (f++ * 20 % 360) + ',40%,50%)'; x.fillRect(0, 0, 640, 480); }, 50);
+    navigator.mediaDevices = navigator.mediaDevices || {}; navigator.mediaDevices.getUserMedia = () => Promise.resolve(c.captureStream(10)); });
+  await pg.goto(T); await pg.waitForSelector('form[data-form=setup]');
+  await pg.type('input[name=name]', 'Kari'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
+  await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
+  await pg.goto(T + '#insp'); await until(pg, () => !!document.querySelector('.t-insp2 [data-iquick]'), 15000);
+  /* start a photo round: only the name, the camera opens at once */
+  await ck('.t-insp2 [data-iquick]'); await until(pg, () => !!document.querySelector('form[data-iquickf]'));
+  await pg.type('form[data-iquickf] input[name=name]', 'Madeupveien 12'); await ck('form[data-iquickf] button[type=submit]');
+  check(await until(pg, () => !!document.querySelector('.t-cam video') && document.querySelector('.t-cam video').videoWidth > 0, 15000), '“Start a photo round” makes the inspection and opens Team\'s own camera');
+  const pi = (await recs('insp'))[0].id;
+  check(await pg.evaluate(() => /Take photos · Madeupveien 12/.test(document.querySelector('.t-camtop').textContent)), 'the camera says which inspection');
+  await pg.evaluate(() => { const c = [...document.querySelectorAll('.t-camchip')]; return c.length; });
+  await ck('[data-camplus]'); await until(pg, () => !!document.querySelector('[data-camnew]'));
+  await pg.type('[data-camnew]', 'Kjeller'); await pg.keyboard.press('Enter');
+  check(await until(pg, () => /Kjeller/.test((document.querySelector('.t-camchip.on') || {}).textContent || '')), '+ New place adds a place chip on the spot and chooses it');
+  await shot(pg, 'cam'); await ck('[data-camshut]'); await sl(300); await ck('[data-camshut]');
+  check(await until(pg, () => /2 taken/.test(document.querySelector('.t-camcnt').textContent)), 'the shutter takes photo after photo');
+  await ck('[data-camdone]');
+  check(await until(pg, async () => true) && await until(pg, (id) => Object.values(window.__team.recs).filter(r => !r.del && r.k === 'iph' && r.d && r.d.pi === id && r.d.pf && r.d.pf.fid).length === 2, 20000, pi), 'two photo records with their files');
+  let ph = await recs('iph');
+  check(ph.every(p => p.d.pl === 'Kjeller' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(p.d.dt) && p.d.to === ''), 'each keeps its place, the moment it was taken, and lies in the pile');
+  check(!(await pg.$('.t-cam')) && await until(pg, () => /2 photos to sort/.test((document.querySelector('.t-phpile') || {}).textContent || '')), 'Done closes the camera; Building parts shows “2 photos to sort”');
+  /* upload: a PNG becomes JPG, the camera date comes from EXIF */
+  const jpgB64 = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#58a'; x.fillRect(0, 0, 800, 600); return c.toDataURL('image/jpeg', .8).split(',')[1]; });
+  const pngB64 = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#a85'; x.fillRect(0, 0, 900, 600); return c.toDataURL('image/png').split(',')[1]; });
+  const f1 = path.join(tmp, 'IMG_4101.jpg'), f2 = path.join(tmp, 'skisse.png');
+  fs.writeFileSync(f1, withExif(Buffer.from(jpgB64, 'base64'), '2026:11:28 13:40:00')); fs.writeFileSync(f2, Buffer.from(pngB64, 'base64'));
+  await (await pg.$('input[data-iphup]')).uploadFile(f1, f2);
+  check(await until(pg, (id) => Object.values(window.__team.recs).filter(r => !r.del && r.k === 'iph' && r.d && r.d.pi === id).length === 4, 20000, pi), 'two uploaded photos join the pile');
+  ph = await recs('iph'); const ex = ph.find(p => /^2026-11-28T13:40/.test(p.d.dt));
+  check(!!ex, 'the uploaded JPEG keeps the camera\'s own date (EXIF) ' + JSON.stringify(ph.map(p => p.d.dt)));
+  const kinds = await pg.evaluate(async (ids) => { const out = []; for (const id of ids) { const r = window.__team.recs[id]; const b = await window.__ih_get(r.d); out.push(b ? b.type : null); } return out; }, ph.map(p => p.id)).catch(() => null);
+  /* sorting: choose photos, add a new NS part while sorting, the photos go on it */
+  await ck('[data-iphsort$=":todo"]'); await until(pg, () => document.querySelectorAll('.t-sheet [data-iphsel]').length === 4);
+  check(await pg.evaluate(() => [...document.querySelectorAll('.t-sheet .t-phday')].length === 2 && /28 November 2026/i.test(document.querySelector('.t-sheet .t-phday').textContent)), 'the photos are grouped by the day they were taken, the oldest first');
+  await shot(pg, 'sort'); const sels = await pg.$$('.t-sheet [data-iphsel]'); await sels[1].click(); await sels[2].click();
+  check(await until(pg, () => /2 chosen/.test(document.querySelector('.t-phwhere').textContent)), 'tapping photos chooses them');
+  await sl(300); await shot(pg, 'chosen'); await ck('.t-sheet [data-iphadd]'); await until(pg, () => !!document.querySelector('[data-iphnq]'));
+  await pg.type('[data-iphnq]', '332');
+  check(await until(pg, () => !!document.querySelector('[data-iphnew="332"]')), '“Add building part” searches NS 3451 while sorting');
+  await ck('[data-iphnew="332"]');
+  check(await until(pg, (id) => { const r = Object.values(window.__team.recs).find(x => x.id === id); return r && (r.d.parts || []).some(p => p.c === '332'); }, 10000, pi), 'the part is added to the inspection');
+  check(await until(pg, () => Object.values(window.__team.recs).filter(r => !r.del && r.k === 'iph' && r.d && r.d.to === '332').length === 2), 'and the two photos lie on it');
+  await until(pg, () => document.querySelectorAll('.t-sheet [data-iphsel]').length === 2);
+  await (await pg.$$('.t-sheet [data-iphsel]'))[0].click(); await until(pg, () => !!document.querySelector('.t-sheet [data-iphto="gen"]'));
+  await ck('.t-sheet [data-iphto="gen"]');
+  check(await until(pg, () => Object.values(window.__team.recs).filter(r => !r.del && r.k === 'iph' && r.d && r.d.to === 'gen').length === 1), '“General” keeps a photo for the report\'s photo documentation');
+  /* open as a tab, close it again */
+  await ck('.t-sheet [data-iphtab$=":1"]');
+  check(await until(pg, () => document.querySelectorAll('.dc-fsteps [data-istep]').length === 4 && !!document.querySelector('.t-phtab')), '“Open as a tab” gives the inspection a Photos step and opens it');
+  check(await pg.evaluate(() => /1 photo to sort/.test(document.querySelector('.dc-fsteps [data-istep="i"]').textContent)), 'the step says how many are left to sort');
+  await sl(400); await shot(pg, 'tab'); await ck('[data-iphtab$=":0"]');
+  check(await until(pg, () => document.querySelectorAll('.dc-fsteps [data-istep]').length === 3), '“Close the tab” takes it away again');
+  /* the part shows its photos */
+  await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('[data-ipart$=":332"]')); await ck('[data-ipart$=":332"]');
+  await sl(800); await shot(pg, 'part');
+  check(await until(pg, () => document.querySelectorAll('.t-phmini img').length === 2), 'the anlegg shows the photos laid on it');
+  /* the report: only sorted photos, in Photo documentation */
+  await ck('[data-istep="r"]');
+  check(await until(pg, () => { const d = document.querySelector('.t-insp2 .rp-doc'); return !!d && !!d.querySelector('.rp-fdoc'); }, 20000), 'the report has Photo documentation');
+  const fd = await pg.evaluate(() => { const s = document.querySelector('.t-insp2 .rp-doc .rp-fdoc'); return { n: s.querySelectorAll('img[data-rph]').length, t: s.innerText }; });
+  check(fd.n === 3 && /General/.test(fd.t) && /332/.test(fd.t), 'with the three sorted photos – the unsorted one stays out ' + JSON.stringify(fd));
+  /* the zip: a folder per anlegg, names by the team's rule */
+  await pg.evaluate(() => { window.__got = []; window.PagedPdf.share = f => { window.__got.push(f); }; document.querySelector('[data-idlm]').click(); });
+  check(await until(pg, () => !!document.querySelector('[data-idls="ph"]')), 'Download offers “Photos (.zip)”');
+  await pg.evaluate(() => { const set = (k, on) => { const c = document.querySelector('[data-idls="' + k + '"]'); if (c && c.checked !== on) c.click(); }; set('pdf', false); set('x', false); set('ph', true); document.querySelector('[data-idlgo]').click(); });
+  check(await until(pg, () => window.__got.length === 1, 30000), 'the photo zip is made');
+  const zb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return { name: f.name, b64: btoa(s) }; });
+  const zn = Object.keys(unzip(Buffer.from(zb.b64, 'base64'), true));
+  check(zn.length === 3 && zn.filter(n => /^332[^/]*\/332_Kjeller_\d{4}-\d{2}-\d{2}_00[12]\.jpg$/.test(n)).length === 2 && zn.includes('General/General_2026-11-28_001.jpg'), 'a folder per anlegg and names by the rule: anlegg_place_date_number.jpg ' + JSON.stringify(zn));
+  /* the team's rule changes the names */
+  await pg.evaluate(() => { location.hash = '#overview'; }); await until(pg, () => !!document.querySelector('[data-act=settings]'), 15000);
+  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'), 8000); await pg.evaluate(() => document.querySelector('[data-settab=team]').click());
+  check(await until(pg, () => !!document.querySelector('select[data-phnp="pl"]') && /332|360\.000/.test(document.querySelector('.t-phnex').textContent)), 'Settings → The team has “Photo names” with an example');
+  const setSel = (sel, v) => pg.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
+  await setSel('select[data-phnp="pl"]', '0'); await until(pg, () => !/Teknisk/.test(document.querySelector('.t-phnex').textContent));
+  await setSel('select[data-phnp="bno"]', '0'); await until(pg, () => !/^10027/.test(document.querySelector('.t-phnex code').textContent));
+  await setSel('select[data-phnsep]', '-');
+  check(await until(pg, () => document.querySelector('.t-phnex code').textContent === '360.000-2026-12-02-001.jpg'), 'turning pieces off and changing the separator shows at once ' + await pg.evaluate(() => document.querySelector('.t-phnex code').textContent));
+  await pg.keyboard.press('Escape'); await pg.evaluate(() => { const x = document.querySelector('.t-sheet [data-act=close]'); if (x) x.click(); }); await sl(400);
+  await pg.goto(T + '#in=' + pi); await until(pg, () => !!document.querySelector('[data-idlm]'), 20000);
+  await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); }); await sl(200);
+  await pg.evaluate(() => { const set = (k, on) => { const c = document.querySelector('[data-idls="' + k + '"]'); if (c && c.checked !== on) c.click(); }; set('pdf', false); set('x', false); set('ph', true); document.querySelector('[data-idlgo]').click(); });
+  await until(pg, () => window.__got.length === 1, 30000);
+  const zb2 = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
+  const zn2 = Object.keys(unzip(Buffer.from(zb2, 'base64'), true));
+  check(zn2.some(n => /\/332-\d{4}-\d{2}-\d{2}-001\.jpg$/.test(n)), 'the team\'s photo name rule is followed ' + JSON.stringify(zn2));
+  /* the Excel has the photo list */
+  await pg.evaluate(() => { window.__got = []; document.querySelector('[data-idlm]').click(); }); await sl(200);
+  await pg.evaluate(() => { const set = (k, on) => { const c = document.querySelector('[data-idls="' + k + '"]'); if (c && c.checked !== on) c.click(); }; set('pdf', false); set('x', true); set('ph', false); document.querySelector('[data-idlgo]').click(); });
+  check(await until(pg, () => window.__got.length === 1, 60000), 'the Excel is made');
+  const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
+  const zf = unzip(Buffer.from(xb, 'base64'));
+  check(/Photo list/.test(zf['xl/workbook.xml'] || '') && /332-\d{4}-\d{2}-\d{2}-001\.jpg/.test(zf['xl/worksheets/sheet6.xml'] || ''), 'the Excel has the photo list with the file names');
+  /* the server only has ciphertext */
+  const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs.filter(r => r.k === 'iph')); });
+  check(/"k":"iph"/.test(srvRec) && !/Kjeller|332/.test(srvRec), 'the server only has the photo records encrypted');
+  check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
+  await b.close(); done();
+})().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });

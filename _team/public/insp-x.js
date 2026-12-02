@@ -256,7 +256,12 @@
       prow(P.anOf(p), P.partName(p.c, D.d), L.tg, L.kg, L.kt, q.dt || '', k('ui.tx-pl-ok', 'Unchanged since {y} – checked {d}', { y: String(L.dt || '').slice(0, 4) || '–', d: q.dt ? P.fmt(q.dt, { day: 'numeric', month: 'short', year: 'numeric' }) : '' }), ''); });
     if (tr === 1) TP.set(0, 1, k('ui.tx-none', 'No findings yet.'), S.mut);
     TP.filter = 'A1:J' + Math.max(2, tr);
-    return pack([W, B, O, G, TP], st, media, D.XZ);
+    /* ---- Photo list: every sorted photo of the photo round with the name it has in the zip (JP 2026-12-02) ---- */
+    var PL = P.phList || [], sheets = [W, B, O, G, TP];
+    if (PL.length) { var BL = new Sheet(k('ui.tx-phlist', 'Photo list')); BL.freeze = [0, 1]; BL.land = true; BL.fitH = 0;
+      [[k('ui.tx-phfile', 'File name'), 56], ['Anlegg nr', 12], [k('ui.tx-part', 'Building part'), 30], [k('ui.tb-where', 'Where'), 16], [k('ui.tx-phtaken', 'Taken'), 17], [k('ui.tx-phby', 'Taken by'), 18]].forEach(function (h, c) { BL.set(c, 0, h[0], S.h); BL.cols[c] = h[1]; });
+      PL.forEach(function (q, i) { [q.f, q.an, q.part, q.pl, q.dt, q.by].forEach(function (v, c) { BL.set(c, i + 1, v, S.td); }); }); BL.filter = 'A1:F' + (PL.length + 1); sheets.push(BL); }
+    return pack(sheets, st, media, D.XZ);
   }
   window.InspX = { build: build };
 })();

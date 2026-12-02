@@ -661,7 +661,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '0d433a5d11a2';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'b3d5d06e4b13';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1021,7 +1021,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (rank() < 3) return '';
     if (tab === 'roles') return accessCard();
     return '<div class="t-setrow"><span><b>' + L('Team name', 'Navn på teamet') + '</b><small>' + esc(S.me.team.name) + '</small></span><button class="t-btn ghost sm" type="button" data-act="renameTeam">' + L('Change', 'Endre') + '</button></div>' +
-        palAdmin() + dtabsAdmin() + flowAdmin() + clockAdmin() + lockAdmin() +
+        palAdmin() + dtabsAdmin() + flowAdmin() + clockAdmin() + lockAdmin() + phnAdmin() +
         (S.me.isOwner ? '<p class="t-h">' + L('From /cmd', 'Fra /cmd') + '</p><div class="t-setrow"><span><b>' + L('Import from /cmd', 'Importer fra /cmd') + '</b><small>' + L('A project or all your lists, sent from /cmd (Work → Documentation → Send to Team)', 'Et prosjekt eller alle listene dine, sendt fra /cmd (Jobb → Dokumentasjon → Send til Team)') + '</small></span><button class="t-btn ghost sm" type="button" id="dcImport" data-act="dcImportPick">' + L('Choose file', 'Velg fil') + '</button><input type="file" accept=".json,application/json" data-dcimport hidden></div>' : '') +
         '<p class="t-h">' + L('Backup', 'Sikkerhetskopi') + '</p><div class="t-setrow"><span><b>' + L('Backup of the team', 'Sikkerhetskopi av teamet') + '</b><small>' + L('A copy of everything in the team, encrypted', 'En kopi av alt i teamet, kryptert') + '</small></span><button class="t-btn ghost sm" type="button" data-act="backup">' + L('Open', 'Åpne') + '</button></div>';
   }
@@ -2020,6 +2020,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   document.addEventListener('visibilitychange', function () { if (!document.hidden) lockIdle(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.unlocked && Date.now() - RQ.at > 60000) loadRq(); });   /* someone may have asked to join meanwhile */
   setInterval(lockIdle, 30000);
+  /* the names photos from a befaring's photo round get (JP 2026-12-02): pieces on or off, in the order you set – one rule for the team */
+  var PHNP = [['bno', 'Building number', 'Byggnummer', '10027'], ['an', 'Anlegg', 'Anlegg', '360.000'], ['pl', 'Place', 'Sted', 'Teknisk-rom'], ['dt', 'Date taken', 'Dato tatt', '2026-12-02'], ['n', 'Running number', 'Løpenummer', '001']];
+  function phnCfg() { var r = S.recs && S.recs.cfginspphname, d = r && !r.del && r.d ? r.d : {}; return { p: d.p && typeof d.p === 'object' ? d.p : { bno: 1, an: 2, pl: 3, dt: 4, n: 5 }, sep: d.sep === '-' || d.sep === ' ' ? d.sep : '_' }; }
+  function phnEx(c) { return PHNP.filter(function (q) { return +c.p[q[0]] > 0; }).sort(function (a, b) { return c.p[a[0]] - c.p[b[0]]; }).map(function (q) { return q[3]; }).join(c.sep) + '.jpg'; }
+  function phnAdmin() {
+    if (rank() < 3) return ''; var c = phnCfg(), n = PHNP.length;
+    return '<p class="t-h">' + L('Photo names', 'Navn på bilder') + '</p><div class="t-setrow t-phnrow"><span><b>' + L('Photos from a photo round', 'Bilder fra en fotorunde') + '</b><small>' + L('Each photo gets its name when it is sorted onto an anlegg. Choose the pieces and their order.', 'Hvert bilde får navnet sitt når det sorteres på et anlegg. Velg delene og rekkefølgen.') + '</small></span></div>' +
+      '<div class="t-phnlist">' + PHNP.map(function (q) { var v = +c.p[q[0]] || 0; return '<label class="t-phnp"><span>' + L(q[1], q[2]) + '</span><select data-phnp="' + q[0] + '" aria-label="' + esc(L(q[1], q[2])) + '"><option value="0"' + (v ? '' : ' selected') + '>' + L('Off', 'Av') + '</option>' + Array.from({ length: n }, function (_, i) { return '<option value="' + (i + 1) + '"' + (v === i + 1 ? ' selected' : '') + '>' + (i + 1) + '</option>'; }).join('') + '</select></label>'; }).join('') +
+      '<label class="t-phnp"><span>' + L('Between the pieces', 'Mellom delene') + '</span><select data-phnsep><option value="_"' + (c.sep === '_' ? ' selected' : '') + '>_</option><option value="-"' + (c.sep === '-' ? ' selected' : '') + '>-</option><option value=" "' + (c.sep === ' ' ? ' selected' : '') + '>' + L('space', 'mellomrom') + '</option></select></label></div>' +
+      '<p class="t-small t-phnex">' + L('Example', 'Eksempel') + ': <code>' + esc(phnEx(c)) + '</code></p>';
+  }
+  async function phnSet(key, v) { var c = phnCfg(), d = { p: Object.assign({}, c.p), sep: c.sep }; if (key === 'sep') d.sep = v; else { var old = +d.p[key] || 0; v = +v || 0; if (v) PHNP.forEach(function (q) { if (q[0] !== key && +d.p[q[0]] === v) d.p[q[0]] = old || 0; }); d.p[key] = v; }
+    if (!PHNP.some(function (q) { return +d.p[q[0]] > 0; })) { toast(L('Keep at least one piece', 'Behold minst én del')); if (S.sheet) settingsSheet(); return; }
+    if (await putRec('cfg', 'cfginspphname', d, L('Photo names', 'Navn på bilder'))) { if (S.sheet) settingsSheet(); toast(L('Saved for everyone in the team', 'Lagret for alle i teamet')); } }
   function lockAdmin() {
     if (rank() < 3) return '';
     var m = lockMin();
@@ -2188,6 +2202,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (t.hasAttribute('data-pgoff')) return pageSet(t.dataset.pgoff, t.checked);
     if (t.hasAttribute('data-clockteam')) return clockSet({ on: t.checked });
     if (t.hasAttribute('data-lockmin')) return lockSet(+t.value || 0);
+    if (t.dataset.phnp) return phnSet(t.dataset.phnp, t.value);
+    if (t.hasAttribute('data-phnsep')) return phnSet('sep', t.value);
     if (t.hasAttribute('data-acclen')) return setAccess(t.value);
     if (t.dataset.clockm) return clockSet({ who: t.dataset.clockm, allow: t.checked });
     if (t.hasAttribute('data-push')) { setPush(t.checked).then(function () { t.checked = pushOn(); }); return; }
