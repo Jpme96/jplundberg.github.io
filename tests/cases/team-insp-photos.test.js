@@ -87,6 +87,15 @@ function withExif(jpg, when) {
   /* sorting: choose photos, add a new NS part while sorting, the photos go on it */
   await ck('[data-iphsort$=":todo"]'); await until(pg, () => document.querySelectorAll('.t-sheet [data-iphsel]').length === 4);
   check(await pg.evaluate(() => [...document.querySelectorAll('.t-sheet .t-phday')].length === 2 && /28 November 2026/i.test(document.querySelector('.t-sheet .t-phday').textContent)), 'the photos are grouped by the day they were taken, the oldest first');
+  /* a photo large: the magnifier opens it, › goes on, Choose marks it, Esc closes (JP 15:48) */
+  await ck('.t-sheet .t-phzoom');
+  check(await until(pg, () => { const i = document.querySelector('.t-phview .t-pvimg img'); return !!i && /^blob:/.test(i.src) && /1 \/ 4/.test(document.querySelector('.t-pvtop').textContent); }), 'the magnifier shows the photo large, 1 / 4');
+  await sl(700); await shot(pg, 'view'); await ck('.t-phview [data-pvgo="1"]'); await until(pg, () => /2 \/ 4/.test(document.querySelector('.t-pvtop').textContent));
+  await ck('.t-phview [data-pvsel]');
+  check(await until(pg, () => /Chosen/.test(document.querySelector('[data-pvsel]').textContent) && document.querySelectorAll('.t-sheet .t-ph.on').length === 1), '› goes to the next one and Choose marks it in the grid');
+  await ck('.t-phview [data-pvsel]'); await pg.keyboard.press('Escape');
+  check(await until(pg, () => !document.querySelector('.t-phview') && !!document.querySelector('.t-sheet') && !document.querySelector('.t-sheet .t-ph.on')), 'Esc closes the large view and the sheet stays');
+  check(await pg.evaluate(() => /Download all 4 photos/.test(document.querySelector('.t-sheet').innerText)), 'with nothing chosen the sheet offers all photos as a zip');
   await shot(pg, 'sort'); const sels = await pg.$$('.t-sheet [data-iphsel]'); await sels[1].click(); await sels[2].click();
   check(await until(pg, () => /2 chosen/.test(document.querySelector('.t-phwhere').textContent)), 'tapping photos chooses them');
   await sl(300); await shot(pg, 'chosen'); await ck('.t-sheet [data-iphadd]'); await until(pg, () => !!document.querySelector('[data-iphnq]'));
@@ -121,7 +130,7 @@ function withExif(jpg, when) {
   check(await until(pg, () => window.__got.length === 1, 30000), 'the photo zip is made');
   const zb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return { name: f.name, b64: btoa(s) }; });
   const zn = Object.keys(unzip(Buffer.from(zb.b64, 'base64'), true));
-  check(zn.length === 3 && zn.filter(n => /^332[^/]*\/332_Kjeller_\d{4}-\d{2}-\d{2}_00[12]\.jpg$/.test(n)).length === 2 && zn.includes('General/General_2026-11-28_001.jpg'), 'a folder per anlegg and names by the rule: anlegg_place_date_number.jpg ' + JSON.stringify(zn));
+  check(zn.length === 4 && zn.some(n => /^Unsorted\/Unsorted_[^/]*\.jpg$/.test(n)) && zn.filter(n => /^332[^/]*\/332_Kjeller_\d{4}-\d{2}-\d{2}_00[12]\.jpg$/.test(n)).length === 2 && zn.includes('General/General_2026-11-28_001.jpg'), 'all photos: a folder per anlegg, the unsorted in their own, names by the rule: anlegg_place_date_number.jpg ' + JSON.stringify(zn));
   /* the team's rule changes the names */
   await pg.evaluate(() => { location.hash = '#overview'; }); await until(pg, () => !!document.querySelector('[data-act=settings]'), 15000);
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'), 8000); await pg.evaluate(() => document.querySelector('[data-settab=team]').click());

@@ -615,11 +615,11 @@
       return '<li class="kit-item dx-row"><button type="button" class="kit-main" data-ixsheet="' + q[0] + '"><span class="kit-ic" style="--c:var(--ok)"><b>' + q[0] + '</b></span><span class="kit-x"><b>' + esc(q[1]) + '</b><small>' + esc(q[2]) + '</small></span><i class="bi bi-chevron-right fdv-go"></i></button></li>'; }).join('') + '</ul><p class="muted dc-help">' + esc(k('ui.tb-xl-note', 'The numbers on the Dashboard are worked out from Building parts, so they follow if someone changes a row in Excel.')) + '</p>';
   }
   function dlMenu(r) {
-    var sel = IS.dls || { pdf: 1, x: 1 }, n = (sel.pdf ? 1 : 0) + (sel.x ? 1 : 0) + (sel.ph && pics(r.id).some(function (p) { return p.to; }) ? 1 : 0), open = IS.dlm === r.id;
+    var sel = IS.dls || { pdf: 1, x: 1 }, nph = pics(r.id).length, n = (sel.pdf ? 1 : 0) + (sel.x ? 1 : 0) + (sel.ph && nph ? 1 : 0), open = IS.dlm === r.id;
     var it = function (key, icon, label, sub) { return '<label class="dc-dlit"><input type="checkbox" data-idls="' + key + '"' + (sel[key] ? ' checked' : '') + '><i class="bi bi-' + icon + '"></i><span><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></span></label>'; };
     return '<span class="dc-addm dc-dlm t-idlm"><button type="button" class="pill-btn" data-idlm="' + esc(r.id) + '" aria-expanded="' + open + '"><i class="bi bi-download"></i> ' + esc(k('ui.dc-dl', 'Download')) + ' <i class="bi bi-chevron-down"></i></button>' +
-      '<span class="dc-addlist dc-dllist" role="menu"' + (open ? '' : ' hidden') + '><span class="dc-dlall"><i class="bi bi-box-seam"></i><span><b>' + esc(k('ui.tb-dl-all', 'All in one')) + '</b><small>' + esc(k('ui.tb-dl-all-s', 'The report (PDF), the Excel and the sorted photos in one .zip')) + '</small></span><button type="button" class="pill-btn sm" data-idlall="' + esc(r.id) + '"><span>' + esc(k('ui.dc-dl', 'Download')) + '</span></button></span>' +
-      '<small class="dc-dlor">' + esc(k('ui.dc-dl-or', '… or choose yourself:')) + '</small>' + it('pdf', 'file-earmark-pdf', k('ui.tb-s-r', 'Report'), k('ui.tb-dl-pdf-s', 'PDF, A4 – what you see below')) + it('x', 'file-earmark-excel', k('ui.tb-dl-x', 'Excel with photos'), k('ui.tb-dl-x-s', 'Dashboard, Building parts, Summary and Photos')) + (pics(r.id).some(function (p) { return p.to; }) ? it('ph', 'images', k('ui.tb-dl-ph', 'Photos (.zip)'), k('ui.tb-dl-ph-s', 'A folder per anlegg, named by the team\'s rule – for the FDV system')) : '') +
+      '<span class="dc-addlist dc-dllist" role="menu"' + (open ? '' : ' hidden') + '><span class="dc-dlall"><i class="bi bi-box-seam"></i><span><b>' + esc(k('ui.tb-dl-all', 'All in one')) + '</b><small>' + esc(k('ui.tb-dl-all-s', 'The report (PDF), the Excel and the photos in one .zip')) + '</small></span><button type="button" class="pill-btn sm" data-idlall="' + esc(r.id) + '"><span>' + esc(k('ui.dc-dl', 'Download')) + '</span></button></span>' +
+      '<small class="dc-dlor">' + esc(k('ui.dc-dl-or', '… or choose yourself:')) + '</small>' + it('pdf', 'file-earmark-pdf', k('ui.tb-s-r', 'Report'), k('ui.tb-dl-pdf-s', 'PDF, A4 – what you see below')) + it('x', 'file-earmark-excel', k('ui.tb-dl-x', 'Excel with photos'), k('ui.tb-dl-x-s', 'Dashboard, Building parts, Summary and Photos')) + (nph ? it('ph', 'images', k('ui.tb-dl-ph', 'Photos (.zip)'), k('ui.tb-dl-ph-all', 'All {n} photos – a folder per anlegg, the unsorted ones in their own, named by the team\'s rule', { n: nph })) : '') +
       '<span class="dc-dlgo"><button type="button" class="pill-btn ghost" data-idlgo="' + esc(r.id) + '"' + (n ? '' : ' disabled') + '>' + esc(k('ui.dc-dl-go', 'Download the chosen ({n})', { n: n })) + '</button></span></span></span>';
   }
   /* every photo in one 4:3 frame, cropped to fill (JP 17:28) – from the middle, or where the cover's slider says */
@@ -694,7 +694,7 @@
   function download(id, what) {
     var r = rec(id); if (!r) return; var nm = names(full(r));
     var jobs = [what.pdf ? makePdf(id) : null, what.x ? xlFile(id) : null].filter(Boolean);
-    if (what.ph && pics(id).some(function (p) { return p.to; })) { if (!jobs.length) { phZip(id); return; } jobs.push(phEntries(id)); }
+    if (what.ph && pics(id).length) { if (!jobs.length) { phZip(id); return; } jobs.push(phEntries(id)); }
     Promise.all(jobs).then(function (files) {
       files = files.filter(Boolean); if (!files.length) return;
       var phs = files.filter(Array.isArray)[0] || []; files = files.filter(function (x) { return !Array.isArray(x); });
@@ -798,11 +798,11 @@
   }
   function phDir(r, p) { var pt = (r.d.parts || []).filter(function (x) { return x.c === p.to; })[0]; return p.to === 'gen' ? clean(k('ui.tb-ph-gen', 'General')) + (p.pl ? '/' + clean(p.pl) : '') : !p.to ? clean(k('ui.tb-ph-pile', 'Unsorted')) : clean((pt && pt.src === 'x' ? anOf(pt) : p.to) + ' ' + partName(p.to, r.d)); }
   /* the zip for the FDV system: a folder per anlegg, the names by the rule – only sorted photos, or the ones chosen */
-  function phEntries(pi) { var r = rec(pi); if (!r) return Promise.resolve([]); var all = pics(pi), list = all.filter(function (p) { return p.to; }), nm = phNames(r, list);
+  function phEntries(pi) { var r = rec(pi); if (!r) return Promise.resolve([]); var all = pics(pi), list = all, nm = phNames(r, list);   /* every photo – the unsorted ones in their own folder (JP 15:48) */
     return list.reduce(function (pr, p) { return pr.then(function (es) { return photoBlob({ photo: p.ph, pf: p.pf }).then(function (b) { if (!b) return es; return b.arrayBuffer().then(function (ab) { es.push({ name: phDir(r, p) + '/' + nm[p.id], text: new Uint8Array(ab) }); return es; }); }); }); }, Promise.resolve([])); }
   function phZip(pi, ids) {
-    var r = rec(pi); if (!r) return; var all = pics(pi), list = ids ? all.filter(function (p) { return ids.indexOf(p.id) >= 0; }) : all.filter(function (p) { return p.to; });
-    if (!list.length) { H.toast(k('ui.tb-ph-none', 'No sorted photos yet.')); return; }
+    var r = rec(pi); if (!r) return; var all = pics(pi), list = ids ? all.filter(function (p) { return ids.indexOf(p.id) >= 0; }) : all;
+    if (!list.length) { H.toast(k('ui.tb-ph-none0', 'No photos yet.')); return; }
     var nm = phNames(r, all.filter(function (p) { return list.indexOf(p) >= 0; })); H.toast(k('ui.tb-ph-zip', 'Making the zip …'));
     return list.reduce(function (pr, p) { return pr.then(function (es) { return photoBlob({ photo: p.ph, pf: p.pf }).then(function (b) { if (!b) return es; return b.arrayBuffer().then(function (ab) { es.push({ name: phDir(r, p) + '/' + nm[p.id], text: new Uint8Array(ab) }); return es; }); }); }); }, Promise.resolve([]))
       .then(function (es) { if (!es.length) return; return window.DocCtl.XZ.packAll(es).then(function (z) { window.PagedPdf.share(new File([z], clean((r.d.no ? r.d.no + ' ' : '') + r.d.name) + '_' + clean(k('ui.tb-photos', 'Photos')) + '.zip', { type: 'application/zip' })); }); });
@@ -825,11 +825,37 @@
     var day = '', out = '';
     list.forEach(function (p) { var dd = phDay(p); if (dd !== day) { out += (day ? '</div>' : '') + '<p class="fdv-h t-phday">' + esc(dd) + '</p><div class="t-phgrid">'; day = dd; }
       var on = IS.ps && IS.ps.sel[p.id];
-      out += '<button type="button" class="t-ph' + (on ? ' on' : '') + '" data-iphsel="' + esc(p.id) + '" aria-pressed="' + !!on + '"><img data-iph="' + esc(p.ph) + '" alt="">' + (p.to ? '<span class="t-phto">' + esc(phLabel(r, p.to)) + '</span>' : p.pl ? '<span class="t-phpl">' + esc(p.pl) + '</span>' : '') + '<span class="t-phtm">' + esc(phTime(p)) + '</span>' + (p.pq ? '<span class="t-phq" title="' + esc(k('ui.ti-phwait', 'The photo waits for signal')) + '"><i class="bi bi-cloud-arrow-up"></i></span>' : '') + '<span class="t-phck">' + (on ? '✓' : '') + '</span></button>'; });
+      out += '<button type="button" class="t-ph' + (on ? ' on' : '') + '" data-iphsel="' + esc(p.id) + '" aria-pressed="' + !!on + '"><img data-iph="' + esc(p.ph) + '" alt="">' + (p.to ? '<span class="t-phto">' + esc(phLabel(r, p.to)) + '</span>' : p.pl ? '<span class="t-phpl">' + esc(p.pl) + '</span>' : '') + '<span class="t-phtm">' + esc(phTime(p)) + '</span><span class="t-phzoom" data-iphview="' + esc(p.id) + '" role="button" aria-label="' + esc(k('ui.tb-ph-view', 'Show the photo large')) + '"><i class="bi bi-arrows-angle-expand"></i></span>' + (p.pq ? '<span class="t-phq" title="' + esc(k('ui.ti-phwait', 'The photo waits for signal')) + '"><i class="bi bi-cloud-arrow-up"></i></span>' : '') + '<span class="t-phck">' + (on ? '✓' : '') + '</span></button>'; });
     return out + (day ? '</div>' : '');
   }
+  /* a photo large (JP 15:48 "a preview of my upload"): ‹ › and the arrow keys or a swipe go through the photos shown, Choose marks it like a tap on the tile */
+  var PV0 = null;
+  function phView(id) {
+    var p0 = (H.recs()[id] || {}).d; if (!p0) return; var pi = p0.pi, r = rec(pi); if (!r) return;
+    var flt = IS.ps && IS.ps.flt === 'todo' ? function (p) { return !p.to; } : function () { return true; }, list = pics(pi).filter(flt), i = Math.max(0, list.map(function (p) { return p.id; }).indexOf(id));
+    if (!PV0) { var el = document.createElement('div'); el.className = 't-phview'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); PV0 = { el: el, url: '' };
+      var x0 = null; el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true }); el.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) phViewGo(dx < 0 ? 1 : -1); }); }
+    PV0.list = list; PV0.i = i; phViewDraw();
+  }
+  function phViewGo(d) { if (!PV0) return; var n = PV0.list.length; if (!n) return; PV0.i = (PV0.i + d + n) % n; phViewDraw(); }
+  function phViewClose() { if (!PV0) return; if (PV0.url) URL.revokeObjectURL(PV0.url); PV0.el.remove(); PV0 = null; }
+  function phViewDraw() {
+    var p = PV0.list[PV0.i], r = rec(p.pi), on = IS.ps && IS.ps.sel[p.id], n = PV0.list.length;
+    PV0.el.innerHTML = '<div class="t-pvtop"><span>' + esc((PV0.i + 1) + ' / ' + n) + '</span><button type="button" class="t-pvx" data-pvx aria-label="' + esc(k('ui.close', 'Close')) + '">✕</button></div>' +
+      '<div class="t-pvimg"><img alt=""></div>' + (n > 1 ? '<button type="button" class="t-pvnav l" data-pvgo="-1" aria-label="‹">‹</button><button type="button" class="t-pvnav r" data-pvgo="1" aria-label="›">›</button>' : '') +
+      '<div class="t-pvbot"><span>' + esc([phDay(p) + ' ' + phTime(p), p.pl, p.to ? phLabel(r, p.to) : k('ui.tb-ph-pile', 'Unsorted')].filter(Boolean).join(' · ')) + '</span>' + (IS.ps ? '<button type="button" class="t-btn' + (on ? '' : ' ghost') + ' sm" data-pvsel>' + esc(on ? k('ui.tb-ph-chosen1', 'Chosen ✓') : k('ui.tb-ph-choose', 'Choose')) + '</button>' : '') + '</div>';
+    var me = PV0; photoBlob({ photo: p.ph, pf: p.pf }).then(function (b) { if (!b || PV0 !== me || me.list[me.i] !== p) return; if (me.url) URL.revokeObjectURL(me.url); me.url = URL.createObjectURL(b); var im = me.el.querySelector('.t-pvimg img'); if (im) im.src = me.url; });
+  }
+  document.addEventListener('click', function (e) {
+    if (!PV0 || !PV0.el.contains(e.target)) return; var b = e.target.closest('button');
+    if (!b) { if (e.target.classList.contains('t-pvimg')) phViewClose(); return; }
+    if (b.hasAttribute('data-pvx')) phViewClose();
+    else if (b.dataset.pvgo) phViewGo(+b.dataset.pvgo);
+    else if (b.hasAttribute('data-pvsel') && IS.ps) { var p = PV0.list[PV0.i]; IS.ps.sel[p.id] = !IS.ps.sel[p.id]; var t = document.querySelector('[data-iphsel="' + CSS.escape(p.id) + '"]'); if (t) { t.classList.toggle('on', !!IS.ps.sel[p.id]); t.setAttribute('aria-pressed', String(!!IS.ps.sel[p.id])); var ck = t.querySelector('.t-phck'); if (ck) ck.textContent = IS.ps.sel[p.id] ? '✓' : ''; } phRedraw('where'); phViewDraw(); }
+  });
+  document.addEventListener('keydown', function (e) { if (!PV0) return; if (e.key === 'Escape') { e.stopPropagation(); phViewClose(); } else if (e.key === 'ArrowRight') phViewGo(1); else if (e.key === 'ArrowLeft') phViewGo(-1); }, true);
   function phWhere(r, ed) {
-    var S0 = IS.ps, ids = Object.keys(S0.sel).filter(function (x) { return S0.sel[x]; }); if (!ids.length) return '<p class="muted dc-help">' + esc(k('ui.tb-ph-tap', 'Tap the photos you want to sort or move.')) + '</p>';
+    var S0 = IS.ps, ids = Object.keys(S0.sel).filter(function (x) { return S0.sel[x]; }); if (!ids.length) return '<p class="muted dc-help">' + esc(k('ui.tb-ph-tap', 'Tap the photos you want to sort or move.')) + '</p>' + (pics(r.id).length ? '<p><button type="button" class="text-btn" data-iphdlall="' + esc(r.id) + '"><i class="bi bi-download"></i> ' + esc(k('ui.tb-ph-dlall', 'Download all {n} photos (.zip)', { n: pics(r.id).length })) + '</button></p>' : '');
     var all = pics(r.id), moved = all.some(function (p) { return S0.sel[p.id] && p.to; }), parts = partsOf(r, finds(r.id)), q = (S0.q || '').toLowerCase();
     var hits = parts.filter(function (p) { return !q || ((p.src === 'x' ? anOf(p) : p.c) + ' ' + partName(p.c, r.d)).toLowerCase().indexOf(q) >= 0; });
     var out = '<p class="t-phq2"><b>' + esc(k('ui.tb-ph-sel', '{n} chosen', { n: ids.length })) + '</b> – ' + esc(moved ? k('ui.tb-ph-moveto', 'move to') : k('ui.tb-ph-which', 'which anlegg?')) + '</p>';
@@ -936,6 +962,8 @@
     else if (t.hasAttribute('data-iphnq')) { IS.ps.nq = t.value; phRedraw('hits'); }
   });
   document.addEventListener('click', function (e) {
+    var zv = e.target.closest && e.target.closest('[data-iphview]'); if (zv) { e.preventDefault(); e.stopPropagation(); phView(zv.dataset.iphview); return; }
+    var dla = e.target.closest && e.target.closest('[data-iphdlall]'); if (dla) { phZip(dla.dataset.iphdlall); return; }
     var b = e.target.closest && e.target.closest('[data-iphsort],[data-iphcam],[data-iphsel],[data-iphto],[data-iphadd],[data-iphaddx],[data-iphnew],[data-iphdel],[data-iphdl],[data-iphtab],[data-iphall]'); if (!b || !H) return;
     if (b.dataset.iphsort) { var q = b.dataset.iphsort.split(':'); phOpen(q[0], q[1]); return; }
     if (b.dataset.iphcam) { camOpen(b.dataset.iphcam, true); return; }
