@@ -533,7 +533,7 @@ export class TeamStore {
     const r = await this.applyRec(email, me, team, b, acc);
     if (r.error) return json(r, r.status);
     if (b.k !== 'clk') await this.log(email, r.a, { k: b.k, id: b.id, s: logSum(b.s) });   /* clocking in and out stays out of the change log */
-    this.nudge(email, me, team, [b.k], [r.g]).catch(() => {});
+    if (!b.nq) this.nudge(email, me, team, [b.k], [r.g]).catch(() => {});   /* nq: the app says it is no news yet (a befaring with nothing in it) */
     return json({ ok: true, v: r.v, seq: r.seq, t: r.t });
   }
   /* many records in one go (Document control: a project and its lines). Each is checked on its own; one log line. */
@@ -543,7 +543,7 @@ export class TeamStore {
     const out = []; let n = 0;
     const gs = [];
     for (const x of list) { const r = await this.applyRec(email, me, team, x || {}, acc); if (!r.error) gs.push(r.g); out.push(r.error ? { id: x && x.id, error: r.error, status: r.status, rec: r.rec } : { id: x.id, v: r.v, seq: r.seq, t: r.t }); if (!r.error) n++; }
-    if (n) { await this.log(email, 'batch', { k: String(list[0].k || ''), n, s: logSum(b.s) }); this.nudge(email, me, team, list.map(x => x && x.k), gs).catch(() => {}); }
+    if (n) { await this.log(email, 'batch', { k: String(list[0].k || ''), n, s: logSum(b.s) }); { const ks = list.filter(x => x && !x.nq).map(x => x.k); if (ks.length) this.nudge(email, me, team, ks, gs).catch(() => {}); } }
     return json({ ok: true, results: out });
   }
   async applyRec(email, me, team, b, acc) {

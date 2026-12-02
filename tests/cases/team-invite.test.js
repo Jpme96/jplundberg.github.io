@@ -86,6 +86,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(A.tr['per@y.no'] === 'none' && A.pp['per@y.no'] && A.pp['per@y.no'][gA] === 'edit' && Object.keys(A.pp['per@y.no']).length === 1, 'Per sees only the chosen project, with Can edit ' + JSON.stringify([A.tr['per@y.no'], A.pp['per@y.no']]));
   check(await until(ola, () => !!document.querySelector('.t-tabs') && !document.querySelector('[data-go="insp"]') && !!document.querySelector('[data-go="meetings"]'), 20000), 'Ola\'s menu has no Inspections');
   check(await until(kari, () => !!document.querySelector('.t-tabs') && !document.querySelector('[data-go="insp"]'), 20000), 'nor Kari\'s (FDV team)');
+  /* closing the invite goes back to Settings → Members, not to the page behind (checked 2026-12-02) */
+  await openInvite(); await own.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click());
+  check(await until(own, () => !!document.querySelector('.t-settabs') && !document.querySelector('.t-invbody')), 'closing the invite goes back to Settings');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });

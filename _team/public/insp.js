@@ -789,7 +789,8 @@
       return f.slice(0, 262144).arrayBuffer().then(function (buf) { return exifDate(buf); }, function () { return ''; }).then(function (dt) {
         return shrink(f).then(function (b) { return addPic(pi, b, dt || isoNow(f.lastModified), pl).then(function (x) { ok++; if (x) got.push(x); }); }, function () { bad++; });
       }).then(function () { IS.phup.n++; var el = document.querySelector('.t-phprog'); if (el) el.textContent = k('ui.tb-ph-making', 'Making JPG … {n} of {m}', { n: IS.phup.n, m: IS.phup.of }); });
-    }); }, Promise.resolve()).then(function () { IS.phup = null; H.draw(); if (!quiet || bad) H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: ok }) + (bad ? ' – ' + k('ui.tb-ph-bad', '{n} could not be read', { n: bad }) : '')); return got; });
+    }); }, Promise.resolve()).then(function () { IS.phup = null; var r0 = rec(pi); if (ok && r0 && !r0.d.st && !locked(r0)) patch(pi, function (d) { d.st = 'go'; });   /* and so does the first photo */
+      H.draw(); if (!quiet || bad) H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: ok }) + (bad ? ' – ' + k('ui.tb-ph-bad', '{n} could not be read', { n: bad }) : '')); return got; });
   }
   /* the name a photo gets: the team's rule (Settings → The team → Photo names); empty pieces are skipped */
   var PHN = ['bno', 'an', 'pl', 'dt', 'n'];
@@ -1057,7 +1058,7 @@
     [['bid', p.bid], ['bname', p.bname], ['eid', p.eid], ['ename', p.ename], ['no', ''], ['name', p.bname || p.name]].forEach(function (q) { if (q[1] && f[q[0]] && !String(f[q[0]].value || '').trim()) f[q[0]].value = q[1]; });
   }
   /* saving a befaring's own fields (status, lock, cover, documents) – the record as it is now plus the change */
-  function patch(id, fn) { var r = rec(id); if (!r) return Promise.resolve(false); var d = JSON.parse(JSON.stringify(r.d)); if (fn(d) === false) return Promise.resolve(false); return H.put('insp', id, d, gOf(r)).then(function (ok) { H.draw(); return ok; }); }
+  function patch(id, fn) { var r = rec(id); if (!r) return Promise.resolve(false); var d = JSON.parse(JSON.stringify(r.d)); if (fn(d) === false) return Promise.resolve(false); if (!d.st && d.ps && Object.keys(d.ps).some(function (c) { return d.ps[c] && d.ps[c].st; })) d.st = 'go';   /* the first checked part sets it In progress (live audit 2026-12-02) */ return H.put('insp', id, d, gOf(r)).then(function (ok) { H.draw(); return ok; }); }
   function setCover(id, file) {
     var r = rec(id); if (!r || locked(r) || !can('insp', r)) return; var g = gOf(r);
     shrink(file).then(function (b) {

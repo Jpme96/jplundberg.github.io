@@ -600,19 +600,19 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     } finally { flushing = false; }
   }
   window.addEventListener('online', function () { flush(); });
-  async function putRec(kind, id, data, sum, g, quiet) {
+  async function putRec(kind, id, data, sum, g, quiet, nq) {
     var e = S.me.team.epoch, cur = S.recs[id];
     var s = await seal(data, id + '|' + kind + '|' + e, e);
     var sm = undefined;   /* no change log – nothing about the change is sent (JP 2026-11-24 22:57) */
     try {
-      var body = { id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }; if (g) body.g = g;
+      var body = { id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }; if (g) body.g = g; if (nq) body.nq = 1;
       var res = await api('rec', { method: 'PUT', body: body });
       S.recs[id] = { id: id, k: kind, v: res.v, t: res.t, by: S.me.email, e: e, d: data };
       S.raw[id] = { id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: res.v, t: res.t, by: S.me.email, seq: res.seq }; saveCache();
       S.seq = Math.max(S.seq, res.seq - 1);
       return true;
     } catch (err) {
-      if (err.offline) { enqueue(Object.assign({ id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }, g ? { g: g } : {})); S.recs[id] = Object.assign({}, cur || {}, { id: id, k: kind, by: S.me.email, e: e, d: data, del: 0, pending: 1 }); return true; }
+      if (err.offline) { enqueue(Object.assign({ id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }, g ? { g: g } : {}, nq ? { nq: 1 } : {})); S.recs[id] = Object.assign({}, cur || {}, { id: id, k: kind, by: S.me.email, e: e, d: data, del: 0, pending: 1 }); return true; }
       if (err.status === 409) await pull(false).catch(function () {});
       if (quiet) { if (err.status === 409 && quiet !== 2) return putRec(kind, id, data, sum, g, 2); return false; }   /* a small record of your own (where you left off): no message, one more try after another device's copy */
       toast(failMsg(err)); return false;
@@ -668,7 +668,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'd02e2a4ae895';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'cd88cda83f19';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1755,7 +1755,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function inspHost() {
     return { recs: function () { return S.recs; }, list: list, ic: ic, canG: canG, gOfPid: gOfPid, projects: projects, projName: function (pid) { var p = projects().filter(function (x) { return x.id === pid; })[0]; return p ? p.name : ''; },
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
-      put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined); }, del: function (id) { return delRec(id); },
+      put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined, false, kind === 'insp' && !list('inf').some(function (r) { return r.d && r.d.pi === id; }) && !list('iph').some(function (r) { return r.d && r.d.pi === id; })); },   /* a befaring with no finding or photo yet tells nobody (live audit 2026-12-02) */ del: function (id) { return delRec(id); },
       send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
       admin: function () { return rank() >= 3; }, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
   }

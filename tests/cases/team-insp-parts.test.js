@@ -40,10 +40,13 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   await pg.type('input[name=name]', 'Kari'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
   await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
   await pg.goto(T + '#insp'); await until(pg, () => !!document.querySelector('.t-insp2 [data-inew]'), 15000);
+  await pg.evaluate(() => { window.__puts = []; const f0 = window.fetch; window.fetch = function (u, o) { if (/\/api\/rec$/.test(String(u)) && o && o.method === 'PUT') { try { const j = JSON.parse(o.body); window.__puts.push({ k: j.k, nq: !!j.nq }); } catch (e) {} } return f0.apply(this, arguments); }; });
   await ck('.t-insp2 [data-inew]'); await until(pg, () => !!document.querySelector('form[data-iform]'));
   await pg.type('form[data-iform] input[name=name]', 'Madeup blokk');
   await ck('form[data-iform] button[type=submit]'); await until(pg, () => !!document.querySelector('.t-insp2 .fdv-title h2'));
   const pi = await pg.evaluate(() => location.hash.slice(4));
+  check(await pg.evaluate(() => window.__puts.some(x => x.k === 'insp') && window.__puts.filter(x => x.k === 'insp').every(x => x.nq)), 'a new befaring with nothing in it tells nobody (no push) ' + JSON.stringify(await pg.evaluate(() => window.__puts)));
+  check(await pg.evaluate(p => (window.__team.recs[p].d.st || '') === '', pi), 'it starts as Not started');
   await ck('[data-istep="p"]');
   check(await until(pg, () => !!document.querySelector('.t-ichoose [data-iximp]') && !!document.querySelector('.t-ichoose [data-ipick]')), 'step 2 starts with a choice: the last condition survey or NS 3451');
   /* the last condition survey */
@@ -68,6 +71,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await pg.evaluate(() => /Condition today: Not checked/.test(document.querySelector('.t-ipsl').textContent) && !document.querySelector('.t-ips button') && document.querySelector('.t-ipsm .dc-addlist').hidden), 'the part says “Condition today: Not checked” with its menu closed – no boxed buttons');
   await pg.click('[data-ipsm]'); check(await until(pg, () => !document.querySelector('.t-ipsm .dc-addlist').hidden && document.querySelectorAll('.t-ipsm [data-ips]').length === 3), 'tapping it opens the menu with the three states');
   await pg.click('[data-ips$=":231:chg"]');
+  check(await until(pg, p => window.__team.recs[p].d.st === 'go', 8000, pi), 'the first checked part sets it In progress');
   const today = await pg.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); });
   check(await until(pg, () => /Condition today: Changed/.test(document.querySelector('.t-ipsl').textContent) && /checked .* by Kari/.test(document.querySelector('.t-ipsdt').textContent)), 'choosing Changed sets it, with the day it was checked and who');
   await sl(500); check(!(await pg.$('form[data-ifform]')), '… and opens nothing by itself (JP 2026-12-02)');
@@ -85,7 +89,9 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   const mk = c => pg.evaluate(c => { const v = document.createElement('canvas'); v.width = 600; v.height = 800; const x = v.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 600, 800); return v.toDataURL('image/png').split(',')[1]; }, c);
   fs.writeFileSync(png, Buffer.from(await mk('#3a7'), 'base64')); fs.writeFileSync(png2, Buffer.from(await mk('#a37'), 'base64'));
   await (await pg.$('form[data-ifform] input[name=photo2]')).uploadFile(png, png2);
+  await pg.evaluate(() => { window.__puts = []; });
   await ck('form[data-ifform] button[type=submit]');
+  await sl(1500); check(await pg.evaluate(() => window.__puts.filter(x => x.k === 'inf').every(x => !x.nq) && window.__puts.filter(x => x.k === 'insp').every(x => !x.nq)), 'once it has a finding, changes are news again ' + JSON.stringify(await pg.evaluate(() => window.__puts)));
   check(await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 1, 20000), 'the finding is saved on the part');
   st = await recs(); const f231 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '231'), f217 = st.find(r => r.k === 'inf' && r.d.pi === pi && r.d.code === '217');
   check(f231 && f231.d.dt === today, 'the finding keeps the day it was seen');
