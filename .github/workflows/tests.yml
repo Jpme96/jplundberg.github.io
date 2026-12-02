@@ -63,6 +63,35 @@ jobs:
           HOME: /root
         run: node webkit/smoke.js
 
+  ipad:
+    # Befaring on an 11" iPad in Safari's engine (JP 2026-12-02): portrait and landscape, every screen checked, a befaring with
+    # 100 photos builds its PDF. Report only for now (not in promote's needs); the screenshots are kept as the run's "ipad-shots".
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.49.1-noble
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+      - name: iPad (WebKit) check
+        working-directory: tests
+        env:
+          HOME: /root
+          SHOT: /tmp/ipad-shots
+        run: mkdir -p /tmp/ipad-shots && node webkit/team-ipad.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-shots
+          path: /tmp/ipad-shots
+          retention-days: 7
+
   firefox:
     # The same smoke check in Firefox (2026-11-19, plan Part 4 – the avatar freeze on 13–14 Nov happened in Firefox on
     # the Mac). Report only for now: it is not in promote's needs, so a red Firefox run shows but doesn't stop a release.
