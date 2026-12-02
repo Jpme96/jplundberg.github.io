@@ -6,6 +6,11 @@
 const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs'); const http = require('http'); const os = require('os');
 const puppeteer = require('puppeteer');
 const { check, done } = require('../lib/check');
+const zlib = require('zlib');
+function unzip(buf, namesOnly) { const out = {}; let e = buf.length - 22; while (e > 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; let p = buf.readUInt32LE(e + 16); const n = buf.readUInt16LE(e + 10);
+  for (let i = 0; i < n; i++) { const m = buf.readUInt16LE(p + 10), cs = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42), name = buf.slice(p + 46, p + 46 + nl).toString();
+    if (!namesOnly) { const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28), raw = buf.slice(ds, ds + cs), d = m === 8 ? zlib.inflateRawSync(raw) : raw; out[name] = /\.(xml|rels)$/.test(name) ? d.toString('utf8') : d; } else out[name] = 1; p += 46 + nl + xl + cl; }
+  return out; }
 const sl = ms => new Promise(r => setTimeout(r, ms));
 const TPORT = (+process.env.PORT || 8770) + 660, T = 'http://localhost:' + TPORT + '/';
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
@@ -90,12 +95,29 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await pg.evaluate(() => /Immediate action/.test(document.querySelector('.t-if').textContent) && /Caused by 217/.test(document.querySelector('.t-if').textContent)), 'TG3 × KG2 is suggested Immediate action; the row says it is damage from 217');
   st = await recs(); ins = st.find(r => r.id === pi);
   check(ins.d.ps['231'].st === 'chg' && ins.d.st === 'go', 'the part is marked changed and the inspection in progress');
-  /* the next finding on the same part is 231.001 */
+  /* a part from the survey file is an anlegg as in Plania: everything found on it keeps 231.000, and a condition has several tiltak (JP 2026-12-02) */
+  check(await pg.evaluate(() => /Anlegg from Plania/.test(document.querySelector('.t-iptags').textContent) && /New condition on 231\.000/.test(document.querySelector('[data-ifind][data-icode="231"]').textContent)), 'the part says it is an anlegg from Plania, and the button adds a new condition on 231.000');
+  await ck('[data-ifind][data-icode="231"]'); await until(pg, () => !!document.querySelector('form[data-ifform] .t-itr'));
+  check(await pg.evaluate(() => document.querySelectorAll('form[data-ifform] .t-itr').length === 1), 'the sheet starts with one tiltak row');
+  await pg.type('form[data-ifform] textarea[name=text]', 'Riss i pussen – made-up.');
+  await pg.type('form[data-ifform] .t-itr:nth-child(1) input[name=action]', 'Pusse om'); await pg.type('form[data-ifform] .t-itr:nth-child(1) input[name=cost]', '8000');
+  await ck('form[data-ifform] [data-itadd]'); check(await until(pg, () => document.querySelectorAll('form[data-ifform] .t-itr').length === 2), '+ Add tiltak adds a row');
+  await pg.type('form[data-ifform] .t-itr:nth-child(2) input[name=action]', 'Male fasaden'); await pg.type('form[data-ifform] .t-itr:nth-child(2) input[name=cost]', '12000');
+  await pg.select('form[data-ifform] .t-itr:nth-child(2) select[name=pri]', 'y3');
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('.t-itbox').scrollIntoView({ block: 'center' })); await sl(300); await pg.screenshot({ path: '/tmp/ti-tt-sheet.png' }); }
+  await ck('form[data-ifform] button[type=submit]');
+  check(await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 2, 20000), 'the second condition is saved on the anlegg');
+  check(await pg.evaluate(() => { const n = [...document.querySelectorAll('.t-if .t-ifn')].map(e => e.textContent); return n.length === 2 && n.every(t => /^231\.000/.test(t)) && /condition 2 of 2/.test(document.querySelectorAll(".t-if")[1].textContent); }), 'both are numbered 231.000 – “condition 1 of 2”, “condition 2 of 2” – no 231.001');
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelectorAll('.t-if')[1].scrollIntoView({ block: 'center' })); await sl(300); await pg.screenshot({ path: '/tmp/ti-tt-row.png' }); }
+  st = await recs(); const f2 = st.find(r => r.k === 'inf' && r.d.pi === pi && /Riss i pussen/.test(r.d.text));
+  check(f2 && f2.d.tt.length === 2 && f2.d.cost === 20000 && f2.d.tt[1].p === 'y3' && /Pusse om; Male fasaden/.test(f2.d.action), 'its two tiltak are kept, the cost is their sum ' + JSON.stringify(f2 && f2.d.tt));
+  check(await pg.evaluate(() => /Pusse om.*8,000 kr.*Male fasaden.*12,000 kr.*Sum excl\. VAT.*20,000 kr/s.test(document.querySelectorAll('.t-if')[1].innerText)), 'the row lists the tiltak with their cost and the sum');
+  /* the next condition on the same anlegg is still 231.000 */
   await ck('[data-ifind][data-icode="231"]'); await until(pg, () => !!document.querySelector('form[data-ifform]'));
-  check(await pg.evaluate(() => /231\.001/.test(document.querySelector('.t-sheet h2').textContent)), 'the next finding on 231 is 231.001');
+  check(await pg.evaluate(() => /231\.000/.test(document.querySelector('.t-sheet h2').textContent) && !/231\.00[12]/.test(document.querySelector('.t-sheet h2').textContent)), 'the next condition on 231 is also 231.000');
   await pg.type('form[data-ifform] textarea[name=text]', 'Riss i murpuss – made-up.');
   await setSel('form[data-ifform] select[name=pl]', '__new'); await pg.type('form[data-ifform] input[name=plnew]', 'Oppgang C');
-  await ck('form[data-ifform] button[type=submit]'); await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 2, 15000);
+  await ck('form[data-ifform] button[type=submit]'); await until(pg, () => !document.querySelector('form[data-ifform]') && document.querySelectorAll('.t-if').length === 3, 15000);
   check(await until(pg, () => { const r = window.__team.recs.cfginspplaces; return r && r.d && r.d.l.indexOf('Oppgang C') >= 0; }, 8000), 'a new place is added to the team’s list of places');
   /* the cause's side */
   await ck('.t-ifz');
@@ -124,7 +146,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await until(pg, () => { const r = Object.values(window.__team.recs).find(x => x.k === 'insp' && x.d && x.d.ps && x.d.ps['412']); return r && r.d.ps['412'].dt === '2026-11-03' && r.d.ps['412'].why === 'locked' && /3 Nov 2026/.test(document.querySelector('.t-ipsdt').textContent); }, 8000), 'the new date is kept and shown');
   await ck('[data-ipart$=":"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   check(await pg.evaluate(() => /Not examined – Locked/.test([...document.querySelectorAll('.t-iparts .kit-main')].find(x => /:412$/.test(x.dataset.ipart)).textContent)), 'the list shows “Not examined – Locked”');
-  check(await pg.evaluate(() => /4 of 5 building parts checked · 4 findings/.test(document.querySelector('.fdv-body').textContent)), 'the progress line counts what has been checked');
+  check(await pg.evaluate(() => /4 of 5 building parts checked · 5 findings/.test(document.querySelector('.fdv-body').textContent)), 'the progress line counts what has been checked');
   /* the NS picker 2–7 and an own building part */
   await ck('[data-ipick]'); check(await until(pg, () => document.querySelectorAll('.t-imain').length === 6), 'the picker has the main groups 2–7');
   await ck('[data-ipm="7"]'); check(await until(pg, () => /71/.test(document.querySelector('.t-ipick').textContent) && !/\b23\b/.test(document.querySelector('.t-ipick').textContent)), 'choosing 7 shows its groups');
@@ -168,9 +190,25 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   /* the report says every part's state, when it was checked and who, and when the befaring was carried out (JP 2026-12-02) */
   await ck('[data-istep="r"]');
   check(await until(pg, () => { const d = document.querySelector('.t-insp2 .rp-doc'); return !!d && !!d.querySelector('.rp-pst'); }, 20000), 'the report has the table of building parts examined');
+  if (process.env.SHOT) { await pg.setViewport({ width: 1100, height: 1300 }); await pg.evaluate(() => { const t = document.querySelector('.t-insp2 .rp-doc .rp-tt'); if (t) t.closest('.rp-f').scrollIntoView(); }); await sl(500); await pg.screenshot({ path: '/tmp/ti-tt-rep.png' }); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(400); }
   const rpt = await pg.evaluate(() => { const d = document.querySelector('.t-insp2 .rp-doc'), rows = [...d.querySelectorAll('.rp-pst tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, t: d.innerText }; });
-  check(rpt.rows.some(r => /^412 .*Not examined.*Locked.*Kari/.test(r)) && rpt.rows.some(r => /^231 .*Changed.*Kari/.test(r)) && rpt.rows.some(r => /Not checked/.test(r)), 'Not examined (with why), Changed and Not checked are in it, with the date and who ' + JSON.stringify(rpt.rows));
+  check(rpt.rows.some(r => /^412\.000 .*Not examined.*Locked.*Kari/.test(r)) && rpt.rows.some(r => /^231\.000 .*Changed.*Kari/.test(r)) && rpt.rows.some(r => /Not checked/.test(r)), 'Not examined (with why), Changed and Not checked are in it, with the date and who ' + JSON.stringify(rpt.rows));
   check(/Planned date/.test(rpt.t) && /Carried out/.test(rpt.t) && /Seen \d/.test(rpt.t), 'the report has the planned date, the day it was carried out and the day each finding was seen');
+  /* the Excel's “To Plania” sheet: the import's columns, one row per tiltak, an anlegg checked unchanged too (JP 2026-12-02) */
+  await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
+  await ck('[data-ipart$=":2341"]'); await until(pg, () => !!document.querySelector('[data-ips$=":2341:ok"]')); await ck('[data-ips$=":2341:ok"]');
+  await until(pg, () => /Condition today: Unchanged/.test((document.querySelector('.t-ipsl') || {}).textContent || ''));
+  await ck('[data-istep="r"]'); await until(pg, () => !!document.querySelector('[data-idlm]'), 20000);
+  await pg.evaluate(() => { window.__got = []; window.PagedPdf.share = f => { window.__got.push(f); }; document.querySelector('[data-idlm]').click(); });
+  await until(pg, () => !!document.querySelector('[data-idls="pdf"]')); await pg.evaluate(() => { document.querySelector('[data-idls="pdf"]').click(); document.querySelector('[data-idlgo]').click(); });
+  check(await until(pg, () => window.__got.length === 1, 60000), 'the Excel is made');
+  const xb = await pg.evaluate(async () => { const f = window.__got[0]; const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); });
+  const zf = unzip(Buffer.from(xb, 'base64')), wbx = zf['xl/workbook.xml'] || '', tp = zf['xl/worksheets/sheet5.xml'] || '';
+  check(/To Plania/.test(wbx) && /Anlegg nr/.test(tp) && /Tiltaksbeskr\./.test(tp) && /Tilstandsbeskrivelse/.test(tp), 'the Excel has a “To Plania” sheet with the import\'s columns');
+  const cnt = (re) => (tp.match(re) || []).length;
+  check(cnt(/>231\.000</g) === 4 && /Pusse om – 8,000 kr/.test(tp) && /Male fasaden – 12,000 kr/.test(tp), 'every tiltak is a row under 231.000 – the condition with two tiltak gives two rows ' + cnt(/>231\.000</g));
+  check(/>2341\.000</.test(tp) && /Unchanged since 2021 – checked/.test(tp), 'an anlegg checked unchanged is a row too');
+  check(!/undefined|NaN|>null</.test(tp), 'no undefined/NaN/null in the sheet');
   await ck('[data-istep="p"]'); await until(pg, () => !!document.querySelector('.t-iparts'));
   /* nothing wider than the phone, words in Norwegian */
   const wide = await pg.evaluate(() => [...document.querySelectorAll('.t-insp2 *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 2 && !e.closest('.dc-fsteps'); }).map(e => e.className).slice(0, 5));

@@ -980,3 +980,22 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rp-os .rp-pss-chg { background: #fff4e5; color: #8a5300; }
 .rp-os .rp-pss-iu { background: #eef0f3; color: #3f434c; }
 .rp-os .rp-pst { margin-bottom: 14px; }
+/* tiltak on a condition (JP 2026-12-02): rows in the sheet, a short list on the finding, a table in the report */
+.t-itbox { background: rgba(var(--ink-rgb, 24, 24, 27), .04); border-radius: 14px; padding: 12px; margin: 12px 0; }
+.t-itbh { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+.t-itbox > small { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.t-itr { display: grid; grid-template-columns: 150px minmax(0, 1fr) 120px 150px 40px; gap: 8px; align-items: end; background: var(--card); border-radius: 12px; padding: 10px; margin-top: 8px; }
+.t-itr .t-lbl { margin: 0; }
+.t-itrm { align-self: end; margin-bottom: 4px; }
+@media (max-width: 760px) { .t-itr { grid-template-columns: 1fr 1fr; } .t-itr .t-itra { grid-column: 1 / -1; order: -1; } .t-itrm { justify-self: end; } }
+.t-ittl { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; gap: 3px; }
+.t-ittl li { display: grid; grid-template-columns: minmax(5em, 1fr) auto; align-items: baseline; gap: 2px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.t-ittl li > b { grid-column: 2; grid-row: 1; }
+.t-ittl li > .stt { grid-column: 1; justify-self: start; }
+.t-ittl li > b { font-weight: 600; white-space: nowrap; }
+.t-ittls { border-top: 1px solid var(--line); padding-top: 3px; color: var(--muted); }
+.t-iptags { margin: -4px 0 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.rp-os .rp-tt { margin: 6px 0 4px; }
+.rp-os .rp-tt tfoot td { font-weight: 700; }
+.rp-os .rp-tt td.n { white-space: nowrap; }
+.rp-os .rp-ti { display: block; font-size: 10px; color: #5f6470; white-space: nowrap; }
