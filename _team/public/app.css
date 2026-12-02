@@ -999,3 +999,4 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rp-os .rp-tt tfoot td { font-weight: 700; }
 .rp-os .rp-tt td.n { white-space: nowrap; }
 .rp-os .rp-ti { display: block; font-size: 10px; color: #5f6470; white-space: nowrap; }
+.t-ixopen { margin: 12px 0 8px; }

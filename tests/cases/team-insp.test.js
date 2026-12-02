@@ -51,6 +51,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.type('form[data-iform] input[name=name]', 'Madeupveien 3');
   await pg.type('form[data-iform] input[name=address]', 'Madeupveien 3, 0101 Testby');
   await pg.type('form[data-iform] input[name=client]', 'Madeup Eiendom AS');
+  check(await pg.evaluate(() => { const i = document.querySelector('form[data-iform] input[name=co]'); return !!i && i.value === '' && /Madeup Bygg Team/.test(i.placeholder); }), 'the company field is empty with the team\'s name as its hint');
+  await pg.type('form[data-iform] input[name=co]', 'Madeup Rådgivning AS');
   check(await pg.evaluate(() => /^\d{4}-001$/.test(document.querySelector('form[data-iform] input[name=no]').value)), 'the report number is given by itself (year-001)');
   await pg.click('form[data-iform] button[type=submit]');
   check(await until(pg, () => /^#in=in/.test(location.hash) && !!document.querySelector('.t-insp2 .fdv-title h2')), 'saving opens the befaring on its own page');
@@ -129,7 +131,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   /* the report: findings, the photo, the team's name */
   check(await until(pg, () => !!document.querySelector('.t-insp2 .rp-doc')), 'the report is drawn');
   const rp = await pg.evaluate(() => { const d = document.querySelector('.t-insp2 .rp-doc'); return { t: d.textContent, ph: d.querySelectorAll('img[data-rph]').length, tg3: /TG 3/.test(d.textContent) }; });
-  check(/Fukt i gulvet/.test(rp.t) && /Sprekk/.test(rp.t) && rp.tg3 && /Madeup Bygg Team/.test(rp.t) && /45/.test(rp.t) && /middels stand/.test(rp.t), 'the report has the findings, the grades, the cost, the conclusion and the team\'s name');
+  check(/Fukt i gulvet/.test(rp.t) && /Sprekk/.test(rp.t) && rp.tg3 && /Madeup Rådgivning AS/.test(rp.t) && !/Madeup Bygg Team/.test(rp.t) && /45/.test(rp.t) && /middels stand/.test(rp.t), 'the report has the findings, the grades, the cost, the conclusion and the company chosen for this befaring (JP 2026-12-02)');
   check(rp.ph === 3 && await until(pg, () => [...document.querySelectorAll('.t-insp2 .rp-doc img[data-rph]')].every(i => i.naturalWidth > 10), 15000), 'the report shows both photos and the cover');
   if (process.env.SHOT) { await sl(800); await pg.screenshot({ path: '/tmp/ti-rep.png' }); await pg.setViewport({ width: 1400, height: 900 }); await sl(800); await pg.screenshot({ path: '/tmp/ti-rep-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(800); await pg.screenshot({ path: '/tmp/ti-list-pc.png' }); await pg.evaluate(() => document.querySelector('[data-istep="r"]').click()); await pg.setViewport({ width: 400, height: 860, isMobile: true, hasTouch: true }); await sl(800); }
   /* the preview is the PDF itself: real A4 pages (JP 17:37) */
@@ -165,6 +167,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   check(!/undefined|NaN|>null</.test(Object.values(zf).filter(v => typeof v === 'string').join('')), 'no undefined/NaN/null in the Excel');
   /* the Excel tab opens the Excel itself (JP 21:44) */
   await pg.evaluate(() => document.querySelector('[data-irtab="x"]').click()); await until(pg, () => !!document.querySelector('[data-ixsheet]'));
+  if (process.env.SHOT) { await pg.evaluate(() => document.querySelector('.t-ixopen').scrollIntoView({ block: 'start' })); await sl(400); await pg.screenshot({ path: '/tmp/ti-xtab.png' }); }
+  check(await pg.evaluate(() => document.querySelector('.t-ixopen button').textContent.trim() === 'Open' && document.querySelectorAll('.t-ixl [data-ixsheet]').length === 5), 'the Excel tab has one “Open” and lists the five sheets, To Plania too');
   await pg.evaluate(() => { try { localStorage.setItem('dash.xvZoom', '1'); } catch (e) {} document.querySelector('[data-ixsheet="2"]').click(); });
   check(await until(pg, () => !!document.querySelector('.xv') && /Fukt i gulvet/.test(document.querySelector('.xv').textContent), 30000), 'a sheet in the Excel tab opens in the Excel viewer');
   check(await until(pg, () => document.querySelectorAll('.xv .xv-obj img').length >= 1, 8000), 'the viewer shows the photos on their rows');
