@@ -87,13 +87,12 @@ function withExif(jpg, when) {
   /* sorting: choose photos, add a new NS part while sorting, the photos go on it */
   await ck('[data-iphsort$=":todo"]'); await until(pg, () => document.querySelectorAll('.t-sheet [data-iphsel]').length === 4);
   check(await pg.evaluate(() => [...document.querySelectorAll('.t-sheet .t-phday')].length === 2 && /28 November 2026/i.test(document.querySelector('.t-sheet .t-phday').textContent)), 'the photos are grouped by the day they were taken, the oldest first');
-  /* a photo large: the magnifier opens it, › goes on, Choose marks it, Esc closes (JP 15:48) */
+  /* a photo large: the eye opens it, › goes on, Esc closes (JP 15:48, no Choose 16:37) */
   await ck('.t-sheet .t-phzoom');
   check(await until(pg, () => { const i = document.querySelector('.t-phview .t-pvimg img'); return !!i && /^blob:/.test(i.src) && /1 \/ 4/.test(document.querySelector('.t-pvtop').textContent); }), 'the magnifier shows the photo large, 1 / 4');
   await sl(700); await shot(pg, 'view'); await ck('.t-phview [data-pvgo="1"]'); await until(pg, () => /2 \/ 4/.test(document.querySelector('.t-pvtop').textContent));
-  await ck('.t-phview [data-pvsel]');
-  check(await until(pg, () => /Chosen/.test(document.querySelector('[data-pvsel]').textContent) && document.querySelectorAll('.t-sheet .t-ph.on').length === 1), '› goes to the next one and Choose marks it in the grid');
-  await ck('.t-phview [data-pvsel]'); await pg.keyboard.press('Escape');
+  check(await pg.evaluate(() => !document.querySelector('.t-phview button[data-pvsel]') && getComputedStyle(document.querySelector('.t-phview')).backgroundColor === 'rgb(14, 14, 18)'), '› goes to the next one; the large view only shows – no Choose button, and nothing shows through it (JP 16:37)');
+  await pg.keyboard.press('Escape');
   check(await until(pg, () => !document.querySelector('.t-phview') && !!document.querySelector('.t-sheet') && !document.querySelector('.t-sheet .t-ph.on')), 'Esc closes the large view and the sheet stays');
   check(await pg.evaluate(() => /Download all 4 photos/.test(document.querySelector('.t-sheet').innerText)), 'with nothing chosen the sheet offers all photos as a zip');
   await shot(pg, 'sort'); const sels = await pg.$$('.t-sheet [data-iphsel]'); await sels[1].click(); await sels[2].click();

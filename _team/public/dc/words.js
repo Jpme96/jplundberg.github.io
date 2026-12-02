@@ -1314,8 +1314,6 @@ window.DC_NB = {
 "ui.tb-ph-back": "Tilbake til usorterte",
 "ui.tb-ph-backd": "{n} bilder tilbake til usorterte",
 "ui.tb-ph-bad": "{n} kunne ikke leses",
-"ui.tb-ph-choose": "Velg",
-"ui.tb-ph-chosen1": "Valgt ✓",
 "ui.tb-ph-closetab": "Lukk fanen",
 "ui.tb-ph-deld": "{n} bilder slettet",
 "ui.tb-ph-dlall": "Last ned alle {n} bildene (.zip)",

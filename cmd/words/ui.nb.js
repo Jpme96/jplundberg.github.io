@@ -4811,8 +4811,6 @@ I18N.add({
   "ui.tb-ph-none0": ["No photos yet.", "Ingen bilder ennå."],
   "ui.tb-ph-dlall": ["Download all {n} photos (.zip)", "Last ned alle {n} bildene (.zip)"],
   "ui.tb-ph-view": ["Show the photo large", "Vis bildet stort"],
-  "ui.tb-ph-chosen1": ["Chosen ✓", "Valgt ✓"],
-  "ui.tb-ph-choose": ["Choose", "Velg"],
   "ui.tb-ph-n1": ["1 photo to sort", "1 bilde å sortere"],
   "ui.tb-ph-n-s": ["Lay each photo on an anlegg – or as general", "Legg hvert bilde på et anlegg – eller som generelt"],
   "ui.tb-ph-sort": ["Sort", "Sorter"],

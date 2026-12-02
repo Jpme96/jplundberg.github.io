@@ -840,10 +840,10 @@
   function phViewGo(d) { if (!PV0) return; var n = PV0.list.length; if (!n) return; PV0.i = (PV0.i + d + n) % n; phViewDraw(); }
   function phViewClose() { if (!PV0) return; if (PV0.url) URL.revokeObjectURL(PV0.url); PV0.el.remove(); PV0 = null; }
   function phViewDraw() {
-    var p = PV0.list[PV0.i], r = rec(p.pi), on = IS.ps && IS.ps.sel[p.id], n = PV0.list.length;
+    var p = PV0.list[PV0.i], r = rec(p.pi), n = PV0.list.length;
     PV0.el.innerHTML = '<div class="t-pvtop"><span>' + esc((PV0.i + 1) + ' / ' + n) + '</span><button type="button" class="t-pvx" data-pvx aria-label="' + esc(k('ui.close', 'Close')) + '">✕</button></div>' +
       '<div class="t-pvimg"><img alt=""></div>' + (n > 1 ? '<button type="button" class="t-pvnav l" data-pvgo="-1" aria-label="‹">‹</button><button type="button" class="t-pvnav r" data-pvgo="1" aria-label="›">›</button>' : '') +
-      '<div class="t-pvbot"><span>' + esc([phDay(p) + ' ' + phTime(p), p.pl, p.to ? phLabel(r, p.to) : k('ui.tb-ph-pile', 'Unsorted')].filter(Boolean).join(' · ')) + '</span>' + (IS.ps ? '<button type="button" class="t-btn' + (on ? '' : ' ghost') + ' sm" data-pvsel>' + esc(on ? k('ui.tb-ph-chosen1', 'Chosen ✓') : k('ui.tb-ph-choose', 'Choose')) + '</button>' : '') + '</div>';
+      '<div class="t-pvbot"><span>' + esc([phDay(p) + ' ' + phTime(p), p.pl, p.to ? phLabel(r, p.to) : k('ui.tb-ph-pile', 'Unsorted')].filter(Boolean).join(' · ')) + '</span>' + '</div>';
     var me = PV0; photoBlob({ photo: p.ph, pf: p.pf }).then(function (b) { if (!b || PV0 !== me || me.list[me.i] !== p) return; if (me.url) URL.revokeObjectURL(me.url); me.url = URL.createObjectURL(b); var im = me.el.querySelector('.t-pvimg img'); if (im) im.src = me.url; });
   }
   document.addEventListener('click', function (e) {
@@ -851,7 +851,6 @@
     if (!b) { if (e.target.classList.contains('t-pvimg')) phViewClose(); return; }
     if (b.hasAttribute('data-pvx')) phViewClose();
     else if (b.dataset.pvgo) phViewGo(+b.dataset.pvgo);
-    else if (b.hasAttribute('data-pvsel') && IS.ps) { var p = PV0.list[PV0.i]; IS.ps.sel[p.id] = !IS.ps.sel[p.id]; var t = document.querySelector('[data-iphsel="' + CSS.escape(p.id) + '"]'); if (t) { t.classList.toggle('on', !!IS.ps.sel[p.id]); t.setAttribute('aria-pressed', String(!!IS.ps.sel[p.id])); var ck = t.querySelector('.t-phck'); if (ck) ck.textContent = IS.ps.sel[p.id] ? '✓' : ''; } phRedraw('where'); phViewDraw(); }
   });
   document.addEventListener('keydown', function (e) { if (!PV0) return; if (e.key === 'Escape') { e.stopPropagation(); phViewClose(); } else if (e.key === 'ArrowRight') phViewGo(1); else if (e.key === 'ArrowLeft') phViewGo(-1); }, true);
   function phWhere(r, ed) {
