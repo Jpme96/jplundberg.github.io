@@ -50,9 +50,11 @@ function withExif(jpg, when) {
   check(await pg.evaluate(() => /Take photos · Madeupveien 12/.test(document.querySelector('.t-camhead').textContent) && !document.querySelector('video')), 'the bar says which inspection, and there is no live camera of Team\'s own');
   const camJpg = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const x = c.getContext('2d'); x.fillStyle = '#6a9'; x.fillRect(0, 0, 1200, 900); return c.toDataURL('image/jpeg', .8).split(',')[1]; });
   const c1 = path.join(tmp, 'IMG_0001.jpg'), c2 = path.join(tmp, 'IMG_0002.jpg'); fs.writeFileSync(c1, Buffer.from(camJpg, 'base64')); fs.writeFileSync(c2, Buffer.from(camJpg, 'base64'));
+  check(await pg.evaluate(() => /No place/.test(document.querySelector('.t-camchip.on').textContent) && !!document.querySelector('.t-cambg')), 'the bar starts with “No place” chosen, over a dimmed page (JP 12:41)');
   await (await pg.$('.t-cam [data-camnat]')).uploadFile(c1);
   check(await until(pg, () => /1 taken/.test(document.querySelector('.t-camcnt').textContent) && /Take next/.test(document.querySelector('.t-camgo').textContent) && /url\(/.test(document.querySelector('.t-camth').style.backgroundImage), 15000), 'back from the camera the bar shows the photo, “1 taken” and “Take next”');
-  await ck('[data-camplus]'); await until(pg, () => !!document.querySelector('[data-camnew]'));
+  await pg.setViewport({ width: 393, height: 852, isMobile: false, hasTouch: true }); await ck('[data-camplus]'); await until(pg, () => !!document.querySelector('[data-camnew]')); await sl(300); await shot(pg, 'cam-add'); await pg.setViewport({ width: 820, height: 1180, isMobile: false, hasTouch: true });
+  check(await pg.evaluate(() => { const r = document.querySelector('[data-camnew]').getBoundingClientRect(), b = document.querySelector('.t-cam').getBoundingClientRect(); return !document.querySelector('.t-camchips [data-camnew]') && r.left >= b.left && r.right <= b.right; }), 'the new place is typed on its own row, inside the bar');
   await pg.type('[data-camnew]', 'Kjeller'); await pg.keyboard.press('Enter');
   check(await until(pg, () => /Kjeller/.test((document.querySelector('.t-camchip.on') || {}).textContent || '')), '+ New place adds a place chip on the spot and chooses it');
   check(await until(pg, () => Object.values(window.__team.recs).some(r => !r.del && r.k === 'iph' && r.d && r.d.pl === 'Kjeller'), 10000), 'choosing a place after the shot tags the photo just taken');

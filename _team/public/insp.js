@@ -886,35 +886,40 @@
   var CAM = null;
   function camOpen(pi, shoot) {
     var r = rec(pi); if (!r || locked(r)) return; camClose(true);
-    var places = placesOf(r.d), pl = IS.camPl && places.indexOf(IS.camPl) >= 0 ? IS.camPl : places[0] || '';
+    var places = placesOf(r.d), pl = IS.camPl && places.indexOf(IS.camPl) >= 0 ? IS.camPl : '';   /* no place unless one was chosen (JP 12:41 – photos without a tag) */
+    var bg = document.createElement('div'); bg.className = 't-cambg'; document.body.appendChild(bg);
     var el = document.createElement('div'); el.className = 't-cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', k('ui.tb-ph-take', 'Take photos'));
     el.innerHTML = '<div class="t-camhead"><b>' + esc(k('ui.tb-ph-take', 'Take photos') + ' · ' + r.d.name) + '</b><button type="button" class="t-btn ghost sm" data-camdone>' + esc(k('ui.done', 'Done')) + '</button></div>' +
       '<div class="t-camlast" hidden><span class="t-camth"></span><span class="t-camcnt"></span></div>' +
-      '<p class="t-camq">' + esc(k('ui.tb-ph-where', 'Where are you? The place goes on the last photo and the next ones.')) + '</p><div class="t-camchips"></div>' +
+      '<p class="t-camq">' + esc(k('ui.tb-ph-where', 'Where are you? The place goes on the last photo and the next ones.')) + '</p><div class="t-camchips"></div><div class="t-camaddrow" hidden></div>' +
       '<label class="t-camgo"><i class="bi bi-camera"></i> <span>' + esc(k('ui.tb-ph-shoot', 'Take photo')) + '</span><input type="file" accept="image/*" capture="environment" hidden data-camnat></label>';
-    document.body.appendChild(el); CAM = { el: el, pi: pi, pl: pl, n: 0, last: [] }; document.documentElement.classList.add('t-camon'); [].forEach.call(document.querySelectorAll('.t-toast.on'), function (t) { t.classList.remove('on'); });
+    document.body.appendChild(el); CAM = { el: el, bg: bg, pi: pi, pl: pl, n: 0, last: [] }; document.documentElement.classList.add('t-camon'); [].forEach.call(document.querySelectorAll('.t-toast.on'), function (t) { t.classList.remove('on'); });
     camChips(); if (shoot) el.querySelector('[data-camnat]').click();   /* from a tap: straight to the phone's camera, in the same tap */
   }
   function camChips() { if (!CAM) return; var r = rec(CAM.pi); if (!r) return; var places = placesOf(r.d), el = CAM.el;
-    el.querySelector('.t-camchips').innerHTML = places.map(function (p) { return '<button type="button" class="t-camchip' + (p === CAM.pl ? ' on' : '') + '" data-campl="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + (can('insp', r) ? (CAM.addPl ? '<input class="t-camnew" data-camnew maxlength="60" placeholder="' + esc(k('ui.tb-pl-new-ph', 'The new place, e.g. Oppgang C')) + '">' : '<button type="button" class="t-camchip t-camplus" data-camplus>' + esc(k('ui.tb-pl-new', '+ New place …')) + '</button>') : '');
-    el.querySelector('.t-camlast').hidden = !CAM.n; el.querySelector('.t-camcnt').textContent = CAM.n ? k('ui.tb-ph-lastat', '{n} taken · the last one in {p}', { n: CAM.n, p: CAM.pl || '–' }) : '';
+    el.querySelector('.t-camchips').innerHTML = [''].concat(places).map(function (p) { return '<button type="button" class="t-camchip' + (p === CAM.pl ? ' on' : '') + (p ? '' : ' t-camnone') + '" data-campl="' + esc(p) + '">' + esc(p || k('ui.tb-ph-nopl', 'No place')) + '</button>'; }).join('') + (can('insp', r) && !CAM.addPl ? '<button type="button" class="t-camchip t-camplus" data-camplus>' + esc(k('ui.tb-pl-new', '+ New place …')) + '</button>' : '');
+    var ar = el.querySelector('.t-camaddrow'); ar.hidden = !CAM.addPl; if (CAM.addPl && !ar.querySelector('[data-camnew]')) ar.innerHTML = '<input class="t-camnew" data-camnew maxlength="60" enterkeyhint="done" placeholder="' + esc(k('ui.tb-ph-plph', 'e.g. Oppgang C')) + '"><button type="button" class="t-btn sm" data-camaddok>' + esc(k('ui.add', 'Add')) + '</button><button type="button" class="t-btn ghost sm" data-camaddx>' + esc(k('ui.cancel', 'Cancel')) + '</button>'; else if (!CAM.addPl) ar.innerHTML = '';
+    el.querySelector('.t-camlast').hidden = !CAM.n; el.querySelector('.t-camcnt').textContent = !CAM.n ? '' : CAM.pl ? k('ui.tb-ph-lastat', '{n} taken · the last one in {p}', { n: CAM.n, p: CAM.pl }) : k('ui.tb-ph-lastno', '{n} taken · the last one without a place', { n: CAM.n });
     el.querySelector('.t-camgo span').textContent = CAM.n ? k('ui.tb-ph-next', 'Take next') : k('ui.tb-ph-shoot', 'Take photo');
-    var ni = el.querySelector('[data-camnew]'); if (ni) ni.focus();
+    var ni = el.querySelector('[data-camnew]'); if (ni && document.activeElement !== ni) ni.focus();
     var on = el.querySelector('.t-camchip.on'), row = el.querySelector('.t-camchips'); if (on && row) { var l = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; if (row.scrollTo) row.scrollTo({ left: Math.max(0, l), behavior: CAM.scrolled ? 'smooth' : 'auto' }); else row.scrollLeft = l; CAM.scrolled = 1; } }
   function camPlace(v) {   /* the chosen place goes on the last photo(s) too – tagging after the shot */
     if (!CAM) return; CAM.pl = v; IS.camPl = v; var r = rec(CAM.pi), g = r ? gOf(r) : '';
     CAM.last.forEach(function (id) { var x = H.recs()[id]; if (x && !x.del && x.d && x.d.pl !== v && !x.d.to) H.put('iph', id, Object.assign({}, x.d, { pl: v }), g); }); camChips();
   }
-  function camClose(quiet) { if (!CAM) return; var c = CAM; CAM = null; document.documentElement.classList.remove('t-camon'); if (c.th) URL.revokeObjectURL(c.th); c.el.remove(); if (c.n && !quiet) { H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: c.n })); } H.draw(); }
+  function camAddPl(val) { if (!CAM) return; var v = String(val || '').trim().slice(0, 60); CAM.addPl = false; if (!v) { camChips(); return; } var pi = CAM.pi; patch(pi, function (d) { d.pl = Array.isArray(d.pl) ? d.pl : []; if (d.pl.indexOf(v) < 0) d.pl.push(v); }).then(camChips); camPlace(v); }
+  function camClose(quiet) { if (!CAM) return; var c = CAM; CAM = null; document.documentElement.classList.remove('t-camon'); if (c.th) URL.revokeObjectURL(c.th); c.el.remove(); if (c.bg) c.bg.remove(); if (c.n && !quiet) { H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: c.n })); } H.draw(); }
   document.addEventListener('click', function (e) {
     if (!CAM) return; var b = e.target.closest('button'); if (!b || !CAM.el.contains(b)) return;
     if (b.hasAttribute('data-camdone')) camClose();
     else if (b.dataset.campl != null) camPlace(b.dataset.campl);
     else if (b.hasAttribute('data-camplus')) { CAM.addPl = true; camChips(); }
+    else if (b.hasAttribute('data-camaddok')) { var ni = CAM.el.querySelector('[data-camnew]'); camAddPl(ni ? ni.value : ''); }
+    else if (b.hasAttribute('data-camaddx')) { CAM.addPl = false; camChips(); }
   });
   document.addEventListener('keydown', function (e) {
     if (!CAM) return; var t = e.target;
-    if (t && t.hasAttribute && t.hasAttribute('data-camnew') && e.key === 'Enter') { e.preventDefault(); var v = String(t.value || '').trim().slice(0, 60); CAM.addPl = false; if (!v) { camChips(); return; } var pi = CAM.pi; patch(pi, function (d) { d.pl = Array.isArray(d.pl) ? d.pl : []; if (d.pl.indexOf(v) < 0) d.pl.push(v); }).then(camChips); camPlace(v); return; }
+    if (t && t.hasAttribute && t.hasAttribute('data-camnew') && e.key === 'Enter') { e.preventDefault(); camAddPl(t.value); return; }
     if (e.key === 'Escape') camClose();
   });
   document.addEventListener('change', function (e) {

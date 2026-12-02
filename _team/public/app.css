@@ -1035,7 +1035,7 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-phnlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 6px 0; }
 .t-phnp { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; }
 .t-phnex code { font-size: 13px; }
-.t-cam { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--card, #fff); color: var(--ink); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 14px 0 calc(env(safe-area-inset-bottom, 0px) + 14px); animation: tcamup .22s cubic-bezier(.16, 1, .3, 1); }   /* a light bar over the page – the photo itself is taken with the phone's own camera (JP 2026-12-02 11:18) */
+.t-cam { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-width: 100vw; overflow: hidden; background: var(--card, #fff); color: var(--ink); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 14px 0 calc(env(safe-area-inset-bottom, 0px) + 14px); animation: tcamup .22s cubic-bezier(.16, 1, .3, 1); }   /* a light bar over the page – the photo itself is taken with the phone's own camera (JP 2026-12-02 11:18) */
 @keyframes tcamup { from { transform: translateY(24px); opacity: 0; } }
 @media (min-width: 700px) { .t-cam { left: 50%; right: auto; width: 560px; transform: translateX(-50%); bottom: 16px; border-radius: 18px; } @keyframes tcamup { from { opacity: 0; } } }
 .t-camhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px 10px; } .t-camhead b { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1048,7 +1048,10 @@ html.tz-wide .t-ib2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t-camchip { flex: none; height: 38px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .t-camchip.on { background: var(--acc); color: var(--acc-ink, #fff); border-color: var(--acc); font-weight: 600; }
 .t-camplus { color: var(--acc); }
-.t-camnew { flex: none; height: 38px; border-radius: 999px; border: 1px solid var(--acc); background: none; color: var(--ink); padding: 0 14px; font: inherit; font-size: 16px; min-width: 200px; }
+.t-camaddrow { display: flex; gap: 8px; align-items: center; padding: 0 16px 14px; } .t-camaddrow[hidden] { display: none; }   /* the new place gets its own row – inside the chips it was cut off (JP 12:41) */
+.t-camnew { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--acc); background: var(--card, #fff); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; }
+.t-camnone:not(.on) { color: var(--muted); }
+.t-cambg { position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.28); animation: tcambg .2s ease; } @keyframes tcambg { from { opacity: 0; } }
 .t-camgo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 16px; height: 52px; border-radius: 14px; background: var(--acc); color: var(--acc-ink, #fff); font-size: 16px; font-weight: 600; cursor: pointer; }
 .t-cambusy .t-camgo { opacity: .55; pointer-events: none; }
 html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); }   /* messages sit at the top while the bar is open */
