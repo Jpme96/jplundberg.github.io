@@ -1331,6 +1331,7 @@ window.DC_NB = {
 "ui.tb-ph-n1": "1 bilde å sortere",
 "ui.tb-ph-nall": "{n} bilder",
 "ui.tb-ph-native": "Bruk telefonens kamera",
+"ui.tb-ph-native-s": "Telefonkamera",
 "ui.tb-ph-nocam": "Kameraet kunne ikke åpnes her – bruk telefonens kamera under, eller tillat kameraet for Team.",
 "ui.tb-ph-nohit": "Ingen treff i NS 3451 – egne deler lages i «Legg til bygningsdeler».",
 "ui.tb-ph-none": "Ingen sorterte bilder ennå.",

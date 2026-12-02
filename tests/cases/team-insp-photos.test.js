@@ -58,6 +58,14 @@ function withExif(jpg, when) {
   check(await until(pg, () => /Kjeller/.test((document.querySelector('.t-camchip.on') || {}).textContent || '')), '+ New place adds a place chip on the spot and chooses it');
   await shot(pg, 'cam'); await ck('[data-camshut]'); await sl(300); await ck('[data-camshut]');
   check(await until(pg, () => /2 taken/.test(document.querySelector('.t-camcnt').textContent)), 'the shutter takes photo after photo');
+  /* on a phone: the chosen place is in view, the last photo shows, a message sits under the title – never over the chips (JP 11:15) */
+  await pg.setViewport({ width: 393, height: 852, isMobile: false, hasTouch: true }); await sl(300);
+  await pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = '2 photos deleted'; t.classList.add('on'); });
+  await sl(400); await shot(pg, 'cam-phone');
+  const lay = await pg.evaluate(() => { const r = e => e.getBoundingClientRect(), row = r(document.querySelector('.t-camchips')), on = r(document.querySelector('.t-camchip.on')), t = r(document.getElementById('toast'));
+    return { inView: on.left >= row.left - 1 && on.right <= row.right + 1, apart: t.bottom <= row.top || t.top >= row.bottom, th: getComputedStyle(document.querySelector('.t-camth')).opacity === '1', alt: r(document.querySelector('.t-camalt')).right <= innerWidth }; });
+  check(lay.inView && lay.apart && lay.th && lay.alt, 'camera on a phone: the chosen place in view, the last photo shown, a message not over the chips ' + JSON.stringify(lay));
+  await pg.setViewport({ width: 820, height: 1180, isMobile: false, hasTouch: true }); await sl(200);
   await ck('[data-camdone]');
   check(await until(pg, async () => true) && await until(pg, (id) => Object.values(window.__team.recs).filter(r => !r.del && r.k === 'iph' && r.d && r.d.pi === id && r.d.pf && r.d.pf.fid).length === 2, 20000, pi), 'two photo records with their files');
   let ph = await recs('iph');

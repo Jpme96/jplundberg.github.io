@@ -888,8 +888,8 @@
     var places = placesOf(r.d), pl = IS.camPl && places.indexOf(IS.camPl) >= 0 ? IS.camPl : places[0] || '';
     var el = document.createElement('div'); el.className = 't-cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', k('ui.tb-ph-take', 'Take photos'));
     el.innerHTML = '<div class="t-camvf"><video playsinline muted autoplay></video><div class="t-camflash"></div><p class="t-camno" hidden></p><div class="t-camtop"><b>' + esc(k('ui.tb-ph-take', 'Take photos') + ' · ' + r.d.name) + '</b><button type="button" data-camdone>' + esc(k('ui.done', 'Done')) + '</button></div></div>' +
-      '<div class="t-cambot"><div class="t-camchips"></div><div class="t-camrow"><label class="t-camalt"><i class="bi bi-phone"></i> ' + esc(k('ui.tb-ph-native', 'Use the phone\'s camera')) + '<input type="file" accept="image/*" capture="environment" hidden data-camnat></label><button type="button" class="t-camshut" data-camshut aria-label="' + esc(k('ui.tb-cover-cam', 'Take photo')) + '"><span></span></button><span class="t-camcnt"></span></div></div>';
-    document.body.appendChild(el); CAM = { el: el, pi: pi, pl: pl, n: 0, stream: null };
+      '<div class="t-cambot"><div class="t-camchips"></div><div class="t-camrow"><span class="t-camlast"><span class="t-camth"></span><span class="t-camcnt"></span></span><button type="button" class="t-camshut" data-camshut aria-label="' + esc(k('ui.tb-cover-cam', 'Take photo')) + '"><span></span></button><label class="t-camalt" title="' + esc(k('ui.tb-ph-native', 'Use the phone\'s camera')) + '"><i class="bi bi-phone"></i><small>' + esc(k('ui.tb-ph-native-s', 'Phone camera')) + '</small><input type="file" accept="image/*" capture="environment" hidden data-camnat></label></div></div>';
+    document.body.appendChild(el); CAM = { el: el, pi: pi, pl: pl, n: 0, stream: null }; document.documentElement.classList.add('t-camon'); [].forEach.call(document.querySelectorAll('.t-toast.on'), function (t) { t.classList.remove('on'); });
     camChips();
     var md = navigator.mediaDevices;
     (md && md.getUserMedia ? md.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }) : Promise.reject(new Error('no camera'))).then(function (s) {
@@ -898,13 +898,14 @@
   }
   function camChips() { if (!CAM) return; var r = rec(CAM.pi); if (!r) return; var places = placesOf(r.d);
     CAM.el.querySelector('.t-camchips').innerHTML = places.map(function (p) { return '<button type="button" class="t-camchip' + (p === CAM.pl ? ' on' : '') + '" data-campl="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') + (can('insp', r) ? (CAM.addPl ? '<input class="t-camnew" data-camnew maxlength="60" placeholder="' + esc(k('ui.tb-pl-new-ph', 'The new place, e.g. Oppgang C')) + '">' : '<button type="button" class="t-camchip t-camplus" data-camplus>' + esc(k('ui.tb-pl-new', '+ New place …')) + '</button>') : '');
-    CAM.el.querySelector('.t-camcnt').textContent = CAM.n ? k('ui.tb-ph-taken', '{n} taken', { n: CAM.n }) : ''; var ni = CAM.el.querySelector('[data-camnew]'); if (ni) ni.focus(); }
+    CAM.el.querySelector('.t-camcnt').textContent = CAM.n ? k('ui.tb-ph-taken', '{n} taken', { n: CAM.n }) : ''; var ni = CAM.el.querySelector('[data-camnew]'); if (ni) ni.focus();
+    var on = CAM.el.querySelector('.t-camchip.on'), row = CAM.el.querySelector('.t-camchips'); if (on && row) { var l = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo ? row.scrollTo({ left: Math.max(0, l), behavior: CAM.scrolled ? 'smooth' : 'auto' }) : (row.scrollLeft = l); CAM.scrolled = 1; } }
   function camShoot() {
     if (!CAM) return; var v = CAM.el.querySelector('video'); if (!v || !v.videoWidth) return; var s = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
     var fl = CAM.el.querySelector('.t-camflash'); fl.classList.add('on'); setTimeout(function () { fl.classList.remove('on'); }, 90);
-    var pi = CAM.pi, pl = CAM.pl; CAM.n++; camChips(); c.toBlob(function (b) { if (b) addPic(pi, b, isoNow(), pl); }, 'image/jpeg', .85);
+    var pi = CAM.pi, pl = CAM.pl, cm = CAM; CAM.n++; camChips(); c.toBlob(function (b) { if (!b) return; addPic(pi, b, isoNow(), pl); if (CAM === cm) { if (cm.th) URL.revokeObjectURL(cm.th); cm.th = URL.createObjectURL(b); var th = cm.el.querySelector('.t-camth'); th.style.backgroundImage = 'url(' + cm.th + ')'; th.classList.add('on'); } }, 'image/jpeg', .85);
   }
-  function camClose() { if (!CAM) return; var c = CAM; CAM = null; if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); c.el.remove(); if (c.n) { H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: c.n })); } H.draw(); }
+  function camClose() { if (!CAM) return; var c = CAM; CAM = null; document.documentElement.classList.remove('t-camon'); if (c.th) URL.revokeObjectURL(c.th); if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); c.el.remove(); if (c.n) { H.toast(k('ui.tb-ph-added', '{n} photos added to the pile', { n: c.n })); } H.draw(); }
   document.addEventListener('click', function (e) {
     if (!CAM) return; var b = e.target.closest('button'); if (!b || !CAM.el.contains(b)) return;
     if (b.hasAttribute('data-camdone')) camClose();

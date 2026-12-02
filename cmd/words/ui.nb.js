@@ -4830,6 +4830,7 @@ I18N.add({
   "ui.tb-ph-put": ["{n} photos put on {a}", "{n} bilder lagt på {a}"],
   "ui.tb-ph-backd": ["{n} photos back to unsorted", "{n} bilder tilbake til usorterte"],
   "ui.tb-ph-deld": ["{n} photos deleted", "{n} bilder slettet"],
+  "ui.tb-ph-native-s": ["Phone camera", "Telefonkamera"],
   "ui.tb-ph-native": ["Use the phone's camera", "Bruk telefonens kamera"],
   "ui.tb-ph-nocam": ["The camera could not be opened here – use the phone's camera below, or allow the camera for Team.", "Kameraet kunne ikke åpnes her – bruk telefonens kamera under, eller tillat kameraet for Team."],
   "ui.tb-ph-taken": ["{n} taken", "{n} tatt"],
