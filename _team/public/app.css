@@ -4,7 +4,7 @@
 @font-face { font-family: Inter; src: url(/fonts/inter-SemiBold.woff2) format('woff2'); font-weight: 600; font-display: swap; }
 @font-face { font-family: Inter; src: url(/fonts/inter-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 :root { --bg: #f8f0dd; --card: #ffffff; --card2: #fbf7ee; --ink: #2a2859; --head: #2a2859; --muted: #5d5c80; --t-muted: #5d5c80; --line: rgba(42, 40, 89, .13);
-  --acc: #2a2859; --acc-rgb: 42, 40, 89; --acc-ink: #ffffff; --acc-soft: rgba(111, 233, 255, .24); --warn: #2a2859; --warn-soft: rgba(249, 198, 107, .45); --bad: #b93a0b; --bad-soft: rgba(255, 130, 116, .3);
+  --acc: #2a2859; --acc-rgb: 42, 40, 89; --acc-ink: #ffffff; --acc-soft: rgba(111, 233, 255, .24); --warn: #2a2859; --warn-soft: rgba(249, 198, 107, .45); --bad: #9a2e07; --bad-soft: rgba(255, 130, 116, .3);
   --ok: #034b45; --ok-soft: rgba(67, 248, 182, .32); --neutral: #4b4a6e; --neutral-soft: rgba(42, 40, 89, .06); --blue: #4b4a6e; --focus: #e0adff; --hov: #1f42aa;
   --shadow: 0 1px 2px rgba(42, 40, 89, .06), 0 4px 14px rgba(42, 40, 89, .05); color-scheme: light; }
 /* Team's standard look (JP 2026-12-02 13:19 – the same for every team): a light beige page with white cards that lift off it, dark blue text and
@@ -1084,3 +1084,5 @@ html.t-camon .t-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 
 
 /* keyboard focus is the purple ring everywhere */
 :focus-visible { outline: 3px solid var(--focus, #e0adff); outline-offset: 2px; }
+/* four number tiles make a 2 × 2 on a phone – in three columns "Bygningsdeler" broke in the middle of the word (audit 2026-12-02) */
+@media (max-width: 699px) { .kit-tiles:has(> .kit-tile:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
