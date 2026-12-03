@@ -676,7 +676,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'ae643bf315b9';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '75a9fb841114';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1819,7 +1819,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   });
   /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */
   var lccP = null;
-  function viewLcc() { return '<div id="lccRoot"></div>'; }
+  function viewLcc() { return topBar() + '<div id="lccRoot"></div>'; }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
   function lccMount(el) {
     if (!lccP) lccP = loadJs('/lcc.js?v=' + BUILD).then(function () { return 0; }, function () { lccP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';

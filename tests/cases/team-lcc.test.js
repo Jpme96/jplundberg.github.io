@@ -71,6 +71,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   /* the admin's LCC: pick the building, add a part, it is saved */
   await own.evaluate(() => document.querySelector('[data-act=close]').click()); await own.evaluate(() => { location.hash = '#lcc'; });
   check(await until(own, () => !!document.querySelector('#lccRoot .lcx, #lccRoot.lcx') && !!document.querySelector('#lcPick'), 20000), 'LCC opens, and offers the building');
+  check(await own.evaluate(() => !!document.querySelector('.t-top [data-act=settings]')), 'the LCC page has the top bar with Settings');
   await own.select('#lcPick', await own.evaluate(() => [...document.querySelectorAll('#lcPick option')].find(o => /Hovedbygg/.test(o.textContent)).value));
   check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#ttl').textContent) && /Bygg 77001/.test(document.querySelector('#kick').textContent)), 'the building’s LCC opens with its numbers');
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click()); await own.evaluate(() => document.querySelector('#nsOpen').click()); await until(own, () => !!document.querySelector('#nsov:not(.hide)'));
