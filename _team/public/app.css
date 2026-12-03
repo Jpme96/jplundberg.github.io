@@ -1446,3 +1446,5 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .t-tabs button { min-width: 0; }
 .t-tabs button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 420px) { .t-tabs { gap: 2px; padding-left: 4px; padding-right: 4px; } .t-tabs button { font-size: 12px; } }
+.vh-none { color: var(--muted); font-weight: 400; }
+.vh-empty h2 { font-size: 16px; margin: 0 0 6px; } .vh-empty p { color: var(--muted); margin: 0 0 12px; max-width: 640px; }

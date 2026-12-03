@@ -477,7 +477,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* work roles (JP 2026-11-30 17:53–17:55): a preset role from the team's list or one of a person's own; each gives a level in Documentation and in Befaringer */
   var WAREA = function (a) { return /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : /^(lcc|dellcc)$/.test(a) ? 'lcc' : /^(bld|delbld)$/.test(a) ? '-' : 'docs'; }, WLV = ['read', 'edit', 'approve'], WLVN = ['none'].concat(WLV);
   /* the menu areas a work role gives a level in; 'none' (Ikke tilgang) takes the area out of their menu and the server sends nothing from it (JP 2026-12-01 15:19–15:29) */
-  var WAREAS = [['meet', 'Meetings', 'Møter'], ['act', 'Actions', 'Oppgaver'], ['insp', 'Inspections', 'Befaringer'], ['docs', 'Documentation', 'Dokumentasjon'], ['lcc', 'LCC', 'LCC']];   /* LCC's level counts once LCC is opened (Settings → Bygg) */
+  var WAREAS = [['meet', 'Meetings', 'Møter'], ['act', 'Actions', 'Oppgaver'], ['insp', 'Inspections', 'Befaringer'], ['docs', 'Documentation', 'Dokumentasjon'], ['lcc', 'Maintenance', 'Vedlikehold']];   /* LCC's level counts once LCC is opened (Settings → Bygg) */
   function wareasOn() { return WAREAS.filter(function (w) { return w[0] !== 'lcc' || (S.acc && S.acc.lcc === 'open'); }); }   /* LCC in an invite or a request only once it is open */
   function wrOf(email, A) { A = A || S.acc; var w = A.wr || {}, p = (w.p || {})[email]; if (!p) return null; return typeof p === 'string' ? (w.r || []).filter(function (x) { return x.id === p; })[0] || null : p; }
   function wlv(email, ar, A) { var r = wrOf(email, A), v = r && r.lv ? r.lv[ar] : ''; return WLVN.indexOf(v) >= 0 ? v : ''; }
@@ -699,7 +699,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '779fe4996e3d';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '7115d2ac14ba';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();

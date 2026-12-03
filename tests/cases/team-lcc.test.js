@@ -134,7 +134,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => [...document.querySelectorAll('[data-act=wrmine]')].some(b => /Fra et annet team/.test(b.textContent))), 'a role from his other teams is offered'); await shot(own, 'roles');
   await own.evaluate(() => [...document.querySelectorAll('[data-act=wrmine]')].find(b => /Fra et annet team/.test(b.textContent)).click());
   check(await until(own, () => [...document.querySelectorAll('[data-wrn]')].some(i => i.value === 'Fra et annet team') && !document.querySelector('[data-act=wrmine]')), 'one tap adds it here, with its levels');
-  check(await own.evaluate(() => [...document.querySelectorAll('.t-agh, .t-agm')].some(e => e.textContent.trim() === 'LCC') && [...document.querySelectorAll('select[data-wrl$=":lcc"]')].some(x => x.value === 'read')), 'the work role has an LCC column, at Can read');
+  check(await own.evaluate(() => [...document.querySelectorAll('.t-agh, .t-agm')].some(e => e.textContent.trim() === 'Vedlikehold') && [...document.querySelectorAll('select[data-wrl$=":lcc"]')].some(x => x.value === 'read')), 'the work role has an LCC column, at Can read');
   await own.select('select[data-wrp="kari@y.no"]', await own.evaluate(() => [...document.querySelectorAll('select[data-wrp="kari@y.no"] option')].find(o => /Fra et annet team/.test(o.textContent)).value));
   await own.evaluate(() => { const r = [...document.querySelectorAll('[data-wrn]')].find(i => i.value === 'Fra et annet team').closest('.t-arow'); r.querySelector('[data-wrn]').value = 'Leser LCC'; r.querySelector('[data-wrn]').dispatchEvent(new Event('change', { bubbles: true })); });
   await own.evaluate(() => document.querySelector('[data-act=accsave]').click());
