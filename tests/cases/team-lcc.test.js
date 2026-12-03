@@ -70,10 +70,16 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   const kw = await api(kari, 'rec', 'PUT', { k: 'bld', id: 'bdzzzzzzzzzzzzzzzzzz', v: 0, e: 1, iv: 'aaaa', ct: 'bbbb' }); check(kw.s === 403, 'and refuses a building from her (' + kw.s + ')');
   /* the admin's LCC: pick the building, add a part, it is saved */
   await own.evaluate(() => document.querySelector('[data-act=close]').click()); await own.evaluate(() => { location.hash = '#lcc'; });
-  check(await until(own, () => !!document.querySelector('#lccRoot .lcx, #lccRoot.lcx') && !!document.querySelector('#lcPick'), 20000), 'LCC opens, and offers the building');
+  check(await until(own, () => !!document.querySelector('#lccRoot .lcx, #lccRoot.lcx') && !!document.querySelector('#lcPickB'), 20000), 'LCC opens, and offers the building');
   check(await own.evaluate(() => !!document.querySelector('.t-top [data-act=settings]')), 'the LCC page has the top bar with Settings');
-  await own.select('#lcPick', await own.evaluate(() => [...document.querySelectorAll('#lcPick option')].find(o => /Hovedbygg/.test(o.textContent)).value));
+  await own.evaluate(() => document.querySelector('#lcPickB').click()); check(await until(own, () => !!document.querySelector('.t-bkpop .t-bkq input')), 'the building picker opens with a search');
+  await own.type('.t-bkpop .t-bkq input', '7700'); check(await until(own, () => document.querySelectorAll('.t-bkpop [data-bkpick]').length === 1 && !!document.querySelector('.t-bkpop mark')), 'typing finds the building and marks what matched');
+  await own.evaluate(() => document.querySelector('.t-bkpop [data-bkpick]').click());
   check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#ttl').textContent) && /Bygg 77001/.test(document.querySelector('#kick').textContent)), 'the building’s LCC opens with its numbers');
+  check(await own.evaluate(() => /Hovedbygg · 77001/.test(document.querySelector('#byPickN').textContent)), 'the bar shows the building on its picker');
+  await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
+  await own.evaluate(() => document.querySelector('.t-bkmenu [data-bks=ub]').click());
+  check(await until(own, () => /Under bygging/.test((document.getElementById('toast') || {}).textContent || '')), 'a status is set from the menu, with Angre');
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click()); await own.evaluate(() => document.querySelector('#nsOpen').click()); await until(own, () => !!document.querySelector('#nsov:not(.hide)'));
   await own.evaluate(() => document.querySelector('[data-nsg="3"]').click()); await own.evaluate(() => document.querySelector('[data-nsadd="325"]').click()); await own.evaluate(() => document.querySelector('#nsov footer [data-nsx]').click());
   check(await until(own, () => document.querySelectorAll('#opts .opt').length === 3), 'a part from NS 3451 comes with three suggestions');
@@ -123,10 +129,10 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await kari.reload(); await until(kari, () => !!document.querySelector('.t-tabs'), 20000); await kari.evaluate(() => { location.hash = '#lcc'; });
   check(await until(kari, () => !!document.querySelector('#lccRoot.lcx-ro') && getComputedStyle(document.querySelector('#nbBtn2, #nbBtn')).display === 'none', 20000), 'Can read on LCC: Kari only looks – no new building, nothing saved');
   const kw2 = await api(kari, 'rec', 'PUT', { k: 'lcc', id: 'lczzzzzzzzzzzzzzzzzz', v: 0, e: 1, iv: 'aaaa', ct: 'bbbb' }); check(kw2.s === 403, 'and the server refuses an LCC from her (' + kw2.s + ')');
-  await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('[data-bg="del"]'));
+  await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('.t-sheet [data-bkm]'));
   check(await own.evaluate(() => /Åpen: 1 av 1/.test(document.querySelector('.t-sheet').textContent)), 'Bygg says how many see LCC');
   /* the admin deletes it – its LCC goes with it – and Angre brings both back */
-  await own.evaluate(() => [...document.querySelectorAll('[data-bg="del"]')][0].click());
+  await own.evaluate(() => document.querySelector('.t-sheet [data-bkm]').click()); await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=del]')); await own.evaluate(() => document.querySelector('.t-bkmenu [data-bka=del]').click());
   await until(own, () => !!document.querySelector('.ask-ok, [data-ask=ok], .t-ask button'), 5000);
   await own.evaluate(() => { const b = document.querySelector('.ask-ok') || document.querySelector('[data-ask=ok]') || [...document.querySelectorAll('button')].find(x => /^(Slett|Delete)$/.test(x.textContent.trim())); b && b.click(); });
   check(await (async () => { for (let i = 0; i < 40; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && bl.del && lcr && lcr.del) return true; await sl(200); } return false; })(), 'deleting the building deletes its LCC too');

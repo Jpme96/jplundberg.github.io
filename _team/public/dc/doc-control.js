@@ -342,8 +342,8 @@
 
   /* the building and the property (JP 10:42): building ID and name, property name and ID – on the project, the requirements and the reports */
   var SITE = [['bid', 'ui.dc-bid', 'Building ID', 40], ['bname', 'ui.dc-bname', 'Building name', 120], ['pid', 'ui.dc-pid', 'Property ID', 60], ['pname', 'ui.dc-pname', 'Property name', 120]];   /* numbers on the left, names on the right (JP 2026-11-24 09:11) */
-  function siteFields(p) { return '<div class="dc-site">' + SITE.map(function (q) { return '<label><span>' + esc(k(q[1], q[2])) + '</span><input name="' + q[0] + '" maxlength="' + q[3] + '" value="' + esc(p && p[q[0]] || '') + '"></label>'; }).join('') + '</div>'; }
-  function siteRead(f, v) { SITE.forEach(function (q) { v[q[0]] = f[q[0]] ? f[q[0]].value.trim().slice(0, q[3]) : ''; }); return v; }
+  function siteFields(p) { return (HOST && HOST.bldField ? HOST.bldField(p || {}) : '') + '<div class="dc-site">' + SITE.map(function (q) { return '<label><span>' + esc(k(q[1], q[2])) + '</span><input name="' + q[0] + '" maxlength="' + q[3] + '" value="' + esc(p && p[q[0]] || '') + '"></label>'; }).join('') + '</div>'; }
+  function siteRead(f, v) { SITE.forEach(function (q) { v[q[0]] = f[q[0]] ? f[q[0]].value.trim().slice(0, q[3]) : ''; }); if (f.bx) v.bx = f.bx.value.trim().slice(0, 200); return v; }   /* bx: the other buildings of a project for several (Team's building register, 2026-12-03) */
   function siteRows(p) { return SITE.map(function (q) { return [k(q[1], q[2]), p[q[0]]]; }); }
   function siteLine(p) { return [p.bid, p.bname].filter(Boolean).join(' ') || p.pname || ''; }
   function projForm(p) {
@@ -381,7 +381,7 @@
   function dwStats(p) { var by = {}; (p.files || []).forEach(function (f) { if (f.nf) return; var m = String(f.name).match(/^(.*)\.(pdf|dwg)$/i); if (!m || !isDrawFile(f)) return; var s0 = m[1].toLowerCase(); (by[s0] = by[s0] || { n: m[1], f: [] })[m[2].toLowerCase()] = 1; by[s0].f.push(f); });
     var o = { both: [], pdf: [], dwg: [] }; Object.keys(by).forEach(function (s0) { var x = by[s0]; o[x.pdf && x.dwg ? 'both' : x.pdf ? 'pdf' : 'dwg'].push(x); }); o.n = o.both.length + o.pdf.length + o.dwg.length; return o; }
   /* the requirements' new lines (and building/property values) go into their project – used by Start and by the requirements made inside a project */
-  function syncKrav(pid, ps) { var add0 = 0; saveP(pid, function (p) { var hv = {}; (p.lines || []).forEach(function (l) { hv[l.code + '|' + l.t + '|' + (l.name || '')] = 1; }); p.lines = p.lines || []; (ps.lines || []).forEach(function (l, i) { if (!hv[l.code + '|' + l.t + '|' + (l.name || '')]) { add0++; p.lines.push(Object.assign({}, l, { id: uid() + i, st: 'missing', files: [], cmt: '' })); } }); ['bid', 'bname', 'pname', 'pid', 'no'].forEach(function (f) { if (ps[f]) p[f] = ps[f]; }); rematch(p); }); return add0; }
+  function syncKrav(pid, ps) { var add0 = 0; saveP(pid, function (p) { var hv = {}; (p.lines || []).forEach(function (l) { hv[l.code + '|' + l.t + '|' + (l.name || '')] = 1; }); p.lines = p.lines || []; (ps.lines || []).forEach(function (l, i) { if (!hv[l.code + '|' + l.t + '|' + (l.name || '')]) { add0++; p.lines.push(Object.assign({}, l, { id: uid() + i, st: 'missing', files: [], cmt: '' })); } }); ['bid', 'bname', 'pname', 'pid', 'no', 'bx'].forEach(function (f) { if (ps[f]) p[f] = ps[f]; }); rematch(p); }); return add0; }
   function ctlOf(r) { return r ? projects().filter(function (x) { return x && x.krav === r.id; })[0] || null : null; }
   function steps(cur, r, p) {
     var c = p ? counts(p.lines || []) : null, S = [
@@ -1834,7 +1834,7 @@
     var nm0 = String(ps.name || '').trim().toLowerCase(), same = nm0 && projects().filter(function (x) { return x && !x.krav && String(x.name || '').trim().toLowerCase() === nm0 && can('edit', gOf(x, 'dctl')); })[0];
     if (same) { saveP(same.id, function (x) { x.krav = ps.id; }); syncKrav(same.id, ps); return same.id; }
     var nid = uid(), tt2 = Fe.tools(), L = ps.lines || [];
-    tt2.dctl = (tt2.dctl || []).concat([{ id: nid, name: ps.name, no: ps.no || '', bid: ps.bid || '', bname: ps.bname || '', pname: ps.pname || '', pid: ps.pid || '', trade: ps.type || '', made: new Date().toISOString(), krav: ps.id,
+    tt2.dctl = (tt2.dctl || []).concat([{ id: nid, name: ps.name, no: ps.no || '', bid: ps.bid || '', bname: ps.bname || '', pname: ps.pname || '', pid: ps.pid || '', bx: ps.bx || '', trade: ps.type || '', made: new Date().toISOString(), krav: ps.id,
       planName: L.length ? k('ui.doc-req', 'Document requirements') + ': ' + ps.name : undefined, planAt: L.length ? today() : undefined,
       lines: L.map(function (l, i) { return Object.assign({}, l, { id: uid() + i, st: 'missing', files: [], cmt: '' }); }), files: [] }]); Fe.saveTools(tt2);
     return nid;
@@ -1845,7 +1845,7 @@
   function kinOpen(pk) {
     var rk = kravOf(pk);
     if (!rk) {
-      var kid = uid(), tk = Fe.tools(); tk.dckrav = (tk.dckrav || []).concat([{ id: kid, name: pk.name, no: pk.no || '', bid: pk.bid || '', bname: pk.bname || '', pname: pk.pname || '', pid: pk.pid || '', type: '', lines: [], dw: pk.dw || undefined }]); Fe.saveTools(tk);
+      var kid = uid(), tk = Fe.tools(); tk.dckrav = (tk.dckrav || []).concat([{ id: kid, name: pk.name, no: pk.no || '', bid: pk.bid || '', bname: pk.bname || '', pname: pk.pname || '', pid: pk.pid || '', bx: pk.bx || '', type: '', lines: [], dw: pk.dw || undefined }]); Fe.saveTools(tk);
       saveP(pk.id, function (x) { x.krav = kid; }); rk = krav(kid); }
     kin = true; ropen = rk.id; rpicking = !(rk.lines || []).length; ticks = {}; xsel = {}; xoff = {}; rpen = false;
   }

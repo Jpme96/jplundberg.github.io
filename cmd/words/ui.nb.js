@@ -5140,5 +5140,12 @@ I18N.add({
   "ui.tb-rm-has": ["{c} has {n} findings – delete them first.", "{c} har {n} funn – slett dem først."],
   "ui.tb-addparts": ["Add building parts", "Legg til bygningsdeler"],
   "ui.tb-pick-done0": ["Done", "Ferdig"],
-  "ui.ti-nocon2": ["No conclusion yet – Write the conclusion offers a suggestion made from the findings.", "Ingen konklusjon ennå – Skriv konklusjonen gir et forslag ut fra funnene."]
+  "ui.ti-nocon2": ["No conclusion yet – Write the conclusion offers a suggestion made from the findings.", "Ingen konklusjon ennå – Skriv konklusjonen gir et forslag ut fra funnene."],
+  "ui.ti-bld-pick": ["Search the building register – address, building number, property …", "Søk i byggregisteret – adresse, byggnummer, eiendom …"],
+  "ui.ti-bk-from": ["From the building register: {b}", "Fra byggregisteret: {b}"],
+  "ui.ti-bk-off": ["Not this one", "Ikke dette"],
+  "ui.ti-bk-help": ["Pick it from the register and the rest is filled in.", "Velg det fra registeret, så fylles resten inn."],
+  "ui.ti-bk-projs": ["The building’s projects", "Byggets prosjekter"],
+  "ui.ti-bk-other": ["Other projects", "Andre prosjekter"],
+  "ui.ti-bk-new": ["A new building – fill in what you know. Save adds it to the building register.", "Nytt bygg – fyll inn det du vet. Lagre legger det i byggregisteret."]
 });

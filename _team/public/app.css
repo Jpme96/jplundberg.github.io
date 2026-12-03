@@ -1146,3 +1146,91 @@ html.tz-wide .t-sheet.t-phsh { max-width: min(1100px, 92vw); } html.tz-wide .t-p
 .t-awrchip { display: inline-flex; align-items: center; gap: 0; }
 .t-awrx { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 4px 6px; cursor: pointer; border-radius: 6px; }
 .t-awrx:hover { background: var(--line); color: var(--ink); }
+/* buildings everywhere (JP 2026-12-03 13:31, preview approved): the picker, the ⋯ menu, the register's search and folds, the building's page */
+.t-bkw { position: relative; display: inline-flex; }
+.t-bkmore { width: 36px; height: 36px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 16px; letter-spacing: 1px; line-height: 1; cursor: pointer; }
+.t-bkmore:hover { background: var(--card2); }
+.t-bkpop, .t-bkmenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 12; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(42, 40, 89, .18); animation: tbkin .14s ease; text-align: left; }
+.t-bkpop { width: 380px; max-width: calc(100vw - 32px); padding: 10px; }
+.t-bkmenu { left: auto; right: 0; min-width: 240px; padding: 6px; }
+@keyframes tbkin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
+@media (prefers-reduced-motion: reduce) { .t-bkpop, .t-bkmenu { animation: none; } }
+.t-bkq, .t-bgsrch { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--card); }
+.t-bkq svg, .t-bgsrch svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.t-bkq input, .t-bgsrch input { border: 0 !important; outline: 0; background: none !important; flex: 1; min-width: 0; padding: 9px 0 !important; box-shadow: none !important; font-size: 14px; }
+.t-bkl { max-height: min(340px, calc(var(--tvh, 1vh) * 50)); overflow: auto; margin-top: 6px; }
+.t-bkph { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 10px 8px 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.t-bkpi { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 8px; border-radius: 10px; color: var(--ink); cursor: pointer; font: inherit; }
+.t-bkpi:hover { background: var(--card2); }
+.t-bkpi.cur { box-shadow: inset 3px 0 0 var(--acc-fill, var(--acc)); }
+.t-bkpt { flex: 1; min-width: 0; }
+.t-bkpt b { display: block; font-weight: 600; font-size: 14px; }
+.t-bkpt small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-bkpi mark, .t-bkph mark { background: rgba(255, 214, 0, .35); color: inherit; border-radius: 3px; padding: 0 1px; }
+.t-bknew b { color: var(--acc); }
+.t-bknone { padding: 10px 8px; margin: 0; }
+.t-bkf { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); margin-top: 6px; padding: 8px 4px 2px; }
+.t-bkgone { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.t-bkmenu > button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 9px 10px; border-radius: 9px; text-align: left; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.t-bkmenu > button:hover { background: var(--card2); }
+.t-bkmenu > button svg { width: 16px; height: 16px; color: var(--muted); }
+.t-bkmenu > button.t-danger, .t-bkmenu > button.t-danger svg { color: var(--bad); }
+.t-bkmenu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+.t-bkmh { margin: 4px 10px 4px 36px; font-size: 12px; color: var(--muted); }
+.t-bkst { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 8px 6px 36px; }
+.t-bkst button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.t-bkst button.on { background: var(--acc-fill, var(--acc)); border-color: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); }
+.t-bgtools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0 4px; }
+.t-bgsrch { flex: 1 1 260px; }
+.t-bgpills { display: flex; flex-wrap: wrap; gap: 6px; }
+.t-bgpills button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; }
+.t-bgpills button.on { background: var(--acc-fill, var(--acc)); border-color: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); }
+.t-bgprop { border-top: 1px solid var(--line); }
+.t-bgph { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 12px 2px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
+.t-bgph b { font-size: 15px; }
+.t-bgph small { color: var(--muted); font-size: 12px; }
+.t-bgcnt { margin-left: auto; white-space: nowrap; }
+.t-bgcar { color: var(--muted); transition: transform .15s; }
+.t-bgprop.shut .t-bgcar { transform: rotate(-90deg); }
+.t-bgprop.shut .t-bgrows { display: none; }
+.t-bgrows { padding: 0 0 6px 20px; }
+.t-setbody .t-bgrows .t-bgrow, .t-bgrows .t-bgrow { border-bottom: 0; padding: 8px 4px; gap: 10px; }
+.t-bgrow > span:first-child { flex: 1; }
+.t-bggone { opacity: .62; }
+.t-bglink { color: inherit; text-decoration: none; } .t-bglink:hover b { text-decoration: underline; }
+.t-bghead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.t-bghead h1 { margin: 4px 0; font-size: 26px; }
+.t-bghm { margin-left: auto; }
+.t-bglive { color: var(--muted); margin: 2px 0 14px; }
+.t-bglive b { color: var(--ink); font-weight: 600; }
+.t-bgtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.t-bgtiles .t-bgtile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px; }
+.t-bgtiles .t-bgtile small { color: var(--muted); font-size: 12px; }
+.t-bgtiles .t-bgtile b { font-size: 22px; }
+.t-bggrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.t-bgch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.t-bgch .t-h { margin: 0; }
+@media (max-width: 699px) { .t-bgtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .t-bggrid { grid-template-columns: 1fr; } .t-bkpop { width: calc(100vw - 32px); } }
+/* the building field in a form (Befaring, Documentation) */
+.t-bkfield { position: relative; }
+.t-bkfield .t-bkpop { left: 0; right: 0; width: auto; }
+.t-bkchosen { display: flex; align-items: center; gap: 10px; border: 1px solid rgba(31, 138, 91, .45); background: rgba(31, 138, 91, .08); border-radius: 12px; padding: 9px 12px; }
+.t-bkchosen > span { flex: 1; min-width: 0; }
+.t-bkchosen b { display: block; font-weight: 600; }
+.t-bkchosen small { display: block; color: var(--muted); font-size: 12px; }
+.t-bkfill { background-color: rgba(31, 138, 91, .08) !important; border-color: rgba(31, 138, 91, .45) !important; transition: background-color .5s, border-color .5s; }
+.t-bkchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.t-bkchip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 4px 3px 11px; font-size: 13px; }
+.t-bkchip button { border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 0 5px; cursor: pointer; }
+.t-bknote { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; }
+.t-bknote.warn { color: var(--warn, #9a6a00); }
+.dc-bkf { margin: 0 0 12px; }
+.dc-bkl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.dc-bkf .t-bkq { position: relative; }
+.dc-bkf .t-bkq .t-bkpop { top: calc(100% + 4px); left: 0; right: 0; width: auto; }
+/* status tags outside Documentation: the same tokens its host gives them (dc.css lines .dc-host) */
+.t-bgpage, .t-bglist, .t-bkpop { --r-chip: 999px; --fs-s: 12px; --stt-mix: black; --danger: #b3261e;  --ok: #034b45; --ok-rgb: 67, 248, 182; --warn: #2a2859; --warn-rgb: 249, 198, 107; --danger-rgb: 255, 130, 116; --orange: #2a2859; --orange-rgb: 224, 173, 255; --blue: #2a2859; --blue-rgb: 111, 233, 255; --slate: #2a2859; --slate-rgb: 208, 191, 174; --stt-fg: 100%; --stt-bg: .34;  }
+:root[data-theme="dark"] .t-bgpage, :root[data-theme="dark"] .t-bglist, :root[data-theme="dark"] .t-bkpop { --stt-mix: white;  --ok: #43f8b6; --ok-rgb: 67, 248, 182; --warn: #f9c66b; --warn-rgb: 249, 198, 107; --danger-rgb: 255, 130, 116; --orange: #e0adff; --orange-rgb: 224, 173, 255; --blue: #6fe9ff; --blue-rgb: 111, 233, 255; --slate: #d0bfae; --slate-rgb: 208, 191, 174; --stt-fg: 100%; --stt-bg: .16;  }
+.t-bggrid > .t-card { margin: 0; }
+.t-bgch .t-btn { white-space: nowrap; flex: none; }

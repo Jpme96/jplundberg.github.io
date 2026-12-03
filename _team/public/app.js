@@ -105,6 +105,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function roleName(r) { return { read: L('Can read', 'Kan lese'), edit: L('Can edit', 'Kan redigere'), approve: L('Can approve', 'Kan godkjenne'), admin: L('Admin', 'Admin') }[r] || r; }
   var S = { me: null, keys: {}, priv: null, recs: {}, raw: {}, seq: 0, locks: {}, members: [], requests: [], invites: [], log: [], edit: null, sheet: null, timer: 0, hb: 0 };
   window.__team = S;   /* for the tests */
+  window.__teamPut = function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); };   /* for the tests – the same save as the app's own */
   /* which team: ?t= in the link (invites carry it), else the last one used here, else the first team ('team') */
   var TID = /^(team|[a-z0-9]{12})$/;
   S.tid = (function () { var q = new URLSearchParams(location.search).get('t'), v = null; try { v = localStorage.getItem('team.cur'); } catch (e) {} return TID.test(q || '') ? q : TID.test(v || '') ? v : 'team'; })();
@@ -120,6 +121,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
 
   /* ---------- icons (inline, so nothing is fetched from elsewhere) ---------- */
   var IC = {
+    trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>', bld: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     lcc: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
@@ -652,7 +654,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
-  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc') return lccSees() ? 'lcc' : 'overview'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
+  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc') return lccSees() ? 'lcc' : 'overview'; if (/^bg=/.test(h)) return 'bld'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
     return /^(overview|meetings|actions|docs|lcc)$/.test(h) ? h : 'overview'; };
   window.addEventListener('hashchange', function () { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); });
 
@@ -694,7 +696,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'cd516e6c04b1';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '49b2be60440a';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -723,7 +725,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     palSync();
     if (!S.me || !S.me.member) return;
     if (S.unlocked === false) return;   /* locked after a while without use: the unlock screen stays */
-    if (selOpen()) { S.drawLater = true; return; }
+    if (selOpen() || window.__bkOpen()) { S.drawLater = true; return; }   /* also while a building picker or ⋯ menu is open (2026-12-03) */
     S.stale = false; lockKeep();   /* the team's lock time, kept for the next start (read before the keys are opened) */
     clearTimeout(S.needsT); S.needsT = setTimeout(pushNeeds, 2500);   /* the contractors' lists follow the project */
     var h = location.hash.slice(1), body;
@@ -731,6 +733,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     else if (/^m=/.test(h)) body = viewMeeting(h.slice(2));
     else if (/^search=/.test(h)) body = viewSearch(decodeURIComponent(h.slice(7)));
     else if (/^in=/.test(h)) body = viewInsp(h.slice(3));
+    else if (/^bg=/.test(h)) body = viewBld(h.slice(3));
     else body = ({ overview: viewOverview, meetings: viewMeetings, actions: viewActions, docs: viewDocs, insp: viewInspPage, lcc: viewLcc })[S.tab()]();
     var tab = S.tab();
     var dKey = function (d) { var sm = d.querySelector('summary'); return d.className + '|' + (sm ? sm.textContent.trim() : ''); }, dWas = {};
@@ -1559,7 +1562,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       window.I18N = { lang: nb ? 'nb' : 'en', k: function (key, en, o) { var t = (nb && window.DC_NB && window.DC_NB[key]) || en; if (o) t = t.replace(/\{(\w+)\}/g, function (m, x) { return o[x] != null ? o[x] : m; }); return t; }, apply: function () {} };
       window.Quick = { toast: function (h, undo) { var tx = String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); if (typeof undo === 'function') undoToast(tx, undo); else toast(tx); } };   /* Documentation's Undo reaches Team's toast (it was dropped before 2026-11-25) */
       window.PageTabs = { show: function () { S.dtab = 'doc'; showDtab(); } };
-      window.DocHost = { Fe: DFe, LP: { nsName: nsName, ownMap: teamNs },
+      window.DocHost = { bldField: dcBldField, Fe: DFe, LP: { nsName: nsName, ownMap: teamNs },
         /* NS code names for the whole team (JP 2026-11-17 09:37): one encrypted settings record (cfgnsnames), written by admins */
         /* own codes in file naming (JP 2026-11-25): the team template (cfgncodes, the "codes" action – admin by default) and each person's own list (a 'mine' record only they write) */
         codes: { t: function () { var r = S.recs.cfgncodes; return r && !r.del && r.d && r.d.c && typeof r.d.c === 'object' ? r.d.c : {}; }, mig: function () { var r = S.recs.cfgncodes; return !!(r && !r.del && r.d && r.d.mig); },
@@ -1789,18 +1792,22 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* ---------- Settings → Bygg: the team's building register (JP 2026-12-03 10:45–10:56). LCC, Befaringer and Documentation pick from it;
      deleting an LCC, a befaring or a project never deletes a building – only an admin does it here, and old befaringer keep the name and number.
      Admins only until an admin opens LCC (the switch at the top; the Worker enforces it). ---------- */
-  var BG = { add: false, ed: '' }, BTYPES = ['Kontorbygg', 'Skole', 'Barnehage', 'Sykehjem', 'Boligblokk', 'Idrettshall', 'Forretningsbygg', 'Garasje / lager'];
-  function bldUse(d) { var b = String(d.bid || ''); if (!b) return { i: 0, p: 0 }; return { i: list('insp').filter(function (r) { return r.d.v === 2 && String(r.d.bid || '') === b; }).length, p: projects().filter(function (p) { return String(p.bid || '') === b; }).length }; }
+  var BG = { add: false, ed: '', q: '', st: 'all', open: {} }, BTYPES = ['Kontorbygg', 'Skole', 'Barnehage', 'Sykehjem', 'Boligblokk', 'Idrettshall', 'Forretningsbygg', 'Garasje / lager'];
+  function bldUse(d) { var b = String(d.bid || ''); if (!b) return { i: 0, p: 0 }; return { i: list('insp').filter(function (r) { return r.d.v === 2 && String(r.d.bid || '') === b; }).length, p: bldProjects(b).length }; }
+  function pHasB(p, b) { return String(p.bid || '') === b || String(p.bx || '').split(/\s*,\s*/).indexOf(b) >= 0; }   /* a project for several buildings keeps the others in bx (JP 2026-12-03) */
   function bldCands() { var have = {}; list('bld').forEach(function (r) { if (r.d.bid) have[String(r.d.bid)] = 1; }); var out = {};
     list('insp').filter(function (r) { return r.d.v === 2 && r.d.bid; }).forEach(function (r) { var k = String(r.d.bid); if (!have[k] && !out[k]) out[k] = { bid: k, bn: r.d.bname || '', eid: r.d.eid || '', en: r.d.ename || '' }; });
     projects().filter(function (p) { return p.bid; }).forEach(function (p) { var k = String(p.bid); if (!have[k] && !out[k]) out[k] = { bid: k, bn: p.bname || '', eid: p.eid || '', en: p.ename || '' }; });
     return Object.keys(out).map(function (k) { return out[k]; }); }
-  function bldForm(d, id) { d = d || {}; var f = function (n, lab, v, w) { return '<label class="t-lbl"' + (w ? ' style="grid-column:span ' + w + '"' : '') + '>' + lab + '<input name="' + n + '" value="' + esc(v == null ? '' : v) + '" maxlength="80"' + (n === 'bta' || n === 'bra' || n === 'year' ? ' inputmode="numeric"' : '') + '></label>'; };
+  function bldForm(d, id, ns) { d = d || {}; ns = ns || 'bg'; var f = function (n, lab, v, w) { return '<label class="t-lbl"' + (w ? ' style="grid-column:span ' + w + '"' : '') + '>' + lab + '<input name="' + n + '" value="' + esc(v == null ? '' : v) + '" maxlength="80"' + (n === 'bta' || n === 'bra' || n === 'year' ? ' inputmode="numeric"' : '') + '></label>'; };
     return '<div class="t-bgform" data-bgid="' + (id || '') + '">' + f('eid', L('Property number', 'Eiendomsnummer'), d.eid) + f('en', L('Property name / address', 'Eiendom (navn / adresse)'), d.en) + f('bid', L('Building number', 'Byggnummer'), d.bid) + f('bn', L('Building name', 'Navn på bygget'), d.bn) +
-      f('bta', 'BTA (m²)', d.bta || '') + f('bra', 'BRA (m²)', d.bra || '') + '<label class="t-lbl">' + L('Type', 'Type') + '<select name="type"><option value="">' + L('Choose …', 'Velg …') + '</option>' + BTYPES.map(function (t) { return '<option' + (t === d.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>' + f('year', L('In use since', 'Tatt i bruk'), d.year || '') +
-      '<p class="t-small t-bgerr" style="grid-column:1/-1;color:var(--bad)"></p><div class="t-btns" style="grid-column:1/-1"><button class="t-btn sm" type="button" data-bg="save">' + L('Save', 'Lagre') + '</button><button class="t-btn ghost sm" type="button" data-bg="cancel">' + L('Cancel', 'Avbryt') + '</button></div></div>'; }
+      f('adr', L('Address', 'Adresse'), d.adr) + f('gb', L('Gnr/bnr', 'Gnr/bnr'), d.gb) +
+      f('bta', 'BTA (m²)', d.bta || '') + f('bra', 'BRA (m²)', d.bra || '') + '<label class="t-lbl">' + L('Type', 'Type') + '<select name="type"><option value="">' + L('Choose …', 'Velg …') + '</option>' + BTYPES.concat(d.type && BTYPES.indexOf(d.type) < 0 ? [d.type] : []).map(function (t) { return '<option' + (t === d.type ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' + f('year', L('In use since', 'Tatt i bruk'), d.year || '') +
+      '<label class="t-lbl">' + L('Status', 'Status') + '<select name="st">' + Object.keys(BST).map(function (k) { return '<option value="' + k + '"' + (bst(d) === k ? ' selected' : '') + '>' + esc(L(BST[k][0], BST[k][1])) + '</option>'; }).join('') + '</select></label>' +
+      '<p class="t-small t-bgerr" style="grid-column:1/-1;color:var(--bad)"></p><div class="t-btns" style="grid-column:1/-1"><button class="t-btn sm" type="button" data-' + ns + '="save">' + L('Save', 'Lagre') + '</button><button class="t-btn ghost sm" type="button" data-' + ns + '="cancel">' + L('Cancel', 'Avbryt') + '</button></div></div>'; }
   function bldTabHtml() {
-    var adm = rank() >= 3, recs = list('bld').sort(function (a, b) { return String(a.d.en || a.d.eid || '').localeCompare(String(b.d.en || b.d.eid || ''), 'nb') || String(a.d.bid || '').localeCompare(String(b.d.bid || ''), 'nb'); }), cand = bldCands(), groups = {}, order = [];
+    docsReady();   /* the status tags */
+    var adm = rank() >= 3, recs = bldSorted(), cand = bldCands(), groups = {}, order = [];
     recs.forEach(function (r) { var k = String(r.d.eid || '') || '-'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
     var out = '<p class="t-small">' + L('The team’s buildings. LCC, inspections and Documentation pick from this list. Deleting an LCC, an inspection or a project never deletes a building – only an admin does it here.', 'Teamets bygg. LCC, befaringer og dokumentasjon velger fra denne lista. Å slette en LCC, en befaring eller et prosjekt sletter aldri et bygg – bare en admin gjør det her.') + '</p>';
     if (adm) out += '<label class="t-switch"><span><b>' + L('LCC and the building list for the whole team', 'LCC og byggregisteret for hele teamet') + '</b><small>' + L('Off: only admins see LCC and this list (the server sends them to nobody else).', 'Av: bare admins ser LCC og denne lista (serveren sender dem ikke til andre).') + '</small></span><input type="checkbox" data-bgopen' + (S.acc && S.acc.lcc === 'open' ? ' checked' : '') + '></label>';
@@ -1809,35 +1816,166 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var cb = canDo('bld'); if (!cb) BG.add = false;   /* the Roles card's "Add and change buildings" (JP 2026-12-03 12:29) */
     if (cb) out += '<div class="t-btns">' + (BG.add ? '' : '<button class="t-btn ghost sm" type="button" data-bg="add">' + L('+ New building', '+ Nytt bygg') + '</button>') + (cand.length ? '<button class="t-btn ghost sm" type="button" data-bg="seed">' + L('Take ' + cand.length + ' from inspections and projects', 'Hent ' + cand.length + ' fra befaringer og prosjekter') + '</button>' : '') + '</div>';
     if (BG.add) out += bldForm({}, '');
-    if (!recs.length && !BG.add) out += '<p class="t-empty">' + L('No buildings yet.', 'Ingen bygg ennå.') + '</p>';
-    order.forEach(function (k) { var g = groups[k]; out += '<p class="t-h">' + esc(g[0].d.en || (k === '-' ? L('Without property number', 'Uten eiendomsnummer') : k)) + (k !== '-' ? ' · ' + esc(k) : '') + '</p>';
-      g.forEach(function (r) { var d = r.d, u = bldUse(d), lc = S.recs['lc' + r.id.slice(2)], hasL = lc && !lc.del && lc.d;
-        if (BG.ed === r.id) { out += bldForm(d, r.id); return; }
-        var used = [u.i ? u.i + ' ' + L(u.i === 1 ? 'inspection' : 'inspections', u.i === 1 ? 'befaring' : 'befaringer') : '', u.p ? u.p + ' ' + L(u.p === 1 ? 'project' : 'projects', u.p === 1 ? 'prosjekt' : 'prosjekter') : '', hasL ? 'LCC' : ''].filter(Boolean).join(' · ');
-        out += '<div class="t-setrow t-bgrow"><span><b>' + esc(d.bn || L('Building', 'Bygg')) + (d.bid ? ' · ' + esc(d.bid) : '') + '</b><small>' + [d.bta ? nf0(d.bta) + ' m² BTA' : '', esc(d.type || ''), used ? L('used in ', 'brukt i ') + used : L('not used yet', 'ikke brukt ennå')].filter(Boolean).join(' · ') + '</small></span><span class="t-btns">' + (cb ? '<button class="t-btn ghost sm" type="button" data-bg="ed" data-id="' + r.id + '">' + L('Change', 'Endre') + '</button>' : '') + (canDo('delbld') ? '<button class="t-btn ghost sm t-danger" type="button" data-bg="del" data-id="' + r.id + '">' + L('Delete', 'Slett') + '</button>' : '') + '</span></div>'; }); });
-    return out;
+    if (!recs.length && !BG.add) return out + '<p class="t-empty">' + L('No buildings yet.', 'Ingen bygg ennå.') + '</p>';
+    /* many buildings (JP 2026-12-03 12:53, preview approved 13:31): a search, a status filter and properties that fold – filtered on the page, never a redraw while you type */
+    var many = order.length > 3;
+    out += '<div class="t-bgtools"><span class="t-bgsrch">' + ic('search') + '<input type="search" data-bgq placeholder="' + esc(L('Search address, building or property number …', 'Søk adresse, byggnummer, eiendomsnummer …')) + '" value="' + esc(BG.q || '') + '" aria-label="' + esc(L('Search the buildings', 'Søk i byggene')) + '"></span>' +
+      '<span class="t-bgpills">' + [['all', L('All', 'Alle')]].concat(Object.keys(BST).map(function (k) { return [k, L(BST[k][0], BST[k][1])]; })).map(function (q) { return '<button type="button" data-bgst="' + q[0] + '"' + ((BG.st || 'all') === q[0] ? ' class="on"' : '') + '>' + esc(q[1]) + '</button>'; }).join('') + '</span><small class="t-small" data-bgcount></small></div><div class="t-bglist">';
+    order.forEach(function (k) { var g = groups[k], shut = BG.open[k] === undefined ? many : !BG.open[k], used = 0;
+      var rows = g.map(function (r) { var d = r.d, u = bldUse(d), lc = S.recs['lc' + r.id.slice(2)], hasL = lc && !lc.del && lc.d; used += u.i + u.p;
+        if (BG.ed === r.id) return bldForm(d, r.id);
+        var usedT = [u.i ? u.i + ' ' + L(u.i === 1 ? 'inspection' : 'inspections', u.i === 1 ? 'befaring' : 'befaringer') : '', u.p ? u.p + ' ' + L(u.p === 1 ? 'project' : 'projects', u.p === 1 ? 'prosjekt' : 'prosjekter') : '', hasL ? 'LCC' : ''].filter(Boolean).join(' · ');
+        return '<div class="t-setrow t-bgrow' + (bGone(d) ? ' t-bggone' : '') + '" data-bgrow="' + r.id + '" data-bgs="' + bst(d) + '" data-bgt="' + esc([d.bn, d.bid, d.eid, d.en, d.adr, d.gb].join(' ').toLowerCase()) + '"><span><a class="t-bglink" href="#bg=' + r.id + '"><b>' + esc(bLabel(d)) + '</b></a><small>' + [esc(d.adr || ''), d.bta ? nf0(d.bta) + ' m² BTA' : '', esc(d.type || ''), usedT ? L('used in ', 'brukt i ') + usedT : L('not used yet', 'ikke brukt ennå')].filter(Boolean).join(' · ') + '</small></span>' + bstTag(d) +
+          '<span class="t-bkw"><button class="t-bkmore" type="button" data-bkm="' + r.id + '" data-bkfrom="set" aria-label="' + esc(L('More for ', 'Mer for ') + bLabel(d)) + '">⋯</button></span></div>'; }).join('');
+      out += '<div class="t-bgprop' + (shut ? ' shut' : '') + '" data-bgprop="' + esc(k) + '"><button type="button" class="t-bgph" data-bgfold="' + esc(k) + '"><span class="t-bgcar">▾</span><span><b>' + esc(g[0].d.en || (k === '-' ? L('Without property number', 'Uten eiendomsnummer') : k)) + '</b>' + (k !== '-' ? ' <small>· ' + esc(k) + (g[0].d.gb ? ' · gnr/bnr ' + esc(g[0].d.gb) : '') + '</small>' : '') + '</span><small class="t-bgcnt">' + L(g.length + ' buildings', g.length + ' bygg') + (used ? ' · ' + L(used + ' projects and inspections', used + ' prosjekter og befaringer') : '') + '</small></button><div class="t-bgrows">' + rows + '</div></div>'; });
+    return out + '</div><p class="t-empty t-bgnone" hidden>' + L('No building fits.', 'Ingen bygg passer.') + '</p>';
   }
+  /* the search and the filter work on the drawn rows – typing never redraws Settings */
+  function bgFilter(root) { root = root || document; var q = (BG.q || '').trim().toLowerCase(), st = BG.st || 'all', nb0 = 0, np = 0;
+    [].forEach.call(root.querySelectorAll('.t-bgprop'), function (p) { var n = 0; [].forEach.call(p.querySelectorAll('[data-bgrow]'), function (r) { var ok = (!q || r.dataset.bgt.indexOf(q) >= 0) && (st === 'all' || r.dataset.bgs === st); r.hidden = !ok; if (ok) n++; });
+      p.hidden = !n; if (n) { nb0 += n; np++; } if (q && n) p.classList.remove('shut'); else if (!q) p.classList.toggle('shut', BG.open[p.dataset.bgprop] === undefined ? root.querySelectorAll('.t-bgprop').length > 3 : !BG.open[p.dataset.bgprop]); });
+    var c = root.querySelector('[data-bgcount]'); if (c) c.textContent = L(nb0 + ' buildings on ' + np + ' properties', nb0 + ' bygg på ' + np + ' eiendommer');
+    var no = root.querySelector('.t-bgnone'); if (no) no.hidden = !!nb0; }
+  document.addEventListener('input', function (e) { var t = e.target; if (t && t.matches && t.matches('[data-bgq]')) { BG.q = t.value; bgFilter(t.closest('.t-sheet') || document); } });
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-bgst], [data-bgfold]'); if (!t) return; var root = t.closest('.t-sheet') || document;
+    if (t.dataset.bgst) { BG.st = t.dataset.bgst; [].forEach.call(root.querySelectorAll('[data-bgst]'), function (b) { b.classList.toggle('on', b === t); }); bgFilter(root); return; }
+    var p = t.closest('.t-bgprop'); p.classList.toggle('shut'); BG.open[t.dataset.bgfold] = !p.classList.contains('shut'); });
+  new MutationObserver(function () { var l = document.querySelector('.t-sheet .t-bglist'); if (l && !l.__bgf) { l.__bgf = 1; bgFilter(l.closest('.t-sheet')); } }).observe(document.body, { childList: true, subtree: true });
+
+  /* ---------- buildings everywhere (JP 2026-12-03 12:53, preview approved 13:31): one picker with search, a ⋯ menu (open, edit, status, delete),
+     an edit sheet and the building's own page – used by Settings → Bygg, LCC, Befaring and Documentation ---------- */
+  var BST = { ib: ['In use', 'I bruk', 'ok'], ub: ['Under construction', 'Under bygging', 'plan'], so: ['Sold', 'Solgt', 'na'], rv: ['Demolished', 'Revet', 'bad'] };
+  function bst(d) { return d && BST[d.st] ? d.st : 'ib'; }
+  function bstTag(d) { var q = BST[bst(d)]; return '<span class="stt stt-' + q[2] + '">' + esc(L(q[0], q[1])) + '</span>'; }
+  function bGone(d) { return /^(so|rv)$/.test(bst(d)); }
+  function bLabel(d) { return (d.bn || L('Building', 'Bygg')) + (d.bid ? ' · ' + d.bid : ''); }
+  function bldSorted() { return list('bld').sort(function (a, b) { return String(a.d.en || a.d.eid || '').localeCompare(String(b.d.en || b.d.eid || ''), 'nb') || String(a.d.bid || '').localeCompare(String(b.d.bid || ''), 'nb', { numeric: true }); }); }
+  function bHl(v, q) { v = String(v == null ? '' : v); if (!q) return esc(v); var i = v.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(v) : esc(v.slice(0, i)) + '<mark>' + esc(v.slice(i, i + q.length)) + '</mark>' + esc(v.slice(i + q.length)); }
+  function bHit(d, q) { if (!q) return true; q = q.toLowerCase(); return [d.bn, d.bid, d.eid, d.en, d.adr, d.gb].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; }); }
+  function bRecent() { try { return JSON.parse(localStorage.getItem('team.bldrec.' + S.tid) || '[]').filter(function (id) { var r = S.recs[id]; return r && !r.del && r.d; }); } catch (e) { return []; } }
+  function bUsedNow(id) { var r = bRecent().filter(function (x) { return x !== id; }); r.unshift(id); try { localStorage.setItem('team.bldrec.' + S.tid, JSON.stringify(r.slice(0, 5))); } catch (e) {} }
+  var BKO = null;   /* the open picker or menu: { el, opt } – Team waits with its redraw while one is open */
+  function bkClose() { if (!BKO) return; var o = BKO; BKO = null; o.el.remove(); if (S.drawLater) { S.drawLater = false; draw(); } }
+  window.__bkOpen = function () { return !!(BKO && BKO.el.isConnected); };
+  document.addEventListener('pointerdown', function (e) { if (BKO && !BKO.el.contains(e.target) && !(BKO.anchor && BKO.anchor.contains(e.target))) bkClose(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && BKO) { e.stopPropagation(); bkClose(); } }, true);
+  function bkItem(r, q, cur) { var d = r.d, u = S.recs['lc' + r.id.slice(2)]; return '<button type="button" class="t-bkpi' + (r.id === cur ? ' cur' : '') + '" data-bkpick="' + r.id + '"><span class="t-bkpt"><b>' + bHl(d.bn || L('Building', 'Bygg'), q) + (d.bid ? ' · ' + bHl(d.bid, q) : '') + '</b><small>' + [d.adr ? bHl(d.adr, q) : '', esc(d.type || ''), d.bta ? nf0(d.bta) + ' m²' : '', u && !u.del && u.d ? 'LCC' : ''].filter(Boolean).join(' · ') + '</small></span>' + (bGone(d) ? bstTag(d) : '') + '</button>'; }
+  function bkList(q, opt) { var all = bldSorted(), cur = opt.cur || '', out = '', bs = all.filter(function (r) { return bHit(r.d, q) && (opt.gone || !bGone(r.d) || r.id === cur); });
+    if (!q) { var rc = bRecent().map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.k === 'bld' && (opt.gone || !bGone(r.d)); }).slice(0, 3); if (rc.length && all.length > 6) out += '<p class="t-bkph"><span>' + L('Used last', 'Sist brukt') + '</span></p>' + rc.map(function (r) { return bkItem(r, '', cur); }).join(''); }
+    var g = {}, ord = []; bs.forEach(function (r) { var k = String(r.d.eid || '') || '-'; if (!g[k]) { g[k] = []; ord.push(k); } g[k].push(r); });
+    ord.forEach(function (k) { out += '<p class="t-bkph"><span>' + bHl(g[k][0].d.en || (k === '-' ? L('Without property number', 'Uten eiendomsnummer') : k), q) + (k !== '-' ? ' · ' + bHl(k, q) : '') + '</span><span>' + g[k].length + '</span></p>' + g[k].map(function (r) { return bkItem(r, q, cur); }).join(''); });
+    if (!ord.length) out += '<p class="t-small t-bknone">' + (all.length ? L('No building fits “' + q + '”.', 'Ingen bygg passer «' + q + '».') : L('No buildings in the register yet.', 'Ingen bygg i registeret ennå.')) + '</p>';
+    if (q && opt.allowNew && !all.some(function (r) { return [r.d.bn, r.d.adr, r.d.en].some(function (v) { return String(v || '').toLowerCase() === q.toLowerCase(); }); })) out += '<button type="button" class="t-bkpi t-bknew" data-bknew><span class="t-bkpt"><b>' + esc(L('+ New building “' + q + '”', '+ Nytt bygg «' + q + '»')) + '</b><small>' + L('Added to the building register when you save', 'Legges i byggregisteret når du lagrer') + '</small></span></button>';
+    return out; }
+  /* the picker: put in `wrap` (position: relative), with its own search field – or, with opt.input, under a field of the form that searches as you type */
+  function bldPick(wrap, opt) { bkClose(); opt = opt || {}; docsReady();
+    var el = document.createElement('div'); el.className = 't-bkpop'; el.setAttribute('role', 'listbox');
+    el.innerHTML = (opt.input ? '' : '<span class="t-bkq">' + ic('search') + '<input type="search" placeholder="' + esc(L('Search address, building number, property …', 'Søk adresse, byggnummer, eiendom …')) + '" aria-label="' + esc(L('Search the buildings', 'Søk i byggene')) + '"></span>') + '<div class="t-bkl"></div>' +
+      (opt.input ? '' : '<div class="t-bkf"><label class="t-bkgone"><input type="checkbox"' + (opt.gone ? ' checked' : '') + '> ' + L('Show sold and demolished', 'Vis solgte og revne') + '</label>' + (opt.onNew && canDo('bld') ? '<button type="button" class="t-inlink" data-bkadd>' + L('+ New building', '+ Nytt bygg') + '</button>' : '') + '</div>');
+    wrap.appendChild(el); BKO = { el: el, opt: opt, anchor: opt.input || wrap.querySelector('button') };
+    var inp = opt.input || el.querySelector('.t-bkq input'), l = el.querySelector('.t-bkl');
+    var paint = function () { l.innerHTML = bkList(String(inp.value || '').trim(), opt); };
+    paint(); if (!opt.input) setTimeout(function () { inp.focus(); }, 0);
+    el.__paint = paint; if (opt.input && !opt.input.__bk) { opt.input.__bk = 1; opt.input.addEventListener('input', function () { if (BKO && BKO.el.__paint) BKO.el.__paint(); else bldPick(wrap, opt); }); } else if (!opt.input) inp.addEventListener('input', paint);
+    var gc = el.querySelector('.t-bkgone input'); if (gc) gc.addEventListener('change', function () { opt.gone = gc.checked; paint(); });
+    el.addEventListener('mousedown', function (e) { if (opt.input && !e.target.closest('input')) e.preventDefault(); });   /* the field keeps the cursor */
+    el.addEventListener('click', function (e) { var b = e.target.closest('[data-bkpick]'); if (b) { var id = b.dataset.bkpick; bUsedNow(id); bkClose(); opt.onPick && opt.onPick(id, S.recs[id] && S.recs[id].d); return; }
+      if (e.target.closest('[data-bknew]')) { var q = String(inp.value || '').trim(); bkClose(); opt.onNewName && opt.onNewName(q); return; }
+      if (e.target.closest('[data-bkadd]')) { bkClose(); opt.onNew && opt.onNew(); } });
+    return el; }
+  /* ⋯ for one building: open it, edit, status, delete (admins by default – the Roles card decides) */
+  function bldMenu(wrap, id, opt) { bkClose(); opt = opt || {}; var r = S.recs[id]; if (!r || !r.d) return; var d = r.d, cb = canDo('bld');
+    var el = document.createElement('div'); el.className = 't-bkmenu'; el.setAttribute('role', 'menu');
+    el.innerHTML = (opt.from === 'page' ? '' : '<button type="button" data-bka="open">' + ic('bld') + L('Open the building', 'Åpne bygget') + '</button>') +
+      (cb ? '<button type="button" data-bka="edit">' + ic('pen') + L('Edit the building …', 'Endre bygg …') + '</button><p class="t-bkmh">' + L('Status', 'Status') + '</p><div class="t-bkst">' + Object.keys(BST).map(function (k) { return '<button type="button" data-bks="' + k + '"' + (bst(d) === k ? ' class="on"' : '') + '>' + esc(L(BST[k][0], BST[k][1])) + '</button>'; }).join('') + '</div>' : '') +
+      (canDo('delbld') ? '<hr><button type="button" class="t-danger" data-bka="del">' + ic('trash') + L('Delete the building …', 'Slett bygg …') + '</button>' : '');
+    if (!el.querySelector('button')) return;
+    wrap.appendChild(el); BKO = { el: el, opt: opt, anchor: wrap.querySelector('[data-bkm], .t-bkmore, button') };
+    el.addEventListener('click', async function (e) { var s = e.target.closest('[data-bks]'), a = e.target.closest('[data-bka]'); if (!s && !a) return; bkClose();
+      if (s) { var old = bst(d); if (s.dataset.bks === old) return; if (await putRec('bld', id, Object.assign({}, d, { st: s.dataset.bks }), '', undefined, false, true)) { bldChanged(); undoToast(L(bLabel(d) + ' is now “' + BST[s.dataset.bks][0] + '”', bLabel(d) + ' er nå «' + BST[s.dataset.bks][1] + '»') + (bGone({ st: s.dataset.bks }) ? L(' – hidden in the pickers', ' – skjult i velgerne') : ''), async function () { var cur = S.recs[id]; if (cur && cur.d) { await putRec('bld', id, Object.assign({}, cur.d, { st: old }), '', undefined, false, true); bldChanged(); } }); } return; }
+      var k = a.dataset.bka;
+      if (k === 'open') { location.hash = '#bg=' + id; return; }
+      if (k === 'edit') { if (opt.from === 'set') { BG.ed = id; BG.add = false; if (S.sheet) settingsSheet(); return; } bldEdit(id); return; }
+      if (k === 'del') bldDel(id, opt.from === 'page' ? function () { location.hash = '#lcc'; } : null); });
+    return el; }
+  function bldChanged() { if (window.TeamLcc) window.TeamLcc.refresh(); if (S.sheet && S.sheet.querySelector('.t-settabs')) settingsSheet(); else draw(); }
+  function bldEdit(id) { var r = id ? S.recs[id] : null; openSheet('<h2>' + (r ? L('Edit the building', 'Endre bygg') : L('New building', 'Nytt bygg')) + '</h2><p class="t-small">' + L('The change shows everywhere the building is used: LCC, inspections and projects.', 'Endringen gjelder overalt bygget brukes: LCC, befaringer og prosjekter.') + '</p>' + bldForm(r ? r.d : {}, id || '', 'bk'), 't-isheet'); }
+  async function bldSave(box, ns) { var id = box.dataset.bgid, d = bldVals(box), err = box.querySelector('.t-bgerr');
+    if (!d.bid && !d.bn) { err.textContent = L('Write the building number or a name.', 'Skriv byggnummer eller et navn.'); return false; }
+    if (d.bid && list('bld').some(function (r) { return r.id !== id && String(r.d.bid || '') === d.bid; })) { err.textContent = L('That building number is already in the list.', 'Det byggnummeret finnes allerede i lista.'); return false; }
+    var nid = id || ('bd' + rid()); if (await putRec('bld', nid, Object.assign({}, id && S.recs[id] ? S.recs[id].d : {}, d), '', undefined, false, true)) { bUsedNow(nid); return nid; } return false; }
+  /* a building made from a befaring or a project that wasn't in the register yet */
+  async function bldAdd(d) { if (!canDo('bld')) return ''; var b = String(d.bid || '').trim(); var have = b && list('bld').filter(function (r) { return String(r.d.bid || '') === b; })[0]; if (have) return have.id;
+    var nid = 'bd' + rid(); var nd = { eid: d.eid || '', en: d.en || '', bid: b, bn: d.bn || L('Building', 'Bygg'), adr: d.adr || '', gb: d.gb || '', bta: +d.bta || 0, bra: +d.bra || 0, type: d.type || '', year: d.year || '', st: 'ib' };
+    if (await putRec('bld', nid, nd, '', undefined, false, true)) { bUsedNow(nid); if (window.TeamLcc) window.TeamLcc.refresh(); return nid; } return ''; }
+  async function bldDel(id, after) { var r = S.recs[id]; if (!r || !r.d || !canDo('delbld')) return; var u = bldUse(r.d), lid = 'lc' + r.id.slice(2), lc = S.recs[lid], hasL = lc && !lc.del && lc.d;
+    var msg = L('Delete ', 'Slette ') + bLabel(r.d) + '? ' + (u.i || u.p || hasL ? L('Used in ', 'Brukt i ') + [u.i ? u.i + ' ' + L('inspection(s)', 'befaring(er)') : '', u.p ? u.p + ' ' + L('project(s)', 'prosjekt(er)') : '', hasL ? L('an LCC (deleted with it)', 'en LCC (slettes med det)') : ''].filter(Boolean).join(', ') + '. ' + L('Inspections and projects keep the name and number.', 'Befaringer og prosjekter beholder navnet og nummeret.') : L('It is not used anywhere.', 'Det er ikke brukt noe sted.'));
+    if (!(await sure(msg))) return; var keepD = r.d, keepL = hasL ? lc.d : null;
+    if (await delRec(r.id)) { if (keepL) await delRec(lid); bldChanged(); if (after) after();
+      undoToast(L('Building deleted', 'Bygget er slettet'), async function () { await putRec('bld', r.id, keepD, '', undefined, false, true); if (keepL) await putRec('lcc', lid, keepL, '', undefined, false, true); bldChanged(); }); } }
+  document.addEventListener('click', async function (e) { var t = e.target.closest && e.target.closest('[data-bkm], [data-bk]'); if (!t) return;
+    if (t.dataset.bkm) { e.preventDefault(); if (BKO && BKO.el.classList.contains('t-bkmenu') && BKO.el.parentNode === t.parentNode) { bkClose(); return; } bldMenu(t.parentNode, t.dataset.bkm, { from: t.dataset.bkfrom || '' }); return; }
+    if (t.dataset.bk === 'cancel') { closeSheet(); return; }
+    if (t.dataset.bk === 'save') { busy(t, true); var nid = await bldSave(t.closest('.t-bgform'), 'bk'); if (nid) { closeSheet(); bldChanged(); toast(L('The building is saved', 'Bygget er lagret')); } else busy(t, false); } });
   function nf0(v) { return Math.round(+v || 0).toLocaleString(nb ? 'nb-NO' : 'en-GB'); }
   function bldVals(box) { var v = function (n) { var i = box.querySelector('[name=' + n + ']'); return i ? i.value.trim() : ''; }, num = function (n) { return +v(n).replace(/\s/g, '').replace(',', '.') || 0; };
-    return { eid: v('eid'), en: v('en'), bid: v('bid'), bn: v('bn'), bta: num('bta'), bra: num('bra'), type: v('type'), year: v('year') }; }
+    return { eid: v('eid'), en: v('en'), bid: v('bid'), bn: v('bn'), adr: v('adr'), gb: v('gb'), bta: num('bta'), bra: num('bra'), type: v('type'), year: v('year'), st: v('st') || 'ib' }; }
   document.addEventListener('change', async function (e) { var t = e.target; if (!t.matches || !t.matches('[data-bgopen]')) return; try { var j = await api('lccopen', { method: 'POST', body: { open: t.checked } }); S.acc.lcc = j.lcc; toast(t.checked ? L('LCC is open to the team', 'LCC er åpen for teamet') : L('LCC is for admins only', 'LCC er bare for admins')); await pull(true).catch(function () {}); draw(); } catch (x) { t.checked = !t.checked; toast(failMsg(x)); } });
   document.addEventListener('click', async function (e) {
     var t = e.target.closest && e.target.closest('[data-bg]'); if (!t) return; if (!canDo(t.dataset.bg === 'del' ? 'delbld' : 'bld')) return; var a = t.dataset.bg, again = function () { if (S.sheet) settingsSheet(); };
     if (a === 'add') { BG.add = true; BG.ed = ''; again(); return; }
     if (a === 'cancel') { BG.add = false; BG.ed = ''; again(); return; }
     if (a === 'ed') { BG.ed = t.dataset.id; BG.add = false; again(); return; }
-    if (a === 'save') { var box = t.closest('.t-bgform'), id = box.dataset.bgid, d = bldVals(box), err = box.querySelector('.t-bgerr');
-      if (!d.bid && !d.bn) { err.textContent = L('Write the building number or a name.', 'Skriv byggnummer eller et navn.'); return; }
-      if (d.bid && list('bld').some(function (r) { return r.id !== id && String(r.d.bid || '') === d.bid; })) { err.textContent = L('That building number is already in the list.', 'Det byggnummeret finnes allerede i lista.'); return; }
-      busy(t, true); if (await putRec('bld', id || ('bd' + rid()), Object.assign({}, id && S.recs[id] ? S.recs[id].d : {}, d), '', undefined, false, true)) { BG.add = false; BG.ed = ''; if (window.TeamLcc) window.TeamLcc.refresh(); again(); } else busy(t, false); return; }
+    if (a === 'save') { busy(t, true); if (await bldSave(t.closest('.t-bgform'), 'bg')) { BG.add = false; BG.ed = ''; if (window.TeamLcc) window.TeamLcc.refresh(); again(); } else busy(t, false); return; }
     if (a === 'seed') { var c = bldCands(), n = 0; busy(t, true); for (var i = 0; i < c.length; i++) if (await putRec('bld', 'bd' + rid(), { eid: c[i].eid, en: c[i].en, bid: c[i].bid, bn: c[i].bn || L('Building', 'Bygg'), bta: 0, bra: 0, type: '', year: '' }, '', undefined, true, true)) n++; toast(L(n + ' buildings added', n + ' bygg lagt til')); if (window.TeamLcc) window.TeamLcc.refresh(); again(); return; }
-    if (a === 'del') { if (rank() < 3) return; var r = S.recs[t.dataset.id]; if (!r || !r.d) return; var u = bldUse(r.d), lid = 'lc' + r.id.slice(2), lc = S.recs[lid], hasL = lc && !lc.del && lc.d;
-      var msg = L('Delete ', 'Slette ') + (r.d.bn || '') + (r.d.bid ? ' (' + r.d.bid + ')' : '') + '? ' + (u.i || u.p || hasL ? L('Used in ', 'Brukt i ') + [u.i ? u.i + ' ' + L('inspection(s)', 'befaring(er)') : '', u.p ? u.p + ' ' + L('project(s)', 'prosjekt(er)') : '', hasL ? L('an LCC (deleted with it)', 'en LCC (slettes med det)') : ''].filter(Boolean).join(', ') + '. ' + L('Inspections and projects keep the name and number.', 'Befaringer og prosjekter beholder navnet og nummeret.') : L('It is not used anywhere.', 'Det er ikke brukt noe sted.'));
-      if (!(await sure(msg))) return; var keepD = r.d, keepL = hasL ? lc.d : null;
-      if (await delRec(r.id)) { if (keepL) await delRec(lid); if (window.TeamLcc) window.TeamLcc.refresh(); again();
-        undoToast(L('Building deleted', 'Bygget er slettet'), async function () { await putRec('bld', r.id, keepD, '', undefined, false, true); if (keepL) await putRec('lcc', lid, keepL, '', undefined, false, true); if (window.TeamLcc) window.TeamLcc.refresh(); again(); }); }
-      return; }
+    if (a === 'del') { bldDel(t.dataset.id); return; }
   });
+  /* Documentation: a project picks one or more buildings from the register (JP 2026-12-03 13:31); the first fills the project's building and
+     property fields (used in the file names as today), the others go into bx – the building's page lists the project under each of them */
+  function dcBldField(p) { if (!lccSees() || !list('bld').length) return '';
+    return '<div class="t-bkfield dc-bkf" data-dcbld data-b0="' + esc(p.bid || '') + '" data-bx="' + esc(p.bx || '') + '"><span class="dc-bkl">' + esc(L('Buildings', 'Bygg')) + '</span><div class="t-bkchips"></div><span class="t-bkq">' + ic('search') + '<input data-dcbkq autocomplete="off" placeholder="' + esc(L('Search the building register …', 'Søk i byggregisteret …')) + '"></span><input type="hidden" name="bx" value="' + esc(p.bx || '') + '"><span class="t-bknote"></span></div>'; }
+  function dcbRecs(el) { return (el.__ch || []).map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.d; }); }
+  function dcbPaint(el, fill) { var rs = dcbRecs(el), f = el.closest('form');
+    el.querySelector('.t-bkchips').innerHTML = rs.map(function (r) { return '<span class="t-bkchip">' + esc(bLabel(r.d)) + '<button type="button" data-dcbrm="' + r.id + '" aria-label="' + esc(L('Remove', 'Fjern')) + '">×</button></span>'; }).join('');
+    el.querySelector('[data-dcbkq]').placeholder = rs.length ? L('+ Add another building …', '+ Legg til et bygg til …') : L('Search the building register …', 'Søk i byggregisteret …');
+    if (f) { var b = rs[0] ? rs[0].d : null; if (fill && b) [['bid', b.bid], ['bname', b.bn], ['pid', b.eid], ['pname', b.en]].forEach(function (q) { if (f[q[0]]) { f[q[0]].value = q[1] || ''; f[q[0]].classList.add('t-bkfill'); } }); if (f.bx) f.bx.value = rs.slice(1).map(function (r) { return r.d.bid; }).filter(Boolean).join(', '); }
+    var mix = {}; rs.forEach(function (r) { mix[r.d.eid || '-'] = 1; }); var no = el.querySelector('.t-bknote'), many = Object.keys(mix).length > 1;
+    no.className = 't-bknote' + (many ? ' warn' : ''); no.textContent = many ? L('The buildings are on different properties – usually that is two projects.', 'Byggene ligger på ulike eiendommer – vanligvis er det to prosjekter.') : rs.length > 1 ? L('The project is for several buildings – a file takes the building number of the building it belongs to.', 'Prosjektet gjelder flere bygg – en fil får byggnummeret til bygget den hører til.') : rs.length ? L('The project sits under the building, and its numbers go into the file names.', 'Prosjektet havner under bygget, og numrene brukes i filnavnene.') : ''; }
+  function dcbInit(el) { if (el.__ch) return; var byNo = function (n) { n = String(n || '').trim(); var r = n && list('bld').filter(function (x) { return String(x.d.bid || '') === n; })[0]; return r ? r.id : ''; };
+    el.__ch = [byNo(el.dataset.b0)].concat(String(el.dataset.bx || '').split(/\s*,\s*/).map(byNo)).filter(Boolean);
+    var pre = ''; try { pre = sessionStorage.getItem('team.newbld') || ''; sessionStorage.removeItem('team.newbld'); } catch (e) {}
+    if (pre && !el.__ch.length && S.recs[pre]) { el.__ch = [pre]; dcbPaint(el, true); } else dcbPaint(el, false); }
+  new MutationObserver(function () { [].forEach.call(document.querySelectorAll('[data-dcbld]'), dcbInit); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('focusin', function (e) { var t = e.target; if (!t || !t.matches || !t.matches('[data-dcbkq]')) return; var el = t.closest('[data-dcbld]'); dcbInit(el);
+    bldPick(t.closest('.t-bkq'), { input: t, onPick: function (id) { if (el.__ch.indexOf(id) < 0) el.__ch.push(id); t.value = ''; dcbPaint(el, el.__ch[0] === id || el.__ch.length === 1); } }); });
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-dcbrm]'); if (!b) return; var el = b.closest('[data-dcbld]'), was0 = el.__ch[0] === b.dataset.dcbrm; el.__ch = el.__ch.filter(function (x) { return x !== b.dataset.dcbrm; }); dcbPaint(el, was0); });
+  /* a building's own page (#bg=<id>, JP 2026-12-03 13:31): the building is the fixed thing – its projects in Documentation, its inspections and its LCC hang under it */
+  function viewBld(id) { var r = S.recs[id]; docsReady();   /* its status tags and the projects come with Documentation's styles */
+    if (!r || r.del || !r.d || r.k !== 'bld') return topBar() + '<div class="t-card"><p class="t-empty">' + L('This building is not here (any more) – it may have been deleted, or you have no access to the register.', 'Dette bygget finnes ikke (lenger) – det kan være slettet, eller du har ikke tilgang til registeret.') + '</p></div>';
+    var d = r.d, b = String(d.bid || ''), ps = b ? bldProjects(b) : [], ins = list('insp').filter(function (x) { return x.d.v === 2 && (x.d.bld === id || (b && String(x.d.bid || '') === b)); }).sort(function (a, c) { return String(c.d.date || '').localeCompare(String(a.d.date || '')); });
+    var lc = S.recs['lc' + id.slice(2)], hasL = lc && !lc.del && lc.d && lc.d.st, lst = hasL && lc.d.st.ST ? lc.d.st.ST.s : '', ins0 = ins[0], tg3 = ins0 ? list('inf').filter(function (f) { return f.d.pi === ins0.id && String(f.d.tg) === '3'; }).length : 0;
+    var lcN = { utkast: L('Draft', 'Utkast'), til: L('For approval', 'Til godkjenning'), ok: L('Approved', 'Godkjent') }[lst] || L('Draft', 'Utkast');
+    var out = topBar() + '<div class="t-bgpage"><p class="t-kick">' + esc(L('Building', 'Bygg') + (d.eid ? ' · ' + L('Property ', 'Eiendom ') + d.eid : '') + (d.en ? ' ' + d.en : '')) + '</p>' +
+      '<div class="t-bghead"><h1>' + esc(bLabel(d)) + '</h1>' + bstTag(d) + '<span class="t-bkw t-bghm"><button class="t-bkmore" type="button" data-bkm="' + id + '" data-bkfrom="page" aria-label="' + esc(L('More for the building', 'Mer for bygget')) + '">⋯</button></span></div>' +
+      '<p class="t-bglive">' + [esc(d.adr || ''), esc(d.type || ''), d.year ? esc(d.year) : '', d.bta ? nf0(d.bta) + ' m² BTA' : '', d.gb ? 'gnr/bnr ' + esc(d.gb) : '', '<b>' + L(ps.length + (ps.length === 1 ? ' project' : ' projects'), ps.length + (ps.length === 1 ? ' prosjekt' : ' prosjekter')) + '</b>', '<b>' + L(ins.length + (ins.length === 1 ? ' inspection' : ' inspections'), ins.length + (ins.length === 1 ? ' befaring' : ' befaringer')) + '</b>', hasL ? 'LCC' : ''].filter(Boolean).join(' · ') + '</p>' +
+      '<div class="t-bgtiles"><div class="t-bgtile"><small>' + L('Projects', 'Prosjekter') + '</small><b class="tnum">' + ps.length + '</b></div><div class="t-bgtile"><small>' + L('Inspections', 'Befaringer') + '</small><b class="tnum">' + ins.length + '</b><small>' + (ins0 && ins0.d.date ? L('last ', 'sist ') + esc(fmtDate(ins0.d.date)) : '') + '</small></div>' +
+      '<div class="t-bgtile"><small>' + L('TG3 in the last inspection', 'TG3 i siste befaring') + '</small><b class="tnum">' + tg3 + '</b></div><div class="t-bgtile"><small>LCC</small><b>' + (hasL ? esc(lcN) : '–') + '</b></div></div>';
+    var item = function (href, name, sub, tag) { return '<li><a class="t-row" href="' + href + '"><span class="grow"><span>' + esc(name) + '</span><small>' + sub + '</small></span>' + (tag || '') + '</a></li>'; };
+    var dsee = dtabsOn().length && sees('docs'), isee = pageOn('insp') && sees('insp');
+    out += '<div class="t-bggrid">';
+    if (dsee) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">' + L('Projects in Documentation', 'Prosjekter i Dokumentasjon') + '</p>' + (canDo('newp') ? '<button class="t-btn ghost sm" type="button" data-act="bldnewp" data-id="' + id + '">' + L('+ New project', '+ Nytt prosjekt') + '</button>' : '') + '</div><ul class="t-list">' +
+      (ps.length ? ps.map(function (p) { var oth = String(p.bx || '').split(/\s*,\s*/).filter(Boolean).concat(p.bid && p.bid !== b ? [p.bid] : []).filter(function (x) { return x !== b; }); return item((p.req ? '#dr=' : '#dc=') + p.id, p.name, esc([p.no, p.req ? L('requirements – not started', 'krav – ikke startet') : '', oth.length ? L('also building ', 'også bygg ') + oth.join(', ') : '', p.made ? L('made ', 'laget ') + fmtDate(p.made.slice(0, 10)) : ''].filter(Boolean).join(' · '))); }).join('') : '<li class="t-empty">' + L('No projects for this building yet.', 'Ingen prosjekter for dette bygget ennå.') + '</li>') + '</ul></section>';
+    if (isee) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">' + L('Inspections', 'Befaringer') + '</p>' + (canA('insp') ? '<button class="t-btn ghost sm" type="button" data-act="bldnewi" data-id="' + id + '">' + L('+ New inspection', '+ Ny befaring') + '</button>' : '') + '</div><ul class="t-list">' +
+      (ins.length ? ins.map(function (x) { var nf = list('inf').filter(function (f) { return f.d.pi === x.id; }).length; return item('#in=' + x.id, x.d.name || L('Inspection', 'Befaring'), esc([x.d.date ? fmtDate(x.d.date) : '', nf ? L(nf + ' findings', nf + ' funn') : ''].filter(Boolean).join(' · ')), x.d.st === 'done' ? '<span class="stt stt-ok">' + L('Done', 'Ferdig') + '</span>' : x.d.st === 'go' ? '<span class="stt stt-soon">' + L('In progress', 'Under arbeid') + '</span>' : ''); }).join('') : '<li class="t-empty">' + L('No inspections of this building yet.', 'Ingen befaringer av dette bygget ennå.') + '</li>') + '</ul></section>';
+    if (lccSees()) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">LCC</p><button class="t-btn ghost sm" type="button" data-act="bldlcc" data-id="' + id + '">' + (hasL ? L('Open the LCC', 'Åpne LCC-en') : L('Make its LCC', 'Lag LCC-en')) + '</button></div><p class="t-small">' + (hasL ? L('One LCC per building – status: ', 'Én LCC per bygg – status: ') + esc(lcN) + '.' : L('No LCC yet.', 'Ingen LCC ennå.')) + '</p></section>';
+    return out + '</div></div>'; }
+  function bldProjects(b) { var t = docRO(), started = {}; (t.dctl || []).forEach(function (p) { if (p.krav) started[p.krav] = 1; });
+    return (t.dctl || []).map(function (p) { return { id: p.id, name: p.name, no: p.no || '', bid: p.bid || '', bx: p.bx || '', made: p.made || '' }; })
+      .concat((t.dckrav || []).filter(function (p) { return !started[p.id]; }).map(function (p) { return { id: p.id, name: p.name, no: p.no || '', bid: p.bid || '', bx: p.bx || '', req: 1 }; }))
+      .filter(function (p) { return pHasB(p, b); }); }   /* requirements not started yet count too – they open on their own page */
+  function bldOpenLcc(id) { try { localStorage.setItem('team.lcc.cur', id); } catch (e) {} if (location.hash === '#lcc' && window.TeamLcc && window.TeamLcc.open) window.TeamLcc.open(id); else { location.hash = '#lcc'; if (window.TeamLcc && window.TeamLcc.open) setTimeout(function () { window.TeamLcc.open(id); }, 60); } }
+  function bldNewProject(id) { try { sessionStorage.setItem('team.newbld', id); } catch (e) {} location.hash = '#docs'; var n = 0, iv = setInterval(function () { var b = document.querySelector('[data-dcnew]'); if (b || ++n > 60) { clearInterval(iv); if (b) b.click(); } }, 100); }
+  function bldNewInsp(id) { inspReady().then(function () { if (window.TeamInsp && window.TeamInsp.newFor) window.TeamInsp.newFor(id); }); }
   /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */
   var lccP = null;
   function viewLcc() { return topBar() + '<div id="lccRoot"></div>'; }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
@@ -1850,6 +1988,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return { recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
       myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast,
       can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
+      bldPick: bldPick, bldMenu: bldMenu, bldClose: bkClose,   /* the shared building picker and ⋯ (2026-12-03 13:31) */
       task: function (text, due) { return putRec('action', 'a' + rid(), { text: String(text).slice(0, 300), owner: S.me.email, due: due || '', done: false, meeting: '', doc: '', insp: '' }, '', undefined, false, true); } };
   }
   function viewInspPage() { return head(L('Inspections', 'Befaringer'), L('Condition surveys of the common areas – the building, its parts by NS 3451, the findings and the report.', 'Tilstandsvurdering av fellesarealene – bygget, bygningsdelene etter NS 3451, funnene og rapporten.')) + '<div class="t-ipage">' + inspListHtml() + '</div>'; }
@@ -1865,7 +2004,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
       put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined, false, kind === 'insp' && !list('inf').some(function (r) { return r.d && r.d.pi === id; }) && !list('iph').some(function (r) { return r.d && r.d.pi === id; })); },   /* a befaring with no finding or photo yet tells nobody (live audit 2026-12-02) */ del: function (id) { return delRec(id); },
       send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
-      admin: function () { return rank() >= 3; }, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
+      admin: function () { return rank() >= 3; }, bldPick: bldPick, bldAdd: bldAdd, bldClose: bkClose, bldUsed: bUsedNow, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
   }
   function viewInsp(id) {
     var r = S.recs[id];
@@ -1942,7 +2081,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* the documentation state for reading, built once per change (S.docGen). The Overview's week asked for a project's name once per line,
      and each ask built the whole state again – with ~3 000 lines that froze Team for 20 s (JP 2026-11-16 20:06) */
   function docRO() { if (S.docCache && S.docCache.gen === S.docGen) return S.docCache.t; var t = docState(); S.docCache = { gen: S.docGen, t: t }; return t; }
-  function projects() { return (docRO().dctl || []).map(function (p) { return { id: p.id, name: p.name, no: p.no || '', bid: p.bid || '', bname: p.bname || '', eid: p.pid || '', ename: p.pname || '' }; }); }   /* the building and property numbers too – a befaring takes them from its project (JP 2026-11-30 18:09) */
+  function projects() { return (docRO().dctl || []).map(function (p) { return { id: p.id, name: p.name, no: p.no || '', bid: p.bid || '', bname: p.bname || '', eid: p.pid || '', ename: p.pname || '', bx: p.bx || '', st: p.st || '', made: p.made || '' }; }); }   /* the building and property numbers too – a befaring takes them from its project (JP 2026-11-30 18:09) */
   function projName(pid, key) { var t = docRO(); if (!t._names) { t._names = {}; (t.dckrav || []).forEach(function (p) { t._names['dckrav|' + p.id] = p.name + ' (' + L('requirements', 'krav') + ')'; }); (t.dctl || []).forEach(function (p) { t._names[p.id] = t._names['dctl|' + p.id] = p.name; }); } return t._names[key ? key + '|' + pid : pid] || ''; }
   /* the encrypted pieces of one file – shared files and, since 2026-11-24, a project's delivered files (DocHost.fup) */
   /* a Documentation project's group id from its own id (requirements and their control project are one) */
@@ -2378,6 +2517,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'signin') { location.href = '/?signin=' + Date.now() + location.hash; return; }
     if (a === 'dcImportPick') { var fi = document.querySelector('input[data-dcimport]'); if (fi) fi.click(); return; }
     if (a === 'settab') { S.setTab = t.dataset.settab; settingsSheet(); return; }
+    if (a === 'bldlcc') { bldOpenLcc(t.dataset.id); return; }
+    if (a === 'bldnewp') { bldNewProject(t.dataset.id); return; }
+    if (a === 'bldnewi') { bldNewInsp(t.dataset.id); return; }
     if (a === 'pal') { if (rank() < 3) return; var pid = t.dataset.pal; if (await putRec('cfg', 'cfgpalette', { p: pid }, L('Team colours', 'Teamets farger'))) { palSync(); if (S.sheet) settingsSheet(); draw(); } return; }
     if (a === 'clockIn') return clockIn();
     if (a === 'clockOut') return clockOut();
