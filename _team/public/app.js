@@ -699,7 +699,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '97723730f8af';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '11060a834348';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2198,7 +2198,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   function lccHost() {
     return { recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
-      myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast,
+      myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast, pub: function (q) { return api('pub?' + q); },
       can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
       bldPick: bldPick, bldMenu: bldMenu, bldClose: bkClose,   /* the shared building picker and ⋯ (2026-12-03 13:31) */
       task: function (text, due) { return putRec('action', 'a' + rid(), { text: String(text).slice(0, 300), owner: S.me.email, due: due || '', done: false, meeting: '', doc: '', insp: '' }, '', undefined, false, true); } };
