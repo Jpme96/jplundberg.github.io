@@ -136,6 +136,7 @@ export default {
     if (!TID.test(tid)) return json({ error: 'bad team' }, 400);
     if (tid !== 'team') { const ok = await (await dir.fetch(new Request('https://team/dir/has?id=' + tid, { headers: h }))).json(); if (!ok.has) return json({ error: 'no such team' }, 404); }
     const stub = env.TEAM.get(env.TEAM.idFromName(tid));
+    h.set('x-tid', tid);   /* the team's own id – the shared building register checks which teams it serves (2026-12-03) */
     const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text();
     if (body && body.length > 4000000) return json({ error: 'too big' }, 413);
     return stub.fetch(new Request('https://team' + url.pathname + url.search, { method: request.method, headers: h, body }));
@@ -219,6 +220,7 @@ export class TeamStore {
 
   async fetch(request) {
     const url = new URL(request.url), m = request.method, p = url.pathname.replace(/^\/api\//, '').replace(/\/+$/, '');
+    if (url.pathname.startsWith('/reg/')) { try { return await this.regx(url.pathname.slice(5).replace(/\/+$/, ''), url, request); } catch (e) { return json({ error: 'server error' }, 500); } }   /* a shared building register's own store – only asked by a team's store, never from outside */
     if (url.pathname.startsWith('/dir/')) return this.dir(url.pathname.slice(5).replace(/\/+$/, ''), url, request);   /* only the Durable Object 'dir' is ever asked these – never from outside (/api//dir/… reached it before, 2026-12-03) */
     if (p.startsWith('/up/')) { try { return await this.upPublic(p.slice(4), m, request, url); } catch (e) { return json({ error: 'server error' }, 500); } }
     if (!this.noLog) { this.noLog = 1; if (!(await this.s.get('nolog'))) { await this.wipeLog(); await this.s.put('nolog', 1); } }   /* no change log any more – the old lines go once (JP 2026-11-24 22:57, asked and approved) */
@@ -249,6 +251,31 @@ export class TeamStore {
       const acc = await this.access();
       const elev = !!(acc.pp[email] && Object.values(acc.pp[email]).some(r => ROLES.indexOf(r) >= 1)) || (acc.tr[email] !== 'none' && AREAS.some(ar => ROLES.indexOf(this.wlv(acc, email, ar)) >= 1));   /* someone with a project of their own to work on, or a work role that lets them write (JP 2026-11-30) */
       if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' }, wr: acc.wr, lcc: acc.lcc });
+      /* the shared building register (JP 2026-12-03 13:31, option 1): one register for several teams, encrypted with its own key (kept in each
+         linked team as the record cfgregister); its records live in their own store 'reg:<rid>'. Linking a team takes an admin of that team who is
+         admin in a team already linked; reading follows LCC (lccSees), writing the actions bld / delbld of the team you write from. */
+      if (p.startsWith('reg/')) {
+        const q = p.slice(4), acc = await this.access(), tid = request.headers.get('x-tid') || 'team', RID = /^[a-f0-9]{12}$/;
+        const R = rid => this.env.TEAM.get(this.env.TEAM.idFromName('reg:' + rid)), rq = (rid, path, method, body) => R(rid).fetch(new Request('https://team/reg/' + path, { method: method || 'GET', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).then(r => r.json().then(j => ({ s: r.status, j })));
+        if (q === 'new' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); if (acc.reg) return json({ error: 'already shared', rid: acc.reg }, 409);
+          const rid = hex(crypto.getRandomValues(new Uint8Array(6))), r = await rq(rid, 'init', 'POST', { tid }); if (r.s !== 200) return json(r.j, r.s);
+          const a = (await this.s.get('acc')) || {}; a.reg = rid; await this.s.put('acc', a); return json({ ok: true, rid }); }
+        if (q === 'link' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); const rid = String(b.rid || ''); if (!RID.test(rid)) return json({ error: 'bad register' }, 400);
+          if (acc.reg && acc.reg !== rid) return json({ error: 'linked to another register', rid: acc.reg }, 409);
+          const ts = (await rq(rid, 'teams')).j.teams || []; if (!ts.length) return json({ error: 'no such register' }, 404);
+          let ok = false; for (const t of ts) { if (t === tid) { ok = true; break; } const r = await this.env.TEAM.get(this.env.TEAM.idFromName(t)).fetch(new Request('https://team/api/me', { headers: { 'x-email': email, 'x-owner': owner } })).then(x => x.json()).catch(() => ({})); if (r && r.member && r.member.role === 'admin') { ok = true; break; } }
+          if (!ok) return json({ error: 'you must be admin in a team that already shares it' }, 403);
+          await rq(rid, 'add', 'POST', { tid }); const a = (await this.s.get('acc')) || {}; a.reg = rid; await this.s.put('acc', a); return json({ ok: true, rid }); }
+        if (!acc.reg) return json({ error: 'not shared' }, 404);
+        if (q === 'unlink' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); await rq(acc.reg, 'rm', 'POST', { tid }); const a = (await this.s.get('acc')) || {}; a.reg = ''; await this.s.put('acc', a); return json({ ok: true }); }
+        if (!this.lccSees(me, acc)) return json({ error: 'admins only' }, 403);
+        if (q === 'teams' && m === 'GET') { const r = await rq(acc.reg, 'teams'); return json({ teams: r.j.teams || [], rid: acc.reg }); }
+        if (q === 'recs' && m === 'GET') { const r = await rq(acc.reg, 'recs?tid=' + tid + '&since=' + (+url.searchParams.get('since') || 0)); return json(r.j, r.s); }
+        if (q === 'rec' && m === 'PUT') { const act = b.del ? 'delbld' : 'bld', role = this.roleIn(me, acc, '', '-');
+          if (role === 'none' || ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return json({ error: 'your role does not allow this' }, 403);
+          const r = await rq(acc.reg, 'rec', 'PUT', { tid, by: email, rec: { id: b.id, k: b.k, v: b.v, iv: b.iv, ct: b.ct, del: !!b.del } }); return json(r.j, r.s); }
+        return json({ error: 'not found' }, 404);
+      }
       if (p === 'lccopen' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); const a = (await this.s.get('acc')) || {}; a.lcc = b.open ? 'open' : 'admin'; await this.s.put('acc', a); return json({ ok: true, lcc: a.lcc }); }   /* LCC and Settings → Bygg for everyone, or admins only (JP 2026-12-03) */   /* everyone sees who works where (JP 17:53) */
       if (p === 'access' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); return this.setAccess(email, b); }
       /* older Documentation records get their project's group id once (an admin's device knows it; the Worker can't read them) */
@@ -313,6 +340,29 @@ export class TeamStore {
     if (p === 'vapid') return json(await makeVapid(this.s));
     if (p === 'myroles') return this.myRoles(request);
     if (p === 'add') { if (ids.length >= 50) return json({ error: 'too many teams' }, 409); const id = hex(crypto.getRandomValues(new Uint8Array(6))); ids.push(id); await this.s.put('ids', ids); return json({ id }); }
+    return json({ error: 'not found' }, 404);
+  }
+
+  /* a shared building register's store (DO 'reg:<rid>'): which teams it serves, and its records – ciphertext with the register's key,
+     ids, versions, times and who; the same no-history rule as a team (a deleted one keeps only its mark) */
+  async regx(p, url, request) {
+    const m = request.method, ts = (await this.s.get('teams')) || [];
+    let b = {}; if (m !== 'GET') { try { b = JSON.parse((await request.text()) || '{}') || {}; } catch (e) { return json({ error: 'bad json' }, 400); } }
+    const tid = String(b.tid || url.searchParams.get('tid') || '');
+    if (p === 'teams') return json({ teams: ts });
+    if (!TID.test(tid)) return json({ error: 'bad team' }, 400);
+    if (p === 'init' && m === 'POST') { if (ts.length) return json({ error: 'taken' }, 409); await this.s.put('teams', [tid]); return json({ ok: true }); }
+    if (p === 'add' && m === 'POST') { if (!ts.includes(tid)) { ts.push(tid); await this.s.put('teams', ts.slice(0, 50)); } return json({ ok: true, teams: ts }); }
+    if (p === 'rm' && m === 'POST') { await this.s.put('teams', ts.filter(x => x !== tid)); return json({ ok: true }); }
+    if (!ts.includes(tid)) return json({ error: 'not linked' }, 403);
+    if (p === 'recs' && m === 'GET') { const since = +url.searchParams.get('since') || 0, out = []; for (const [, v] of await this.s.list({ prefix: 'r:' })) if ((v.seq || 0) > since) out.push(v); return json({ recs: out, seq: (await this.s.get('seq')) || 0 }); }
+    if (p === 'rec' && m === 'PUT') { const r = b.rec || {}, by = String(b.by || '').slice(0, 200);
+      if (!ID.test(String(r.id || '')) || r.k !== 'bld') return json({ error: 'bad record' }, 400);
+      if (!r.del && (typeof r.iv !== 'string' || typeof r.ct !== 'string' || r.ct.length > 200000)) return json({ error: 'bad record' }, 400);
+      const cur = await this.s.get('r:' + r.id), cv = cur ? cur.v : 0; if ((+r.v || 0) !== cv) return json({ error: 'changed meanwhile', v: cv }, 409);
+      const seq = ((await this.s.get('seq')) || 0) + 1, t = Date.now(), cb = cur ? (cur.cb || cur.by) : by;
+      const nr = r.del ? { id: r.id, k: 'bld', v: cv + 1, t, by, seq, del: 1, cb } : { id: r.id, k: 'bld', v: cv + 1, t, by, seq, iv: r.iv, ct: r.ct, cb };
+      await this.s.put('seq', seq); await this.s.put('r:' + r.id, nr); return json({ ok: true, v: nr.v, t, seq }); }
     return json({ error: 'not found' }, 404);
   }
 
@@ -497,7 +547,7 @@ export class TeamStore {
     for (const [, m] of await this.s.list({ prefix: 'm:' })) if (m.role === 'admin') adm[m.email] = 1;
     for (const [k, x] of subs) { if (!adm[x.email]) continue; const r = await webPush(v, x.sub, { title: team.name, body, tag: 'team-req', url: '/#req' }).catch(() => null); if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
   }
-  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} }, lcc: a.lcc === 'open' ? 'open' : 'admin' }; }
+  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} }, lcc: a.lcc === 'open' ? 'open' : 'admin', reg: a.reg || '' }; }
   lccSees(me, acc) { return me.role === 'admin' || (acc.lcc === 'open' && this.roleIn(me, acc, '', 'lcc') !== 'none'); }   /* open, and their work role doesn't say No access on LCC (JP 2026-12-03 12:29) */
   /* work roles (JP 2026-11-30 17:53–17:55): a person's role per area – a preset one from the team's list, or one of their own – carries an access level for Documentation and for Befaringer */
   wlv(acc, email, ar) { const w = acc.wr || {}, p = (w.p || {})[email]; if (!p) return ''; const r = typeof p === 'string' ? (w.r || []).filter(x => x.id === p)[0] : p; const v = r && r.lv ? r.lv[ar] : ''; return WLVN.includes(v) ? v : ''; }
@@ -515,8 +565,9 @@ export class TeamStore {
     for (const r of (b.wr && Array.isArray(b.wr.r) ? b.wr.r : []).slice(0, 40)) if (r && /^[a-z0-9]{1,16}$/.test(r.id) && nm(r.n) && !wr.r.some(x => x.id === r.id)) wr.r.push({ id: r.id, n: nm(r.n), lv: lv(r.lv) });
     for (const e of Object.keys((b.wr && b.wr.p) || {})) { if (!mem[e]) continue; const v = b.wr.p[e]; if (typeof v === 'string' && wr.r.some(x => x.id === v)) wr.p[e] = v; else if (v && typeof v === 'object' && nm(v.n)) wr.p[e] = { n: nm(v.n), lv: lv(v.lv) }; }
     const lcc = ((await this.s.get('acc')) || {}).lcc === 'open' ? 'open' : 'admin';   /* the LCC switch has its own call (lccopen) and is kept here */
-    await this.s.put('acc', { m, pp, tr, wr, lcc }); await this.log(email, 'access', {});
-    return json({ ok: true, m, pp, tr, wr, lcc });
+    const reg = ((await this.s.get('acc')) || {}).reg || '';   /* the shared building register this team is linked to (reg/link) */
+    await this.s.put('acc', { m, pp, tr, wr, lcc, reg }); await this.log(email, 'access', {});
+    return json({ ok: true, m, pp, tr, wr, lcc, reg });
   }
   async admins() { let n = 0; for (const [, v] of await this.s.list({ prefix: 'm:' })) if (v.role === 'admin') n++; return n; }
 
@@ -545,7 +596,7 @@ export class TeamStore {
     const since = +url.searchParams.get('since') || 0, out = [], hid = [];
     /* only what the person may see: a project they have 'none' on – or, with no team access, everything but their own projects – never leaves the server */
     for (const [, v] of await this.s.list({ prefix: 'r:' })) if (v.seq > since) { if (v.k === 'lrn' && v.by !== email && me.role !== 'admin') continue; if ((v.k === 'mine' || v.k === 'here') && v.by !== email) continue;   /* someone's own code list: only them (audit 2026-11-29) */   /* someone's own learning votes: only them and admins (JP 16:34 "I don't want other people to see how much it learned") */
-      if (LCCK.test(v.k) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* LCC is admins only until opened */
+      if ((LCCK.test(v.k) || (v.k === 'cfg' && v.id === 'cfgregister')) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* the shared register's key goes with LCC */   /* LCC is admins only until opened */
       if (!/^(dct|dcr|cfg)$/.test(v.k) && !(/^(mine|lrn)$/.test(v.k) && v.by === email) && this.roleIn(me, acc, v.g, areaK(v.k, v.id)) === 'none') { hid.push(v.id); continue; } out.push(v); }   /* project types and client checklists are for everyone in the team */
     const locks = {}, now = Date.now();
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.until > now) locks[k.slice(5)] = v; else await this.s.delete(k);

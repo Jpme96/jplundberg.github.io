@@ -1234,3 +1234,9 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 :root[data-theme="dark"] .t-bgpage, :root[data-theme="dark"] .t-bglist, :root[data-theme="dark"] .t-bkpop { --stt-mix: white;  --ok: #43f8b6; --ok-rgb: 67, 248, 182; --warn: #f9c66b; --warn-rgb: 249, 198, 107; --danger-rgb: 255, 130, 116; --orange: #e0adff; --orange-rgb: 224, 173, 255; --blue: #6fe9ff; --blue-rgb: 111, 233, 255; --slate: #d0bfae; --slate-rgb: 208, 191, 174; --stt-fg: 100%; --stt-bg: .16;  }
 .t-bggrid > .t-card { margin: 0; }
 .t-bgch .t-btn { white-space: nowrap; flex: none; }
+/* the shared building register (2026-12-03) */
+.t-regc { margin: 6px 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.t-regc .t-h { margin: 0 0 4px; }
+.t-regpick { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.t-regrow small { display: block; }
+.t-regpass { margin-top: 6px; max-width: 220px; }

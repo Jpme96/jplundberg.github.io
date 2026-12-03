@@ -96,7 +96,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function L(en, no) { return nb ? no : en; }
   /* the app's own popups instead of the browser's grey boxes (window.Ask from /dc/filedrop.js – 2026-11-19) */
   /* the button says what happens – "Delete", not "OK" – like Documentation's own questions (review 17) */
-  var SURE_V = [[/^(Delete|Slette)\b/, 'Delete', 'Slett'], [/^(Remove|Fjerne)\b/, 'Remove', 'Fjern'], [/^(Switch off|Slå av)\b/, 'Switch off', 'Slå av'], [/^(Empty|Tømme)\b/, 'Empty', 'Tøm'], [/^(Decline|Avslå)\b/, 'Decline', 'Avslå']];
+  var SURE_V = [[/^(Delete|Slette)\b/, 'Delete', 'Slett'], [/^(Remove|Fjerne)\b/, 'Remove', 'Fjern'], [/^(Switch off|Slå av)\b/, 'Switch off', 'Slå av'], [/^(Empty|Tømme)\b/, 'Empty', 'Tøm'], [/^(Decline|Avslå)\b/, 'Decline', 'Avslå'], [/^(Stop sharing|Slutte å dele)\b/, 'Stop sharing', 'Slutt å dele'], [/^(Make a shared|Lage et felles)\b/, 'Make it', 'Lag det']];
   function sure(msg) { var v = SURE_V.filter(function (x) { return x[0].test(msg); })[0]; return window.Ask ? window.Ask.confirm(msg, { danger: true, ok: v ? L(v[1], v[2]) : undefined }) : Promise.resolve(window.confirm(msg)); }   /* native-ok: only if Ask is missing */
   function showText(msg, val) { if (window.Ask) window.Ask.prompt(msg, val, { ok: L('Close', 'Lukk') }); else window.prompt(msg, val); }   /* native-ok */
   document.documentElement.lang = nb ? 'nb' : 'en';
@@ -457,6 +457,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     S.seq = j.seq; S.locks = j.locks || {};
     if (j.epoch !== S.me.team.epoch) S.me.team.epoch = j.epoch;
     if (!given) saveCache();
+    if (!given) await regPull(all).catch(function () {});   /* the shared building register, if this team has one */
     if (all && !given && rank() >= 3 && !S.tagged) { S.tagged = 1; setTimeout(function () { tagOld().catch(function () {}); }, 3000); }   /* an admin tags older files once */
   }
   /* ---------- access (JP 2026-11-16): what each role may do in Documentation, and someone's own role on one project. The Worker
@@ -629,6 +630,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   window.addEventListener('online', function () { flush(); });
   async function putRec(kind, id, data, sum, g, quiet, nq) {
+    if (kind === 'bld' && (S.reg || (await regKey()))) return regPut(id, data, false, quiet);   /* the shared building register (2026-12-03) */
     var e = S.me.team.epoch, cur = S.recs[id];
     var s = await seal(data, id + '|' + kind + '|' + e, e);
     var sm = undefined;   /* no change log – nothing about the change is sent (JP 2026-11-24 22:57) */
@@ -648,6 +650,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   async function delRec(id, sum) {
     var cur = S.recs[id]; if (!cur) return false;
+    if (cur.reg) return regPut(id, null, true);
     var e = S.me.team.epoch, sm = undefined;   /* no change log (JP 2026-11-24 22:57) */
     try { var res = await api('rec', { method: 'PUT', body: { id: id, k: cur.k, del: true, v: cur.v, s: sm } }); cur.del = 1; cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
     catch (err) { if (err.offline) { enqueue({ id: id, k: cur.k, del: true, v: cur.v, s: sm }); cur.del = 1; return true; } toast(failMsg(err)); return false; }
@@ -696,7 +699,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '49b2be60440a';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '3dee2d1ce22d';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1813,6 +1816,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (adm) out += '<label class="t-switch"><span><b>' + L('LCC and the building list for the whole team', 'LCC og byggregisteret for hele teamet') + '</b><small>' + L('Off: only admins see LCC and this list (the server sends them to nobody else).', 'Av: bare admins ser LCC og denne lista (serveren sender dem ikke til andre).') + '</small></span><input type="checkbox" data-bgopen' + (S.acc && S.acc.lcc === 'open' ? ' checked' : '') + '></label>';
     if (adm) { var wl = S.members.filter(function (m) { return m.role !== 'admin'; }), seeN = wl.filter(function (m) { return S.acc.tr[m.email] !== 'none' && wlv(m.email, 'lcc') !== 'none'; }).length;   /* who sees it – the work roles' LCC column decides (JP 2026-12-03 12:29) */
       out += '<p class="t-small">' + (S.acc.lcc === 'open' ? L('Open: ' + seeN + ' of ' + wl.length + ' who aren’t admins see LCC – the LCC column in the work roles decides. ', 'Åpen: ' + seeN + ' av ' + wl.length + ' som ikke er admin ser LCC – LCC-kolonnen i fagrollene bestemmer. ') : L('When it is open, the LCC column in the work roles decides who sees it and who may change it. ', 'Når den er åpen, bestemmer LCC-kolonnen i fagrollene hvem som ser den og hvem som kan endre. ')) + '<button class="t-inlink" type="button" data-act="settab" data-settab="roles">' + L('Settings → Roles', 'Innstillinger → Roller') + '</button></p>'; }
+    if (adm) { out += regCard(); if (S.reg && !BG.regT && !BG.regAsk) { BG.regAsk = 1; setTimeout(function () { regNames().then(function () { BG.regAsk = 0; }); }, 0); } }
     var cb = canDo('bld'); if (!cb) BG.add = false;   /* the Roles card's "Add and change buildings" (JP 2026-12-03 12:29) */
     if (cb) out += '<div class="t-btns">' + (BG.add ? '' : '<button class="t-btn ghost sm" type="button" data-bg="add">' + L('+ New building', '+ Nytt bygg') + '</button>') + (cand.length ? '<button class="t-btn ghost sm" type="button" data-bg="seed">' + L('Take ' + cand.length + ' from inspections and projects', 'Hent ' + cand.length + ' fra befaringer og prosjekter') + '</button>' : '') + '</div>';
     if (BG.add) out += bldForm({}, '');
@@ -1840,8 +1844,83 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-bgst], [data-bgfold]'); if (!t) return; var root = t.closest('.t-sheet') || document;
     if (t.dataset.bgst) { BG.st = t.dataset.bgst; [].forEach.call(root.querySelectorAll('[data-bgst]'), function (b) { b.classList.toggle('on', b === t); }); bgFilter(root); return; }
     var p = t.closest('.t-bgprop'); p.classList.toggle('shut'); BG.open[t.dataset.bgfold] = !p.classList.contains('shut'); });
-  new MutationObserver(function () { var l = document.querySelector('.t-sheet .t-bglist'); if (l && !l.__bgf) { l.__bgf = 1; bgFilter(l.closest('.t-sheet')); } }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(function () { var l = document.querySelector('.t-sheet .t-bglist'); if (l && !l.__bgf) { l.__bgf = 1; bgFilter(l.closest('.t-sheet')); } }).observe(document.documentElement, { childList: true, subtree: true });
 
+  /* ---------- the shared building register across teams (JP 2026-12-03 13:31, option 1): the buildings live in their own store on the
+     server, encrypted with the register's own key; each linked team keeps that key in its record cfgregister (sealed with the team key, so only
+     those who see LCC get it). With a register, bld records are read from and written to it; LCC, befaringer and projects stay in each team. ---------- */
+  S.reg = null;   /* { rid, key, seq } */
+  async function regKey() { var r = S.recs.cfgregister; if (!r || r.del || !r.d || !r.d.rid || !r.d.rk) { S.reg = null; return null; }
+    if (S.reg && S.reg.rid === r.d.rid) return S.reg;
+    try { S.reg = { rid: r.d.rid, key: await C.importKey('raw', ub64(r.d.rk), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']), seq: 0 }; } catch (e) { S.reg = null; } return S.reg; }
+  async function regSeal(obj, id, R) { var iv = rnd(12); var ct = await C.encrypt({ name: 'AES-GCM', iv: iv, additionalData: TE.encode(id + '|bld|' + R.rid) }, R.key, TE.encode(JSON.stringify(obj))); return { iv: b64(iv), ct: b64(ct) }; }
+  async function regOpen(r, R) { try { return JSON.parse(TD.decode(await C.decrypt({ name: 'AES-GCM', iv: ub64(r.iv), additionalData: TE.encode(r.id + '|bld|' + R.rid) }, R.key, ub64(r.ct)))); } catch (e) { return null; } }
+  async function regPull(all) { var R = await regKey();
+    if (!R || !lccSees()) { Object.keys(S.recs).forEach(function (id) { if (S.recs[id] && S.recs[id].reg) delete S.recs[id]; }); return false; }
+    var j = await api('reg/recs?since=' + (all ? 0 : R.seq)), ch = false;
+    for (var i = 0; i < j.recs.length; i++) { var r = j.recs[i]; ch = true;
+      S.recs[r.id] = r.del ? { id: r.id, k: 'bld', v: r.v, t: r.t, by: r.by, del: 1, reg: 1 } : { id: r.id, k: 'bld', v: r.v, t: r.t, by: r.by, d: await regOpen(r, R), reg: 1 };
+      if (!S.recs[r.id].del && !S.recs[r.id].d) S.recs[r.id].locked = true; }
+    R.seq = j.seq || R.seq; if (ch && window.TeamLcc) setTimeout(function () { window.TeamLcc.refresh(); }, 0); return ch; }
+  async function regPut(id, data, del, quiet) { var R = S.reg, cur = S.recs[id], body = { id: id, k: 'bld', v: cur && cur.reg ? cur.v : 0 };
+    if (del) body.del = true; else Object.assign(body, await regSeal(data, id, R));
+    try { var res = await api('reg/rec', { method: 'PUT', body: body });
+      S.recs[id] = del ? Object.assign({}, cur, { del: 1, v: res.v, reg: 1 }) : { id: id, k: 'bld', v: res.v, t: res.t, by: S.me.email, d: data, reg: 1 };
+      R.seq = Math.max(R.seq, res.seq - 1); if (window.TeamLcc) window.TeamLcc.refresh(); return true; }
+    catch (err) { if (err.status === 409) await regPull(false).catch(function () {}); if (!quiet) toast(err.offline ? L('The shared building register needs a connection', 'Det felles byggregisteret trenger forbindelse') : failMsg(err)); return false; } }
+  /* a team's own record, sent past the register (moving buildings in and out of it) */
+  async function teamPutRaw(tid, key, epoch, id, kind, data, v) { var iv = rnd(12), ct = await C.encrypt({ name: 'AES-GCM', iv: iv, additionalData: TE.encode(id + '|' + kind + '|' + epoch) }, key, TE.encode(JSON.stringify(data)));
+    return api('rec', { method: 'PUT', body: { id: id, k: kind, e: epoch, iv: b64(iv), ct: b64(ct), v: v || 0 }, tid: tid }); }
+  async function teamOpenRaw(key, r) { try { return JSON.parse(TD.decode(await C.decrypt({ name: 'AES-GCM', iv: ub64(r.iv), additionalData: TE.encode(r.id + '|' + r.k + '|' + r.e) }, key, ub64(r.ct)))); } catch (e) { return null; } }
+  /* the other teams where you are admin, with their keys if this device has them */
+  async function regTeams() { var a = await api('teams'), q = await api('requests').catch(function () { return { teams: [] }; }), out = [];
+    (a.teams || []).forEach(function (t) { if (t.id === S.tid || t.role !== 'admin') return; var k = (q.teams || []).filter(function (x) { return x.id === t.id; })[0]; out.push({ id: t.id, name: t.name || t.id, rq: k || null }); });
+    for (var i = 0; i < out.length; i++) out[i].has = !!(out[i].rq && await rqKeys(out[i].rq).catch(function () { return null; }));
+    return out; }
+  async function regShare(sel) { var made = false, moved = 0, notes = [];
+    if (!S.reg) { var rk = rnd(32), j = await api('reg/new', { method: 'POST', body: {} });
+      if (!(await putRec('cfg', 'cfgregister', { rid: j.rid, rk: b64(rk) }, '', undefined, false, true))) throw new Error('cfgregister');
+      await regKey(); made = true;
+      var mine = Object.keys(S.recs).map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.k === 'bld' && !r.reg && !r.del && r.d; });
+      for (var i = 0; i < mine.length; i++) { var r = mine[i], v0 = r.v;
+        if (await regPut(r.id, r.d, false, true)) { await api('rec', { method: 'PUT', body: { id: r.id, k: 'bld', del: true, v: v0 } }).catch(function () {}); if (S.raw[r.id]) S.raw[r.id] = Object.assign({}, S.raw[r.id], { del: 1 }); moved++; } } }
+    var cfg = S.recs.cfgregister.d;
+    for (var t = 0; t < sel.length; t++) { var T = sel[t], keys = T.rq ? await rqKeys(T.rq, T.has ? '' : T.pass || '').catch(function () { return null; }) : null;
+      if (!keys) { notes.push(L(T.name + ': open it once on this device, or type its passcode', T.name + ': åpne det én gang på denne enheten, eller skriv koden') ); continue; }
+      var ep = T.rq.epoch, key = keys[ep];
+      await api('reg/link', { method: 'POST', body: { rid: cfg.rid }, tid: T.id });
+      await teamPutRaw(T.id, key, ep, 'cfgregister', 'cfg', cfg, 0).catch(async function (e) { if (e.status === 409) { var cur = (await api('recs?since=0', { tid: T.id })).recs.filter(function (x) { return x.id === 'cfgregister'; })[0]; if (cur) await teamPutRaw(T.id, key, ep, 'cfgregister', 'cfg', cfg, cur.v); } else throw e; });
+      /* that team's own buildings move into the register (the same ids, so its LCCs and befaringer keep them); one with a building number already there is left out */
+      var all = (await api('recs?since=0', { tid: T.id })).recs.filter(function (x) { return x.k === 'bld' && !x.del; }), have = {};
+      Object.keys(S.recs).forEach(function (id) { var x = S.recs[id]; if (x && x.reg && !x.del && x.d && x.d.bid) have[String(x.d.bid)] = id; });
+      for (var n = 0; n < all.length; n++) { var x = all[n], d = await teamOpenRaw(keys[x.e], x); if (!d) continue;
+        if (!(d.bid && have[String(d.bid)]) && !S.recs[x.id]) { if (!(await regPut(x.id, d, false, true))) continue; moved++; }
+        await api('rec', { method: 'PUT', body: { id: x.id, k: 'bld', del: true, v: x.v }, tid: T.id }).catch(function () {}); } }
+    await regPull(true).catch(function () {}); return { made: made, moved: moved, notes: notes }; }
+  async function regLeave() { var rs = Object.keys(S.recs).map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.reg && !r.del && r.d; });
+    await api('reg/unlink', { method: 'POST', body: {} });
+    rs.forEach(function (r) { var w = S.raw[r.id]; if (w) S.recs[r.id] = { id: r.id, k: 'bld', v: w.v, del: 1 }; else delete S.recs[r.id]; }); S.reg = null; var keep = S.recs.cfgregister;   /* a building this team once had keeps its old mark's version */
+    if (keep) await delRec('cfgregister'); S.reg = null;
+    for (var i = 0; i < rs.length; i++) await putRec('bld', rs[i].id, rs[i].d, '', undefined, true, true);   /* the team keeps its own copy of every building */
+    if (window.TeamLcc) window.TeamLcc.refresh(); }
+  function regCard() { if (rank() < 3) return ''; var on = !!S.reg, RT = BG.regT;
+    var out = '<div class="t-regc"><p class="t-h">' + L('Shared with your other teams', 'Delt med de andre teamene dine') + '</p>';
+    if (on) out += '<p class="t-small">' + L('This team’s buildings are a register shared by ', 'Byggene i dette teamet er et register som deles av ') + (RT ? '<b>' + esc(RT.map(function (t) { return t.name; }).join(', ')) + '</b>' : L('several teams', 'flere team')) + '. ' + L('LCC, inspections and projects stay in each team.', 'LCC, befaringer og prosjekter blir i hvert team.') + '</p><div class="t-btns"><button class="t-btn ghost sm" type="button" data-reg="more">' + L('Share with more teams …', 'Del med flere team …') + '</button><button class="t-btn ghost sm" type="button" data-reg="leave">' + L('Stop sharing in this team', 'Slutt å dele i dette teamet') + '</button></div>';
+    else out += '<p class="t-small">' + L('Teams that work on the same buildings can share one register: a building changed in one team is changed in all of them. LCC, inspections and projects stay in each team.', 'Team som jobber med de samme byggene kan dele ett register: et bygg som endres i ett team, endres i alle. LCC, befaringer og prosjekter blir i hvert team.') + '</p><div class="t-btns"><button class="t-btn ghost sm" type="button" data-reg="more">' + L('Share the building register …', 'Del byggregisteret …') + '</button></div>';
+    if (BG.regPick) { var P = BG.regPick; out += '<div class="t-regpick">' + (P.load ? '<p class="t-small">' + L('Looking in your teams …', 'Ser i teamene dine …') + '</p>' : !P.list.length ? '<p class="t-small">' + L('You are not admin in any other team.', 'Du er ikke admin i noe annet team.') + '</p>' :
+      P.list.map(function (t, i) { var shared = RT && RT.some(function (x) { return x.id === t.id; }); return '<label class="t-switch t-regrow"><span><b>' + esc(t.name) + '</b>' + (shared ? '<small>' + L('Already shares it', 'Deler det allerede') + '</small>' : t.has || !t.rq ? '' : '<small>' + L('Its keys aren’t on this device – type its passcode:', 'Nøklene er ikke på denne enheten – skriv koden:') + ' <input type="password" data-regpass="' + i + '" autocomplete="off" class="t-regpass"></small>') + '</span><input type="checkbox" data-regsel="' + i + '"' + (shared ? ' checked disabled' : '') + '></label>'; }).join('') + '<div class="t-btns"><button class="t-btn sm" type="button" data-reg="go">' + (on ? L('Share with the chosen teams', 'Del med de valgte teamene') : L('Make the shared register', 'Lag det felles registeret')) + '</button><button class="t-btn ghost sm" type="button" data-reg="cancel">' + L('Cancel', 'Avbryt') + '</button></div>') + '</div>'; }
+    return out + '</div>'; }
+  async function regNames() { try { var j = await api('reg/teams'), a = await api('teams'), nm = {}; (a.teams || []).forEach(function (t) { nm[t.id] = t.name; }); BG.regT = (j.teams || []).map(function (id) { return { id: id, name: nm[id] || (id === S.tid ? ((S.me.team || {}).name || id) : L('a team you are not in', 'et team du ikke er med i')) }; }); if (S.sheet) settingsSheet(); } catch (e) {} }
+  document.addEventListener('click', async function (e) { var t = e.target.closest && e.target.closest('[data-reg]'); if (!t || rank() < 3) return; var a = t.dataset.reg, again = function () { if (S.sheet) settingsSheet(); };
+    if (a === 'cancel') { BG.regPick = null; again(); return; }
+    if (a === 'more') { BG.regPick = { load: 1, list: [] }; again(); try { BG.regPick = { list: await regTeams() }; } catch (x) { BG.regPick = null; toast(failMsg(x)); } again(); return; }
+    if (a === 'go') { var P = BG.regPick; if (!P) return; var sel = P.list.filter(function (q, i) { var c = document.querySelector('[data-regsel="' + i + '"]'), p = document.querySelector('[data-regpass="' + i + '"]'); q.pass = p ? p.value : ''; return c && c.checked && !c.disabled; });
+      if (!S.reg && !sel.length && !(await sure(L('Make a shared register with only this team for now? You can add teams later.', 'Lage et felles register med bare dette teamet foreløpig? Du kan legge til team senere.')))) return;
+      busy(t, true);
+      try { var r = await regShare(sel); BG.regPick = null; await regNames(); toast(L('The building register is shared', 'Byggregisteret er delt') + (r.moved ? L(' – ' + r.moved + ' buildings moved in', ' – ' + r.moved + ' bygg flyttet inn') : '') + (r.notes.length ? '. ' + r.notes.join(' · ') : '')); draw(); }
+      catch (x) { busy(t, false); toast(failMsg(x)); } again(); return; }
+    if (a === 'leave') { if (!(await sure(L('Stop sharing the building register in this team? The team keeps its own copy of every building; the other teams keep the shared register.', 'Slutte å dele byggregisteret i dette teamet? Teamet beholder sin egen kopi av hvert bygg; de andre teamene beholder det felles registeret.')))) return;
+      busy(t, true); try { await regLeave(); BG.regT = null; toast(L('This team has its own building register again', 'Teamet har sitt eget byggregister igjen')); } catch (x) { toast(failMsg(x)); } again(); draw(); } });
   /* ---------- buildings everywhere (JP 2026-12-03 12:53, preview approved 13:31): one picker with search, a ⋯ menu (open, edit, status, delete),
      an edit sheet and the building's own page – used by Settings → Bygg, LCC, Befaring and Documentation ---------- */
   var BST = { ib: ['In use', 'I bruk', 'ok'], ub: ['Under construction', 'Under bygging', 'plan'], so: ['Sold', 'Solgt', 'na'], rv: ['Demolished', 'Revet', 'bad'] };
@@ -1945,7 +2024,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     el.__ch = [byNo(el.dataset.b0)].concat(String(el.dataset.bx || '').split(/\s*,\s*/).map(byNo)).filter(Boolean);
     var pre = ''; try { pre = sessionStorage.getItem('team.newbld') || ''; sessionStorage.removeItem('team.newbld'); } catch (e) {}
     if (pre && !el.__ch.length && S.recs[pre]) { el.__ch = [pre]; dcbPaint(el, true); } else dcbPaint(el, false); }
-  new MutationObserver(function () { [].forEach.call(document.querySelectorAll('[data-dcbld]'), dcbInit); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(function () { [].forEach.call(document.querySelectorAll('[data-dcbld]'), dcbInit); }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('focusin', function (e) { var t = e.target; if (!t || !t.matches || !t.matches('[data-dcbkq]')) return; var el = t.closest('[data-dcbld]'); dcbInit(el);
     bldPick(t.closest('.t-bkq'), { input: t, onPick: function (id) { if (el.__ch.indexOf(id) < 0) el.__ch.push(id); t.value = ''; dcbPaint(el, el.__ch[0] === id || el.__ch.length === 1); } }); });
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-dcbrm]'); if (!b) return; var el = b.closest('[data-dcbld]'), was0 = el.__ch[0] === b.dataset.dcbrm; el.__ch = el.__ch.filter(function (x) { return x !== b.dataset.dcbrm; }); dcbPaint(el, was0); });

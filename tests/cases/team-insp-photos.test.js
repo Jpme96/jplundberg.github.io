@@ -198,7 +198,7 @@ function withExif(jpg, when) {
   check(await until(pg, p => !Object.values(window.__team.recs).some(r => r.k === 'iph' && !r.del && r.d && r.d.pi === p), 15000, pi), 'photos whose befaring is gone are cleared');
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs.filter(r => r.k === 'iph')); });
-  check(/"k":"iph"/.test(srvRec) && !/Kjeller|332/.test(srvRec), 'the server only has the photo records encrypted');
+  check(/"k":"iph"/.test(srvRec) && !/Kjeller|"332"|"to":/.test(srvRec), 'the server only has the photo records encrypted');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });
