@@ -1291,3 +1291,14 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .lcx .bfline b { color: var(--ink); }
 .lcx .bfline a { color: var(--acc); }
 @media (max-width: 699px) { .lcx .lcsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* LCC: the unit inside every number field (JP 2026-12-03 20:24) */
+.lcx .uw { position: relative; display: block; }
+.lcx td .uw, .lcx th .uw { display: inline-block; }
+.lcx .uw > input { padding-right: var(--uw, 40px) !important; width: 100%; box-sizing: border-box; }
+.lcx .uw > .un { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12px; color: var(--muted); pointer-events: none; white-space: nowrap; }
+.lcx .tile .tu { font-style: normal; font-size: 13px; font-weight: 500; color: var(--muted); }
+.lcx td .uw > input { min-width: calc(64px + var(--uw, 40px)); }
+.t-bgtilego { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.t-bgtilego:hover { border-color: var(--acc-fill, var(--acc)); }
+.t-bgtilego small:last-child { color: var(--acc); font-weight: 600; }
+.t-bggrid > .t-bglcc:nth-child(odd):last-child { grid-column: 1 / -1; }

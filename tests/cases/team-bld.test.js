@@ -73,6 +73,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => /Testprosjekt/.test((document.querySelector('.t-bggrid') || {}).textContent || ''), 20000), 'the project shows on the page of its second building too');
   await own.setViewport({ width: 400, height: 860 }); await sl(500);
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && !!document.querySelector('.t-bghead')), 'on a phone the building’s page fits the width'); await shot(own, 'phone');
+  await own.setViewport({ width: 1400, height: 900 }); await own.evaluate(() => document.querySelector('button.t-bgtilego[data-act=bldlcc]').click());
+  check(await until(own, () => location.hash === '#lcc' && /5001/.test((document.querySelector('#byPickN') || {}).textContent || ''), 20000), 'the LCC tile on a building’s page opens that building’s LCC');
+  check(await until(own, () => [...document.querySelectorAll('#lccRoot .uw .un')].some(u => u.textContent === 'kr/kWh')), 'number fields in LCC carry their unit');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });

@@ -77,6 +77,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('.t-bkpop [data-bkpick]').click());
   check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#ttl').textContent) && /99001/.test(document.querySelector('#kick').textContent) && /77001/.test(document.querySelector('#byPickN').textContent)), 'the building’s LCC opens with its numbers');
   check(await own.evaluate(() => /Hovedbygg · 77001/.test(document.querySelector('#byPickN').textContent)), 'the bar shows the building on its picker');
+  check(await own.evaluate(() => { const t = document.querySelector('#lccRoot .top'), cs = getComputedStyle(t); return cs.maxWidth === 'none' && cs.marginLeft === '0px' && !!document.querySelector('link[href*="dc.css"]'); }), 'the LCC head stays put once Documentation’s styles have loaded (no jump)');
   await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
   await own.evaluate(() => document.querySelector('.t-bkmenu [data-bks=ub]').click());
   check(await until(own, () => /Under bygging/.test((document.getElementById('toast') || {}).textContent || '')), 'a status is set from the menu, with Angre');
