@@ -31,6 +31,27 @@ const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept
 const TTL = { '15m': 15 * 60e3, '1d': 864e5, '7d': 7 * 864e5 };
 const FID = /^[a-f0-9]{20,32}$/, LID = /^[a-f0-9]{16}$/, MAXCHUNK = 1500000, MAXCHUNKS = 60, TEAMBYTES = 10e9, LINKBYTES = 1e9, LINKFILES = 300;
 
+async function pubData(url, env) {
+  const k = url.searchParams.get('k') || '', cache = caches.default;
+  const hit = async (key, ttl, make) => { const ck = new Request('https://pub.cache/' + key); const c = await cache.match(ck); if (c) return c.json(); const v = await make(); if (v) await cache.put(ck, new Response(JSON.stringify(v), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + ttl } })); return v; };
+  try {
+    if (k === 'adr') {   /* Kartverket's open address API (official addresses in the matrikkel) */
+      const q = String(url.searchParams.get('q') || '').slice(0, 80).trim(); if (q.length < 3) return json({ a: [] });
+      const v = await hit('adr/' + encodeURIComponent(q.toLowerCase()), 86400, async () => { const r = await fetch('https://ws.geonorge.no/adresser/v1/sok?sok=' + encodeURIComponent(q) + '&treffPerSide=8&fuzzy=true', { headers: { accept: 'application/json' } }); if (!r.ok) return null; const j = await r.json();
+        return { a: (j.adresser || []).map(a => ({ adr: a.adressetekst || '', post: [a.postnummer, a.poststed ? a.poststed.charAt(0) + a.poststed.slice(1).toLowerCase() : ''].filter(Boolean).join(' '), kom: a.kommunenavn ? a.kommunenavn.charAt(0) + a.kommunenavn.slice(1).toLowerCase() : '', knr: a.kommunenummer || '', gb: a.gardsnummer ? a.gardsnummer + '/' + (a.bruksnummer || 0) : '' })) }; });
+      return json(v || { a: [] }); }
+    if (k === 'spot') {   /* the day-ahead price for a price area: the average of one day per month for the last 12 months (hvakosterstrommen.no, from ENTSO-E/Nord Pool) */
+      const ar = String(url.searchParams.get('a') || ''); if (!/^NO[1-5]$/.test(ar)) return json({ error: 'bad area' }, 400);
+      const v = await hit('spot/' + ar + '/' + new Date().toISOString().slice(0, 10), 86400, async () => { const now = new Date(), ps = [];
+        for (let i = 1; i <= 12; i++) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 15)); const u = 'https://www.hvakosterstrommen.no/api/v1/prices/' + d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-15_' + ar + '.json';
+          ps.push(fetch(u).then(r => r.ok ? r.json() : []).then(a => a.length ? a.reduce((s, x) => s + (+x.NOK_per_kWh || 0), 0) / a.length : null).catch(() => null)); }
+        const vals = (await Promise.all(ps)).filter(x => x != null); if (!vals.length) return null;
+        return { a: ar, kr: Math.round(vals.reduce((s, x) => s + x, 0) / vals.length * 1000) / 1000, n: vals.length, at: now.toISOString().slice(0, 10) }; });
+      return v ? json(v) : json({ error: 'not available' }, 502); }
+    return json({ error: 'not found' }, 404);
+  } catch (e) { return json({ error: 'not available' }, 502); }
+}
+
 function json(o, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 }
@@ -90,6 +111,8 @@ export default {
       }));
       return json({ teams: out.filter(Boolean), owner: email === owner });
     }
+    /* open public data for the building register and the LCC (JP 2026-12-03 22:18–22:23): fetched here so the app's CSP stays 'self'; nothing of the team's is sent – only the text typed in the address field or a price area */
+    if (url.pathname === '/api/pub' && request.method === 'GET') return pubData(url, env);
     if (url.pathname === '/api/myroles' && /^(GET|PUT)$/.test(request.method)) return dir.fetch(new Request('https://team/dir/myroles', { method: request.method, headers: h, body: request.method === 'PUT' ? await request.text() : undefined }));   /* your work roles across your teams (JP 2026-12-03) */
     /* Settings → Requests: everyone waiting to join, from every team where you are admin, in one list */
     if (url.pathname === '/api/requests' && request.method === 'GET') {

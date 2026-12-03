@@ -59,7 +59,10 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('.t-insp2 [data-inew]').click()); await until(own, () => !!document.querySelector('form[data-iform] input[data-ibk]'));
   await own.focus('form[data-iform] input[data-ibk]'); await own.type('form[data-iform] input[data-ibk]', 'Nyveien 99'); await until(own, () => !!document.querySelector('.t-bkpop [data-bknew]'));
   await own.evaluate(() => document.querySelector('.t-bkpop [data-bknew]').click());
-  await own.evaluate(() => { const f = document.querySelector('form[data-iform]'); f.bid.value = '7777'; f.querySelector('button[type=submit]').click(); });
+  check(await until(own, () => !!document.querySelector('.t-bover .t-bf [data-bfadr]')), 'a new building from a befaring opens the full building form on top');
+  await own.evaluate(() => { const b = document.querySelector('.t-bover .t-bgform'), set = (n, v) => { b.querySelector('[name=' + n + ']').value = v; }; set('bid', '7777'); set('bn', 'Nybygg'); set('adr', 'Nyveien 99'); set('ns', '613'); b.querySelector('[data-bo=save]').click(); });
+  check(await until(own, () => !document.querySelector('.t-bover') && document.querySelector('form[data-iform]').bld.value !== ''), 'saving it fills the befaring with the new building');
+  await own.evaluate(() => { const f = document.querySelector('form[data-iform]'); f.querySelector('button[type=submit]').click(); });
   await sl(400); await own.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Lag en ny|Make a new one/.test(x.textContent)); b && b.click(); });
   check(await until(own, () => Object.values(window.__team.recs).some(r => r && r.k === 'bld' && !r.del && r.d && r.d.bid === '7777' && r.d.adr === 'Nyveien 99') && Object.values(window.__team.recs).some(r => r && r.k === 'insp' && r.d && r.d.bid === '7777' && r.d.bld), 20000), 'a new building from the befaring goes into the register, linked');
   /* Documentation: a new project picks buildings */
@@ -76,6 +79,26 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.setViewport({ width: 1400, height: 900 }); await own.evaluate(() => document.querySelector('button.t-bgtilego[data-act=bldlcc]').click());
   check(await until(own, () => location.hash === '#lcc' && /5001/.test((document.querySelector('#byPickN') || {}).textContent || ''), 20000), 'the LCC tile on a building’s page opens that building’s LCC');
   check(await until(own, () => [...document.querySelectorAll('#lccRoot .uw .un')].some(u => u.textContent === 'kr/kWh')), 'number fields in LCC carry their unit');
+  /* the building form: Kartverket address (stubbed), new property from it, NS 3457-3 code, the BRA helper (JP 2026-12-03 22:23) */
+  await own.setViewport({ width: 1400, height: 900 });
+  await own.evaluate(() => { const f0 = window.fetch; window.fetch = (u, o) => String(u).includes('/api/pub') ? Promise.resolve(new Response(JSON.stringify({ a: [{ adr: 'Testgata 1', post: '0150 Oslo', kom: 'Oslo', knr: '0301', gb: '207/1' }] }), { status: 200, headers: { 'content-type': 'application/json' } })) : f0(u, o); location.hash = '#overview'; });
+  await own.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(own, () => !!document.querySelector('[data-settab="bygg"]'));
+  await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('[data-bg="add"]'));
+  await own.evaluate(() => document.querySelector('[data-bg="add"]').click()); await until(own, () => !!document.querySelector('.t-bf [data-bfadr]'));
+  await own.focus('.t-bf [data-bfadr]'); await own.type('.t-bf [data-bfadr]', 'Testgata');
+  check(await until(own, () => !!document.querySelector('.t-bfpop [data-bfa]')), 'the address search lists matches from Kartverket');
+  await own.evaluate(() => document.querySelector('.t-bfpop [data-bfa]').click());
+  check(await own.evaluate(() => { const b = document.querySelector('.t-bf'); return b.querySelector('[name=area]').value === 'NO1' && /Oslo/.test(b.querySelector('.t-bfinfo').textContent) && !b.querySelector('.t-bfnew').hidden && b.querySelector('[name=gb]').value === '207/1' && b.querySelector('[name=adr]').value === 'Testgata 1'; }), 'picking it fills the address, municipality, gnr/bnr, price area and opens a new property');
+  await own.evaluate(() => { const b = document.querySelector('.t-bf'); b.querySelector('[name=eid]').value = '91999'; b.querySelector('[name=bn]').value = 'Testbygg'; b.querySelector('[name=bid]').value = '8888'; });
+  await own.focus('.t-bf [data-bfns]'); await own.type('.t-bf [data-bfns]', 'barnesk');
+  check(await until(own, () => !!document.querySelector('.t-bfpop [data-bfn="613"]')), 'the type search finds 613 Barneskole'); await shot(own, 'bform');
+  await own.evaluate(() => document.querySelector('.t-bfpop [data-bfn="613"]').click());
+  await own.evaluate(() => document.querySelector('.t-bf [data-bfmix]').click());
+  await own.evaluate(() => { const b = document.querySelector('.t-bf'); b.querySelector('.t-bfmr').innerHTML = ''; b.querySelector('[data-bfmixadd]').click(); b.querySelector('[data-bfmixadd]').click(); const r = b.querySelectorAll('.t-bfmrow'); r[0].querySelector('select').value = '653'; r[0].querySelector('input').value = '60'; r[1].querySelector('select').value = '141'; r[1].querySelector('input').value = '40'; r[1].querySelector('input').dispatchEvent(new Event('input', { bubbles: true })); });
+  check(await own.evaluate(() => /653/.test(document.querySelector('.t-bfms').textContent) && !!document.querySelector('[data-bfmuse="653"]')), 'the BRA helper suggests the code the standard’s way');
+  await own.evaluate(() => document.querySelector('.t-bf [data-bg="save"]').click());
+  check(await until(own, () => Object.values(window.__team.recs).some(r => r && r.k === 'bld' && !r.del && r.d && r.d.bid === '8888' && r.d.ns === '613' && r.d.area === 'NO1' && r.d.eid === '91999' && r.d.gb === '207/1' && r.d.type === 'Barneskole')), 'the building is saved with its property, code and price area');
+  check(await until(own, () => [...document.querySelectorAll('.t-bgrow')].some(r => /613 Barneskole/.test(r.textContent))), 'the list shows the code and name');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });

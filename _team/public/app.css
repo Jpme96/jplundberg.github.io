@@ -1309,3 +1309,27 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .lcx .lcsw .car { color: var(--muted); flex: none; }
 .lcx .lcbp2:hover .lcsw { border-color: var(--acc-fill, var(--acc)); }
 .lcx .lcbp2:hover .lcsw .car { color: var(--acc); }
+/* the building form (JP 2026-12-03 22:23): address from Kartverket, property, NS 3457-3 code, mixed-use helper */
+.t-bf .t-bfw1 { grid-column: 1 / -1; }
+.t-bf .t-bfw { display: flex; width: 100%; margin-top: 4px; }
+.t-bf .t-bfw > input { width: 100%; }
+.t-bfpop { left: 0; right: 0; width: auto; max-height: min(320px, calc(var(--tvh, 1vh) * 45)); overflow: auto; padding: 6px; }
+.t-bfpop .t-bkpi { flex-wrap: wrap; gap: 2px 8px; }
+.t-bfpop .t-bkpi small { color: var(--muted); font-size: 12px; }
+.t-bfpop .t-bkpi[disabled] { opacity: .5; cursor: default; }
+.t-bfpop .t-bknew { color: var(--acc); font-weight: 600; }
+.t-bfsrc { padding: 6px 8px 2px; margin: 0; color: var(--muted); }
+.t-bftag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--card2); color: var(--muted); }
+.t-bfarea select { border: 0; background: none; font: inherit; color: var(--ink); padding: 0; }
+.t-bfinfo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.t-bfinfo:empty { display: none; }
+.t-bfnew, .t-bfmix { background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+.t-bfnew > p, .t-bfmix > p { margin: 0 0 6px; }
+.t-bf3 { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px; }
+.t-bfmrow { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.t-bfmrow select { flex: 1; min-width: 0; }
+.t-bfpct { display: inline-flex; align-items: center; gap: 4px; }
+.t-bfpct input { width: 64px; text-align: right; }
+.t-bfx { width: 30px; height: 30px; font-size: 16px; }
+.t-bover { z-index: 40; }
+@media (max-width: 699px) { .t-bf3 { grid-template-columns: 1fr; } }

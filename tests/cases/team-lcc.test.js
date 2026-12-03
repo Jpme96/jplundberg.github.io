@@ -50,7 +50,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('[data-bg="add"]').click()); await until(own, () => !!document.querySelector('.t-bgform'));
   const fill = async (n, v) => { await own.evaluate((n, v) => { const i = document.querySelector('.t-bgform [name=' + n + ']'); i.value = v; }, n, v); };
   await fill('eid', '99001'); await fill('en', 'Madeupveien 1'); await fill('bid', '77001'); await fill('bn', 'Hovedbygg'); await fill('bta', '4 200');
-  await own.select('.t-bgform [name=type]', 'Kontorbygg');
+  await fill('ns', '311');
   await own.evaluate(() => document.querySelector('.t-bgform [data-bg="save"]').click());
   check(await until(own, () => [...document.querySelectorAll('.t-bgrow')].some(r => /Hovedbygg · 77001/.test(r.textContent) && /4[\s ]200 m² BTA/.test(r.textContent))), 'the building is in the list'); await shot(own, 'bygg');
   /* the same building number twice is refused */
