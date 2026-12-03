@@ -75,11 +75,15 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('#lcPickB').click()); check(await until(own, () => !!document.querySelector('.t-bkpop .t-bkq input')), 'the building picker opens with a search');
   await own.type('.t-bkpop .t-bkq input', '7700'); check(await until(own, () => document.querySelectorAll('.t-bkpop [data-bkpick]').length === 1 && !!document.querySelector('.t-bkpop mark')), 'typing finds the building and marks what matched');
   await own.evaluate(() => document.querySelector('.t-bkpop [data-bkpick]').click());
-  check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#ttl').textContent) && /Bygg 77001/.test(document.querySelector('#kick').textContent)), 'the building’s LCC opens with its numbers');
+  check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#ttl').textContent) && /99001/.test(document.querySelector('#kick').textContent) && /77001/.test(document.querySelector('#byPickN').textContent)), 'the building’s LCC opens with its numbers');
   check(await own.evaluate(() => /Hovedbygg · 77001/.test(document.querySelector('#byPickN').textContent)), 'the bar shows the building on its picker');
   await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
   await own.evaluate(() => document.querySelector('.t-bkmenu [data-bks=ub]').click());
   check(await until(own, () => /Under bygging/.test((document.getElementById('toast') || {}).textContent || '')), 'a status is set from the menu, with Angre');
+  await own.evaluate(() => document.querySelector('#stChip').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bkl=til]')), 'the status tag opens the menu with the LCC’s own status');
+  await own.evaluate(() => document.querySelector('.t-bkmenu [data-bkl=til]').click()); check(await until(own, () => /Til godkjenning/.test(document.querySelector('#stChip').textContent)), 'the LCC’s status is set from there');
+  await own.evaluate(() => document.querySelector('[data-step="1"]').click()); check(await until(own, () => document.querySelector('[data-step="1"]').classList.contains('on') && !document.querySelector('[data-pane="run"]').classList.contains('hide') && document.querySelector('[data-tab="setup"]').classList.contains('off')), 'step 2 Kostnader opens Årskostnader and shows only its sub-tabs');
+  await own.evaluate(() => document.querySelector('[data-step="0"]').click());
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click()); await own.evaluate(() => document.querySelector('#nsOpen').click()); await until(own, () => !!document.querySelector('#nsov:not(.hide)'));
   await own.evaluate(() => document.querySelector('[data-nsg="3"]').click()); await own.evaluate(() => document.querySelector('[data-nsadd="325"]').click()); await own.evaluate(() => document.querySelector('#nsov footer [data-nsx]').click());
   check(await until(own, () => document.querySelectorAll('#opts .opt').length === 3), 'a part from NS 3451 comes with three suggestions');
@@ -130,7 +134,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(kari, () => !!document.querySelector('#lccRoot.lcx-ro') && getComputedStyle(document.querySelector('#nbBtn2, #nbBtn')).display === 'none', 20000), 'Can read on LCC: Kari only looks – no new building, nothing saved');
   const kw2 = await api(kari, 'rec', 'PUT', { k: 'lcc', id: 'lczzzzzzzzzzzzzzzzzz', v: 0, e: 1, iv: 'aaaa', ct: 'bbbb' }); check(kw2.s === 403, 'and the server refuses an LCC from her (' + kw2.s + ')');
   await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('.t-sheet [data-bkm]'));
-  check(await own.evaluate(() => /Åpen: 1 av 1/.test(document.querySelector('.t-sheet').textContent)), 'Bygg says how many see LCC');
+  check(await own.evaluate(() => /1 av 1 som ikke er admin ser LCC/.test(document.querySelector('.t-sheet').textContent)), 'Bygg says how many see LCC');
   /* the admin deletes it – its LCC goes with it – and Angre brings both back */
   await own.evaluate(() => document.querySelector('.t-sheet [data-bkm]').click()); await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=del]')); await own.evaluate(() => document.querySelector('.t-bkmenu [data-bka=del]').click());
   await until(own, () => !!document.querySelector('.ask-ok, [data-ask=ok], .t-ask button'), 5000);

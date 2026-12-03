@@ -35,9 +35,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => document.querySelectorAll('.t-bgprop').length === 5 && document.querySelectorAll('.t-bgprop.shut').length === 5 && /14 bygg på 5 eiendommer/.test(document.querySelector('[data-bgcount]').textContent)), 'five properties, folded, and a count');
   await own.type('[data-bgq]', '5021');
   check(await until(own, () => [...document.querySelectorAll('[data-bgrow]')].filter(r => !r.hidden).length === 1 && !document.querySelector('[data-bgprop="91003"]').classList.contains('shut') && document.querySelector('[data-bgprop="91001"]').hidden), 'the search finds one building and opens its property');
-  await own.evaluate(() => { const i = document.querySelector('[data-bgq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-bgst=so]').click(); });
+  await own.evaluate(() => { const i = document.querySelector('[data-bgq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); const sel = document.querySelector('[data-bgstsel]'); sel.value = 'so'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
   check(await until(own, () => /1 bygg på 1 eiendommer/.test(document.querySelector('[data-bgcount]').textContent)), 'the Sold filter shows the one sold building');
-  await own.evaluate(() => document.querySelector('[data-bgst=all]').click()); await shot(own, 'register');
+  await own.evaluate(() => { const sel = document.querySelector('[data-bgstsel]'); sel.value = 'all'; sel.dispatchEvent(new Event('change', { bubbles: true })); }); await shot(own, 'register');
   /* a befaring of building 5001 and a requirements project for 5000 + 5001 */
   await own.evaluate(() => window.__teamPut('insp', 'intest0000000001', { v: 2, name: 'Testveien 2', bid: '5001', date: '2026-11-20', st: 'done', by: 'owner@x.no', revs: [] }));
   /* the building's page */

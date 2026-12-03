@@ -1240,3 +1240,50 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .t-regpick { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
 .t-regrow small { display: block; }
 .t-regpass { margin-top: 6px; max-width: 220px; }
+/* Settings → Bygg, calmer (JP 2026-12-03 15:38): head, one status choice, quiet folds at the bottom */
+.t-bghd { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.t-bghd > b { font-size: 16px; }
+.t-bgsp { flex: 1; }
+.t-bgmenu { min-width: 280px; }
+.t-bgmenu > button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 9px; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.t-bgmenu > button:hover { background: var(--card2); }
+.t-bgtools select { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 9px 30px 9px 12px; font: inherit; font-size: 14px; flex: none; width: auto; }
+.t-bgtools .t-bgsrch { flex: 1 1 220px; }
+.t-bkmore-s { width: 32px; height: 32px; border-color: transparent; background: none; color: var(--muted); }
+.t-bkmore-s:hover { background: var(--card2); }
+.t-bgfoot { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.t-bgsec { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.t-bgsec > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; }
+.t-bgsec > summary::-webkit-details-marker { display: none; }
+.t-bgsec > summary > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.t-bgsec > summary small { color: var(--muted); font-size: 12px; }
+.t-bgcar2 { color: var(--muted); transition: transform .15s; }
+.t-bgsec[open] .t-bgcar2 { transform: rotate(90deg); }
+.t-bgsec > :not(summary) { margin: 0 14px 12px; }
+.t-bgsec .t-regc { border: 0; padding: 0; background: none; }
+.t-bgsec .t-switch { border-bottom: 0; }
+.t-regwarn { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: rgba(var(--warn-rgb, 214, 158, 46), .12); margin: 0 0 10px; }
+/* LCC's top (JP 2026-12-03 15:38): the title is the picker, both statuses in ⋯ */
+.lcx .lcth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lcx .lcbp2 { display: inline-flex; align-items: baseline; gap: 10px; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+.lcx .lcbp2 h1 { margin: 2px 0 4px; }
+.lcx .lcbp2 small { font-size: 15px; color: var(--muted); }
+.lcx .lcbp2 .car { align-self: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); }
+.lcx .lcbp2:hover .car { background: var(--card2); }
+.lcx.lc-port .lcbp2 { pointer-events: none; } .lcx.lc-port .lcbp2 small, .lcx.lc-port .lcbp2 .car, .lcx.lc-port #stChip { display: none; }
+.lcx .stchip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; background: var(--card2); color: var(--muted); cursor: pointer; }
+.lcx .stchip.til { background: rgba(var(--warn-rgb, 214, 158, 46), .16); color: var(--ink); }
+.lcx .stchip.ok { background: rgba(31, 138, 91, .14); color: #1f8a5b; }
+.lcx .lcsteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.lcx .lcsteps button { display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 9px 12px; color: var(--ink); font: inherit; cursor: pointer; }
+.lcx .lcsteps i { font-style: normal; width: 26px; height: 26px; flex: none; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--card2); font-weight: 700; font-size: 13px; }
+.lcx .lcsteps b { display: block; font-size: 14px; } .lcx .lcsteps small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lcx .lcsteps span { min-width: 0; }
+.lcx .lcsteps button.on { border-color: var(--acc-fill, var(--acc)); box-shadow: inset 0 0 0 1px var(--acc-fill, var(--acc)); }
+.lcx .lcsteps button.on i { background: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); }
+.lcx .tabs button.off { display: none; }
+.lcx .bfline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+.lcx .bfline .dot { width: 8px; height: 8px; border-radius: 999px; background: #3a6fd8; flex: none; }
+.lcx .bfline b { color: var(--ink); }
+.lcx .bfline a { color: var(--acc); }
+@media (max-width: 699px) { .lcx .lcsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
