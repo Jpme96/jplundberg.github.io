@@ -699,7 +699,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '978dd5bb70f6';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'f92fca0ce544';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1878,17 +1878,21 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     for (var i = 0; i < out.length; i++) out[i].has = !!(out[i].rq && await rqKeys(out[i].rq).catch(function () { return null; }));
     return out; }
   /* this team's own buildings (and each one's LCC) into the shared register; a building number already there keeps the register's copy */
-  async function regMoveMine() { var R = S.reg, n = 0, bad = 0, have = {};
+  async function regMoveMine() { var R = S.reg, n = 0, bad = 0, have = {}, gone = [];
     Object.keys(S.recs).forEach(function (id) { var x = S.recs[id]; if (x && x.reg && x.k === 'bld' && !x.del && x.d && x.d.bid) have[String(x.d.bid)] = id; });
     var mine = Object.keys(S.recs).map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.k === 'bld' && !r.reg && !r.del && r.d; });
     for (var i = 0; i < mine.length; i++) { var r = mine[i], v0 = r.v, keep = r.d.bid && have[String(r.d.bid)];
       if (!keep) { if (!(await regPut(r.id, r.d, false, true, 'bld'))) { bad++; continue; } keep = r.id; n++; }
       var L0 = S.recs['lc' + r.id.slice(2)], lid = 'lc' + keep.slice(2), lv = L0 && L0.v;
-      if (L0 && !L0.reg && !L0.del && L0.d && !(lid !== L0.id && S.recs[lid] && !S.recs[lid].del)) { S.recs[lid] = lid === L0.id ? Object.assign({}, L0, { v: 0 }) : S.recs[lid]; if (await regPut(lid, Object.assign({}, L0.d, { bid: keep }), false, true, 'lcc')) await api('rec', { method: 'PUT', body: { id: L0.id, k: 'lcc', del: true, v: lv } }).catch(function () {}); else bad++; }
-      if (keep) { await api('rec', { method: 'PUT', body: { id: r.id, k: 'bld', del: true, v: v0 } }).catch(function () {}); if (S.raw[r.id]) S.raw[r.id] = Object.assign({}, S.raw[r.id], { del: 1 }); } }
+      if (L0 && !L0.reg && !L0.del && L0.d && !(lid !== L0.id && S.recs[lid] && !S.recs[lid].del)) { if (await regPut(lid, Object.assign({}, L0.d, { bid: keep }), false, true, 'lcc')) gone.push({ id: L0.id, k: 'lcc', v: lv, want: lid }); else bad++; }
+      gone.push({ id: r.id, k: 'bld', v: v0, want: keep }); }
+    var seen = await regHas(gone.map(function (g) { return g.want; }));
+    for (var q = 0; q < gone.length; q++) { var g = gone[q]; if (seen.indexOf(g.want) < 0) { bad++; continue; } await api('rec', { method: 'PUT', body: { id: g.id, k: g.k, del: true, v: g.v } }).catch(function () {}); if (S.raw[g.id]) S.raw[g.id] = Object.assign({}, S.raw[g.id], { del: 1 }); }
     if (window.TeamLcc) window.TeamLcc.refresh();
     return { n: n, fail: bad ? L(bad + ' could not be moved (' + (R.err || '?') + ')', bad + ' kunne ikke flyttes (' + (R.err || '?') + ')') : '' }; }
   function regOn() { var c = S.recs.cfgregister; return !!(S.reg || (c && !c.del && c.d && c.d.rid)); }
+  /* never delete a team's own copy before the register is seen holding it (JP 2026-12-03 15:12: two buildings were deleted in a team while the register stayed empty) */
+  async function regHas(ids) { try { var j = await api('reg/recs?since=0'), got = {}; (j.recs || []).forEach(function (r) { if (!r.del) got[r.id] = 1; }); return ids.filter(function (id) { return got[id]; }); } catch (e) { return []; } }
   function regLocalN() { return regOn() ? Object.keys(S.recs).filter(function (id) { var x = S.recs[id]; return x && x.k === 'bld' && !x.reg && !x.del && x.d; }).length : 0; }
   async function regShare(sel) { var made = false, moved = 0, notes = [];
     if (!S.reg) { var rk = rnd(32), j = await api('reg/new', { method: 'POST', body: {} });
@@ -1907,10 +1911,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       for (var n = 0; n < all.length; n++) { var x = all[n], d = await teamOpenRaw(keys[x.e], x); if (!d) continue;
         var keepId = d.bid && have[String(d.bid)];
         if (!keepId && !S.recs[x.id]) { if (!(await regPut(x.id, d, false, true, 'bld'))) { notes.push(L(T.name + ': a building could not be moved (' + (S.reg.err || '?') + ')', T.name + ': et bygg kunne ikke flyttes (' + (S.reg.err || '?') + ')')); continue; } moved++; keepId = x.id; }
+        if (!(await regHas([keepId])).length) { notes.push(L(T.name + ': a building was kept in its team – the register did not show it', T.name + ': et bygg ble beholdt i teamet – registeret viste det ikke')); continue; }
         await api('rec', { method: 'PUT', body: { id: x.id, k: 'bld', del: true, v: x.v }, tid: T.id }).catch(function () {});
         /* its LCC: under the building that stays (a building number already there keeps its own LCC, if it has one) */
         var lx = everything.filter(function (y) { return y.k === 'lcc' && !y.del && y.id === 'lc' + x.id.slice(2); })[0], lid = keepId ? 'lc' + keepId.slice(2) : '';
-        if (lx && lid && !(S.recs[lid] && !S.recs[lid].del)) { var ld = await teamOpenRaw(keys[lx.e], lx); if (ld && (await regPut(lid, Object.assign({}, ld, { bid: keepId }), false, true, 'lcc'))) await api('rec', { method: 'PUT', body: { id: lx.id, k: 'lcc', del: true, v: lx.v }, tid: T.id }).catch(function () {}); } } }
+        if (lx && lid && !(S.recs[lid] && !S.recs[lid].del)) { var ld = await teamOpenRaw(keys[lx.e], lx); if (ld && (await regPut(lid, Object.assign({}, ld, { bid: keepId }), false, true, 'lcc')) && (await regHas([lid])).length) await api('rec', { method: 'PUT', body: { id: lx.id, k: 'lcc', del: true, v: lx.v }, tid: T.id }).catch(function () {}); } } }
     await regPull(true).catch(function () {}); return { made: made, moved: moved, notes: notes }; }
   async function regLeave() { var rs = Object.keys(S.recs).map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.reg && !r.del && r.d; }).sort(function (a, b) { return a.k === 'bld' ? -1 : b.k === 'bld' ? 1 : 0; });   /* buildings first, then their LCCs */
     await api('reg/unlink', { method: 'POST', body: {} });
