@@ -1126,7 +1126,11 @@ html.tz-wide .t-sheet.t-phsh { max-width: min(1100px, 92vw); } html.tz-wide .t-p
 .t-xpills button[aria-checked="true"] { background: var(--acc-fill, var(--acc)); border-color: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); font-weight: 600; }
 .t-xpills + input[type=date], .t-xmd input[type=date] { margin-top: 8px; }
 .t-xtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.t-xbox { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
+.t-xbox { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.t-xhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .t-xhead .t-h { margin: 0; }
+.t-xsub { margin: 8px 0 2px; }
+.t-xsave { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 8px; min-height: 36px; } .t-xwill { margin-right: auto; color: var(--ink); }
+.t-xrm { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; } .t-xrm .t-small { margin: 0; flex: 1 1 220px; }
 .t-xnote { background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: 14px; margin: 8px 0; }
 .t-xform { text-align: left; margin-top: 10px; } .t-screen .t-xform textarea { width: 100%; }
 @media (max-width: 520px) { .t-xbar { flex-wrap: wrap; } .t-xbar .t-btn { margin-left: 34px; } }

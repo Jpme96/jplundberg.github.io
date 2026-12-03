@@ -84,7 +84,12 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await own.evaluate(() => /Ran out/.test(document.querySelector('[data-act=member][data-email="kari@y.no"]').textContent)), 'Members tags her “Ran out …”');
   await own.evaluate(() => document.querySelector('[data-act=member][data-email="kari@y.no"]').click()); await until(own, () => !!document.querySelector('.t-xbox'));
   check(await own.evaluate(() => /Removing takes away their access only/.test(document.querySelector('.t-sheet').innerText)), 'her sheet says removing keeps what she made');
-  await own.evaluate(() => document.querySelector('.t-xbox [data-xm="1w"]').click()); await own.evaluate(() => document.querySelector('.t-xbox [data-xadm="save"]').click());
+  /* the box (JP 2026-12-03 08:43): "No limit" is a choice, nothing is marked while a limit is in force, Save shows only after a choice and says what it gives */
+  check(await own.evaluate(() => { const b = document.querySelector('.t-xbox'); return !!b.querySelector('[data-xm="none"]') && !b.querySelector('[data-xm][aria-checked="true"]') && b.querySelector('[data-xadm="save"]').hidden; }), 'her time box offers No limit and shows no Save before a choice');
+  await own.evaluate(() => document.querySelector('.t-xbox [data-xm="1w"]').click());
+  await shot(own, 'member');
+  check(await own.evaluate(() => { const b = document.querySelector('.t-xbox'); return !b.querySelector('[data-xadm="save"]').hidden && /Access until/.test(b.querySelector('.t-xwill').textContent); }), 'a choice shows Save and what it gives');
+  await own.evaluate(() => document.querySelector('.t-xbox [data-xadm="save"]').click());
   check(await until(own, async () => true) && await until(kari, () => !!document.querySelector('.t-tabs'), 90000), 'when the admin extends, her Team opens by itself');
   const ku2 = (await api(own, 'members')).j.members.find(m => m.email === 'kari@y.no').until; check(ku2 > Date.now() + 6.9 * 864e5, 'she has a new week');
   /* once more without a no: the end runs out, she asks on the screen, waits like joining, and the admin gives it in Requests */
@@ -96,6 +101,11 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => /Kari asks for 24 hours more/.test((document.querySelector('.t-xrq') || {}).textContent || ''), 20000), 'the admin sees it in Requests');
   await own.evaluate(() => document.querySelector('.t-xrq [data-xrq="yes"]').click());
   check(await until(kari, () => !!document.querySelector('.t-tabs'), 30000), '“Give 24 hours more” opens her Team by itself');
+  /* … and "No limit" from her sheet takes the limit away */
+  await own.evaluate(() => { location.hash = '#team'; }); await until(own, () => !!document.querySelector('[data-act=member][data-email="kari@y.no"]'), 15000);
+  await own.evaluate(() => document.querySelector('[data-act=member][data-email="kari@y.no"]').click()); await until(own, () => !!document.querySelector('.t-xbox [data-xm="none"]'));
+  await own.evaluate(() => document.querySelector('.t-xbox [data-xm="none"]').click()); await own.evaluate(() => document.querySelector('.t-xbox [data-xadm="save"]').click());
+  check(await until(own, async () => true) && await (async () => { for (let i = 0; i < 40; i++) { const m = (await api(own, 'members')).j.members.find(m => m.email === 'kari@y.no'); if (!m.until) return true; await sl(250); } return false; })(), '“No limit” takes the limit away');
   /* an admin has no limit */
   const ra = await api(own, 'until', 'POST', { email: 'owner@x.no', ext: '1w' }); check(ra.s === 409 || ra.s === 404, 'an admin can never get a limit');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
