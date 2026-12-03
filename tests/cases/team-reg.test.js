@@ -61,6 +61,15 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   await go('?t=team#overview');
   check(await until(p, () => Object.values(window.__team.recs).some(r => r && r.k === 'bld' && r.reg && r.d && r.d.bn === 'Skole – endret i Sør'), 20000), 'a building changed in Sør is changed in Nord');
   check(await until(p, () => { const r = window.__team.recs.lcnord00000001; return r && r.reg && r.d && r.d.st.mark === 'Nord-LCC endret i Sør'; }, 20000), 'an LCC changed in Sør is changed in Nord');
+  /* a building left in a team beside the register (e.g. a move that failed) is offered "Move them in" */
+  await p.evaluate(async () => { const S = window.__team, c = S.recs.cfgregister; c.del = 1; S.reg = null; await window.__teamPut('bld', 'bdnord00000009', { eid: '81001', en: 'Testgata 1', bid: '5009', bn: 'Bod' }); c.del = 0; });
+  check(await p.evaluate(() => !window.__team.recs.bdnord00000009.reg), 'a building is left in Nord outside the register');
+  await p.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(p, () => !!document.querySelector('[data-settab="bygg"]'));
+  await p.evaluate(() => document.querySelector('[data-settab="bygg"]').click());
+  check(await until(p, () => !!document.querySelector('[data-reg=move]') && /1 bygg i dette teamet/.test(document.querySelector('.t-regwarn').textContent), 15000), 'Settings says it is not shared and offers to move it in');
+  await p.evaluate(() => document.querySelector('[data-reg=move]').click());
+  check(await until(p, () => window.__team.recs.bdnord00000009 && window.__team.recs.bdnord00000009.reg && !document.querySelector('[data-reg=move]'), 20000), 'Move them in puts it in the shared register');
+  await p.evaluate(() => { const c = document.querySelector('[data-act=close]'); c && c.click(); });
   /* a team that isn't linked gets nothing */
   await p.goto(U + '?new=1'); await setup('Vest', 'owner-pass-3');
   const vr = await p.evaluate(() => fetch('/api/reg/recs?since=0', { headers: { 'x-team': '1', 'x-tid': window.__team.tid } }).then(r => r.status));
@@ -71,10 +80,10 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   await p.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(p, () => !!document.querySelector('[data-reg=leave]'), 20000);
   await p.evaluate(() => document.querySelector('[data-reg=leave]').click()); if (await until(p, () => !!document.querySelector('.ask-ov .ask-ok'), 3000)) await p.evaluate(() => document.querySelector('.ask-ov .ask-ok') && document.querySelector('.ask-ov .ask-ok').click());
   check(await until(p, () => /eget byggregister igjen/.test(document.getElementById('toast').textContent), 30000), 'Sør stops sharing ' + await p.evaluate(() => document.getElementById('toast').textContent + ' | ' + (document.querySelector('.ask-ov') ? 'ASK OPEN ' + document.querySelector('.ask-ov').innerText : 'no ask') + ' | ' + !!document.querySelector('[data-reg=leave]')));
-  nb = await blds(); check(nb.length === 3 && nb.every(x => !x.reg), 'Sør keeps its own copy of all three ' + JSON.stringify(nb));
+  nb = await blds(); check(nb.length === 4 && nb.every(x => !x.reg), 'Sør keeps its own copy of all four (with the one moved in later) ' + JSON.stringify(nb));
   check(await until(p, () => ['lcnord00000001', 'lcsor000000001'].every(id => window.__team.recs[id] && !window.__team.recs[id].reg && !window.__team.recs[id].del && window.__team.recs[id].d), 15000), 'and of both LCCs ' + await lccs());
   await go('?t=team#overview'); nb = await blds();
-  check(nb.length === 3 && nb.every(x => x.reg), 'Nord still reads the shared register');
+  check(nb.length === 4 && nb.every(x => x.reg), 'Nord still reads the shared register');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });

@@ -487,7 +487,7 @@ function drawPick(){const P0=PF[pfi];if(!P0)return;const q=($('#eiQ').value||'')
  putPf(P0);$('#eiCount').textContent=P0.e.length+' valgt'}
 let tab='bygg',lvl='one';
 function live(){const X=E(),b=bld(X),pk=b.yr.slice(1,31).reduce((m,v,i)=>v>m[0]?[v,i+1]:m,[0,0]);$('#live').innerHTML=`Valgt løsning koster <b>${mm(b.tot)}</b> over ${S.N} år – <b>${k0(b.a)} kr</b> i året (annuitet, ekskl. mva). Største år er ${2026+pk[1]}.`}
-function draw(){if(!R)return;if(!curB&&lvl==='one'){empty();return}R.querySelector('.lcin').classList.remove('hide');const em=R.querySelector('.lcempty');if(em)em.remove();hdr();if(lvl==='port'){drawPort();return}({setup:drawSetup,bygg:drawBygg,alt:drawAlt,proj:drawProj,res:drawRes,hva:drawHva,klima:drawKlima,run:drawRun,pak:drawPak,plan:drawPlan,rap:drawRap})[tab]();live();saveSoon()}
+function draw(){if(!R)return;if(curB&&!byOf(curB))curB='';if(!curB&&lvl==='one'){empty();return}R.querySelector('.lcin').classList.remove('hide');const em=R.querySelector('.lcempty');if(em)em.remove();hdr();if(lvl==='port'){drawPort();return}({setup:drawSetup,bygg:drawBygg,alt:drawAlt,proj:drawProj,res:drawRes,hva:drawHva,klima:drawKlima,run:drawRun,pak:drawPak,plan:drawPlan,rap:drawRap})[tab]();live();saveSoon()}
 
 /* ---------- the module: mount on Team's #lccRoot, refresh when Team's records change ---------- */
 function attach(){
