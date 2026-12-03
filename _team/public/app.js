@@ -657,7 +657,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
-  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc') return lccSees() ? 'lcc' : 'overview'; if (/^bg=/.test(h)) return 'bld'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
+  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc' || /^lcc=/.test(h)) return lccSees() ? 'lcc' : 'overview'; if (/^bg=/.test(h)) return 'bld'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
     return /^(overview|meetings|actions|docs|lcc)$/.test(h) ? h : 'overview'; };
   window.addEventListener('hashchange', function () { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); });
 
@@ -699,7 +699,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '122117378402';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '97723730f8af';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -741,18 +741,19 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var tab = S.tab();
     var dKey = function (d) { var sm = d.querySelector('summary'); return d.className + '|' + (sm ? sm.textContent.trim() : ''); }, dWas = {};
     [].forEach.call($app.querySelectorAll('details'), function (d) { if (!d.closest('.dc-host, #wkDocCtl, #wkDocReq')) dWas[dKey(d)] = d.open; });   /* a box you opened or closed stays that way when the page is drawn again (JP 2026-11-17 19:59) */
-    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['lcc', 'lcc', 'LCC'], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'lcc' ? lccSees() : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
+    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['lcc', 'lcc', L('Maintenance', 'Vedlikehold')], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'lcc' ? lccSees() : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
       return '<button type="button" data-go="' + t[0] + '" aria-current="' + (tab === t[0]) + '">' + ic(t[1]) + '<span>' + t[2] + '</span></button>';
     }).join('') + '</nav>';
     if (html === S.lastHtml && $app.querySelector(':scope > .t-tabs')) return;   /* nothing changed: leave the page alone – redrawing it every 15 s made Team stutter (JP 2026-11-17 21:35) */
     var keepL = document.getElementById('lccRoot'); if (keepL && !keepL.childElementCount) keepL = null;
+    var keepV = document.getElementById('vhRoot'); if (keepV && !keepV.childElementCount) keepV = null;
     var keepC = document.getElementById('wkDocCtl'), keepR = document.getElementById('wkDocReq'), vkey = h + '|' + tab + '|' + (S.dtab || '') + '|' + !!S.edit;
     if (keepC && !keepC.childElementCount) keepC = null; if (keepR && !keepR.childElementCount) keepR = null;
     S.lastHtml = html; $app.innerHTML = html; rqBadge();
     if (/^search=/.test(h) && !S.sheet && !S.edit) { var qi = $app.querySelector('.t-srch input[name=q]'); if (qi) { qi.focus(); var qn = qi.value.length; try { qi.setSelectionRange(qn, qn); } catch (x) {} } }   /* ready to type at once, and still there after each live result (live review 2026-11-25) */
     /* Documentation keeps its own page (and an open popup or dropdown in it) when Team redraws around it – it was rebuilt from "Loading …" each time */
-    [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq'], [keepL, 'lccRoot']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });
-    { var lr = document.getElementById('lccRoot'); if (lr && !lr.childElementCount) lccMount(lr); }
+    [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq'], [keepL, 'lccRoot'], [keepV, 'vhRoot']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });
+    { var lr = document.getElementById('lccRoot'); if (lr && !lr.childElementCount) lccMount(lr); var vr = document.getElementById('vhRoot'); if (vr && !vr.childElementCount) vhMount(vr); }
     /* a new page or tab fades in (short and calm; off with reduced motion) */
     if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }
     S.vkey = vkey; S.wasEdit = !!S.edit; try { if (S.me && S.me.team && S.me.team.name) localStorage.setItem('team.lastName', S.me.team.name); } catch (e) {} if (window.__teamSwitchDone) setTimeout(window.__teamSwitchDone, 350);
@@ -2178,12 +2179,18 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return (t.dctl || []).map(function (p) { return { id: p.id, name: p.name, no: p.no || '', bid: p.bid || '', bx: p.bx || '', made: p.made || '' }; })
       .concat((t.dckrav || []).filter(function (p) { return !started[p.id]; }).map(function (p) { return { id: p.id, name: p.name, no: p.no || '', bid: p.bid || '', bx: p.bx || '', req: 1 }; }))
       .filter(function (p) { return pHasB(p, b); }); }   /* requirements not started yet count too – they open on their own page */
-  function bldOpenLcc(id) { try { localStorage.setItem('team.lcc.cur', id); } catch (e) {} if (location.hash === '#lcc' && window.TeamLcc && window.TeamLcc.open) window.TeamLcc.open(id); else { location.hash = '#lcc'; if (window.TeamLcc && window.TeamLcc.open) setTimeout(function () { window.TeamLcc.open(id); }, 60); } }
+  function bldOpenLcc(id) { try { localStorage.setItem('team.lcc.cur', id); } catch (e) {} location.hash = '#lcc=' + id + '&a'; return; if (location.hash === '#lcc' && window.TeamLcc && window.TeamLcc.open) window.TeamLcc.open(id); else { location.hash = '#lcc'; if (window.TeamLcc && window.TeamLcc.open) setTimeout(function () { window.TeamLcc.open(id); }, 60); } }
   function bldNewProject(id) { try { sessionStorage.setItem('team.newbld', id); } catch (e) {} location.hash = '#docs'; var n = 0, iv = setInterval(function () { var b = document.querySelector('[data-dcnew]'); if (b || ++n > 60) { clearInterval(iv); if (b) b.click(); } }, 100); }
   function bldNewInsp(id) { inspReady().then(function () { if (window.TeamInsp && window.TeamInsp.newFor) window.TeamInsp.newFor(id); }); }
   /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */
   var lccP = null;
-  function viewLcc() { return topBar() + '<div id="lccRoot"></div>'; }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
+  function viewLcc() { return topBar() + '<div id="vhRoot"></div><div id="lccRoot" class="lcx-vh" hidden></div>'; }   /* Vedlikehold (JP 2026-12-03 22:23): vh.js draws the portfolio and the building page; lcc.js is the LCC analysis under it */
+  var vhP = null;
+  function vhMount(el) { if (!vhP) vhP = loadJs('/vh.js?v=' + BUILD).then(function () { return 0; }, function () { vhP = null; });
+    el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
+    vhP && vhP.then(function () { if (window.TeamVh && el.isConnected) { el.innerHTML = ''; window.TeamVh.mount(el, vhHost()); } }); }
+  function vhHost() { var h = lccHost(); return Object.assign(h, { sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver,
+    inspReady: function () { return inspReady() || Promise.resolve(); }, docsReady: function () { docsReady(); return docsP; }, bldProjects: function (b, id) { return b ? bldProjects(b) : []; }, rid: rid, btName: btName, changed: bldChanged }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
   function lccMount(el) {
     if (!lccP) lccP = loadJs('/lcc.js?v=' + BUILD).then(function () { return 0; }, function () { lccP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';

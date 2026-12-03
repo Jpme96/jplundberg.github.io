@@ -70,20 +70,24 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   const kw = await api(kari, 'rec', 'PUT', { k: 'bld', id: 'bdzzzzzzzzzzzzzzzzzz', v: 0, e: 1, iv: 'aaaa', ct: 'bbbb' }); check(kw.s === 403, 'and refuses a building from her (' + kw.s + ')');
   /* the admin's LCC: pick the building, add a part, it is saved */
   await own.evaluate(() => document.querySelector('[data-act=close]').click()); await own.evaluate(() => { location.hash = '#lcc'; });
-  check(await until(own, () => !!document.querySelector('#lccRoot .lcx, #lccRoot.lcx') && !!document.querySelector('#lcPickB'), 20000), 'LCC opens, and offers the building');
-  check(await own.evaluate(() => !!document.querySelector('.t-top [data-act=settings]')), 'the LCC page has the top bar with Settings');
-  await own.evaluate(() => document.querySelector('#lcPickB').click()); check(await until(own, () => !!document.querySelector('.t-bkpop .t-bkq input')), 'the building picker opens with a search');
-  await own.type('.t-bkpop .t-bkq input', '7700'); check(await until(own, () => document.querySelectorAll('.t-bkpop [data-bkpick]').length === 1 && !!document.querySelector('.t-bkpop mark')), 'typing finds the building and marks what matched');
-  await own.evaluate(() => document.querySelector('.t-bkpop [data-bkpick]').click());
-  check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#ttl').textContent) && /99001/.test(document.querySelector('#kick').textContent) && /77001/.test(document.querySelector('#byPickN').textContent)), 'the building’s LCC opens with its numbers');
-  check(await own.evaluate(() => /Hovedbygg · 77001/.test(document.querySelector('#byPickN').textContent)), 'the bar shows the building on its picker');
-  check(await own.evaluate(() => { const t = document.querySelector('#lccRoot .top'), cs = getComputedStyle(t); return cs.maxWidth === 'none' && cs.marginLeft === '0px' && !!document.querySelector('link[href*="dc.css"]'); }), 'the LCC head stays put once Documentation’s styles have loaded (no jump)');
-  await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
+  /* Vedlikehold (JP 2026-12-03 22:23): the portfolio first, then the building's page with the plan and the LCC analysis */
+  check(await until(own, () => !!document.querySelector('#vhRoot .vh-row[data-vhb]'), 20000), 'Vedlikehold opens on the portfolio, with the building');
+  check(await own.evaluate(() => !!document.querySelector('.t-top [data-act=settings]') && /Vedlikehold/.test(document.querySelector('.t-tabs [data-go="lcc"]').textContent)), 'the page has the top bar, and the menu says Vedlikehold');
+  await own.type('[data-vhq]', 'zzzz'); check(await until(own, () => !document.querySelector('.vh-row[data-vhb]') && /Ingen bygg passer/.test(document.querySelector('#vhRoot').textContent)), 'search narrows the list');
+  await own.evaluate(() => { const i = document.querySelector('[data-vhq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await own.evaluate(() => document.querySelector('.vh-row[data-vhb] .vh-rn').click());
+  check(await until(own, () => /^#lcc=bd/.test(location.hash) && !!document.querySelector('.vh-mode') && /Madeupveien 1/.test(document.querySelector('.vh-h1').textContent)), 'a row opens the building’s page, its address as the title');
+  check(await own.evaluate(() => /Eiendom 99001/.test(document.querySelector('#vhRoot .t-kick').textContent) && /77001/.test(document.querySelector('#vhRoot .t-kick').textContent)), 'the kicker has the property and the building number');
+  await own.evaluate(() => document.querySelector('[data-vh="sw"]').click()); check(await until(own, () => !!document.querySelector('.vh-swpop input') && !!document.querySelector('.vh-swpop .t-bkpi.cur')), 'Bytt bygg opens a list with a search');
+  await own.keyboard.press('Escape'); check(await until(own, () => !document.querySelector('.vh-swpop')), 'and Esc closes it');
+  await own.evaluate(() => document.querySelector('[data-vhmode="lcc"]').click());
+  check(await until(own, () => !document.querySelector('#lccRoot').hidden && !!document.querySelector('#lccRoot #lcSteps') && getComputedStyle(document.querySelector('#lccRoot .top')).display === 'none'), 'LCC-analyse shows the analysis under the building’s own head');
+  await own.evaluate(() => document.querySelector('[data-vh="more"]').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
   await own.evaluate(() => document.querySelector('.t-bkmenu [data-bks=ub]').click());
   check(await until(own, () => /Under bygging/.test((document.getElementById('toast') || {}).textContent || '')), 'a status is set from the menu, with Angre');
-  await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bkl=til]')), '⋯ opens the menu with the LCC’s own status');
-  await own.evaluate(() => document.querySelector('.t-bkmenu [data-bkl=til]').click()); check(await until(own, () => /Til godkjenning/.test(document.querySelector('#stChip').textContent)), 'the LCC’s status is set from there');
-  check(await own.evaluate(() => /Under bygging/.test(document.querySelector('#bsChip').textContent) && !document.querySelector('#stChip').closest('button')), 'both statuses show as tags beside the title, and only ⋯ opens the menu');
+  await own.evaluate(() => document.querySelector('[data-vh="more"]').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bkl=til]')), '⋯ also has the LCC’s own status');
+  await own.evaluate(() => document.querySelector('.t-bkmenu [data-bkl=til]').click()); check(await until(own, () => /LCC: Til godkjenning/.test(document.querySelector('.vh-th').textContent)), 'the LCC’s status is set from there');
+  check(await until(own, () => /Under bygging/.test(document.querySelector('.vh-th').textContent) && ![...document.querySelectorAll('.vh-th .stt')].some(t => t.closest('button'))), 'both statuses show as tags beside the title, and only ⋯ opens the menu');
   await own.evaluate(() => document.querySelector('[data-step="1"]').click()); check(await until(own, () => document.querySelector('[data-step="1"]').classList.contains('on') && !document.querySelector('[data-pane="run"]').classList.contains('hide') && document.querySelector('[data-tab="setup"]').classList.contains('off')), 'step 2 Kostnader opens Årskostnader and shows only its sub-tabs');
   await own.evaluate(() => document.querySelector('[data-step="0"]').click());
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click()); await own.evaluate(() => document.querySelector('#nsOpen').click()); await until(own, () => !!document.querySelector('#nsov:not(.hide)'));

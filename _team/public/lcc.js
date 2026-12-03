@@ -435,7 +435,7 @@ function putBld(b,e){if(H&&H.can&&!H.can('bld'))return Promise.resolve(false);co
 function putPf(p){if(!p||RO())return;if(!p.id)p.id='pf'+rid();return putQ('lpf',p.id,{n:p.n,e:p.e.slice(),x:Object.assign({},p.x)})}
 const RO=()=>!!(H&&H.can&&!H.can('lcc'));   /* Can read on LCC (work role or team role): look, never change – the Worker refuses the write anyway (JP 2026-12-03 12:29) */
 function saveSoon(){if(RO())return;clearTimeout(svT);svT=setTimeout(saveNow,800)}
-async function saveNow(){if(!curB||lvl!=='one'||RO())return;const f=byOf(curB);if(!f)return;const st=snap(),js=JSON.stringify(st);if(saved[curB]===js)return;saved[curB]=js;f.b.st=st;f.b.lcc=1;await putQ('lcc',lcId(curB),{st,bid:curB,got:!!f.b.got})}
+async function saveNow(){if(!curB||lvl!=='one'||RO())return;const f=byOf(curB);if(!f)return;const st=snap(),js=JSON.stringify(st);if(saved[curB]===js)return;saved[curB]=js;f.b.st=st;f.b.lcc=1;await putQ('lcc',lcId(curB),Object.assign({},((H.recs()[lcId(curB)]||{}).d)||{},{st,bid:curB,got:!!f.b.got}))}
 function snap(){return{S:cl(S),ESC:cl(ESC),BD:cl(BD),BX:cl(BX),PJ:cl(PJ),P:cl(P),BW:cl(BW),KEY:cl(KEY),PKG:cl(PKG),ST:cl(ST),TKS:cl(TKS)}}
 function put2(o,n){for(const k in o)delete o[k];Object.assign(o,cl(n))}
 function load(st){S=Object.assign(cl(S0),cl(st.S||{}));put2(ESC,st.ESC||{en:1.5,wat:1.0,cln:1.2});put2(BD,st.BD||{});put2(BX,st.BX||{});put2(PJ,st.PJ||{});P.splice(0,P.length,...cl(st.P||[]));BW.splice(0,BW.length,...cl(st.BW||BW0));put2(KEY,st.KEY||KEY0);PKG=cl(st.PKG||[]);ST=cl(st.ST||{s:'utkast'});TKS=cl(st.TKS||{});sel=0;PJE=''}
@@ -594,7 +594,7 @@ function mount(el,host){H=host;if(R!==el){R=el;if(!document.getElementById('lcxC
  $$('[data-lvl]').forEach(b=>b.classList.toggle('on',b.dataset.lvl===lvl));$('#one').classList.toggle('hide',lvl!=='one');$('#port').classList.toggle('hide',lvl!=='port');
  draw();pfEdDraw()}
 /* Team's records changed (another device, or a save of ours): read them again, unless someone is typing here */
-function refresh(){if(!R||!R.isConnected)return;const a=document.activeElement;if(a&&R.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const before=curB,clean=curB&&saved[curB]===JSON.stringify(snap());regLoad();if(before&&!byOf(before))curB='';
+function refresh(){if(window.TeamVh)window.TeamVh.refresh();if(!R||!R.isConnected)return;const a=document.activeElement;if(a&&R.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const before=curB,clean=curB&&saved[curB]===JSON.stringify(snap());regLoad();if(before&&!byOf(before))curB='';
  const f=curB&&byOf(curB);if(f&&f.b.st&&clean){const js=JSON.stringify(f.b.st);if(js!==saved[curB]){load(f.b.st);saved[curB]=JSON.stringify(snap())}}draw();pfEdDraw()}
-window.TeamLcc={mount,refresh,save:saveNow,open:id=>{if(!R)return;regLoad();if(byOf(id)){lvl='one';openB(id);draw()}}};
+window.TeamLcc={mount,refresh,save:saveNow,cur:()=>curB,menu:()=>curB?{st:ST.s,can:!RO(),set:v=>{ST={s:v,by:H.myName()||'deg',at:Date.now()};hdr();draw()}}:null,open:id=>{if(!R)return;regLoad();if(byOf(id)){lvl='one';openB(id);draw()}}};
 })();
