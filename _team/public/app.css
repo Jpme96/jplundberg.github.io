@@ -1404,14 +1404,14 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .vh-swpop .t-bkpi { justify-content: space-between; }
 .vh-swall { display: block; width: 100%; text-align: center; padding: 8px; border-top: 1px solid var(--line); margin-top: 4px; }
 .vh-src { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--card2); border-radius: 12px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
-.vh-ff { font-size: 11px; font-weight: 600; color: var(--blue, #2f5fc0); background: rgba(47, 95, 192, .12); padding: 1px 6px; border-radius: 6px; margin-left: 6px; }
+.vh-ff { font-size: 12px; font-weight: 600; color: var(--blue, #2f5fc0); background: rgba(47, 95, 192, .12); padding: 1px 6px; border-radius: 6px; margin-left: 6px; }
 .vh-vs { font-weight: 600; } .vh-vs.up { color: var(--bad); } .vh-vs.dn { color: var(--ok); }
 .vh-g2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .vh-g2 > .t-card { margin: 0; }
 .vh-chart { display: flex; align-items: flex-end; gap: 6px; height: 180px; border-bottom: 1px solid var(--line); padding-top: 6px; }
 .vh-col { flex: 1; display: flex; flex-direction: column-reverse; gap: 1px; position: relative; min-width: 0; }
 .vh-col i { display: block; border-radius: 3px; }
-.vh-col em { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); font-style: normal; white-space: nowrap; }
+.vh-col em { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); font-style: normal; white-space: nowrap; }
 .vh-leg { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 28px; }
 .vh-leg span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
 .vh-what { background: var(--card2); border-radius: 12px; padding: 14px; }
@@ -1445,4 +1445,4 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 /* six menu items on a narrow phone: each keeps its share, a long name is cut with … (Vedlikehold made the bar run past 360 px) */
 .t-tabs button { min-width: 0; }
 .t-tabs button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 420px) { .t-tabs { gap: 2px; padding-left: 4px; padding-right: 4px; } .t-tabs button { font-size: 11px; } }
+@media (max-width: 420px) { .t-tabs { gap: 2px; padding-left: 4px; padding-right: 4px; } .t-tabs button { font-size: 12px; } }
