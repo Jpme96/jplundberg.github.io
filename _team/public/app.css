@@ -1270,8 +1270,12 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .lcx .lcbp2 small { font-size: 15px; color: var(--muted); }
 .lcx .lcbp2 .car { align-self: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); }
 .lcx .lcbp2:hover .car { background: var(--card2); }
-.lcx.lc-port .lcbp2 { pointer-events: none; } .lcx.lc-port .lcbp2 small, .lcx.lc-port .lcbp2 .car, .lcx.lc-port #stChip { display: none; }
-.lcx .stchip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; background: var(--card2); color: var(--muted); cursor: pointer; }
+.lcx.lc-port .lcbp2 { pointer-events: none; } .lcx.lc-port .lcbp2 small, .lcx.lc-port .lcbp2 .car, .lcx.lc-port #stChip, .lcx.lc-port #bsChip, .lcx.lc-port .lcmore { display: none; }
+.lcx .stchip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; background: var(--card2); color: var(--muted); white-space: nowrap; }
+.lcx .stchip.b-ib { background: rgba(31, 138, 91, .12); color: #1f8a5b; border-color: transparent; }
+.lcx .stchip.b-ub { background: rgba(58, 111, 216, .12); color: #2f5fc0; border-color: transparent; }
+.lcx .stchip.b-so, .lcx .stchip.b-rv { background: var(--card2); color: var(--muted); }
+.lcx .lcmore { margin-left: auto; }
 .lcx .stchip.til { background: rgba(var(--warn-rgb, 214, 158, 46), .16); color: var(--ink); }
 .lcx .stchip.ok { background: rgba(31, 138, 91, .14); color: #1f8a5b; }
 .lcx .lcsteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }

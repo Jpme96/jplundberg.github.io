@@ -80,8 +80,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
   await own.evaluate(() => document.querySelector('.t-bkmenu [data-bks=ub]').click());
   check(await until(own, () => /Under bygging/.test((document.getElementById('toast') || {}).textContent || '')), 'a status is set from the menu, with Angre');
-  await own.evaluate(() => document.querySelector('#stChip').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bkl=til]')), 'the status tag opens the menu with the LCC’s own status');
+  await own.evaluate(() => document.querySelector('#byMore').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bkl=til]')), '⋯ opens the menu with the LCC’s own status');
   await own.evaluate(() => document.querySelector('.t-bkmenu [data-bkl=til]').click()); check(await until(own, () => /Til godkjenning/.test(document.querySelector('#stChip').textContent)), 'the LCC’s status is set from there');
+  check(await own.evaluate(() => /Under bygging/.test(document.querySelector('#bsChip').textContent) && !document.querySelector('#stChip').closest('button')), 'both statuses show as tags beside the title, and only ⋯ opens the menu');
   await own.evaluate(() => document.querySelector('[data-step="1"]').click()); check(await until(own, () => document.querySelector('[data-step="1"]').classList.contains('on') && !document.querySelector('[data-pane="run"]').classList.contains('hide') && document.querySelector('[data-tab="setup"]').classList.contains('off')), 'step 2 Kostnader opens Årskostnader and shows only its sub-tabs');
   await own.evaluate(() => document.querySelector('[data-step="0"]').click());
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click()); await own.evaluate(() => document.querySelector('#nsOpen').click()); await until(own, () => !!document.querySelector('#nsov:not(.hide)'));
