@@ -61,5 +61,26 @@ const { check, done } = require('../lib/check');
   check(await ok('kari@x.no', [rec('insp', 'gi0000001')]) && (await call('kari@x.no', 'rec', 'PUT', rec('clk'))).s === 200, '… but still makes befaringer and clocks in');
   const per = new Set(((await call('per@x.no', 'recs')).j.recs || []).map(r => r.id));
   check(per.has(mt.id) && per.has(dl.id), 'Per, without that work role, still gets everything');
+  /* LCC is an area too (JP 2026-12-03 12:29): only admins until opened; then the work role's LCC level decides */
+  const lc = Object.assign(rec('lcc'), { id: 'lcmade000001' }), lb = Object.assign(rec('bld'), { id: 'bdmade000001' });
+  check(await ok(OWNER, [lc, lb]), 'the owner makes an LCC and a building');
+  const gets = async em => new Set(((await call(em, 'recs')).j.recs || []).map(r => r.id));
+  check(!(await gets('per@x.no')).has(lc.id), 'closed: Per gets no LCC');
+  check((await call(OWNER, 'lccopen', 'POST', { open: true })).s === 200, 'the owner opens LCC');
+  const sv3 = await call(OWNER, 'access', 'POST', { m: {}, wr: { r: [{ id: 'fdv1', n: 'FDV-team', lv: { lcc: 'none' } }, { id: 'les1', n: 'Leser', lv: { lcc: 'read' } }], p: { 'kari@x.no': 'fdv1', 'per@x.no': 'les1' } } });
+  check(sv3.s === 200 && sv3.j.wr.r[0].lv.lcc === 'none' && sv3.j.wr.r[1].lv.lcc === 'read' && sv3.j.lcc === 'open', 'a work role keeps an LCC level, and saving roles keeps LCC open ' + JSON.stringify(sv3.j && sv3.j.wr));
+  const kg = await gets('kari@x.no'), pg = await gets('per@x.no');
+  check(!kg.has(lc.id) && !kg.has(lb.id), 'No access on LCC: Kari gets neither the LCC nor the register');
+  check(pg.has(lc.id) && pg.has(lb.id), 'Can read on LCC: Per gets both');
+  check(!(await ok('kari@x.no', [Object.assign(rec('lcc'), { id: 'lcmade000002' })])) && !(await ok('per@x.no', [Object.assign(lc, { v: 1 })])), 'neither may change an LCC (No access / Can read)');
+  await call(OWNER, 'access', 'POST', { m: {}, wr: { r: [{ id: 'les1', n: 'Leser', lv: { lcc: 'edit' } }], p: { 'per@x.no': 'les1' } } });
+  check(await ok('per@x.no', [Object.assign(rec('lcc'), { id: 'lcmade000003' })]), 'Can edit on LCC: Per makes one');
+  /* your own work roles across teams: kept on your account, never someone else's (JP 2026-12-03 12:29) */
+  const dirc = async (email, method, body) => { const r = await store.fetch(new Request('https://team/dir/myroles', { method, headers: { 'x-email': email, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })); return r.json(); };
+  const put = await dirc(OWNER, 'PUT', { r: [{ n: 'FDV-team', lv: { docs: 'approve', lcc: 'none', bad: 'x' } }, { n: 'fdv-TEAM', lv: {} }, { n: '', lv: {} }, { n: 'Vedlikehold', lv: { insp: 'admin', lcc: 'edit' } }] });
+  check(put.r.length === 2 && put.r[0].lv.docs === 'approve' && put.r[0].lv.lcc === 'none' && !('bad' in put.r[0].lv) && !('insp' in put.r[1].lv) && put.r[1].lv.lcc === 'edit', 'your list keeps names and levels – no doubles, no empty names, never admin ' + JSON.stringify(put));
+  check((await dirc(OWNER, 'GET')).r.length === 2 && (await dirc('kari@x.no', 'GET')).r.length === 0, 'only you get your list back');
+  const hole = await store.fetch(new Request('https://team/api//dir/add', { method: 'POST', headers: { 'x-email': OWNER, 'x-owner': OWNER, 'content-type': 'application/json' }, body: '{}' })).then(r => r.json()).catch(() => ({}));
+  check(!hole.id, 'the dir calls are never reached from outside ' + JSON.stringify(hole));
   done();
 })().catch(e => { console.error(e); process.exit(1); });

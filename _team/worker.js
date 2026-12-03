@@ -18,8 +18,9 @@ const DUR = { '24h': 864e5, '1w': 7 * 864e5, '1m': 30 * 864e5, '3m': 91 * 864e5 
 const XWAIT = 864e5;   /* after a no, a new request for more time after a day */
 const WLV = ['read', 'edit', 'approve'];   /* the levels a work role can give (never admin) */
 const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
+/* LCC is an area too (JP 2026-12-03 12:29): its level counts once an admin has opened LCC (acc.lcc = 'open'); before that only admins */
 /* menu areas (JP 2026-12-01 15:19–15:29): a work role gives each a level, 'none' = no access – the area is gone from their menu and nothing from it is sent or taken */
-const AREAS = ['docs', 'insp', 'meet', 'act'], WLVN = ['none'].concat(WLV);
+const AREAS = ['docs', 'insp', 'meet', 'act', 'lcc'], WLVN = ['none'].concat(WLV);
 const LCCK = /^(bld|lcc|lpf)$/;   /* LCC and the building register: admins only until an admin opens them (acc.lcc = 'open') – the server enforces it */
 const areaK = (k, id) => /^(lcc|lpf)$/.test(k) ? 'lcc' : k === 'bld' ? '-' : /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
 /* who made a record: kept as `cb` since 2026-12-02; an older record that was never changed since reads its only writer */
@@ -89,6 +90,7 @@ export default {
       }));
       return json({ teams: out.filter(Boolean), owner: email === owner });
     }
+    if (url.pathname === '/api/myroles' && /^(GET|PUT)$/.test(request.method)) return dir.fetch(new Request('https://team/dir/myroles', { method: request.method, headers: h, body: request.method === 'PUT' ? await request.text() : undefined }));   /* your work roles across your teams (JP 2026-12-03) */
     /* Settings → Requests: everyone waiting to join, from every team where you are admin, in one list */
     if (url.pathname === '/api/requests' && request.method === 'GET') {
       const ids = ['team'].concat((await (await dir.fetch(new Request('https://team/dir/list', { headers: h }))).json()).ids || []);
@@ -217,7 +219,7 @@ export class TeamStore {
 
   async fetch(request) {
     const url = new URL(request.url), m = request.method, p = url.pathname.replace(/^\/api\//, '').replace(/\/+$/, '');
-    if (p.startsWith('/dir/')) return this.dir(p.slice(5), url, request);   /* only the Durable Object 'dir' is ever asked these */
+    if (url.pathname.startsWith('/dir/')) return this.dir(url.pathname.slice(5).replace(/\/+$/, ''), url, request);   /* only the Durable Object 'dir' is ever asked these – never from outside (/api//dir/… reached it before, 2026-12-03) */
     if (p.startsWith('/up/')) { try { return await this.upPublic(p.slice(4), m, request, url); } catch (e) { return json({ error: 'server error' }, 500); } }
     if (!this.noLog) { this.noLog = 1; if (!(await this.s.get('nolog'))) { await this.wipeLog(); await this.s.put('nolog', 1); } }   /* no change log any more – the old lines go once (JP 2026-11-24 22:57, asked and approved) */
     const email = request.headers.get('x-email') || '', owner = request.headers.get('x-owner') || '';
@@ -309,8 +311,23 @@ export class TeamStore {
     if (p === 'has') return json({ has: ids.includes(url.searchParams.get('id')) });
     if (p === 'del') { await this.s.put('ids', ids.filter(function (x) { return x !== url.searchParams.get('id'); })); return json({ ok: true }); }
     if (p === 'vapid') return json(await makeVapid(this.s));
+    if (p === 'myroles') return this.myRoles(request);
     if (p === 'add') { if (ids.length >= 50) return json({ error: 'too many teams' }, 409); const id = hex(crypto.getRandomValues(new Uint8Array(6))); ids.push(id); await this.s.put('ids', ids); return json({ id }); }
     return json({ error: 'not found' }, 404);
+  }
+
+  /* your own work roles, across every team (JP 2026-12-03 12:29 "the roles does not go through every team"): names and a level per area, like a team's
+     work roles – kept under a sum of your e-mail; each team still decides who gets which role and keeps its own copy */
+  async myRoles(request) {
+    const email = String(request.headers.get('x-email') || '').toLowerCase(); if (!email) return json({ error: 'who?' }, 401);
+    const k = 'wr:' + (await sha('myroles|' + email)).slice(0, 32);
+    if (request.method === 'GET') return json({ r: (await this.s.get(k)) || [] });
+    if (request.method !== 'PUT') return json({ error: 'method not allowed' }, 405);
+    let b = {}; try { b = JSON.parse((await request.text()) || '{}') || {}; } catch (e) { return json({ error: 'bad json' }, 400); }
+    const nm = n => String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40), out = [];
+    for (const r of (Array.isArray(b.r) ? b.r : []).slice(0, 40)) { const n = nm(r && r.n); if (!n || out.some(x => x.n.toLowerCase() === n.toLowerCase())) continue; const lv = {}; for (const ar of AREAS) if (r.lv && WLVN.includes(r.lv[ar])) lv[ar] = r.lv[ar]; out.push({ n, lv }); }
+    if (out.length) await this.s.put(k, out); else await this.s.delete(k);
+    return json({ r: out });
   }
 
   /* error lines from the app, like cmd's: kind, masked message and place, the view, the version, the device type, a count */
@@ -481,7 +498,7 @@ export class TeamStore {
     for (const [k, x] of subs) { if (!adm[x.email]) continue; const r = await webPush(v, x.sub, { title: team.name, body, tag: 'team-req', url: '/#req' }).catch(() => null); if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
   }
   async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} }, lcc: a.lcc === 'open' ? 'open' : 'admin' }; }
-  lccSees(me, acc) { return me.role === 'admin' || acc.lcc === 'open'; }
+  lccSees(me, acc) { return me.role === 'admin' || (acc.lcc === 'open' && this.roleIn(me, acc, '', 'lcc') !== 'none'); }   /* open, and their work role doesn't say No access on LCC (JP 2026-12-03 12:29) */
   /* work roles (JP 2026-11-30 17:53–17:55): a person's role per area – a preset one from the team's list, or one of their own – carries an access level for Documentation and for Befaringer */
   wlv(acc, email, ar) { const w = acc.wr || {}, p = (w.p || {})[email]; if (!p) return ''; const r = typeof p === 'string' ? (w.r || []).filter(x => x.id === p)[0] : p; const v = r && r.lv ? r.lv[ar] : ''; return WLVN.includes(v) ? v : ''; }
   /* the role someone has where a record lives: their team role, or the one an admin gave them on that project ('none' = not there) */

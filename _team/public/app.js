@@ -464,16 +464,18 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ['approve', 'Approved / Not approved', 'Godkjent / Ikke godkjent', 'approve'],
     ['types', 'Own project types', 'Egne prosjekttyper', 'admin'], ['rules', 'Client checklists and naming rules', 'Sjekklister og navneregler', 'admin'],
     ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin'],
-    ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin'], ['inspns', 'Own building parts and places in inspections', 'Egne bygningsdeler og steder i befaringer', 'edit']];
+    ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin'], ['inspns', 'Own building parts and places in inspections', 'Egne bygningsdeler og steder i befaringer', 'edit'],
+    ['lcc', 'Make and change LCC', 'Lage og endre LCC', 'edit'], ['dellcc', 'Delete an LCC', 'Slette en LCC', 'admin'], ['bld', 'Add and change buildings in the register', 'Legge til og endre bygg i registeret', 'edit'], ['delbld', 'Delete buildings from the register', 'Slette bygg fra registeret', 'admin']];   /* LCC and the building register (JP 2026-12-03 12:29: shown on the Roles card) */
   S.acc = { m: {}, pp: {}, tr: {}, wr: { r: [], p: {} } };
   function accOf(j) { return { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {}, wr: { r: (j.wr && j.wr.r) || [], p: (j.wr && j.wr.p) || {} }, lcc: j.lcc === 'open' ? 'open' : 'admin' }; }
   /* LCC and Settings → Bygg (JP 2026-12-03 11:35): admins only until an admin opens them – the Worker sends and takes those records only then */
-  function lccSees() { return rank() >= 3 || (S.acc && S.acc.lcc === 'open'); }
+  function lccSees() { return rank() >= 3 || (!!S.acc && S.acc.lcc === 'open' && roleIn('', 'lcc') !== 'none'); }   /* open, and not No access on LCC in their work role (JP 2026-12-03 12:29) */
   async function loadAccess() { try { var j = await api('access'); S.acc = accOf(j); } catch (e) {} }
   /* work roles (JP 2026-11-30 17:53–17:55): a preset role from the team's list or one of a person's own; each gives a level in Documentation and in Befaringer */
-  var WAREA = function (a) { return /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs'; }, WLV = ['read', 'edit', 'approve'], WLVN = ['none'].concat(WLV);
+  var WAREA = function (a) { return /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : /^(lcc|dellcc)$/.test(a) ? 'lcc' : /^(bld|delbld)$/.test(a) ? '-' : 'docs'; }, WLV = ['read', 'edit', 'approve'], WLVN = ['none'].concat(WLV);
   /* the menu areas a work role gives a level in; 'none' (Ikke tilgang) takes the area out of their menu and the server sends nothing from it (JP 2026-12-01 15:19–15:29) */
-  var WAREAS = [['meet', 'Meetings', 'Møter'], ['act', 'Actions', 'Oppgaver'], ['insp', 'Inspections', 'Befaringer'], ['docs', 'Documentation', 'Dokumentasjon']];
+  var WAREAS = [['meet', 'Meetings', 'Møter'], ['act', 'Actions', 'Oppgaver'], ['insp', 'Inspections', 'Befaringer'], ['docs', 'Documentation', 'Dokumentasjon'], ['lcc', 'LCC', 'LCC']];   /* LCC's level counts once LCC is opened (Settings → Bygg) */
+  function wareasOn() { return WAREAS.filter(function (w) { return w[0] !== 'lcc' || (S.acc && S.acc.lcc === 'open'); }); }   /* LCC in an invite or a request only once it is open */
   function wrOf(email, A) { A = A || S.acc; var w = A.wr || {}, p = (w.p || {})[email]; if (!p) return null; return typeof p === 'string' ? (w.r || []).filter(function (x) { return x.id === p; })[0] || null : p; }
   function wlv(email, ar, A) { var r = wrOf(email, A), v = r && r.lv ? r.lv[ar] : ''; return WLVN.indexOf(v) >= 0 ? v : ''; }
   function wrName(email) { var r = wrOf(email); return r ? r.n : ''; }
@@ -501,7 +503,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
      2 People – access role, work role, the menu they get, and their projects (opened on their row); 3 what each access role can do, folded */
   function lvName(v) { return v === 'none' ? L('No access', 'Ikke tilgang') : roleName(v); }
   function lvSel(attr, v, lab, team) { return '<select ' + attr + ' class="t-lv' + (v ? ' t-lv-' + v : '') + '" aria-label="' + esc(lab) + '"><option value="">' + (team ? L('As in the team', 'Som i teamet') + ' (' + team + ')' : L('As in the team', 'Som i teamet')) + '</option>' + WLVN.map(function (r) { return '<option value="' + r + '"' + (v === r ? ' selected' : '') + '>' + lvName(r) + '</option>'; }).join('') + '</select>'; }
-  function menuOf(lv, pp) { lv = lv || {}; return [L('Overview', 'Oversikt')].concat(WAREAS.filter(function (w) { return lv[w[0]] !== 'none' || (pp && (w[0] === 'docs' || w[0] === 'insp')); }).map(function (w) { return L(w[1], w[2]); })).join(' · '); }
+  function menuOf(lv, pp) { lv = lv || {}; var lo = (S.accEdit || S.acc).lcc === 'open'; return [L('Overview', 'Oversikt')].concat(WAREAS.filter(function (w) { return w[0] === 'lcc' ? lo && lv.lcc !== 'none' : lv[w[0]] !== 'none' || (pp && (w[0] === 'docs' || w[0] === 'insp')); }).map(function (w) { return L(w[1], w[2]); })).join(' · '); }
   function accessCard() {
     var E = S.accEdit || (S.accEdit = JSON.parse(JSON.stringify(S.acc))); E.wr = E.wr || { r: [], p: {} };
     var R = E.wr.r, P = accProjects(), ppl = S.members.slice().sort(function (a, b) { return (a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1) || a.name.localeCompare(b.name); });
@@ -513,6 +515,14 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       R.map(function (r, i) { var lv = r.lv || {}; return '<div class="t-arow"><div class="t-arname"><span class="t-arn1"><input type="text" maxlength="40" value="' + esc(r.n) + '" data-wrn="' + i + '" aria-label="' + esc(L('Name of the role', 'Navn på rollen')) + '"><button class="t-btn ghost sm t-aico" type="button" data-act="wrdel" data-i="' + i + '" aria-label="' + esc(L('Remove the role', 'Fjern rollen') + ' ' + r.n) + '">' + ic('x') + '</button></span><small>' + L('Menu: ', 'Menyen: ') + esc(menuOf(lv)) + '</small></div>' +
         WAREAS.map(function (w) { return '<span class="t-acell"><b class="t-agm">' + L(w[1], w[2]) + '</b>' + lvSel('data-wrl="' + i + ':' + w[0] + '"', lv[w[0]], r.n + ' – ' + L(w[1], w[2])) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>';
     else h += '<p class="t-lnone">' + L('No work roles yet. Everyone has their team role everywhere.', 'Ingen fagroller ennå. Alle har teamrollen sin overalt.') + '</p>';
+    /* LCC's column (JP 2026-12-03 12:29 "I cannot see the lcc settings here, who can see what") */
+    h += '<p class="t-small t-awrlcc">' + (E.lcc === 'open' ? L('LCC is open to the team: the LCC column decides who sees it – “No access” keeps it from them. ', 'LCC er åpen for teamet: LCC-kolonnen bestemmer hvem som ser den – «Ikke tilgang» holder den unna. ') : L('LCC is for admins only right now – the LCC column counts once you open it. ', 'LCC er bare for admins nå – LCC-kolonnen gjelder når du åpner den. ')) +
+      '<button class="t-inlink" type="button" data-act="settab" data-settab="bygg">' + L('Settings → Buildings', 'Innstillinger → Bygg') + '</button></p>';
+    /* your own roles from your other teams (JP 2026-12-03 12:29 "the roles does not go through every team"): offered here, one tap adds; saving here keeps this team's roles in your list */
+    var mine = (S.myWr || []).filter(function (x) { return !R.some(function (r) { return r.n.toLowerCase() === x.n.toLowerCase(); }); });
+    if (mine.length) h += '<div class="t-awrmine"><p class="t-small"><b>' + L('Your roles from your other teams', 'Rollene dine fra de andre teamene') + '</b> – ' + L('add one here, or all of them.', 'legg til én her, eller alle.') + '</p><div class="t-btns">' +
+      mine.map(function (x) { var i = S.myWr.indexOf(x); return '<span class="t-awrchip"><button class="t-btn ghost sm" type="button" data-act="wrmine" data-i="' + i + '" title="' + esc(WAREAS.map(function (w) { return L(w[1], w[2]) + ': ' + (x.lv[w[0]] ? lvName(x.lv[w[0]]) : L('as in the team', 'som i teamet')); }).join(' · ')) + '">' + ic('plus') + esc(x.n) + '</button><button class="t-aico t-awrx" type="button" data-act="wrminex" data-i="' + i + '" aria-label="' + esc(L('Take “' + x.n + '” out of your list', 'Ta «' + x.n + '» ut av lista di')) + '">×</button></span>'; }).join('') +
+      (mine.length > 1 ? '<button class="t-btn ghost sm" type="button" data-act="wrmineall">' + L('Add all (' + mine.length + ')', 'Legg til alle (' + mine.length + ')') + '</button>' : '') + '</div></div>';
     h += '</section>';
     /* 2 – people */
     h += '<section class="t-card t-acard" data-accpeople>' + hd(L('People', 'Personer'), L('Choose a work role for each person. Projects › gives someone their own role on one project – it comes before the work role.', 'Velg fagrolle for hver person. Prosjekter › gir noen en egen rolle på ett prosjekt – den går foran fagrollen.'));
@@ -525,7 +535,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var lv = own ? v.lv || {} : (v ? (R.filter(function (r) { return r.id === v; })[0] || {}).lv || {} : {});
       var sel = '<select data-wrp="' + esc(m.email) + '" aria-label="' + esc(m.name + ' – ' + L('Work role', 'Fagrolle')) + '"><option value="">' + L('No work role', 'Ingen fagrolle') + '</option>' + R.map(function (r) { return '<option value="' + esc(r.id) + '"' + (cur === r.id ? ' selected' : '') + '>' + esc(r.n) + '</option>'; }).join('') + '<option value="__own"' + (own ? ' selected' : '') + '>' + L('Own role …', 'Egen rolle …') + '</option></select>';
       if (m.role === 'admin') return top + '<span class="t-awrsel">' + sel.replace('<option value="__own"' + (own ? ' selected' : '') + '>' + L('Own role …', 'Egen rolle …') + '</option>', '') + '</span><span class="t-small t-amenu">' + L('Sees everything – admins can always do everything', 'Ser alt – admin kan alltid alt') + '</span><span></span></li>';   /* an admin's work role only says where they work */
-      var out = top + '<span class="t-awrsel">' + sel + '</span><span class="t-small t-amenu">' + esc(trn && !npp ? L('Overview', 'Oversikt') : menuOf(trn ? { meet: 'none', act: 'none', insp: 'none', docs: 'none' } : lv, npp)) + '</span>' +
+      var out = top + '<span class="t-awrsel">' + sel + '</span><span class="t-small t-amenu">' + esc(trn && !npp ? L('Overview', 'Oversikt') : menuOf(trn ? { meet: 'none', act: 'none', insp: 'none', docs: 'none', lcc: 'none' } : lv, npp)) + '</span>' +
         '<button class="t-appbtn" type="button" data-act="accpp" data-email="' + esc(m.email) + '" aria-expanded="' + (S.accPp === m.email) + '">' + L('Projects', 'Prosjekter') + (npp ? ' (' + npp + ')' : '') + ' ›</button>';
       if (own) out += '<div class="t-aown"><input type="text" maxlength="40" value="' + esc(v.n) + '" data-wrpn="' + esc(m.email) + '" placeholder="' + esc(L('Name of their role', 'Navn på rollen deres')) + '" aria-label="' + esc(L('Name of their role', 'Navn på rollen deres')) + '">' +
         WAREAS.map(function (w) { return '<label class="t-acell"><b class="t-agm t-agm-on">' + L(w[1], w[2]) + '</b>' + lvSel('data-wrpl="' + esc(m.email) + '|' + w[0] + '"', lv[w[0]], m.name + ' – ' + L(w[1], w[2])) + '</label>'; }).join('') + '</div>';
@@ -537,12 +547,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       }
       return out + '</li>'; }).join('') + '</ul><p class="t-small">' + L('Everyone in the team sees the work roles, so you all know who works where.', 'Alle i teamet ser fagrollene, så dere vet hvem som jobber hvor.') + '</p></section>';
     /* 3 – what each access role can do, folded */
-    var roles = ROLES.slice(), grp = [['docs', L('Documentation', 'Dokumentasjon')], ['insp', L('Inspections', 'Befaringer')]];
+    var roles = ROLES.slice(), grp = [['docs', L('Documentation', 'Dokumentasjon')], ['insp', L('Inspections', 'Befaringer')], ['lcc', L('LCC and buildings', 'LCC og bygg')]], GA = function (a) { return /^(bld|delbld)$/.test(a) ? 'lcc' : WAREA(a); };
     var nCh = ACTS.filter(function (a) { return (E.m || {})[a[0]] && E.m[a[0]] !== a[3]; }).length;
-    h += '<details class="t-card t-acc" data-accd' + (S.accOpen ? ' open' : '') + '><summary><span><b>' + L('What each access role can do', 'Hva hver tilgangsrolle kan') + '</b><small class="t-small">' + grp.map(function (g) { return g[1] + ' ' + ACTS.filter(function (a) { return WAREA(a[0]) === g[0]; }).length + L(' rules', ' regler'); }).join(' · ') + ' · ' + (nCh ? L(nCh + ' changed', nCh + ' endret') : L('standard', 'standard')) + '</small></span></summary>';
+    h += '<details class="t-card t-acc" data-accd' + (S.accOpen ? ' open' : '') + '><summary><span><b>' + L('What each access role can do', 'Hva hver tilgangsrolle kan') + '</b><small class="t-small">' + grp.map(function (g) { return g[1] + ' ' + ACTS.filter(function (a) { return GA(a[0]) === g[0]; }).length + L(' rules', ' regler'); }).join(' · ') + ' · ' + (nCh ? L(nCh + ' changed', nCh + ' endret') : L('standard', 'standard')) + '</small></span></summary>';
     h += '<div class="t-mxw"><table class="t-mx"><thead><tr><th></th>' + roles.map(function (r) { return '<th>' + roleName(r) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       '<tr><td>' + L('See projects, lists and files · use the one-off tools', 'Se prosjekter, lister og filer · bruke engangsverktøyene') + '</td>' + roles.map(function () { return '<td><input type="checkbox" checked disabled></td>'; }).join('') + '</tr>' +
-      grp.map(function (g) { return '<tr class="t-mxg"><th colspan="' + (roles.length + 1) + '">' + g[1] + '</th></tr>' + ACTS.filter(function (a) { return WAREA(a[0]) === g[0]; }).map(function (a) { var mn = ROLES.indexOf(accMin(a[0], E)); return '<tr><td>' + L(a[1], a[2]) + (/^(delp|delinsp)$/.test(a[0]) ? '<small class="t-small t-mxown">' + esc(L('Their own: everyone who can edit', 'Egne: alle som kan redigere')) + '</small>' : '') + '</td>' + roles.map(function (r, i) { return '<td><input type="checkbox" data-accm="' + a[0] + ':' + r + '"' + (i >= mn ? ' checked' : '') + (r === 'admin' ? ' disabled' : '') + ' aria-label="' + esc(L(a[1], a[2]) + ' – ' + roleName(r)) + '"></td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div>';
+      grp.map(function (g) { return '<tr class="t-mxg"><th colspan="' + (roles.length + 1) + '">' + g[1] + '</th></tr>' + ACTS.filter(function (a) { return GA(a[0]) === g[0]; }).map(function (a) { var mn = ROLES.indexOf(accMin(a[0], E)); return '<tr><td>' + L(a[1], a[2]) + (/^(delp|delinsp)$/.test(a[0]) ? '<small class="t-small t-mxown">' + esc(L('Their own: everyone who can edit', 'Egne: alle som kan redigere')) + '</small>' : '') + '</td>' + roles.map(function (r, i) { return '<td><input type="checkbox" data-accm="' + a[0] + ':' + r + '"' + (i >= mn ? ' checked' : '') + (r === 'admin' ? ' disabled' : '') + ' aria-label="' + esc(L(a[1], a[2]) + ' – ' + roleName(r)) + '"></td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</tbody></table></div>';
     h += '<p class="t-small">' + L('Admins can always do everything. A role that can do something can also do it with the roles above it.', 'Admin kan alltid alt. Det en rolle kan, kan også rollene over den.') + '</p></details>';
     var dirty = JSON.stringify(E) !== JSON.stringify(S.acc);
     h += '<div class="t-btns t-asave"><button class="t-btn ghost" type="button" data-act="accstd">' + L('Back to the standard', 'Tilbake til standard') + '</button><button class="t-btn" type="button" data-act="accsave"' + (dirty ? '' : ' disabled') + '>' + L('Save access', 'Lagre tilgang') + '</button></div>';
@@ -568,7 +578,15 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     await tagOld();
     var j = await api('access', { method: 'POST', body: S.accEdit });
     S.acc = accOf(j); S.accEdit = null; draw(); toast(L('Access saved', 'Tilgang lagret'));
+    myRolesKeep(S.acc.wr.r);
   }
+  /* your work roles across your teams (JP 2026-12-03 12:29): kept on your account (/api/myroles); a team's saved roles go into it by name – each team keeps its own copy */
+  function myRolesLoad() { if (S.myWrP) return S.myWrP; S.myWrP = api('myroles').then(function (j) { S.myWr = (j && j.r) || []; if (S.setTab === 'roles') draw(); }, function () { S.myWrP = null; }); return S.myWrP; }
+  function myRolesPut() { return api('myroles', { method: 'PUT', body: { r: S.myWr || [] } }).catch(function () {}); }
+  async function myRolesKeep(R) { try { await myRolesLoad(); } catch (e) {} if (!S.myWr) return; var ch = false;
+    (R || []).forEach(function (r) { var o = S.myWr.filter(function (x) { return x.n.toLowerCase() === r.n.toLowerCase(); })[0], lv = Object.assign({}, r.lv || {});
+      if (!o) { S.myWr.push({ n: r.n, lv: lv }); ch = true; } else if (JSON.stringify(o.lv) !== JSON.stringify(lv) || o.n !== r.n) { o.n = r.n; o.lv = lv; ch = true; } });
+    if (ch) { S.myWr = S.myWr.slice(0, 40); await myRolesPut(); } }
   async function loadMembers() {
     var j = await api('members'); S.members = j.members || []; S.requests = j.requests || []; saveCache();
     if (rank() >= 3) { try { S.invites = (await api('invites')).invites || []; } catch (e) {} }
@@ -676,7 +694,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '75a9fb841114';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'cd516e6c04b1';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1045,7 +1063,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function teamTabHtml(tab) {
     if (tab === 'members') return membersHtml() + (rank() >= 3 ? clockTeamCard() : '');
     if (rank() < 3) return '';
-    if (tab === 'roles') return accessCard();
+    if (tab === 'roles') { if (rank() >= 3) myRolesLoad(); return accessCard(); }
     return '<div class="t-setrow"><span><b>' + L('Team name', 'Navn på teamet') + '</b><small>' + esc(S.me.team.name) + '</small></span><button class="t-btn ghost sm" type="button" data-act="renameTeam">' + L('Change', 'Endre') + '</button></div>' +
         palAdmin() + dtabsAdmin() + flowAdmin() + clockAdmin() + lockAdmin() + phnAdmin() +
         (S.me.isOwner ? '<p class="t-h">' + L('From /cmd', 'Fra /cmd') + '</p><div class="t-setrow"><span><b>' + L('Import from /cmd', 'Importer fra /cmd') + '</b><small>' + L('A project or all your lists, sent from /cmd (Work → Documentation → Send to Team)', 'Et prosjekt eller alle listene dine, sendt fra /cmd (Jobb → Dokumentasjon → Send til Team)') + '</small></span><button class="t-btn ghost sm" type="button" id="dcImport" data-act="dcImportPick">' + L('Choose file', 'Velg fil') + '</button><input type="file" accept=".json,application/json" data-dcimport hidden></div>' : '') +
@@ -1125,7 +1143,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var x = q.set; if (!x) return '';
     var here = t.id === S.tid, R = here ? (S.acc.wr && S.acc.wr.r) || [] : [], n = x.pp ? Object.keys(x.pp).length : 0, out = '<div class="t-rqset">';
     if (x.tr === 'none') out += '<p class="t-small"><b>' + L('Sees', 'Ser') + ':</b> ' + esc(n === 1 ? L('only 1 project', 'bare 1 prosjekt') : L('only ' + n + ' projects', 'bare ' + n + ' prosjekter')) + '</p>';
-    else if (x.wr && typeof x.wr === 'object') out += '<p class="t-small"><b>' + L('Work role', 'Fagrolle') + ':</b> ' + esc(L('own', 'egen')) + ' – ' + esc(WAREAS.map(function (w) { var v = x.wr.lv[w[0]]; return L(w[1], w[2]) + ' ' + (v ? lvName(v).toLowerCase() : roleName(q.role || 'edit').toLowerCase()); }).join(', ')) + '</p>';
+    else if (x.wr && typeof x.wr === 'object') out += '<p class="t-small"><b>' + L('Work role', 'Fagrolle') + ':</b> ' + esc(L('own', 'egen')) + ' – ' + esc(wareasOn().map(function (w) { var v = x.wr.lv[w[0]]; return L(w[1], w[2]) + ' ' + (v ? lvName(v).toLowerCase() : roleName(q.role || 'edit').toLowerCase()); }).join(', ')) + '</p>';
     else if (x.wr && here) out += '<label class="t-lbl">' + L('Work role', 'Fagrolle') + '<select data-rqwr><option value="">' + L('No work role', 'Ingen fagrolle') + '</option>' + R.map(function (r) { return '<option value="' + esc(r.id) + '"' + (x.wr === r.id ? ' selected' : '') + '>' + esc(r.n) + '</option>'; }).join('') + '</select></label>';
     else if (x.wr) out += '<p class="t-small"><b>' + L('Work role', 'Fagrolle') + ':</b> ' + L('from the invite', 'fra invitasjonen') + '</p>';
     return out + '<p class="t-small">' + L('Chosen in the invite – put in place when you approve. Change it later in Settings → Roles.', 'Valgt i invitasjonen – settes når du godkjenner. Endre senere i Innstillinger → Roller.') + '</p></div>';
@@ -1251,7 +1269,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function invLv(ar) { var X = INV; if (X.own) return X.own[ar] || X.role; var r = (S.acc.wr && S.acc.wr.r || []).filter(function (x) { return x.id === X.wr; })[0], v = r && r.lv ? r.lv[ar] : ''; return WLVN.indexOf(v) >= 0 ? v : X.role; }
   function invMenu(X) {
     if (X.sc === 'some') { var n = Object.keys(X.pp).length; return [L('Overview', 'Oversikt')].concat(n ? [L('Documentation', 'Dokumentasjon'), L('Inspections', 'Befaringer')] : []).map(function (t) { return '<span class="t-vchip">' + esc(t) + '</span>'; }).join('') + '<span class="t-small">' + (n ? L('only in the projects chosen', 'bare i prosjektene som er valgt') : L('no projects chosen yet', 'ingen prosjekter valgt ennå')) + '</span>'; }
-    return '<span class="t-vchip">' + esc(L('Overview', 'Oversikt')) + '</span>' + WAREAS.map(function (w) { var v = invLv(w[0]); return '<span class="t-vchip' + (v === 'none' ? ' no' : '') + '">' + esc(L(w[1], w[2])) + (v === 'none' ? '' : ' · ' + esc(lvName(v).replace(/^(Can|Kan) /, ''))) + '</span>'; }).join('');
+    return '<span class="t-vchip">' + esc(L('Overview', 'Oversikt')) + '</span>' + wareasOn().map(function (w) { var v = invLv(w[0]); return '<span class="t-vchip' + (v === 'none' ? ' no' : '') + '">' + esc(L(w[1], w[2])) + (v === 'none' ? '' : ' · ' + esc(lvName(v).replace(/^(Can|Kan) /, ''))) + '</span>'; }).join('');
   }
   function invWrName(X) { if (X.own) return L('Own work role', 'Egen fagrolle'); var r = (S.acc.wr && S.acc.wr.r || []).filter(function (x) { return x.id === X.wr; })[0]; return r ? r.n : ''; }
   function invSum(X, head) { var n = Object.keys(X.pp).length, wn = invWrName(X);
@@ -1263,7 +1281,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       '<label class="t-lbl">' + L('Role', 'Rolle') + sel('name="role" data-invrole', X.role, ['read', 'edit', 'approve'].map(function (r) { return [r, roleName(r)]; })) + '<small class="t-small">' + L('You make someone admin after they have joined.', 'Admin gjør du noen til etter at de er med.') + '</small></label>';
     if (X.sc !== 'some') {
       h += '<label class="t-lbl">' + L('Work role', 'Fagrolle') + sel('data-invwr', X.own ? '__own' : X.wr, [['', L('No work role – follows the role', 'Ingen fagrolle – følger rollen')]].concat(R.map(function (r) { return [r.id, r.n]; })).concat(X.own ? [['__own', L('Own for this person', 'Egen for denne personen')]] : [])) + '<small class="t-small">' + L('Fills in the menu below – change something there and it becomes their own work role.', 'Fyller ut menyen under – endrer du noe der, blir det en egen fagrolle for denne personen.') + '</small></label>' +
-        '<div class="t-lbl">' + L('Menu – what they see and may do', 'Meny – hva de ser og kan gjøre') + '<div class="t-invbox">' + WAREAS.map(function (w) { return '<div class="t-invrow"><span>' + esc(L(w[1], w[2])) + '</span>' + sel('data-invar="' + w[0] + '" aria-label="' + esc(L(w[1], w[2])) + '"', invLv(w[0]), WLVN.map(function (v) { return [v, lvName(v)]; })) + '</div>'; }).join('') + '<div class="t-invrow t-small">' + L('Overview is always there.', 'Oversikt er alltid med.') + '</div></div></div>';
+        '<div class="t-lbl">' + L('Menu – what they see and may do', 'Meny – hva de ser og kan gjøre') + '<div class="t-invbox">' + wareasOn().map(function (w) { return '<div class="t-invrow"><span>' + esc(L(w[1], w[2])) + '</span>' + sel('data-invar="' + w[0] + '" aria-label="' + esc(L(w[1], w[2])) + '"', invLv(w[0]), WLVN.map(function (v) { return [v, lvName(v)]; })) + '</div>'; }).join('') + '<div class="t-invrow t-small">' + L('Overview is always there.', 'Oversikt er alltid med.') + '</div></div></div>';
     }
     h += '<div class="t-lbl">' + L('What they can see', 'Hva kan de se') + '<div class="t-invseg" role="radiogroup"><button type="button" role="radio" aria-checked="' + (X.sc !== 'some') + '" data-invsc="all">' + L('The whole team', 'Hele teamet') + '</button><button type="button" role="radio" aria-checked="' + (X.sc === 'some') + '" data-invsc="some">' + L('Only chosen projects', 'Bare valgte prosjekter') + '</button></div>';
     if (X.sc === 'some') {
@@ -1786,14 +1804,17 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     recs.forEach(function (r) { var k = String(r.d.eid || '') || '-'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
     var out = '<p class="t-small">' + L('The team’s buildings. LCC, inspections and Documentation pick from this list. Deleting an LCC, an inspection or a project never deletes a building – only an admin does it here.', 'Teamets bygg. LCC, befaringer og dokumentasjon velger fra denne lista. Å slette en LCC, en befaring eller et prosjekt sletter aldri et bygg – bare en admin gjør det her.') + '</p>';
     if (adm) out += '<label class="t-switch"><span><b>' + L('LCC and the building list for the whole team', 'LCC og byggregisteret for hele teamet') + '</b><small>' + L('Off: only admins see LCC and this list (the server sends them to nobody else).', 'Av: bare admins ser LCC og denne lista (serveren sender dem ikke til andre).') + '</small></span><input type="checkbox" data-bgopen' + (S.acc && S.acc.lcc === 'open' ? ' checked' : '') + '></label>';
-    out += '<div class="t-btns">' + (BG.add ? '' : '<button class="t-btn ghost sm" type="button" data-bg="add">' + L('+ New building', '+ Nytt bygg') + '</button>') + (cand.length ? '<button class="t-btn ghost sm" type="button" data-bg="seed">' + L('Take ' + cand.length + ' from inspections and projects', 'Hent ' + cand.length + ' fra befaringer og prosjekter') + '</button>' : '') + '</div>';
+    if (adm) { var wl = S.members.filter(function (m) { return m.role !== 'admin'; }), seeN = wl.filter(function (m) { return S.acc.tr[m.email] !== 'none' && wlv(m.email, 'lcc') !== 'none'; }).length;   /* who sees it – the work roles' LCC column decides (JP 2026-12-03 12:29) */
+      out += '<p class="t-small">' + (S.acc.lcc === 'open' ? L('Open: ' + seeN + ' of ' + wl.length + ' who aren’t admins see LCC – the LCC column in the work roles decides. ', 'Åpen: ' + seeN + ' av ' + wl.length + ' som ikke er admin ser LCC – LCC-kolonnen i fagrollene bestemmer. ') : L('When it is open, the LCC column in the work roles decides who sees it and who may change it. ', 'Når den er åpen, bestemmer LCC-kolonnen i fagrollene hvem som ser den og hvem som kan endre. ')) + '<button class="t-inlink" type="button" data-act="settab" data-settab="roles">' + L('Settings → Roles', 'Innstillinger → Roller') + '</button></p>'; }
+    var cb = canDo('bld'); if (!cb) BG.add = false;   /* the Roles card's "Add and change buildings" (JP 2026-12-03 12:29) */
+    if (cb) out += '<div class="t-btns">' + (BG.add ? '' : '<button class="t-btn ghost sm" type="button" data-bg="add">' + L('+ New building', '+ Nytt bygg') + '</button>') + (cand.length ? '<button class="t-btn ghost sm" type="button" data-bg="seed">' + L('Take ' + cand.length + ' from inspections and projects', 'Hent ' + cand.length + ' fra befaringer og prosjekter') + '</button>' : '') + '</div>';
     if (BG.add) out += bldForm({}, '');
     if (!recs.length && !BG.add) out += '<p class="t-empty">' + L('No buildings yet.', 'Ingen bygg ennå.') + '</p>';
     order.forEach(function (k) { var g = groups[k]; out += '<p class="t-h">' + esc(g[0].d.en || (k === '-' ? L('Without property number', 'Uten eiendomsnummer') : k)) + (k !== '-' ? ' · ' + esc(k) : '') + '</p>';
       g.forEach(function (r) { var d = r.d, u = bldUse(d), lc = S.recs['lc' + r.id.slice(2)], hasL = lc && !lc.del && lc.d;
         if (BG.ed === r.id) { out += bldForm(d, r.id); return; }
         var used = [u.i ? u.i + ' ' + L(u.i === 1 ? 'inspection' : 'inspections', u.i === 1 ? 'befaring' : 'befaringer') : '', u.p ? u.p + ' ' + L(u.p === 1 ? 'project' : 'projects', u.p === 1 ? 'prosjekt' : 'prosjekter') : '', hasL ? 'LCC' : ''].filter(Boolean).join(' · ');
-        out += '<div class="t-setrow t-bgrow"><span><b>' + esc(d.bn || L('Building', 'Bygg')) + (d.bid ? ' · ' + esc(d.bid) : '') + '</b><small>' + [d.bta ? nf0(d.bta) + ' m² BTA' : '', esc(d.type || ''), used ? L('used in ', 'brukt i ') + used : L('not used yet', 'ikke brukt ennå')].filter(Boolean).join(' · ') + '</small></span><span class="t-btns"><button class="t-btn ghost sm" type="button" data-bg="ed" data-id="' + r.id + '">' + L('Change', 'Endre') + '</button>' + (adm ? '<button class="t-btn ghost sm t-danger" type="button" data-bg="del" data-id="' + r.id + '">' + L('Delete', 'Slett') + '</button>' : '') + '</span></div>'; }); });
+        out += '<div class="t-setrow t-bgrow"><span><b>' + esc(d.bn || L('Building', 'Bygg')) + (d.bid ? ' · ' + esc(d.bid) : '') + '</b><small>' + [d.bta ? nf0(d.bta) + ' m² BTA' : '', esc(d.type || ''), used ? L('used in ', 'brukt i ') + used : L('not used yet', 'ikke brukt ennå')].filter(Boolean).join(' · ') + '</small></span><span class="t-btns">' + (cb ? '<button class="t-btn ghost sm" type="button" data-bg="ed" data-id="' + r.id + '">' + L('Change', 'Endre') + '</button>' : '') + (canDo('delbld') ? '<button class="t-btn ghost sm t-danger" type="button" data-bg="del" data-id="' + r.id + '">' + L('Delete', 'Slett') + '</button>' : '') + '</span></div>'; }); });
     return out;
   }
   function nf0(v) { return Math.round(+v || 0).toLocaleString(nb ? 'nb-NO' : 'en-GB'); }
@@ -1801,7 +1822,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return { eid: v('eid'), en: v('en'), bid: v('bid'), bn: v('bn'), bta: num('bta'), bra: num('bra'), type: v('type'), year: v('year') }; }
   document.addEventListener('change', async function (e) { var t = e.target; if (!t.matches || !t.matches('[data-bgopen]')) return; try { var j = await api('lccopen', { method: 'POST', body: { open: t.checked } }); S.acc.lcc = j.lcc; toast(t.checked ? L('LCC is open to the team', 'LCC er åpen for teamet') : L('LCC is for admins only', 'LCC er bare for admins')); await pull(true).catch(function () {}); draw(); } catch (x) { t.checked = !t.checked; toast(failMsg(x)); } });
   document.addEventListener('click', async function (e) {
-    var t = e.target.closest && e.target.closest('[data-bg]'); if (!t) return; var a = t.dataset.bg, again = function () { if (S.sheet) settingsSheet(); };
+    var t = e.target.closest && e.target.closest('[data-bg]'); if (!t) return; if (!canDo(t.dataset.bg === 'del' ? 'delbld' : 'bld')) return; var a = t.dataset.bg, again = function () { if (S.sheet) settingsSheet(); };
     if (a === 'add') { BG.add = true; BG.ed = ''; again(); return; }
     if (a === 'cancel') { BG.add = false; BG.ed = ''; again(); return; }
     if (a === 'ed') { BG.ed = t.dataset.id; BG.add = false; again(); return; }
@@ -1828,6 +1849,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function lccHost() {
     return { recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
       myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast,
+      can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
       task: function (text, due) { return putRec('action', 'a' + rid(), { text: String(text).slice(0, 300), owner: S.me.email, due: due || '', done: false, meeting: '', doc: '', insp: '' }, '', undefined, false, true); } };
   }
   function viewInspPage() { return head(L('Inspections', 'Befaringer'), L('Condition surveys of the common areas – the building, its parts by NS 3451, the findings and the report.', 'Tilstandsvurdering av fellesarealene – bygget, bygningsdelene etter NS 3451, funnene og rapporten.')) + '<div class="t-ipage">' + inspListHtml() + '</div>'; }
@@ -2364,7 +2386,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'uplink') return uplinkSheet();
     if (a === 'accsave') { t.disabled = true; try { await saveAccess(); } catch (e2) { t.disabled = false; toast(failMsg(e2)); } return; }
     if (a === 'wradd' && S.accEdit) { S.accEdit.wr = S.accEdit.wr || { r: [], p: {} }; S.accEdit.wr.r.push({ id: wrId(), n: L('New role', 'Ny rolle'), lv: {} }); draw(); var ins = document.querySelectorAll('[data-wrn]'); if (ins.length) { ins[ins.length - 1].focus(); ins[ins.length - 1].select(); } return; }
-    if (a === 'wrusual' && S.accEdit) { S.accEdit.wr = S.accEdit.wr || { r: [], p: {} }; S.accEdit.wr.r.push({ id: wrId(), n: L('FDV team', 'FDV-team'), lv: { docs: 'approve', insp: 'none' } }, { id: wrId(), n: L('Maintenance planning', 'Vedlikeholdsplanlegging'), lv: { docs: 'none', insp: 'edit' } }); draw(); return; }
+    if (a === 'wrusual' && S.accEdit) { S.accEdit.wr = S.accEdit.wr || { r: [], p: {} }; S.accEdit.wr.r.push({ id: wrId(), n: L('FDV team', 'FDV-team'), lv: { docs: 'approve', insp: 'none', lcc: 'none' } }, { id: wrId(), n: L('Maintenance planning', 'Vedlikeholdsplanlegging'), lv: { docs: 'none', insp: 'edit', lcc: 'edit' } }); draw(); return; }
+    if ((a === 'wrmine' || a === 'wrmineall') && S.accEdit) { S.accEdit.wr = S.accEdit.wr || { r: [], p: {} }; var have = S.accEdit.wr.r, add = a === 'wrmine' ? [S.myWr[+t.dataset.i]] : S.myWr.slice();
+      add.forEach(function (x) { if (x && !have.some(function (r) { return r.n.toLowerCase() === x.n.toLowerCase(); })) have.push({ id: wrId(), n: x.n, lv: Object.assign({}, x.lv) }); }); draw(); return; }
+    if (a === 'wrminex') { var gx = (S.myWr || [])[+t.dataset.i]; if (!gx) return; var keep = S.myWr.slice(); S.myWr.splice(+t.dataset.i, 1); draw(); myRolesPut();
+      undoToast(L('“' + gx.n + '” is out of your list', '«' + gx.n + '» er ute av lista di'), function () { S.myWr = keep; draw(); myRolesPut(); }); return; }
     if (a === 'wrdel' && S.accEdit) { var wi = +t.dataset.i, gone = S.accEdit.wr.r[wi]; if (!gone) return; var users = Object.keys(S.accEdit.wr.p).filter(function (e) { return S.accEdit.wr.p[e] === gone.id; });
       if (users.length && !(await sure(L('Remove the role “' + gone.n + '”? ' + users.length + ' people have it – they go back to their team role.', 'Fjerne rollen «' + gone.n + '»? ' + users.length + ' har den – de går tilbake til rollen sin i teamet.')))) return;
       S.accEdit.wr.r.splice(wi, 1); users.forEach(function (e) { delete S.accEdit.wr.p[e]; }); draw(); return; }

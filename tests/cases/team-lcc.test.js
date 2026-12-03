@@ -105,6 +105,26 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(kari, () => !!document.querySelector('.t-tabs [data-go="lcc"]'), 20000), 'and has LCC in the menu');
   const bid = kr.j.recs.find(r => r.k === 'bld').id;
   const kd = await api(kari, 'rec', 'PUT', { k: 'bld', id: bid, del: true, v: kr.j.recs.find(r => r.k === 'bld').v }); check(kd.s === 403, 'but the server refuses her deleting a building (' + kd.s + ')');
+  check(await until(kari, () => { location.hash = '#lcc'; return !!document.querySelector('#lccRoot.lcx') && !document.querySelector('.lcx-ro'); }, 20000), 'Kari (Can edit) may change LCC');
+  /* LCC in the work roles (JP 2026-12-03 12:29): Can read on LCC = look only; your roles from your other teams are offered */
+  check((await api(own, 'myroles', 'PUT', { r: [{ n: 'Fra et annet team', lv: { lcc: 'read', docs: 'none' } }] })).s === 200, 'the owner keeps a role from another team in his own list');
+  await own.evaluate(() => document.querySelector('[data-settab="roles"]').click());
+  check(await until(own, () => /LCC er åpen for teamet/.test((document.querySelector('.t-awrlcc') || {}).textContent || '')), 'the Roles card says who LCC is for');
+  check(await own.evaluate(() => [...document.querySelectorAll('.t-mx td')].some(td => /Lage og endre LCC/.test(td.textContent)) && [...document.querySelectorAll('.t-mx td')].some(td => /Slette bygg fra registeret/.test(td.textContent))), 'what each access role can do lists LCC and the buildings');
+  check(await until(own, () => [...document.querySelectorAll('[data-act=wrmine]')].some(b => /Fra et annet team/.test(b.textContent))), 'a role from his other teams is offered'); await shot(own, 'roles');
+  await own.evaluate(() => [...document.querySelectorAll('[data-act=wrmine]')].find(b => /Fra et annet team/.test(b.textContent)).click());
+  check(await until(own, () => [...document.querySelectorAll('[data-wrn]')].some(i => i.value === 'Fra et annet team') && !document.querySelector('[data-act=wrmine]')), 'one tap adds it here, with its levels');
+  check(await own.evaluate(() => [...document.querySelectorAll('.t-agh, .t-agm')].some(e => e.textContent.trim() === 'LCC') && [...document.querySelectorAll('select[data-wrl$=":lcc"]')].some(x => x.value === 'read')), 'the work role has an LCC column, at Can read');
+  await own.select('select[data-wrp="kari@y.no"]', await own.evaluate(() => [...document.querySelectorAll('select[data-wrp="kari@y.no"] option')].find(o => /Fra et annet team/.test(o.textContent)).value));
+  await own.evaluate(() => { const r = [...document.querySelectorAll('[data-wrn]')].find(i => i.value === 'Fra et annet team').closest('.t-arow'); r.querySelector('[data-wrn]').value = 'Leser LCC'; r.querySelector('[data-wrn]').dispatchEvent(new Event('change', { bubbles: true })); });
+  await own.evaluate(() => document.querySelector('[data-act=accsave]').click());
+  check(await (async () => { for (let i = 0; i < 40; i++) { const a = await api(own, 'access'); const r = (a.j.wr.r || []).find(x => x.n === 'Leser LCC'); if (r && r.lv.lcc === 'read' && a.j.wr.p['kari@y.no'] === r.id) return true; await sl(200); } return false; })(), 'saved: Kari has the role, LCC Can read');
+  check(await (async () => { for (let i = 0; i < 40; i++) { const m = await api(own, 'myroles'); if ((m.j.r || []).some(x => x.n === 'Leser LCC' && x.lv.lcc === 'read')) return true; await sl(200); } return false; })(), 'and the team’s roles go into his own list for the other teams');
+  await kari.reload(); await until(kari, () => !!document.querySelector('.t-tabs'), 20000); await kari.evaluate(() => { location.hash = '#lcc'; });
+  check(await until(kari, () => !!document.querySelector('#lccRoot.lcx-ro') && getComputedStyle(document.querySelector('#nbBtn2, #nbBtn')).display === 'none', 20000), 'Can read on LCC: Kari only looks – no new building, nothing saved');
+  const kw2 = await api(kari, 'rec', 'PUT', { k: 'lcc', id: 'lczzzzzzzzzzzzzzzzzz', v: 0, e: 1, iv: 'aaaa', ct: 'bbbb' }); check(kw2.s === 403, 'and the server refuses an LCC from her (' + kw2.s + ')');
+  await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('[data-bg="del"]'));
+  check(await own.evaluate(() => /Åpen: 1 av 1/.test(document.querySelector('.t-sheet').textContent)), 'Bygg says how many see LCC');
   /* the admin deletes it – its LCC goes with it – and Angre brings both back */
   await own.evaluate(() => [...document.querySelectorAll('[data-bg="del"]')][0].click());
   await until(own, () => !!document.querySelector('.ask-ok, [data-ask=ok], .t-ask button'), 5000);

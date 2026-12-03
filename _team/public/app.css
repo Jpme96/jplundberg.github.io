@@ -848,7 +848,7 @@ html.t-still .t-ipanbg, html.t-still .t-ipanel { animation: none !important; }
 .t-achead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 12px; flex-wrap: wrap; }
 .t-achead .t-h { margin: 0; } .t-achead .t-small { margin: 4px 0 0; max-width: 62ch; }
 .t-achead .t-btns { margin: 0; flex-wrap: wrap; }
-.t-arow { display: grid; grid-template-columns: minmax(170px, 1.3fr) repeat(4, minmax(112px, 1fr)); align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.t-arow { display: grid; grid-template-columns: minmax(170px, 1.3fr) repeat(5, minmax(104px, 1fr)); align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .t-arow > * { min-width: 0; }
 .t-arhead { border-top: 0; padding: 0 0 2px; }
 .t-agh { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -875,7 +875,7 @@ select.t-lv-none { color: var(--muted); border-style: dashed; background-color: 
 .t-amenu { color: var(--muted); }
 button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-size: 13px; font-weight: 600; color: var(--acc); background: none; border: 0; padding: 8px 2px; cursor: pointer; }
 .t-aown, .t-appanel { grid-column: 2 / -1; }
-.t-aown { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(4, minmax(110px, 1fr)); gap: 8px; align-items: end; }
+.t-aown { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(5, minmax(100px, 1fr)); gap: 8px; align-items: end; }
 .t-aown input { width: 100%; box-sizing: border-box; }
 .t-aown .t-agm { display: block; }
 .t-appanel { background: var(--card2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -889,13 +889,13 @@ button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-si
 /* a narrower card (the Settings sheet, a phone): a role's name on its own line, the four areas under it with their names */
 @container (max-width: 760px) {
   .t-arhead { display: none; }
-  .t-arow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .t-arow { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* five areas since LCC (2026-12-03) */
   .t-arname { grid-column: 1 / -1; }
   .t-acell .t-agm { display: block; }
   .t-aperson { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .t-awrsel, .t-amenu { grid-column: 2 / -1; }
   .t-appbtn { grid-column: 3; grid-row: 1; }
-  .t-aown { grid-template-columns: repeat(4, minmax(0, 1fr)); } .t-aown input { grid-column: 1 / -1; }
+  .t-aown { grid-template-columns: repeat(3, minmax(0, 1fr)); } .t-aown input { grid-column: 1 / -1; }
   .t-aown, .t-appanel { grid-column: 1 / -1; }
 }
 @container (max-width: 600px) {   /* in the Settings sheet four levels side by side cut "Kan godkjenne" – two by two (live check 2026-12-01) */
@@ -1138,3 +1138,11 @@ html.tz-wide .t-sheet.t-phsh { max-width: min(1100px, 92vw); } html.tz-wide .t-p
 .t-bgform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .t-bgrow .t-btns { flex-wrap: nowrap; }
 #lccRoot { display: block; }
+/* the work roles' LCC note and your roles from your other teams (JP 2026-12-03 12:29) */
+.t-awrlcc { margin-top: 10px; }
+.t-inlink { background: none; border: 0; padding: 0; color: var(--acc); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.t-awrmine { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.t-awrmine .t-btns { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.t-awrchip { display: inline-flex; align-items: center; gap: 0; }
+.t-awrx { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 4px 6px; cursor: pointer; border-radius: 6px; }
+.t-awrx:hover { background: var(--line); color: var(--ink); }
