@@ -106,10 +106,8 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 }
 .t-pick label:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 2px; }
 /* Documents: an open project or requirements list gets the whole screen */
-body.dc-full .t-dhead, body.dr-full .t-dhead { display: none; }
-/* on a PC the top bar (search, teams, settings) stays inside a project too – only the page's title and tabs go (audit 2026-11-29) */
-@media (min-width: 1000px) { body.dc-full .t-dhead, body.dr-full .t-dhead { display: block; } body.dc-full .t-dhead > :not(.t-top), body.dr-full .t-dhead > :not(.t-top) { display: none; } }
-html.tz-wide body.dc-full .t-dhead, html.tz-wide body.dr-full .t-dhead { display: block; } html.tz-wide body.dc-full .t-dhead > :not(.t-top), html.tz-wide body.dr-full .t-dhead > :not(.t-top) { display: none; }
+/* the top bar (search, teams, settings) stays inside a project on every screen – only the page's title and tabs go (audit 2026-11-29; phones too, JP 2026-12-03 08:37) */
+body.dc-full .t-dhead > :not(.t-top), body.dr-full .t-dhead > :not(.t-top) { display: none; }
 .dc-host { margin: 0 -4px; }
 /* more than one team: the switch button sits by Settings; the list of teams in its sheet */
 .t-topr { display: inline-flex; gap: 8px; margin-left: auto; }

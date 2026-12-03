@@ -167,6 +167,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   check(await own.evaluate(() => { const r = document.getElementById('wkDocReq'); return !r || r.offsetHeight === 0; }), 'no empty Requirements card under the list (JP 2026-11-17 19:49)');
   await impOpen(own); const inp = await own.$('input[data-dcimport]'); await inp.uploadFile(tmpf);
   check(await until(own, () => /School rehab SECRET-DC/.test(document.body.innerText) && /^#dc=/.test(location.hash), 15000), 'a project sent from /cmd is imported and opened');
+  check(await own.evaluate(() => { const g = document.querySelector('.t-dhead .t-top [data-act="settings"]'); return !!g && g.offsetHeight > 0 && innerWidth; }), 'inside a project the top bar stays, on a phone too (JP 2026-12-03 08:37)');
   check(await own.evaluate(() => { const p = DocHost.Fe.list('dctl')[0]; return p.lines.length === 3 && !(p.files || []).length && p.lines.every(l => !(l.files || []).length) && p.id !== 'cmd1'; }), 'with its lines, without the files (they stay on the device), as a new project');
   await word(own, 'Document control in Team');
   /* a requirements list from /cmd lands under Document requirements */

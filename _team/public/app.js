@@ -672,7 +672,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '9dde545b8faf';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '46f3563d4571';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -734,9 +734,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (tab === 'docs' && !S.edit) { docsReady(); if (S.dtab === 'files') loadUploads(); }
   }
   function head(title, sub, back, keep) {
+    return topBar(back) + '<div class="t-title"><h1>' + esc(title) + '</h1>' + (sub ? '<p' + (keep ? ' class="t-keep"' : '') + '>' + esc(sub) + '</p>' : '') + '</div>';
+  }
+  /* the bar along the top of every page – also over a befaring and inside a project (JP 2026-12-03 08:37 "I cannot see it in befaringer") */
+  function topBar(back) {
     return '<div class="t-top t-noprint">' + (back ? '<a class="t-back" href="#' + back[0] + '">' + ic('back') + esc(back[1]) + '</a>' : '<small>work.jplundberg.com</small>') +
-      '<span class="t-topr">' + (S.me.isOwner && !back ? '<a class="t-tocmd" href="https://jplundberg.com/cmd/work/" target="_blank" rel="noopener" title="' + L('Open /cmd', 'Åpne /cmd') + '">cmd ↗</a>' : '') + '<a class="t-icon" href="#search=" aria-label="' + L('Search', 'Søk') + '">' + ic('search') + '</a>' + (S.teams.length > 1 || S.me.isOwner ? '<button class="t-icon" type="button" data-act="teams" aria-label="' + L('Your teams', 'Teamene dine') + '">' + ic('swap') + '</button>' : '') + '<button class="t-icon" type="button" data-act="settings" aria-label="' + L('Settings', 'Innstillinger') + '">' + ic('gear') + '</button></span></div>' +
-      '<div class="t-title"><h1>' + esc(title) + '</h1>' + (sub ? '<p' + (keep ? ' class="t-keep"' : '') + '>' + esc(sub) + '</p>' : '') + '</div>';
+      '<span class="t-topr">' + (S.me.isOwner && !back ? '<a class="t-tocmd" href="https://jplundberg.com/cmd/work/" target="_blank" rel="noopener" title="' + L('Open /cmd', 'Åpne /cmd') + '">cmd ↗</a>' : '') + '<a class="t-icon" href="#search=" aria-label="' + L('Search', 'Søk') + '">' + ic('search') + '</a>' + (S.teams.length > 1 || S.me.isOwner ? '<button class="t-icon" type="button" data-act="teams" aria-label="' + L('Your teams', 'Teamene dine') + '">' + ic('swap') + '</button>' : '') + '<button class="t-icon" type="button" data-act="settings" aria-label="' + L('Settings', 'Innstillinger') + '">' + ic('gear') + '</button></span></div>';
   }
 
   /* what's new since your last visit (JP 23:46): what others did, counted by kind; "Seen" clears it. The app badge shows
@@ -1765,7 +1768,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   function viewInsp(id) {
     var r = S.recs[id];
-    if (r && !r.del && r.d && r.d.v === 2) { if (!window.TeamInsp) { inspReady(); return '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>'; } return window.TeamInsp.view(id); }
+    if (r && !r.del && r.d && r.d.v === 2) { if (!window.TeamInsp) { inspReady(); return topBar() + '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>'; } return topBar() + window.TeamInsp.view(id); }
     if (!r || r.del || !r.d) return '<div class="t-card"><p class="t-empty">' + L('This inspection is not here (any more) – it may have been deleted.', 'Denne befaringen finnes ikke (lenger) – den kan være slettet.') + '</p><a class="t-btn ghost sm" href="#insp">' + L('‹ Inspections', '‹ Befaringer') + '</a></div>';   /* an old link to a deleted befaring (live audit 2026-11-30) */
     var d = r.d, out = '<div class="t-top t-noprint"><a class="t-back" href="#insp">' + ic('back') + L('Inspections', 'Befaringer') + '</a><button class="t-btn ghost sm" type="button" data-act="inspPdf" data-id="' + id + '">PDF</button></div>';
     out += '<article class="rp-doc rp-inline dc-host t-insp">' + d.html + '</article>';

@@ -316,6 +316,7 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   check(await until(pg, () => /already an inspection|finnes allerede/.test((document.querySelector('.ask-ov') || {}).textContent || '')), 'a second inspection with the same name is asked first');
   await pg.evaluate(() => document.querySelector('.ask-ov .ask-no').click());
   check(await until(pg, h => location.hash === h, 8000, '#in=' + pi), '“Open the one there is” opens it');
+  check(await until(pg, () => { const g = document.querySelector('.t-top [data-act="settings"]'), q = document.querySelector('.t-top a[href="#search="]'); return !!g && g.offsetHeight > 0 && !!q && q.offsetHeight > 0; }), 'a befaring has the top bar too – search, teams, settings (JP 2026-12-03 08:37)');
   check(await pg.evaluate(n => Object.values(window.__team.recs).filter(r => r.k === 'insp' && !r.del).length === n, nIns), 'and nothing new is made');
   /* the server only has ciphertext */
   const srvRec = await pg.evaluate(async () => { const j = await fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }).then(r => r.json()); return JSON.stringify(j.recs); });
