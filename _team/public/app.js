@@ -121,6 +121,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* ---------- icons (inline, so nothing is fetched from elsewhere) ---------- */
   var IC = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    lcc: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
@@ -450,6 +451,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, e: r.e, d: d, locked: !d, seq: r.seq };
       if (!all && r.by !== S.me.email && r.k === 'action' && d && d.owner === S.me.email && !d.done) notifyMe(L('New action for you', 'Ny oppgave til deg'), d.text);
     }
+    if (window.TeamLcc && j.recs.some(function (r) { return /^(bld|lcc|lpf|insp|inf)$/.test(r.k); })) setTimeout(function () { window.TeamLcc.refresh(); }, 0);   /* LCC reads the register, the LCCs and the befaringer again */
     S.seq = j.seq; S.locks = j.locks || {};
     if (j.epoch !== S.me.team.epoch) S.me.team.epoch = j.epoch;
     if (!given) saveCache();
@@ -464,7 +466,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     ['codes', 'The team’s code list in file naming', 'Teamets kodeliste i navngiving', 'admin'],
     ['insp', 'Make and change inspections', 'Lage og endre befaringer', 'edit'], ['delinsp', 'Delete an inspection', 'Slette en befaring', 'admin'], ['inspns', 'Own building parts and places in inspections', 'Egne bygningsdeler og steder i befaringer', 'edit']];
   S.acc = { m: {}, pp: {}, tr: {}, wr: { r: [], p: {} } };
-  function accOf(j) { return { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {}, wr: { r: (j.wr && j.wr.r) || [], p: (j.wr && j.wr.p) || {} } }; }
+  function accOf(j) { return { m: j.m || {}, pp: j.pp || {}, tr: j.tr || {}, wr: { r: (j.wr && j.wr.r) || [], p: (j.wr && j.wr.p) || {} }, lcc: j.lcc === 'open' ? 'open' : 'admin' }; }
+  /* LCC and Settings → Bygg (JP 2026-12-03 11:35): admins only until an admin opens them – the Worker sends and takes those records only then */
+  function lccSees() { return rank() >= 3 || (S.acc && S.acc.lcc === 'open'); }
   async function loadAccess() { try { var j = await api('access'); S.acc = accOf(j); } catch (e) {} }
   /* work roles (JP 2026-11-30 17:53–17:55): a preset role from the team's list or one of a person's own; each gives a level in Documentation and in Befaringer */
   var WAREA = function (a) { return /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs'; }, WLV = ['read', 'edit', 'approve'], WLVN = ['none'].concat(WLV);
@@ -630,8 +634,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
-  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
-    return /^(overview|meetings|actions|docs)$/.test(h) ? h : 'overview'; };
+  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc') return lccSees() ? 'lcc' : 'overview'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
+    return /^(overview|meetings|actions|docs|lcc)$/.test(h) ? h : 'overview'; };
   window.addEventListener('hashchange', function () { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); });
 
   function palCfg() { var r = S.recs.cfgpalette; return r && !r.del && r.d && window.__teamPals && window.__teamPals[r.d.p] ? r.d.p : 'std'; }
@@ -672,7 +676,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '80a99cf4c52d';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'ae643bf315b9';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -709,20 +713,22 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     else if (/^m=/.test(h)) body = viewMeeting(h.slice(2));
     else if (/^search=/.test(h)) body = viewSearch(decodeURIComponent(h.slice(7)));
     else if (/^in=/.test(h)) body = viewInsp(h.slice(3));
-    else body = ({ overview: viewOverview, meetings: viewMeetings, actions: viewActions, docs: viewDocs, insp: viewInspPage })[S.tab()]();
+    else body = ({ overview: viewOverview, meetings: viewMeetings, actions: viewActions, docs: viewDocs, insp: viewInspPage, lcc: viewLcc })[S.tab()]();
     var tab = S.tab();
     var dKey = function (d) { var sm = d.querySelector('summary'); return d.className + '|' + (sm ? sm.textContent.trim() : ''); }, dWas = {};
     [].forEach.call($app.querySelectorAll('details'), function (d) { if (!d.closest('.dc-host, #wkDocCtl, #wkDocReq')) dWas[dKey(d)] = d.open; });   /* a box you opened or closed stays that way when the page is drawn again (JP 2026-11-17 19:59) */
-    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
+    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['lcc', 'lcc', 'LCC'], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'lcc' ? lccSees() : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
       return '<button type="button" data-go="' + t[0] + '" aria-current="' + (tab === t[0]) + '">' + ic(t[1]) + '<span>' + t[2] + '</span></button>';
     }).join('') + '</nav>';
     if (html === S.lastHtml && $app.querySelector(':scope > .t-tabs')) return;   /* nothing changed: leave the page alone – redrawing it every 15 s made Team stutter (JP 2026-11-17 21:35) */
+    var keepL = document.getElementById('lccRoot'); if (keepL && !keepL.childElementCount) keepL = null;
     var keepC = document.getElementById('wkDocCtl'), keepR = document.getElementById('wkDocReq'), vkey = h + '|' + tab + '|' + (S.dtab || '') + '|' + !!S.edit;
     if (keepC && !keepC.childElementCount) keepC = null; if (keepR && !keepR.childElementCount) keepR = null;
     S.lastHtml = html; $app.innerHTML = html; rqBadge();
     if (/^search=/.test(h) && !S.sheet && !S.edit) { var qi = $app.querySelector('.t-srch input[name=q]'); if (qi) { qi.focus(); var qn = qi.value.length; try { qi.setSelectionRange(qn, qn); } catch (x) {} } }   /* ready to type at once, and still there after each live result (live review 2026-11-25) */
     /* Documentation keeps its own page (and an open popup or dropdown in it) when Team redraws around it – it was rebuilt from "Loading …" each time */
-    [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });
+    [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq'], [keepL, 'lccRoot']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });
+    { var lr = document.getElementById('lccRoot'); if (lr && !lr.childElementCount) lccMount(lr); }
     /* a new page or tab fades in (short and calm; off with reduced motion) */
     if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }
     S.vkey = vkey; S.wasEdit = !!S.edit; try { if (S.me && S.me.team && S.me.team.name) localStorage.setItem('team.lastName', S.me.team.name); } catch (e) {} if (window.__teamSwitchDone) setTimeout(window.__teamSwitchDone, 350);
@@ -1414,9 +1420,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   function settingsSheet() {
     var ob = document.querySelector('.t-sheet-set .t-setbody'), keepTop = ob && S.setShown === S.setTab ? ob.scrollTop : 0; S.setShown = S.setTab;
-    var adm = rank() >= 3, tabs = [['you', L('You', 'Deg')]].concat(adm ? [['team', L('The team', 'Teamet')]] : []).concat([['members', L('Members', 'Medlemmer')]]).concat(adm ? [['roles', L('Roles', 'Roller')]] : []).concat([['acct', L('Account', 'Konto')]]).concat(rqAdmin() ? [['req', L('Requests', 'Forespørsler')]] : []);
+    var adm = rank() >= 3, tabs = [['you', L('You', 'Deg')]].concat(adm ? [['team', L('The team', 'Teamet')]] : []).concat([['members', L('Members', 'Medlemmer')]]).concat(adm ? [['roles', L('Roles', 'Roller')]] : []).concat(lccSees() ? [['bygg', L('Buildings', 'Bygg')]] : []).concat([['acct', L('Account', 'Konto')]]).concat(rqAdmin() ? [['req', L('Requests', 'Forespørsler')]] : []);
     var tab = tabs.some(function (x) { return x[0] === S.setTab; }) ? S.setTab : 'you', nOn = ((function () { try { return localStorage.getItem('team.notify') === '1'; } catch (e) { return false; } })());
-    var body = tab === 'req' ? rqBody() : tab === 'you' ?
+    var body = tab === 'req' ? rqBody() : tab === 'bygg' ? bldTabHtml() : tab === 'you' ?
       '<div class="t-set2">' +
       '<label class="t-lbl">' + L('Appearance', 'Utseende') + '<select data-themepick>' + [['light', L('Light', 'Lys')], ['dark', L('Dark', 'Mørk')], ['auto', L('Like the device', 'Som enheten')]].map(function (o) { var cur = 'light'; try { cur = localStorage.getItem('team.theme') || 'light'; } catch (e) {} return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="t-lbl">' + L('Language', 'Språk') + '<select data-lang><option value="en"' + (nb ? '' : ' selected') + '>English</option><option value="nb"' + (nb ? ' selected' : '') + '>Norsk</option></select></label>' + '</div>' +
@@ -1761,6 +1767,69 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* Befaring in Team (JP 2026-11-30): the tool itself is insp.js, loaded the first time Befaringer or a befaring is shown; the reports sent
      from /cmd before (read-only, with the team's notes) stay in the same list */
   function inspOld() { return inspections().map(function (r) { return '<li><a class="t-row" href="#in=' + r.id + '"><span class="grow"><span>' + esc(r.d.name) + '</span><small>' + esc([r.d.no, r.d.date ? fmtDate(r.d.date) : '', r.d.address, L('Report from /cmd', 'Rapport fra /cmd'), (r.d.notes || []).length ? L((r.d.notes.length) + ' notes', (r.d.notes.length) + ' notater') : ''].filter(Boolean).join(' · ')) + '</small></span></a></li>'; }).join(''); }
+
+  /* ---------- Settings → Bygg: the team's building register (JP 2026-12-03 10:45–10:56). LCC, Befaringer and Documentation pick from it;
+     deleting an LCC, a befaring or a project never deletes a building – only an admin does it here, and old befaringer keep the name and number.
+     Admins only until an admin opens LCC (the switch at the top; the Worker enforces it). ---------- */
+  var BG = { add: false, ed: '' }, BTYPES = ['Kontorbygg', 'Skole', 'Barnehage', 'Sykehjem', 'Boligblokk', 'Idrettshall', 'Forretningsbygg', 'Garasje / lager'];
+  function bldUse(d) { var b = String(d.bid || ''); if (!b) return { i: 0, p: 0 }; return { i: list('insp').filter(function (r) { return r.d.v === 2 && String(r.d.bid || '') === b; }).length, p: projects().filter(function (p) { return String(p.bid || '') === b; }).length }; }
+  function bldCands() { var have = {}; list('bld').forEach(function (r) { if (r.d.bid) have[String(r.d.bid)] = 1; }); var out = {};
+    list('insp').filter(function (r) { return r.d.v === 2 && r.d.bid; }).forEach(function (r) { var k = String(r.d.bid); if (!have[k] && !out[k]) out[k] = { bid: k, bn: r.d.bname || '', eid: r.d.eid || '', en: r.d.ename || '' }; });
+    projects().filter(function (p) { return p.bid; }).forEach(function (p) { var k = String(p.bid); if (!have[k] && !out[k]) out[k] = { bid: k, bn: p.bname || '', eid: p.eid || '', en: p.ename || '' }; });
+    return Object.keys(out).map(function (k) { return out[k]; }); }
+  function bldForm(d, id) { d = d || {}; var f = function (n, lab, v, w) { return '<label class="t-lbl"' + (w ? ' style="grid-column:span ' + w + '"' : '') + '>' + lab + '<input name="' + n + '" value="' + esc(v == null ? '' : v) + '" maxlength="80"' + (n === 'bta' || n === 'bra' || n === 'year' ? ' inputmode="numeric"' : '') + '></label>'; };
+    return '<div class="t-bgform" data-bgid="' + (id || '') + '">' + f('eid', L('Property number', 'Eiendomsnummer'), d.eid) + f('en', L('Property name / address', 'Eiendom (navn / adresse)'), d.en) + f('bid', L('Building number', 'Byggnummer'), d.bid) + f('bn', L('Building name', 'Navn på bygget'), d.bn) +
+      f('bta', 'BTA (m²)', d.bta || '') + f('bra', 'BRA (m²)', d.bra || '') + '<label class="t-lbl">' + L('Type', 'Type') + '<select name="type"><option value="">' + L('Choose …', 'Velg …') + '</option>' + BTYPES.map(function (t) { return '<option' + (t === d.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>' + f('year', L('In use since', 'Tatt i bruk'), d.year || '') +
+      '<p class="t-small t-bgerr" style="grid-column:1/-1;color:var(--bad)"></p><div class="t-btns" style="grid-column:1/-1"><button class="t-btn sm" type="button" data-bg="save">' + L('Save', 'Lagre') + '</button><button class="t-btn ghost sm" type="button" data-bg="cancel">' + L('Cancel', 'Avbryt') + '</button></div></div>'; }
+  function bldTabHtml() {
+    var adm = rank() >= 3, recs = list('bld').sort(function (a, b) { return String(a.d.en || a.d.eid || '').localeCompare(String(b.d.en || b.d.eid || ''), 'nb') || String(a.d.bid || '').localeCompare(String(b.d.bid || ''), 'nb'); }), cand = bldCands(), groups = {}, order = [];
+    recs.forEach(function (r) { var k = String(r.d.eid || '') || '-'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+    var out = '<p class="t-small">' + L('The team’s buildings. LCC, inspections and Documentation pick from this list. Deleting an LCC, an inspection or a project never deletes a building – only an admin does it here.', 'Teamets bygg. LCC, befaringer og dokumentasjon velger fra denne lista. Å slette en LCC, en befaring eller et prosjekt sletter aldri et bygg – bare en admin gjør det her.') + '</p>';
+    if (adm) out += '<label class="t-switch"><span><b>' + L('LCC and the building list for the whole team', 'LCC og byggregisteret for hele teamet') + '</b><small>' + L('Off: only admins see LCC and this list (the server sends them to nobody else).', 'Av: bare admins ser LCC og denne lista (serveren sender dem ikke til andre).') + '</small></span><input type="checkbox" data-bgopen' + (S.acc && S.acc.lcc === 'open' ? ' checked' : '') + '></label>';
+    out += '<div class="t-btns">' + (BG.add ? '' : '<button class="t-btn ghost sm" type="button" data-bg="add">' + L('+ New building', '+ Nytt bygg') + '</button>') + (cand.length ? '<button class="t-btn ghost sm" type="button" data-bg="seed">' + L('Take ' + cand.length + ' from inspections and projects', 'Hent ' + cand.length + ' fra befaringer og prosjekter') + '</button>' : '') + '</div>';
+    if (BG.add) out += bldForm({}, '');
+    if (!recs.length && !BG.add) out += '<p class="t-empty">' + L('No buildings yet.', 'Ingen bygg ennå.') + '</p>';
+    order.forEach(function (k) { var g = groups[k]; out += '<p class="t-h">' + esc(g[0].d.en || (k === '-' ? L('Without property number', 'Uten eiendomsnummer') : k)) + (k !== '-' ? ' · ' + esc(k) : '') + '</p>';
+      g.forEach(function (r) { var d = r.d, u = bldUse(d), lc = S.recs['lc' + r.id.slice(2)], hasL = lc && !lc.del && lc.d;
+        if (BG.ed === r.id) { out += bldForm(d, r.id); return; }
+        var used = [u.i ? u.i + ' ' + L(u.i === 1 ? 'inspection' : 'inspections', u.i === 1 ? 'befaring' : 'befaringer') : '', u.p ? u.p + ' ' + L(u.p === 1 ? 'project' : 'projects', u.p === 1 ? 'prosjekt' : 'prosjekter') : '', hasL ? 'LCC' : ''].filter(Boolean).join(' · ');
+        out += '<div class="t-setrow t-bgrow"><span><b>' + esc(d.bn || L('Building', 'Bygg')) + (d.bid ? ' · ' + esc(d.bid) : '') + '</b><small>' + [d.bta ? nf0(d.bta) + ' m² BTA' : '', esc(d.type || ''), used ? L('used in ', 'brukt i ') + used : L('not used yet', 'ikke brukt ennå')].filter(Boolean).join(' · ') + '</small></span><span class="t-btns"><button class="t-btn ghost sm" type="button" data-bg="ed" data-id="' + r.id + '">' + L('Change', 'Endre') + '</button>' + (adm ? '<button class="t-btn ghost sm t-danger" type="button" data-bg="del" data-id="' + r.id + '">' + L('Delete', 'Slett') + '</button>' : '') + '</span></div>'; }); });
+    return out;
+  }
+  function nf0(v) { return Math.round(+v || 0).toLocaleString(nb ? 'nb-NO' : 'en-GB'); }
+  function bldVals(box) { var v = function (n) { var i = box.querySelector('[name=' + n + ']'); return i ? i.value.trim() : ''; }, num = function (n) { return +v(n).replace(/\s/g, '').replace(',', '.') || 0; };
+    return { eid: v('eid'), en: v('en'), bid: v('bid'), bn: v('bn'), bta: num('bta'), bra: num('bra'), type: v('type'), year: v('year') }; }
+  document.addEventListener('change', async function (e) { var t = e.target; if (!t.matches || !t.matches('[data-bgopen]')) return; try { var j = await api('lccopen', { method: 'POST', body: { open: t.checked } }); S.acc.lcc = j.lcc; toast(t.checked ? L('LCC is open to the team', 'LCC er åpen for teamet') : L('LCC is for admins only', 'LCC er bare for admins')); await pull(true).catch(function () {}); draw(); } catch (x) { t.checked = !t.checked; toast(failMsg(x)); } });
+  document.addEventListener('click', async function (e) {
+    var t = e.target.closest && e.target.closest('[data-bg]'); if (!t) return; var a = t.dataset.bg, again = function () { if (S.sheet) settingsSheet(); };
+    if (a === 'add') { BG.add = true; BG.ed = ''; again(); return; }
+    if (a === 'cancel') { BG.add = false; BG.ed = ''; again(); return; }
+    if (a === 'ed') { BG.ed = t.dataset.id; BG.add = false; again(); return; }
+    if (a === 'save') { var box = t.closest('.t-bgform'), id = box.dataset.bgid, d = bldVals(box), err = box.querySelector('.t-bgerr');
+      if (!d.bid && !d.bn) { err.textContent = L('Write the building number or a name.', 'Skriv byggnummer eller et navn.'); return; }
+      if (d.bid && list('bld').some(function (r) { return r.id !== id && String(r.d.bid || '') === d.bid; })) { err.textContent = L('That building number is already in the list.', 'Det byggnummeret finnes allerede i lista.'); return; }
+      busy(t, true); if (await putRec('bld', id || ('bd' + rid()), Object.assign({}, id && S.recs[id] ? S.recs[id].d : {}, d), '', undefined, false, true)) { BG.add = false; BG.ed = ''; if (window.TeamLcc) window.TeamLcc.refresh(); again(); } else busy(t, false); return; }
+    if (a === 'seed') { var c = bldCands(), n = 0; busy(t, true); for (var i = 0; i < c.length; i++) if (await putRec('bld', 'bd' + rid(), { eid: c[i].eid, en: c[i].en, bid: c[i].bid, bn: c[i].bn || L('Building', 'Bygg'), bta: 0, bra: 0, type: '', year: '' }, '', undefined, true, true)) n++; toast(L(n + ' buildings added', n + ' bygg lagt til')); if (window.TeamLcc) window.TeamLcc.refresh(); again(); return; }
+    if (a === 'del') { if (rank() < 3) return; var r = S.recs[t.dataset.id]; if (!r || !r.d) return; var u = bldUse(r.d), lid = 'lc' + r.id.slice(2), lc = S.recs[lid], hasL = lc && !lc.del && lc.d;
+      var msg = L('Delete ', 'Slette ') + (r.d.bn || '') + (r.d.bid ? ' (' + r.d.bid + ')' : '') + '? ' + (u.i || u.p || hasL ? L('Used in ', 'Brukt i ') + [u.i ? u.i + ' ' + L('inspection(s)', 'befaring(er)') : '', u.p ? u.p + ' ' + L('project(s)', 'prosjekt(er)') : '', hasL ? L('an LCC (deleted with it)', 'en LCC (slettes med det)') : ''].filter(Boolean).join(', ') + '. ' + L('Inspections and projects keep the name and number.', 'Befaringer og prosjekter beholder navnet og nummeret.') : L('It is not used anywhere.', 'Det er ikke brukt noe sted.'));
+      if (!(await sure(msg))) return; var keepD = r.d, keepL = hasL ? lc.d : null;
+      if (await delRec(r.id)) { if (keepL) await delRec(lid); if (window.TeamLcc) window.TeamLcc.refresh(); again();
+        undoToast(L('Building deleted', 'Bygget er slettet'), async function () { await putRec('bld', r.id, keepD, '', undefined, false, true); if (keepL) await putRec('lcc', lid, keepL, '', undefined, false, true); if (window.TeamLcc) window.TeamLcc.refresh(); again(); }); }
+      return; }
+  });
+  /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */
+  var lccP = null;
+  function viewLcc() { return '<div id="lccRoot"></div>'; }
+  function lccMount(el) {
+    if (!lccP) lccP = loadJs('/lcc.js?v=' + BUILD).then(function () { return 0; }, function () { lccP = null; });
+    el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
+    lccP && lccP.then(function () { if (window.TeamLcc && el.isConnected) { el.innerHTML = ''; window.TeamLcc.mount(el, lccHost()); } });
+  }
+  function lccHost() {
+    return { recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
+      myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast,
+      task: function (text, due) { return putRec('action', 'a' + rid(), { text: String(text).slice(0, 300), owner: S.me.email, due: due || '', done: false, meeting: '', doc: '', insp: '' }, '', undefined, false, true); } };
+  }
   function viewInspPage() { return head(L('Inspections', 'Befaringer'), L('Condition surveys of the common areas – the building, its parts by NS 3451, the findings and the report.', 'Tilstandsvurdering av fellesarealene – bygget, bygningsdelene etter NS 3451, funnene og rapporten.')) + '<div class="t-ipage">' + inspListHtml() + '</div>'; }
   function inspListHtml() { if (!window.TeamInsp) { inspReady(); return '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>'; } return window.TeamInsp.list(inspOld()); }
   var inspP = null;

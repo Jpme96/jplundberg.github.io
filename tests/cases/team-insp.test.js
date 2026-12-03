@@ -32,7 +32,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
   /* Befaringer is its own menu item, not a Documentation tab (JP 2026-11-30 17:34) */
   const menu = await pg.evaluate(() => [...document.querySelectorAll('.t-tabs button')].map(x => x.dataset.go));
-  check(JSON.stringify(menu) === JSON.stringify(['overview', 'meetings', 'actions', 'insp', 'docs']), 'Inspections sits in the menu between Actions and Documentation ' + JSON.stringify(menu));
+  check(JSON.stringify(menu) === JSON.stringify(['overview', 'meetings', 'actions', 'insp', 'lcc', 'docs']), 'Inspections sits in the menu between Actions and Documentation (LCC after it for admins, 2026-12-03) ' + JSON.stringify(menu));
   await pg.goto(T + '#docs'); await until(pg, () => !!document.querySelector('[data-dtab]'), 15000);
   check(await pg.evaluate(() => !document.querySelector('[data-dtab="insp"]') && !document.getElementById('tInsp')), 'Documentation has no Inspections tab any more');
   /* a project with its building and property numbers – a befaring takes them from it (JP 18:09) */

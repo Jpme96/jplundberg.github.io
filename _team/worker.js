@@ -8,19 +8,20 @@
    email), ORIGIN (https://work.jplundberg.com). */
 
 const ROLES = ['read', 'edit', 'approve', 'admin'];
-const KINDS = /^(meeting|action|note|dcp|dcl|dct|dcr|dcf|dce|insp|inf|iph|file|upl|clk|cfg|mine|lrn|here)$/;   /* iph = one photo of a befaring's photo round (JP 2026-12-02), its own record so two people sort at once */   /* inf = one finding of a befaring (insp), its own record so two people can add findings at once (JP 2026-11-30) */   /* here = where someone left off in Documentation (JP 2026-11-29 15:46) – only theirs, like mine */   /* clk = one clock-in/out (Phase G, 2026-11-15: anyone in the team clocks themselves, only their own), cfg = team settings only admins write (cfgclock: clocking on/off for the team and per person) */   /* file = a shared file (its bytes are encrypted chunks f:<fid>:<n>), upl = an upload link for a contractor (its key stays in the record) */   /* insp = a building inspection shared from /cmd */   /* dc*: Document control and requirements (projects, lines, types, the checklist; dcf = a plan file, dce = Excel edits) */
+const KINDS = /^(meeting|action|note|dcp|dcl|dct|dcr|dcf|dce|insp|inf|iph|file|upl|clk|cfg|mine|lrn|here|bld|lcc|lpf)$/;   /* bld = one building in the team's register (Settings → Bygg), lcc = a building's LCC, lpf = an LCC portfolio (JP 2026-12-03 11:35) */   /* iph = one photo of a befaring's photo round (JP 2026-12-02), its own record so two people sort at once */   /* inf = one finding of a befaring (insp), its own record so two people can add findings at once (JP 2026-11-30) */   /* here = where someone left off in Documentation (JP 2026-11-29 15:46) – only theirs, like mine */   /* clk = one clock-in/out (Phase G, 2026-11-15: anyone in the team clocks themselves, only their own), cfg = team settings only admins write (cfgclock: clocking on/off for the team and per person) */   /* file = a shared file (its bytes are encrypted chunks f:<fid>:<n>), upl = an upload link for a contractor (its key stays in the record) */   /* insp = a building inspection shared from /cmd */   /* dc*: Document control and requirements (projects, lines, types, the checklist; dcf = a plan file, dce = Excel edits) */
 const ID = /^[a-z0-9]{8,40}$/, TID = /^(team|[a-z0-9]{12})$/, GID = /^[a-z0-9]{4,40}$/;
 /* Access (JP 2026-11-16, Documentation): who may do what. ACTS = the lowest role each action needs by default (today's rules);
    an admin can change them, and give a person another role – or none – on one project. A project is a group id (g) the app
    puts on its records, so the Worker never needs to read them. Admins and the owner always have everything. */
-const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin', insp: 'edit', delinsp: 'admin', inspns: 'edit' };   /* inspns: the team's own building parts and places in befaringer (JP 2026-11-30 17:55) */   /* insp: make and change befaringer and their findings; delinsp: delete a whole befaring (JP 2026-11-30 14:50) */   /* codes: the team's code template in file naming (JP 2026-11-25) */
+const ACTS = { newp: 'edit', delp: 'admin', edit: 'edit', send: 'edit', import: 'edit', na: 'edit', approve: 'approve', types: 'admin', rules: 'admin', codes: 'admin', insp: 'edit', delinsp: 'admin', inspns: 'edit', bld: 'edit', delbld: 'admin', lcc: 'edit', dellcc: 'admin' };   /* bld: add and change buildings, delbld: delete one (JP 2026-12-03 10:56 "they can add and edit buildings, I can delete"); lcc: make and change LCCs and portfolios */   /* inspns: the team's own building parts and places in befaringer (JP 2026-11-30 17:55) */   /* insp: make and change befaringer and their findings; delinsp: delete a whole befaring (JP 2026-11-30 14:50) */   /* codes: the team's code template in file naming (JP 2026-11-25) */
 const DUR = { '24h': 864e5, '1w': 7 * 864e5, '1m': 30 * 864e5, '3m': 91 * 864e5 };   /* how long access lasts (JP 2026-12-02 19:20) */
 const XWAIT = 864e5;   /* after a no, a new request for more time after a day */
 const WLV = ['read', 'edit', 'approve'];   /* the levels a work role can give (never admin) */
 const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
 /* menu areas (JP 2026-12-01 15:19–15:29): a work role gives each a level, 'none' = no access – the area is gone from their menu and nothing from it is sent or taken */
 const AREAS = ['docs', 'insp', 'meet', 'act'], WLVN = ['none'].concat(WLV);
-const areaK = (k, id) => /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
+const LCCK = /^(bld|lcc|lpf)$/;   /* LCC and the building register: admins only until an admin opens them (acc.lcc = 'open') – the server enforces it */
+const areaK = (k, id) => /^(lcc|lpf)$/.test(k) ? 'lcc' : k === 'bld' ? '-' : /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
 /* who made a record: kept as `cb` since 2026-12-02; an older record that was never changed since reads its only writer */
 function madeBy(r) { return r ? r.cb || (r.v === 1 ? r.by : '') : ''; }
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
@@ -245,7 +246,8 @@ export class TeamStore {
       if (p === 'members' && m === 'GET') return this.members(isAdmin);
       const acc = await this.access();
       const elev = !!(acc.pp[email] && Object.values(acc.pp[email]).some(r => ROLES.indexOf(r) >= 1)) || (acc.tr[email] !== 'none' && AREAS.some(ar => ROLES.indexOf(this.wlv(acc, email, ar)) >= 1));   /* someone with a project of their own to work on, or a work role that lets them write (JP 2026-11-30) */
-      if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' }, wr: acc.wr });   /* everyone sees who works where (JP 17:53) */
+      if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' }, wr: acc.wr, lcc: acc.lcc });
+      if (p === 'lccopen' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); const a = (await this.s.get('acc')) || {}; a.lcc = b.open ? 'open' : 'admin'; await this.s.put('acc', a); return json({ ok: true, lcc: a.lcc }); }   /* LCC and Settings → Bygg for everyone, or admins only (JP 2026-12-03) */   /* everyone sees who works where (JP 17:53) */
       if (p === 'access' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); return this.setAccess(email, b); }
       /* older Documentation records get their project's group id once (an admin's device knows it; the Worker can't read them) */
       if (p === 'gtag' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); let n = 0; for (const id of Object.keys(b.g || {}).slice(0, 20000)) { const g = b.g[id]; if (!ID.test(id) || typeof g !== 'string' || !GID.test(g)) continue; const r = await this.s.get('r:' + id); if (r && !r.g && /^(dcp|dcl|dcf|dce|file|upl)$/.test(r.k)) { r.g = g; await this.s.put('r:' + id, r); n++; if (r.k === 'upl') { const l = await this.s.get('u:' + id.slice(2)); for (const fid of (l && l.files) || []) if (!(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, g); } } } for (const fid of Object.keys(b.f || {}).slice(0, 20000)) { const g = b.f[fid]; if (!FID.test(fid) || typeof g !== 'string' || !GID.test(g) || (await this.s.get('fg:' + fid))) continue; await this.s.put('fg:' + fid, g); n++; } return json({ ok: true, n }); }
@@ -478,7 +480,8 @@ export class TeamStore {
     for (const [, m] of await this.s.list({ prefix: 'm:' })) if (m.role === 'admin') adm[m.email] = 1;
     for (const [k, x] of subs) { if (!adm[x.email]) continue; const r = await webPush(v, x.sub, { title: team.name, body, tag: 'team-req', url: '/#req' }).catch(() => null); if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
   }
-  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} } }; }
+  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} }, lcc: a.lcc === 'open' ? 'open' : 'admin' }; }
+  lccSees(me, acc) { return me.role === 'admin' || acc.lcc === 'open'; }
   /* work roles (JP 2026-11-30 17:53–17:55): a person's role per area – a preset one from the team's list, or one of their own – carries an access level for Documentation and for Befaringer */
   wlv(acc, email, ar) { const w = acc.wr || {}, p = (w.p || {})[email]; if (!p) return ''; const r = typeof p === 'string' ? (w.r || []).filter(x => x.id === p)[0] : p; const v = r && r.lv ? r.lv[ar] : ''; return WLVN.includes(v) ? v : ''; }
   /* the role someone has where a record lives: their team role, or the one an admin gave them on that project ('none' = not there) */
@@ -494,8 +497,9 @@ export class TeamStore {
     const wr = { r: [], p: {} }, lv = o => { const v = {}; for (const ar of AREAS) if (o && WLVN.includes(o[ar])) v[ar] = o[ar]; return v; }, nm = n => String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
     for (const r of (b.wr && Array.isArray(b.wr.r) ? b.wr.r : []).slice(0, 40)) if (r && /^[a-z0-9]{1,16}$/.test(r.id) && nm(r.n) && !wr.r.some(x => x.id === r.id)) wr.r.push({ id: r.id, n: nm(r.n), lv: lv(r.lv) });
     for (const e of Object.keys((b.wr && b.wr.p) || {})) { if (!mem[e]) continue; const v = b.wr.p[e]; if (typeof v === 'string' && wr.r.some(x => x.id === v)) wr.p[e] = v; else if (v && typeof v === 'object' && nm(v.n)) wr.p[e] = { n: nm(v.n), lv: lv(v.lv) }; }
-    await this.s.put('acc', { m, pp, tr, wr }); await this.log(email, 'access', {});
-    return json({ ok: true, m, pp, tr, wr });
+    const lcc = ((await this.s.get('acc')) || {}).lcc === 'open' ? 'open' : 'admin';   /* the LCC switch has its own call (lccopen) and is kept here */
+    await this.s.put('acc', { m, pp, tr, wr, lcc }); await this.log(email, 'access', {});
+    return json({ ok: true, m, pp, tr, wr, lcc });
   }
   async admins() { let n = 0; for (const [, v] of await this.s.list({ prefix: 'm:' })) if (v.role === 'admin') n++; return n; }
 
@@ -524,6 +528,7 @@ export class TeamStore {
     const since = +url.searchParams.get('since') || 0, out = [], hid = [];
     /* only what the person may see: a project they have 'none' on – or, with no team access, everything but their own projects – never leaves the server */
     for (const [, v] of await this.s.list({ prefix: 'r:' })) if (v.seq > since) { if (v.k === 'lrn' && v.by !== email && me.role !== 'admin') continue; if ((v.k === 'mine' || v.k === 'here') && v.by !== email) continue;   /* someone's own code list: only them (audit 2026-11-29) */   /* someone's own learning votes: only them and admins (JP 16:34 "I don't want other people to see how much it learned") */
+      if (LCCK.test(v.k) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* LCC is admins only until opened */
       if (!/^(dct|dcr|cfg)$/.test(v.k) && !(/^(mine|lrn)$/.test(v.k) && v.by === email) && this.roleIn(me, acc, v.g, areaK(v.k, v.id)) === 'none') { hid.push(v.id); continue; } out.push(v); }   /* project types and client checklists are for everyone in the team */
     const locks = {}, now = Date.now();
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.until > now) locks[k.slice(5)] = v; else await this.s.delete(k);
@@ -561,7 +566,8 @@ export class TeamStore {
     if (b.g !== undefined && (typeof b.g !== 'string' || !GID.test(b.g))) return { error: 'bad record', status: 400 };
     const g = old && old.g ? old.g : b.g;
     if (acc) {   /* Documentation: the action this write is, against the role the person has where it lives (the access matrix) */
-      const act = b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' || b.k === 'iph' ? 'insp' : '';
+      if (LCCK.test(b.k) && !this.lccSees(me, acc)) return { error: 'admins only', status: 403 };
+      const act = b.k === 'bld' ? (del ? 'delbld' : 'bld') : b.k === 'lcc' || b.k === 'lpf' ? (del ? 'dellcc' : 'lcc') : b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' || b.k === 'iph' ? 'insp' : '';
       const ak = areaK(b.k, b.id), role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf|iph)$/.test(b.k) ? g : '', ak === '-' ? (/^(dct|dcr)$/.test(b.k) || (b.k === 'cfg' && /^cfg(ncodes|learn)$/.test(b.id)) ? 'docs' : '-') : ak);   /* clocking in and other team things follow the team role, not an area */   /* a befaring linked to a project follows that project's access */
       if (role === 'none' && !/^(mine|lrn|here)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
       const mine0 = (act === 'delp' || act === 'delinsp') && old && madeBy(old) === email && ROLES.indexOf(role) >= 1;   /* what you started yourself you may delete (JP 2026-12-02 22:22) – Kan redigere and up */
@@ -697,7 +703,7 @@ export class TeamStore {
     return json({ ok: true, on: true });
   }
   async nudge(by, me, team, kinds, gs) {
-    kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn' && k !== 'here'); if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
+    kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn' && k !== 'here' && !LCCK.test(k));   /* LCC and the building register are no news for the others (2026-12-03) */ if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
     const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return;
     const v = await this.vapid(), what = Array.from(new Set((kinds || []).map(k => ({ meeting: 'meeting', action: 'action', note: 'note', insp: 'inspection', inf: 'inspection', iph: 'inspection', file: 'file', upl: 'upload' })[k] || (/^dc/.test(k || '') ? 'document' : '')).filter(Boolean)));
     const body = (me && me.name ? me.name : 'Someone') + ' · ' + (what.length ? what.join(', ') : 'a change');

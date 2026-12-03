@@ -1017,7 +1017,7 @@
   });
   /* ---------- the forms (sheets, so a redraw never takes what you are typing) ---------- */
   function sel(name, list, cur, first) { return '<select name="' + name + '">' + (first != null ? '<option value="">' + esc(first) + '</option>' : '') + list.map(function (q) { return '<option value="' + esc(q[0]) + '"' + (String(q[0]) === String(cur == null ? '' : cur) ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select>'; }
-  function inp(name, label, v, o) { o = o || {}; return '<label class="t-lbl">' + esc(label) + (o.area ? '<textarea name="' + name + '" rows="' + (o.rows || 3) + '" maxlength="4000"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' + esc(v || '') + '</textarea>' : '<input name="' + name + '"' + (o.type ? ' type="' + o.type + '"' : '') + (o.num ? ' inputmode="decimal"' : '') + ' maxlength="200" value="' + esc(v || '') + '"' + (o.req ? ' required' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>') + '</label>'; }
+  function inp(name, label, v, o) { o = o || {}; return '<label class="t-lbl">' + esc(label) + (o.area ? '<textarea name="' + name + '" rows="' + (o.rows || 3) + '" maxlength="4000"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' + esc(v || '') + '</textarea>' : '<input name="' + name + '"' + (o.type ? ' type="' + o.type + '"' : '') + (o.num ? ' inputmode="decimal"' : '') + (o.list ? ' list="' + o.list + '"' : '') + ' maxlength="200" value="' + esc(v || '') + '"' + (o.req ? ' required' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>') + '</label>'; }
   function editSheet(id) {
     var r = id ? rec(id) : null, d = r ? r.d : { no: nextNo(), date: today(), level: '1' };
     var pick = H.projects(), pdis = r && r.d.pid;
@@ -1026,7 +1026,7 @@
       inp('name', k('ui.ti-bld', 'Building'), d.name, { req: 1, ph: k('ui.ti-bld-ph', 'Building or property, e.g. Storgata 12') }) +
       '<label class="t-lbl">' + esc(k('ui.ti-proj', 'Project (optional)')) + '<select name="pid"' + (pdis ? ' disabled' : '') + '><option value="">' + esc(k('ui.ti-noproj', 'No project – the whole team')) + '</option>' + pick.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === d.pid ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>' + (pdis ? '<small>' + esc(k('ui.ti-projfix', 'Who sees it follows this project.')) + '</small>' : '<small>' + esc(k('ui.tb-projhelp', 'With a project, only those with access to it see the inspection – and its building and property numbers are filled in.')) + '</small>') + '</label>' +
       '<p class="t-h">' + esc(k('ui.fdv-the-building', 'The building')) + '</p><div class="t-igrid">' +
-      inp('bid', k('ui.tb-bid', 'Building number'), d.bid, { num: 1 }) + inp('bname', k('ui.tb-bname', 'Building name'), d.bname) + inp('eid', k('ui.tb-eid', 'Property number'), d.eid) + inp('ename', k('ui.tb-ename', 'Property name'), d.ename) +
+      inp('bid', k('ui.tb-bid', 'Building number'), d.bid, { num: 1, list: 'ibldList' }) + bldList() + inp('bname', k('ui.tb-bname', 'Building name'), d.bname) + inp('eid', k('ui.tb-eid', 'Property number'), d.eid) + inp('ename', k('ui.tb-ename', 'Property name'), d.ename) +
       inp('gnr', k('ui.fdv-gnr', 'Gnr/bnr'), d.gnr) + inp('address', k('ui.address', 'Address'), d.address) +
       '<label class="t-lbl">' + esc(k('ui.fdv-btype', 'Type of building')) + sel('btype', BTYPES(), d.btype || '') + '</label>' + inp('built', k('ui.fdv-built', 'Year built'), d.built, { num: 1 }) + inp('renov', k('ui.fdv-renov', 'Last renovated'), d.renov) +
       inp('bta', k('ui.tb-bta', 'Gross area (BTA)'), d.bta, { num: 1 }) + inp('area', k('ui.fdv-area', 'Usable area (BRA)'), d.area, { num: 1 }) + inp('floors', k('ui.fdv-floors', 'Floors'), d.floors) +
@@ -1056,6 +1056,11 @@
     (id ? Promise.resolve(true) : askTwin(d)).then(function (go) { if (!go) return; H.busy(f, true);
     H.put('insp', nid, d, g).then(function (ok) { if (!ok) { H.busy(f, false); return; } H.closeSheet(); if (!id) { IS.tab = 'b'; location.hash = '#in=' + nid; } else H.draw(); }); });
   }
+  /* the team's building register (Settings → Bygg, 2026-12-03): the building number offers the buildings there, and a known number fills in the rest (only empty fields) */
+  function bldRecs() { var R = H.recs() || {}; return Object.keys(R).map(function (id) { return R[id]; }).filter(function (r) { return r && r.k === 'bld' && !r.del && r.d && r.d.bid; }); }
+  function bldList() { var L = bldRecs(); return L.length ? '<datalist id="ibldList">' + L.map(function (r) { return '<option value="' + esc(r.d.bid) + '">' + esc((r.d.bn || '') + (r.d.en ? ' – ' + r.d.en : '')) + '</option>'; }).join('') + '</datalist>' : ''; }
+  document.addEventListener('change', function (e) { var t = e.target; if (!t || t.name !== 'bid' || !t.form || !t.form.querySelector('[name=bname]')) return; var r = bldRecs().filter(function (x) { return String(x.d.bid) === t.value.trim(); })[0]; if (!r) return; var f = t.form;
+    [['bname', r.d.bn], ['eid', r.d.eid], ['ename', r.d.en]].forEach(function (q) { if (q[1] && f[q[0]] && !String(f[q[0]].value || '').trim()) f[q[0]].value = q[1]; }); });
   /* a project chosen in the form fills in its building and property numbers (only the empty fields) */
   function fromProject(f) {
     var p = H.projects().filter(function (x) { return x.id === f.pid.value; })[0]; if (!p) return;
