@@ -1302,3 +1302,6 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .t-bgtilego:hover { border-color: var(--acc-fill, var(--acc)); }
 .t-bgtilego small:last-child { color: var(--acc); font-weight: 600; }
 .t-bggrid > .t-bglcc:nth-child(odd):last-child { grid-column: 1 / -1; }
+/* ⋯ drawn as three dots, exactly in the middle (JP 2026-12-03 20:45 – the text glyph sat off-centre) */
+.t-bkmore { display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 0; letter-spacing: 0; color: var(--ink); }
+.t-bkmore::before { content: ''; width: 18px; height: 4px; background: radial-gradient(circle, currentColor 1.5px, transparent 1.9px) 0 50% / 6px 4px repeat-x; }
