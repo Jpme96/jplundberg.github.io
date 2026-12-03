@@ -271,7 +271,7 @@ export class TeamStore {
         if (!this.lccSees(me, acc)) return json({ error: 'admins only' }, 403);
         if (q === 'teams' && m === 'GET') { const r = await rq(acc.reg, 'teams'); return json({ teams: r.j.teams || [], rid: acc.reg }); }
         if (q === 'recs' && m === 'GET') { const r = await rq(acc.reg, 'recs?tid=' + tid + '&since=' + (+url.searchParams.get('since') || 0)); return json(r.j, r.s); }
-        if (q === 'rec' && m === 'PUT') { const act = b.del ? 'delbld' : 'bld', role = this.roleIn(me, acc, '', '-');
+        if (q === 'rec' && m === 'PUT') { const isL = b.k === 'lcc', act = isL ? (b.del ? 'dellcc' : 'lcc') : b.del ? 'delbld' : 'bld', role = this.roleIn(me, acc, '', isL ? 'lcc' : '-');   /* an LCC follows its building into the register (JP 2026-12-03 14:32) */
           if (role === 'none' || ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return json({ error: 'your role does not allow this' }, 403);
           const r = await rq(acc.reg, 'rec', 'PUT', { tid, by: email, rec: { id: b.id, k: b.k, v: b.v, iv: b.iv, ct: b.ct, del: !!b.del } }); return json(r.j, r.s); }
         return json({ error: 'not found' }, 404);
@@ -357,11 +357,11 @@ export class TeamStore {
     if (!ts.includes(tid)) return json({ error: 'not linked' }, 403);
     if (p === 'recs' && m === 'GET') { const since = +url.searchParams.get('since') || 0, out = []; for (const [, v] of await this.s.list({ prefix: 'r:' })) if ((v.seq || 0) > since) out.push(v); return json({ recs: out, seq: (await this.s.get('seq')) || 0 }); }
     if (p === 'rec' && m === 'PUT') { const r = b.rec || {}, by = String(b.by || '').slice(0, 200);
-      if (!ID.test(String(r.id || '')) || r.k !== 'bld') return json({ error: 'bad record' }, 400);
+      if (!ID.test(String(r.id || '')) || !/^(bld|lcc)$/.test(r.k)) return json({ error: 'bad record' }, 400);
       if (!r.del && (typeof r.iv !== 'string' || typeof r.ct !== 'string' || r.ct.length > 200000)) return json({ error: 'bad record' }, 400);
       const cur = await this.s.get('r:' + r.id), cv = cur ? cur.v : 0; if ((+r.v || 0) !== cv) return json({ error: 'changed meanwhile', v: cv }, 409);
       const seq = ((await this.s.get('seq')) || 0) + 1, t = Date.now(), cb = cur ? (cur.cb || cur.by) : by;
-      const nr = r.del ? { id: r.id, k: 'bld', v: cv + 1, t, by, seq, del: 1, cb } : { id: r.id, k: 'bld', v: cv + 1, t, by, seq, iv: r.iv, ct: r.ct, cb };
+      const nr = r.del ? { id: r.id, k: r.k, v: cv + 1, t, by, seq, del: 1, cb } : { id: r.id, k: r.k, v: cv + 1, t, by, seq, iv: r.iv, ct: r.ct, cb };
       await this.s.put('seq', seq); await this.s.put('r:' + r.id, nr); return json({ ok: true, v: nr.v, t, seq }); }
     return json({ error: 'not found' }, 404);
   }

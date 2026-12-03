@@ -32,9 +32,11 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   /* two teams of the owner, each with buildings of its own – 5000 is in both */
   await p.goto(U); await setup('Nord', 'owner-pass-1');
   await put('bdnord00000001', { eid: '81001', en: 'Testgata 1', bid: '5000', bn: 'Hovedbygg' }); await put('bdnord00000002', { eid: '81001', en: 'Testgata 1', bid: '5001', bn: 'Garasje' });
+  await p.evaluate(() => window.__teamPut('lcc', 'lcnord00000001', { st: { S: { r: 4, N: 60 }, mark: 'Nord-LCC' }, bid: 'bdnord00000001', got: false }));
   await p.goto(U + '?new=1'); await setup('Sør', 'owner-pass-2');
   const tidB = await p.evaluate(() => window.__team.tid);
   await put('bdsor000000001', { eid: '82002', en: 'Prøvevei 2', bid: '6000', bn: 'Skole' }); await put('bdsor000000002', { eid: '81001', en: 'Testgata 1', bid: '5000', bn: 'Hovedbygg (Sør)' });
+  await p.evaluate(() => window.__teamPut('lcc', 'lcsor000000001', { st: { S: { r: 4, N: 60 }, mark: 'Sør-LCC' }, bid: 'bdsor000000001', got: false }));
   /* Nord shares its register with Sør */
   await go('?t=team#overview');
   await p.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(p, () => !!document.querySelector('[data-settab="bygg"]'));
@@ -46,14 +48,19 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   let nb = await blds();
   check(nb.length === 3 && nb.every(x => x.reg) && nb.map(x => x.bid).join() === '5000,5001,6000', 'Nord now reads three buildings from the shared register – Sør’s 6000 moved in, its second 5000 left out ' + JSON.stringify(nb));
   check(await p.evaluate(() => /Nord.*Sør|Sør.*Nord/.test(document.querySelector('.t-regc').textContent)), 'Settings says which teams share it');
+  const lccs = () => p.evaluate(() => Object.values(window.__team.recs).filter(r => r && r.k === 'lcc' && !r.del && r.d).map(r => r.id + ':' + r.d.st.mark + ':' + !!r.reg).sort().join(','));
+  check(await until(p, () => Object.values(window.__team.recs).filter(r => r && r.k === 'lcc' && r.reg && !r.del && r.d).length === 2, 15000), 'the buildings’ LCCs came along – Nord’s and Sør’s ' + await lccs());
   /* Sør reads the same register */
   await go('?t=' + tidB + '#overview');
   check(await until(p, () => Object.values(window.__team.recs).filter(r => r && r.k === 'bld' && r.reg && !r.del).length === 3, 20000), 'Sør reads the same three buildings');
   nb = await blds(); check(nb.every(x => x.reg), 'Sør has no buildings of its own left beside them ' + JSON.stringify(nb));
+  check(await until(p, () => ['lcnord00000001', 'lcsor000000001'].every(id => window.__team.recs[id] && window.__team.recs[id].reg && window.__team.recs[id].d), 15000), 'Sør reads Nord’s LCC too ' + await lccs());
+  await p.evaluate(async () => { const r = window.__team.recs.lcnord00000001; await window.__teamPut('lcc', r.id, Object.assign({}, r.d, { st: Object.assign({}, r.d.st, { mark: 'Nord-LCC endret i Sør' }) })); });
   /* a change in Sør shows in Nord */
   await p.evaluate(async () => { const r = Object.values(window.__team.recs).find(x => x.k === 'bld' && x.reg && x.d && x.d.bid === '6000'); await window.__teamPut('bld', r.id, Object.assign({}, r.d, { bn: 'Skole – endret i Sør' })); });
   await go('?t=team#overview');
   check(await until(p, () => Object.values(window.__team.recs).some(r => r && r.k === 'bld' && r.reg && r.d && r.d.bn === 'Skole – endret i Sør'), 20000), 'a building changed in Sør is changed in Nord');
+  check(await until(p, () => { const r = window.__team.recs.lcnord00000001; return r && r.reg && r.d && r.d.st.mark === 'Nord-LCC endret i Sør'; }, 20000), 'an LCC changed in Sør is changed in Nord');
   /* a team that isn't linked gets nothing */
   await p.goto(U + '?new=1'); await setup('Vest', 'owner-pass-3');
   const vr = await p.evaluate(() => fetch('/api/reg/recs?since=0', { headers: { 'x-team': '1', 'x-tid': window.__team.tid } }).then(r => r.status));
@@ -65,6 +72,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   await p.evaluate(() => document.querySelector('[data-reg=leave]').click()); if (await until(p, () => !!document.querySelector('.ask-ov .ask-ok'), 3000)) await p.evaluate(() => document.querySelector('.ask-ov .ask-ok') && document.querySelector('.ask-ov .ask-ok').click());
   check(await until(p, () => /eget byggregister igjen/.test(document.getElementById('toast').textContent), 30000), 'Sør stops sharing ' + await p.evaluate(() => document.getElementById('toast').textContent + ' | ' + (document.querySelector('.ask-ov') ? 'ASK OPEN ' + document.querySelector('.ask-ov').innerText : 'no ask') + ' | ' + !!document.querySelector('[data-reg=leave]')));
   nb = await blds(); check(nb.length === 3 && nb.every(x => !x.reg), 'Sør keeps its own copy of all three ' + JSON.stringify(nb));
+  check(await until(p, () => ['lcnord00000001', 'lcsor000000001'].every(id => window.__team.recs[id] && !window.__team.recs[id].reg && !window.__team.recs[id].del && window.__team.recs[id].d), 15000), 'and of both LCCs ' + await lccs());
   await go('?t=team#overview'); nb = await blds();
   check(nb.length === 3 && nb.every(x => x.reg), 'Nord still reads the shared register');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
