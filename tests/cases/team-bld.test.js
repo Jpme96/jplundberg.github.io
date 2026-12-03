@@ -127,6 +127,11 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('[data-vhup="next"]').click()); check(await until(own, () => /2 tiltak/.test(document.querySelector('.t-sheet').textContent)), 'the preview counts the tiltak');
   await own.evaluate(() => document.querySelector('[data-vhup="next"]').click());
   check(await until(own, () => document.querySelectorAll('.vh-trow .vh-ff').length === 2 && /0,08/.test(document.querySelectorAll('.vh-tile b')[3].textContent)), 'the tiltak come in marked «fra fil», with the year that has passed as etterslep'); await shot(own, 'vh-file');
+  await own.setViewport({ width: 400, height: 860 }); await new Promise(r => setTimeout(r, 400));
+  check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'on a phone the plan fits the width'); await shot(own, 'vh-phone');
+  await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('.vh-row[data-vhb]'));
+  check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and so does the portfolio'); await shot(own, 'vh-phone-port');
+  await own.setViewport({ width: 1400, height: 900 });
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });
