@@ -1575,3 +1575,51 @@ html .lcx .lcundo { position: fixed; left: 50%; bottom: 20px; transform: transla
 html .lcx .lcundo.hide { display: none; }
 html .lcx .lcundo .lnk { color: #fff; font-weight: 700; }
 @media (max-width: 640px) { html .lcx .opts .opt { grid-row: auto; grid-template-rows: none; display: flex; flex-direction: column; } }
+/* Dokumentasjon i ringen (JP 2026-12-04 10:56, preview approved): befaring part box, documents from Documentation, Vedlikehold's ticks and
+   the project sheet, LCC's suggestions, the building's documentation card */
+.t-idcbox { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px 14px; }
+.t-idch { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.t-idch .grow { flex: 1; min-width: 0; }
+.t-idcmp { margin: 6px 0 0; font-size: 14px; }
+.t-idcl { list-style: none; margin: 8px 0 0; padding: 0; }
+.t-idcl li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.t-idcl li:first-child { border-top: 0; }
+.t-idcl li .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.t-idcl li small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.t-idcl .bi { color: var(--muted); }
+.t-idc0 { margin: 10px 0; }
+.t-idcpk { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.t-idcpi { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: var(--card); }
+.t-idcpi .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.t-idcpi small { color: var(--muted); font-size: 12px; }
+.vh-trow.vh-trck { grid-template-columns: 22px 64px minmax(0, 1fr) auto auto auto; }
+.vh-tck { width: 18px; height: 18px; margin: 0; accent-color: var(--acc-fill, var(--acc)); }
+.vh-pj { text-decoration: none; color: inherit; white-space: nowrap; }
+.vh-pj:hover { text-decoration: underline; }
+.vh-selbar { position: sticky; bottom: 12px; z-index: 3; margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); border-radius: 12px; padding: 10px 12px; }
+.vh-selbar > span { flex: 1; font-weight: 600; font-size: 14px; }
+.vh-selbar .t-btn { background: var(--card); color: var(--ink); border-color: var(--card); }
+.vh-selbar.hide { display: none; }
+.vh-done { margin: 10px 0 0; font-size: 14px; }
+.vh-done summary { cursor: pointer; color: var(--muted); }
+.vh-done p { margin: 6px 0 0; }
+.vh-pjchip { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; margin-top: 4px; }
+.vh-pjg { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; overflow: hidden; }
+.vh-pjg p { margin: 0; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.vh-pjg label { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.vh-pjg p + label { border-top: 0; }
+html .lcx .lcsug { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--accl, #eef0fb); color: var(--acc); border-radius: 10px; padding: 4px 10px; font-size: 13px; line-height: 1.4; margin-left: 6px; vertical-align: middle; }
+html .lcx .lcsug.ok { background: #e6f4ec; color: #1f6b46; }
+html .lcx .oprod { margin: 2px 0 0; font-size: 13px; }
+.t-bgdoc { grid-column: 1 / -1; }
+.t-bgdt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.t-bgdt > span { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
+.t-bgdt small { font-size: 12px; color: var(--muted); }
+.t-bgdt b { font-size: 20px; }
+.t-bgdt .warn b { color: var(--warn, #a0610a); }
+.t-bgdtab { overflow-x: auto; }
+.t-bgdtab table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.t-bgdtab th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.t-bgdtab td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.t-bgdtab tr.t-bggap td { background: rgba(178, 106, 0, .06); }
+@media (max-width: 699px) { .t-bgdt { grid-template-columns: 1fr; } .vh-trow.vh-trck { grid-template-columns: 22px 48px minmax(0, 1fr) auto; } }

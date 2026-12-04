@@ -4,7 +4,7 @@
    "Vent 3 år" is kept on the same record (d.vp.wait). Norwegian only, like LCC (English before it opens to the whole team). */
 (function () {
   let H = null, R = null, inited = false;
-  const V = { k: 'now', pv: 'rank', q: '', f: 'all', all: false, cmp: [], grp: 'when', span: 10, wy: 3, mode: {} };
+  const V = { k: 'now', pv: 'rank', q: '', f: 'all', all: false, cmp: [], grp: 'when', span: 10, wy: 3, mode: {}, sel: {} };
   const PY = { now: 0, y1: 1, y3: 3, y5: 5, y10: 10, watch: 10 };
   const WH = [[0, 'Nå', 'bad'], [1, 'Innen 1 år', 'soon'], [3, 'Innen 3 år', 'soon'], [5, 'Innen 5 år', 'plan'], [10, 'Innen 10 år', 'na'], [999, 'Senere', 'na']];
   const Y0 = new Date().getFullYear();
@@ -30,8 +30,11 @@
     (vp.imp || []).forEach((t, i) => { const c = String(t.c || ''); if (bf && have[c.slice(0, 3)]) return;   /* where the befaring has the part, the befaring wins */
       out.push({ key: 'imp|' + i, code: c, part: t.n || '', a: t.a || '', kr: +t.kr || 0, y: t.yr ? Math.max(0, +t.yr - Y0) : (PY[t.p] != null ? PY[t.p] : 5), tg: t.tg, why: '', src: 'file', late: t.yr && +t.yr < Y0 }); });
     if (!out.length && window.TeamLcc && window.TeamLcc.planFor) window.TeamLcc.planFor(b.id).forEach((t, i) => out.push({ key: 'lcc|' + t.code + '|' + t.y + '|' + i, code: String(t.code || ''), part: t.part || '', a: t.a || '', kr: t.kr, y: t.y, tg: '', why: '', src: 'lcc' }));   /* JP 2026-12-04: the LCC's tiltaksplan when there is no befaring or file */
-    out.forEach(t => { t.w = w[t.key] ? 3 : 0; t.yy = t.y + t.w; });
-    return out; }
+    const pj = vp.pj || {};   /* Dokumentasjon i ringen (JP 2026-12-04): a tiltak made into a project shows where it stands; done = its documents are approved, and it leaves the plan's numbers */
+    out.forEach(t => { t.w = w[t.key] ? 3 : 0; t.yy = t.y + t.w; const q = pj[t.key]; t.pj = q && H.docPj ? H.docPj(q.p, q.c || t.code) : null; });
+    return out.filter(t => !(t.pj && t.pj.st === 'done')); }
+  function doneOf(b) { const vp = vpOf(b.id), pj = vp.pj || {}, n = []; Object.keys(pj).forEach(k => { const q = H.docPj ? H.docPj(pj[k].p, pj[k].c) : null; if (q && q.st === 'done') n.push(Object.assign({ c: pj[k].c, a: pj[k].a || '' }, q)); }); return n; }
+  const PJS = { req: ['Prosjekt: krav', 'plan'], go: ['I prosjekt', 'plan'], done: ['Utført', 'ok'] };
   function srcOf(b) { const it = items(b); return it.some(t => t.src === 'bf') ? 'bf' : it.some(t => t.src === 'file') ? 'file' : it.some(t => t.src === 'lcc') ? 'lcc' : ''; }
   function est(b, bf) { bf = bf === undefined ? bfOf(b) : bf; if (!bf) return true; const d = String(bf.d.date || ''); return d && +d.slice(0, 4) < Y0 - 2; }
   function sums(b) { const it = items(b), bta = +b.d.bta || 0, sum = f => it.filter(f).reduce((s, t) => s + t.kr, 0);
@@ -118,11 +121,14 @@
     if (!s.it.length) return h + '<div class="t-card"><p class="t-empty">Ingen tiltak ennå.</p></div>';
     h += `<div class="vh-g2"><section class="t-card"><div class="vh-ch"><h2>Når trengs pengene</h2><span class="vh-sp"></span><div class="vh-seg" data-vhseg="span"><button type="button" data-v="10"${V.span === 10 ? ' class="on"' : ''}>10 år</button><button type="button" data-v="20"${V.span === 20 ? ' class="on"' : ''}>20 år</button><button type="button" data-v="30"${V.span === 30 ? ' class="on"' : ''} title="Levetiden LCC-analysen regner med">30 år</button></div></div><div class="vh-chart"></div><div class="vh-leg"><span style="--c:var(--bad)">Nå</span><span style="--c:var(--warn)">Planlagte tiltak</span></div></section>
       <section class="t-card"><div class="vh-ch"><h2>Hva om vi venter?</h2></div><div class="vh-what"><label>Utsett tiltakene som må gjøres nå med <b class="vh-wyv"></b><input type="range" min="0" max="10" value="${V.wy}" data-vhwy></label><div class="vh-wn"><div><small>Om vi gjør det nå</small><b class="vh-w0"></b></div><div><small>Om vi venter</small><b class="vh-w1"></b></div></div><p class="vh-wd"></p></div><p class="t-small">Anslag: skadene sprer seg (følgeskader, ca. 8 % per år etter det første) og prisene stiger (3,5 % per år). Satsene kan endres i LCC-analysen.</p></section></div>`;
+    const canP = H.can('newp') && !!H.docFromTiltak, dn = doneOf(b), nSel = s.it.filter(t => V.sel[t.key] && !t.pj).length;
     const keyOf = V.grp === 'when' ? (t => WH.find(w => t.yy <= w[0])[1]) : (t => (t.code || '').slice(0, 2) + ' ' + (t.part || '')), order = V.grp === 'when' ? WH.map(w => w[1]) : [...new Set(s.it.slice().sort((x, y) => String(x.code).localeCompare(String(y.code))).map(keyOf))];
     h += `<section class="t-card"><div class="vh-ch"><h2>Tiltakene</h2><span class="vh-sp"></span><div class="vh-seg" data-vhseg="grp"><button type="button" data-v="when"${V.grp === 'when' ? ' class="on"' : ''}>Etter når</button><button type="button" data-v="part"${V.grp === 'part' ? ' class="on"' : ''}>Etter bygningsdel</button></div></div>` +
       order.map(k => { const g = s.it.filter(t => keyOf(t) === k); if (!g.length) return ''; const w = WH.find(x => x[1] === k);
-        return `<div class="vh-grp"><p>${w ? tag(k, w[2]) : `<b>${esc(k)}</b>`} <span class="t-small">${g.length} tiltak · ${nf(g.reduce((s2, t) => s2 + t.kr, 0))} kr</span></p>` + g.map(t => `<div class="vh-trow"><b class="vh-code">${esc(t.code)}</b><span class="vh-rn"><b>${esc(t.part || t.a)}${t.src === 'file' ? '<span class="vh-ff">fra fil</span>' : ''}${alts[t.code.replace(/\..*$/, '')] ? `<button type="button" class="vh-ff vh-alt" data-vhalt="${esc(t.code.replace(/\..*$/, ''))}">${alts[t.code.replace(/\..*$/, '')]} alternativer i LCC ›</button>` : ''}</b><small>${esc(t.a && t.part ? t.a : t.why || '')}${t.w ? ' · <b class="vh-wt">utsatt 3 år</b>' : ''}</small></span>${t.tg != null && t.tg !== '' ? tag('TG' + t.tg, String(t.tg) === '3' ? 'bad' : String(t.tg) === '2' ? 'soon' : 'ok') : '<span></span>'}<span class="vh-kr">${nf(t.kr)} kr<small>${Y0 + t.yy}</small></span>${canL ? `<button type="button" class="vh-wait${t.w ? ' on' : ''}" data-vhwait="${esc(t.key)}">${t.w ? 'Angre' : 'Vent 3 år'}</button>` : '<span></span>'}</div>`).join('') + '</div>'; }).join('') +
-      `<p class="t-small">«Vent 3 år» flytter tiltaket i planen og viser hva det gjør med tallene. Ingenting endres i befaringen, fila eller LCC-en.</p></section>`;
+        return `<div class="vh-grp"><p>${w ? tag(k, w[2]) : `<b>${esc(k)}</b>`} <span class="t-small">${g.length} tiltak · ${nf(g.reduce((s2, t) => s2 + t.kr, 0))} kr</span></p>` + g.map(t => `<div class="vh-trow${canP ? ' vh-trck' : ''}">${canP ? (t.pj ? '<i class="vh-tck0"></i>' : `<input type="checkbox" class="vh-tck" data-vhtk="${esc(t.key)}" aria-label="Velg ${esc(t.code)}"${V.sel[t.key] ? ' checked' : ''}>`) : ''}<b class="vh-code">${esc(t.code)}</b><span class="vh-rn"><b>${esc(t.part || t.a)}${t.src === 'file' ? '<span class="vh-ff">fra fil</span>' : ''}${alts[t.code.replace(/\..*$/, '')] ? `<button type="button" class="vh-ff vh-alt" data-vhalt="${esc(t.code.replace(/\..*$/, ''))}">${alts[t.code.replace(/\..*$/, '')]} alternativer i LCC ›</button>` : ''}</b><small>${esc(t.a && t.part ? t.a : t.why || '')}${t.w ? ' · <b class="vh-wt">utsatt 3 år</b>' : ''}${t.pj ? ` · <a class="vh-pj" href="${esc(t.pj.href)}">${tag(PJS[t.pj.st][0], PJS[t.pj.st][1])} ${esc(t.pj.name)} ›</a>` : ''}</small></span>${t.tg != null && t.tg !== '' ? tag('TG' + t.tg, String(t.tg) === '3' ? 'bad' : String(t.tg) === '2' ? 'soon' : 'ok') : '<span></span>'}<span class="vh-kr">${nf(t.kr)} kr<small>${Y0 + t.yy}</small></span>${canL ? `<button type="button" class="vh-wait${t.w ? ' on' : ''}" data-vhwait="${esc(t.key)}">${t.w ? 'Angre' : 'Vent 3 år'}</button>` : '<span></span>'}</div>`).join('') + '</div>'; }).join('') +
+      (dn.length ? `<details class="vh-done"><summary>${dn.length} tiltak utført – dokumentasjonen er godkjent</summary>${dn.map(q => `<p><b class="vh-code">${esc(q.c)}</b> ${esc(q.a)} · <a href="${esc(q.href)}">${esc(q.name)} ›</a></p>`).join('')}</details>` : '') +
+      (canP ? `<div class="vh-selbar${nSel ? '' : ' hide'}" data-vhselbar><span>${nSel} tiltak valgt</span><button type="button" class="t-btn ghost sm" data-vh="selclr">Fjern valget</button><button type="button" class="t-btn sm" data-vh="mkpj">Lag dokumentasjonsprosjekt …</button></div>` : '') +
+      `<p class="t-small">«Vent 3 år» flytter tiltaket i planen og viser hva det gjør med tallene. Ingenting endres i befaringen, fila eller LCC-en.${canP ? ' Kryss av tiltak og lag et prosjekt i Dokumentasjon – når dokumentene er godkjent, står tiltaket som utført.' : ''}</p></section>`;
     return h; }
   function chart(s) { const el = $('.vh-chart'); if (!el) return; const n = V.span, cols = [];
     for (let i = 0; i < n; i++) cols.push([i === 0 ? s.it.filter(t => t.yy === 0).reduce((a, t) => a + t.kr, 0) : 0, s.it.filter(t => t.yy === i && i > 0).reduce((a, t) => a + t.kr, 0), i]);
@@ -139,6 +145,23 @@
   function closePops() { document.querySelectorAll('.vh-swpop, .vh-dlpop').forEach(p => p.remove()); }
   function go(id) { closePops(); if (id) { let rec = []; try { rec = JSON.parse(localStorage.getItem('team.vh.rec') || '[]'); } catch (e) {} rec = [id].concat(rec.filter(x => x !== id)).slice(0, 6); try { localStorage.setItem('team.vh.rec', JSON.stringify(rec)); } catch (e) {} }
     location.hash = id ? '#lcc=' + id : '#lcc'; scrollTo(0, 0); }
+  /* Dokumentasjon i ringen: ticked tiltak → one requirements project in Documentation (the building set, the lines from the codes – untick what you don't need) */
+  let PJ = null;
+  async function pjSheet(b) { const it = items(b).filter(t => V.sel[t.key] && !t.pj); if (!it.length) return; const codes = [...new Set(it.map(t => String(t.code).split('.')[0]).filter(Boolean))];
+    const ls = H.docLinesFor ? await H.docLinesFor(codes) : []; PJ = { b: b.id, it, ls };
+    const yr = Math.min(...it.map(t => Y0 + t.yy)), nm = 'Tiltak ' + yr + ' – ' + (b.d.adr || b.d.en || label(b.d));
+    H.sheet(`<h2>Nytt dokumentasjonsprosjekt</h2><form class="t-form vh-pjf" data-vhpjf><label class="t-lbl">Navn<input name="n" maxlength="120" value="${esc(nm)}" required></label>
+      <div class="t-lbl">Bygg<span class="vh-pjchip">${esc(label(b.d))}${b.d.eid ? ' · ' + esc(b.d.eid) : ''}</span></div>
+      <p class="t-small">Kravlinjer fra tiltakene – dokumenttypene fra teamets sjekkliste. Fjern det dere ikke trenger. Prosjektet starter i steg 1 Krav i Dokumentasjon.</p>
+      ${codes.map(c => { const mine = ls.filter(l => String(l.code).indexOf(c) === 0), t0 = it.filter(t => String(t.code).split('.')[0] === c);
+        return `<div class="vh-pjg"><p><b>${esc(c)}</b> ${esc((t0[0] && t0[0].part) || (H.nsName ? H.nsName(c) : ''))} <span class="t-small">· ${t0.length} tiltak</span></p>${mine.length ? mine.map(l => `<label><input type="checkbox" name="l" value="${esc(l.code + '|' + (l.t || ''))}" checked> ${esc(l.type || l.sys || 'Dokumentasjon')}</label>`).join('') : `<label><input type="checkbox" name="l" value="${esc(c + '|')}" checked> Dokumentasjon for ${esc(c)}</label>`}</div>`; }).join('')}
+      <div class="t-sheetbtns"><button type="button" class="t-btn ghost" data-act="close">Avbryt</button><button type="submit" class="t-btn">Lag prosjektet</button></div></form>`, 'vhs vh-pjsheet'); }
+  async function pjMake(f) { if (!PJ) return; const b = recs()[PJ.b]; if (!b) return; const keep = [...f.querySelectorAll('input[name=l]:checked')].map(i => i.value), codes = [...new Set(PJ.it.map(t => String(t.code).split('.')[0]))];
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    const id = await H.docFromTiltak({ name: f.n.value.trim() || 'Tiltak', bld: b.id, codes, keep, tk: PJ.it.map(t => t.key) });
+    if (!id) { btn.disabled = false; H.toast('Fikk ikke laget prosjektet – du trenger tilgang til å lage prosjekter i Dokumentasjon.'); return; }
+    await setVp(b.id, vp => { const pj = Object.assign({}, vp.pj || {}); PJ.it.forEach(t => { pj[t.key] = { p: id, c: String(t.code).split('.')[0], a: (t.part || t.a || '').slice(0, 120) }; }); vp.pj = pj; });
+    PJ.it.forEach(t => { delete V.sel[t.key]; }); PJ = null; H.closeSheet(); draw(); H.toast('Prosjektet er laget i Dokumentasjon'); }
   async function setVp(id, fn) { const k = lcId(id), r = recs()[k], d = Object.assign({}, (r && !r.del && r.d) || { bid: id }), vp = Object.assign({}, d.vp || {}); fn(vp); d.vp = vp; if (!d.bid) d.bid = id; return H.put('lcc', k, d); }
 
   /* ---------- downloads: the maintenance plan as a PDF (the browser's print, like the LCC report) and as Excel (lcc.js's own writer) – JP 2026-12-04 "I cannot download the vedlikehold rapport" ---------- */
@@ -230,6 +253,8 @@
       const gb = t.closest('[data-vhgo]'); if (gb) { H.closeSheet && H.closeSheet(); go(gb.dataset.vhgo); return; }
       const pr = t.closest('[data-vhprop]'); if (pr && R.contains(pr)) { propSheet(pr.dataset.vhprop); return; }
       const a = t.closest('[data-vh]'); if (a) { const k = a.dataset.vh;
+        if (k === 'mkpj') { const b = recs()[route()]; if (b) pjSheet(b); return; }
+        if (k === 'selclr') { V.sel = {}; draw(); return; }
         if (k === 'all') { V.all = true; portfolio(); return; }
         if (k === 'cmp') { cmpSheet(); return; }
         if (k === 'cmpclr') { V.cmp = []; if (H.closeSheet) H.closeSheet(); draw(); return; }
@@ -254,9 +279,11 @@
       if (t.matches('[data-vhwy]')) { V.wy = +t.value; const b = recs()[route()]; if (b) what(sums(b)); return; }
       if (t.matches('[data-vhswq]')) { const q = t.value.toLowerCase(), pop = t.closest('.vh-swpop'); pop.querySelectorAll('[data-t]').forEach(b => { b.hidden = !!q && !b.dataset.t.includes(q); }); pop.querySelectorAll('[data-vhg]').forEach(g => { g.hidden = !g.querySelector('[data-t]:not([hidden])'); }); } });
     document.addEventListener('change', e => { const t = e.target; if (!t.matches) return;
+      if (t.matches('[data-vhtk]')) { if (t.checked) V.sel[t.dataset.vhtk] = 1; else delete V.sel[t.dataset.vhtk]; const n = document.querySelectorAll('[data-vhtk]:checked').length, bar = document.querySelector('[data-vhselbar]'); if (bar) { bar.classList.toggle('hide', !n); bar.firstChild.textContent = n + ' tiltak valgt'; } return; }
       if (t.matches('[data-vhf]')) { V.f = t.value; portfolio(); return; }
       if (t.matches('[data-vhfile]') && t.files[0]) { upFile(t.files[0]); return; }
       if (t.matches('[data-vhmap]') && UP) { UP.map[t.dataset.vhmap] = t.value === '' ? null : +t.value; upDraw(); } });
+    document.addEventListener('submit', e => { const f = e.target; if (f.matches && f.matches('[data-vhpjf]')) { e.preventDefault(); pjMake(f); } });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.vh-swpop')) { closePops(); e.stopPropagation(); } }, true);
   }
   window.TeamVh = { mount, refresh };
