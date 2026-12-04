@@ -1642,7 +1642,7 @@ html .lcx .oprod { margin: 2px 0 0; font-size: 13px; }
 .vh-trow.vh-closed .vh-rn > b, .vh-trow.vh-closed .vh-kr { opacity: .6; }
 .vh-acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .vh-stb { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--muted); }
-.vh-stb i { font-style: normal; font-size: 11px; }
+.vh-stb i { font-style: normal; font-size: 12px; }
 .vh-pen { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: 9px; cursor: pointer; color: var(--muted); }
 .vh-pen:hover { background: var(--bg); color: var(--ink); }
 .vh-stpop { right: 0; left: auto; min-width: 250px; }
