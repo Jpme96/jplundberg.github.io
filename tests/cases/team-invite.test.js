@@ -48,7 +48,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await openInvite();
   check(await own.evaluate(() => { const f = document.querySelector('form[data-form=invite]'), i = f.querySelector('input[name=label]'); return i.getBoundingClientRect().width >= f.getBoundingClientRect().width - 2; }), 'the fields fill the sheet');
   check(await own.evaluate(() => document.querySelector('select[name=ttl]').value === '1d'), 'the link lasts 1 day by default');
-  check(await own.evaluate(() => document.querySelectorAll('[data-invar]').length === 4), 'the menu has a row per area');
+  check(await own.evaluate(() => document.querySelectorAll('[data-invar]').length === 6), 'the menu has a row per area (Drift and Forvaltning too, 2026-12-04)');
   await own.type('input[name=label]', 'Kari');
   await setSel('select[data-invwr]', 'fdv1');
   check(await until(own, () => document.querySelector('[data-invar="insp"]').value === 'none' && document.querySelector('[data-invar="docs"]').value === 'approve'), 'the work role fills in the menu');

@@ -1544,6 +1544,8 @@ window.DC_NB = {
 "ui.ti-delq2": "Slette befaringen «{n}» med funn og bilder? Du kan angre rett etterpå.",
 "ui.ti-edit": "Rediger",
 "ui.ti-edit-h": "Rediger befaringen",
+"ui.ti-freg": "Start fra anleggsregisteret",
+"ui.ti-freg-s": "Byggets anlegg med forrige tilstand og åpne avvik – du sjekker og retter",
 "ui.ti-frm": "Funnet er fjernet",
 "ui.ti-gone": "Denne befaringen finnes ikke (lenger).",
 "ui.ti-kg": "Konsekvensgrad (KG)",

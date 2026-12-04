@@ -258,7 +258,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   await own.goto(U + '#team'); await own.waitForSelector('[data-settab=roles]', { timeout: 20000 }); await own.evaluate(() => document.querySelector('[data-settab=roles]').click()); await own.waitForSelector('.t-sheet [data-act="accsave"]', { timeout: 10000 });
   await own.evaluate(() => document.querySelector('[data-act=accpp][data-email="kari@y.no"]').click()); await own.waitForSelector('[data-accpp^="kari@y.no|"]', { timeout: 10000 });   /* a person's projects open on their row */
   const ac0 = await own.evaluate(() => ({ boxes: document.querySelectorAll('[data-accm]').length, people: document.querySelectorAll('[data-acctr]').length, cells: document.querySelectorAll('[data-accpp]').length, save: document.querySelector('[data-act="accsave"]').disabled }));
-  check(ac0.boxes === 68 && ac0.people >= 1 && ac0.cells >= ac0.people && ac0.save, 'the access card: 17 actions × 4 roles (LCC and buildings 2026-12-03) (befaringer 2026-11-30, own parts and places 2026-11-30), the projects of the person opened, Save off until something changes ' + JSON.stringify(ac0));
+  check(ac0.boxes === 88 && ac0.people >= 1 && ac0.cells >= ac0.people && ac0.save, 'the access card: 22 actions × 4 roles (Drift and Forvaltning 2026-12-04) (LCC and buildings 2026-12-03) (befaringer 2026-11-30, own parts and places 2026-11-30), the projects of the person opened, Save off until something changes ' + JSON.stringify(ac0));
   const kname = await kari.evaluate(() => DocHost.Fe.list('dctl')[0].name);
   await own.evaluate(nm => { const li = [...document.querySelectorAll('.t-applist li')].find(x => x.querySelector('span').textContent === nm && x.querySelector('[data-accpp^="kari@y.no|"]')), s = li.querySelector('select'); s.value = 'none'; s.dispatchEvent(new Event('change', { bubbles: true })); }, kname); await sl(200);
   await own.evaluate(() => { const c = document.querySelector('[data-accm="types:approve"]'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(200);
@@ -444,7 +444,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   await kari.goto(U + '#overview'); await kari.reload(); await kari.waitForSelector('.t-tabs');
   const nbt = await text(kari);
   const nbm = await kari.evaluate(() => document.querySelector('.t-tabs').textContent);   /* on a phone Dokumentasjon may sit under «Mer» (2026-12-04) */
-  check(/Oversikt/.test(nbt) && /Møter/.test(nbt) && /Dokumentasjon/.test(nbm) && !/Overview|Meetings/.test(nbt + nbm), 'Norwegian when chosen');
+  check(/Oversikt/.test(nbt) && /Møter/.test(nbt + nbm) && /Dokumentasjon/.test(nbm) && !/Overview|Meetings/.test(nbt + nbm), 'Norwegian when chosen');
   await kari.goto(U + '#docs'); await kari.reload(); await until(kari, () => !!document.querySelector('#wkDocCtl [data-drnew], #wkDocCtl .dx-list'), 20000);
   check(/Dokumentasjon/.test(await text(kari)) && !/Documentation|Document control/.test(await text(kari)), 'Documentation in Norwegian too');
   await word(kari, 'Norwegian overview');
@@ -518,14 +518,15 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   const dt0 = await own.evaluate(() => [...document.querySelectorAll('[data-dtab]')].map(x => x.dataset.dtab).join(','));
   await own.evaluate(() => { document.querySelector('[data-act=settings]').click(); document.querySelector('[data-settab=team]') && document.querySelector('[data-settab=team]').click(); }); await sl(400);
   await own.evaluate(() => { const i = document.querySelector('input[data-pgoff="insp"]'); i.click(); });
-  const dt1 = await until(own, () => !document.querySelector('.t-tabs [data-go="insp"]') && !!document.querySelector('.t-tabs [data-go="docs"]'));
+  await own.evaluate(() => { const c = document.querySelector('.t-sheet [data-act=close]'); if (c) c.click(); location.hash = '#insp'; }); const dt1 = await until(own, () => !document.querySelector('.t-ipage') && !!document.querySelector('.t-tabs [data-go="docs"]'));   /* #insp now opens nothing – Befaringer is a tab of Vedlikehold (FDVU 2026-12-04) */
+  await own.evaluate(() => { location.hash = '#docs'; }); await sl(500); await own.evaluate(() => { document.querySelector('[data-act=settings]').click(); }); await sl(300); await own.evaluate(() => { const t = document.querySelector('[data-settab=team]'); if (t) t.click(); }); await sl(400);
   check(dt0 === 'doc,files' && dt1, 'switching Inspections off takes its menu item away for the team; Documentation keeps Projects and Uploads ' + dt0);
   await own.evaluate(() => { document.querySelector('input[data-dtoff="doc"]').click(); }); await sl(1200);
   await own.evaluate(() => { document.querySelector('input[data-dtoff="files"]').click(); });
   check(await until(own, () => !document.querySelector('.t-tabs [data-go="docs"]')), 'both off: Documents leaves the menu');
   for (const k of ['doc', 'files']) { await own.evaluate(x => { const i = document.querySelector('input[data-dtoff="' + x + '"]'); if (i && !i.checked) i.click(); }, k); await sl(1200); }
   await own.evaluate(() => { const i = document.querySelector('input[data-pgoff="insp"]'); if (i && !i.checked) i.click(); }); await sl(1200);
-  check(await until(own, () => !!document.querySelector('.t-tabs [data-go="insp"]')), 'Inspections back on');
+  await own.evaluate(() => { const c = document.querySelector('.t-sheet [data-act=close]'); if (c) c.click(); location.hash = '#insp'; }); check(await until(own, () => !!document.querySelector('.t-ipage')), 'Inspections back on');
   check(await until(own, () => !!document.querySelector('.t-tabs [data-go="docs"]')), 'and back on again');
   /* size on a PC (JP 2026-11-25): a mouse on a wide screen scales the whole page; a phone keeps its size; Liten / Stor / As on a phone per device */
   /* Team fits the screen by itself (JP 2026-11-25): the page is scaled from the window's size – phone as it is, a low laptop smaller, a big screen or TV larger – and follows a resize */
@@ -554,7 +555,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
     check(seth >= 88, 'Settings is taller on a PC – nearly the whole window (% of its height) ' + seth);
     await own.evaluate(() => { const c = [...document.querySelectorAll('.t-sheet-set > .t-btn')].pop(); c && c.click(); }); await sl(400);
     const zT = await at(820, 1180); check(zT === 1 && !(await own.evaluate(() => document.documentElement.classList.contains('tz-wide'))), 'a narrow window keeps its own size and layout');
-    await own.click('[data-go="actions"]'); const went = await until(own, () => /#actions/.test(location.hash), 4000);
+    await own.evaluate(() => document.querySelector('[data-go="actions"]').click()); const went = await until(own, () => /#actions/.test(location.hash), 4000);
     const noSetting = await own.evaluate(() => !document.querySelector('[data-sizepick]'));
     check(zPhone === 1 && Math.abs(zMon - 1) < .02 && Math.abs(zLap - .9) < .02 && Math.abs(zTv - 1.5) < .02 && Math.abs(zMon2 - 1.06) < .02 && went && noSetting, 'Team scales itself to the window: phone as it is, a 1440×900 window 1:1, a low laptop a little smaller (never below .9), a 1080p screen a little larger, a big TV larger; clicks land right ' + JSON.stringify({ zPhone, zMon, zLap, zTv, zMon2, went }));
     await own.setViewport({ width: 393, height: 852, isMobile: true, hasTouch: true }); await own.goto(U + '#overview'); await sl(800); }

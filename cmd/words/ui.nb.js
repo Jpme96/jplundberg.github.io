@@ -5156,6 +5156,8 @@ I18N.add({
   "ui.tb-pick-done0": ["Done", "Ferdig"],
   "ui.ti-nocon2": ["No conclusion yet – Write the conclusion offers a suggestion made from the findings.", "Ingen konklusjon ennå – Skriv konklusjonen gir et forslag ut fra funnene."],
   "ui.ti-bld-pick": ["Search the building register – address, building number, property …", "Søk i byggregisteret – adresse, byggnummer, eiendom …"],
+  "ui.ti-freg": ["Start from the component register", "Start fra anleggsregisteret"],
+  "ui.ti-freg-s": ["The building’s components with last time’s condition and open deviations – you check and correct", "Byggets anlegg med forrige tilstand og åpne avvik – du sjekker og retter"],
   "ui.ti-bk-from": ["From the building register: {b}", "Fra byggregisteret: {b}"],
   "ui.ti-bk-off": ["Not this one", "Ikke dette"],
   "ui.ti-bk-help": ["Pick it from the register and the rest is filled in.", "Velg det fra registeret, så fylles resten inn."],

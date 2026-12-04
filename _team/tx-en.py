@@ -182,6 +182,10 @@ PH = [
   ("Kostnadsramme inkl. prisregulering", "Cost frame incl. price adjustment"), ("Inkl. prisregulering og mva", "Incl. price adjustment and VAT"), ("Inkl. prisregulering", "Incl. price adjustment"), ("Merverdiavgift utenfor LCC-en", "VAT outside the LCC"), ("Inkl. mva", "Incl. VAT"),
   ("holdes utenfor, se under", "kept outside, see below"), ("Vis alle poster", "Show all posts"), ("Vis bare nivåene", "Show only the levels"), ("lagt til", "added"), ("foreslått", "suggested"),
   ("Merverdiavgift, forventede tillegg, usikkerhetsavsetning og prisregulering er ikke med i LCC-en – LCC-en regner uten mva, og de andre er reserver, ikke forventet kostnad.", "VAT, expected additions, contingency and price adjustment are not in the LCC – the LCC counts without VAT, and the others are reserves, not expected cost."),
+  # FDVU (2026-12-04 evening): actual cost in the plan, the register in LCC
+  ("Fra Anlegg: montert", "From Components: installed"), ("avvik siste 2 år", "deviations in the last 2 years"), ("avvik kostet", "deviations cost"), ("levetid", "lifetime"),
+  ("Hva kostet det?", "What did it cost?"), ("anslått", "estimated"), ("Faktisk kostnad (kr, ekskl. mva)", "Actual cost (kr, excl. VAT)"), ("Brukes i planen, rapporten og LCC. Du kan hoppe over og legge det inn senere.", "Used in the plan, the report and LCC. You can skip it and add it later."),
+  ("Hopp over", "Skip"), ("Under vurdering", "Under assessment"), ("Faktisk kostnad lagret", "Actual cost saved"), ("Endre faktisk", "Change actual"), ("Faktisk (kr)", "Actual (kr)"), ("Faktisk kostnad", "Actual cost"),
 ]
 
 def main():

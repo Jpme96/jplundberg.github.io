@@ -32,7 +32,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
   /* Befaringer is its own menu item, not a Documentation tab (JP 2026-11-30 17:34) */
   const menu = await pg.evaluate(() => [...document.querySelectorAll('.t-tabs > button[data-go]')].map(x => x.dataset.go));
-  check(JSON.stringify(menu) === JSON.stringify(['overview', 'meetings', 'actions', 'insp', 'lcc', 'docs']), 'Inspections sits in the menu between Actions and Documentation (LCC after it for admins, 2026-12-03) ' + JSON.stringify(menu));
+  check(JSON.stringify(menu) === JSON.stringify(['overview', 'meetings', 'actions', 'fo', 'drift', 'lcc', 'ut', 'docs']), 'the menu after FDVU: Forvaltning, Drift, Vedlikehold (Befaringer inside it), Utvikling, then Dokumentasjon (2026-12-04) ' + JSON.stringify(menu));
   await pg.goto(T + '#docs'); await until(pg, () => !!document.querySelector('[data-dtab]'), 15000);
   check(await pg.evaluate(() => !document.querySelector('[data-dtab="insp"]') && !document.getElementById('tInsp')), 'Documentation has no Inspections tab any more');
   /* a project with its building and property numbers – a befaring takes them from it (JP 18:09) */
@@ -256,9 +256,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
   await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
   await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click());
-  check(await until(pg, () => !document.querySelector('.t-tabs [data-go="insp"]'), 8000), 'switched off: Inspections is gone from the menu');
-  await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click());
-  check(await until(pg, () => !!document.querySelector('.t-tabs [data-go="insp"]'), 8000), '… and back when switched on');
+  await pg.evaluate(() => { location.hash = '#lcc'; }); check(await until(pg, () => !!document.querySelector('.t-tabs [data-go="lcc"]') && !document.querySelector('.t-ptabs a[href="#insp"]'), 8000), 'switched off: Befaringer is gone from Vedlikehold');
+  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
+  await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
+  await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click()); await pg.evaluate(() => { const c = document.querySelector('.t-sheet [data-act=close]'); if (c) c.click(); });
+  await sl(800); await pg.evaluate(() => { location.hash = '#insp'; }); check(await until(pg, () => !!document.querySelector('.t-ipage') && !!document.querySelector('.t-ptabs a[href="#insp"]'), 8000), '… and back when switched on');
   /* befaringer moved from /cmd: the file "Send all to Team" makes is imported in Settings → The team, findings and photos included */
   const mvf = path.join(tmp, 'mv.json');
   fs.writeFileSync(mvf, JSON.stringify({ team: 'insp2', v: 1, list: [{ r: { id: 'x1', building: 'Madeup skole', no: '2026-007', date: '2026-11-12', address: 'Testgata 9', client: 'Madeup kommune', level: '2', conclusion: 'Made-up conclusion from cmd.', docs: 'Nei', revs: [{ id: 'r1', n: '01', date: '2026-11-13', text: 'First' }] },
