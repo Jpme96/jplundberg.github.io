@@ -19,7 +19,9 @@
   const BST = { ib: ['I bruk', 'ok'], ub: ['Under bygging', 'plan'], so: ['Solgt', 'na'], rv: ['Revet', 'na'], uv: ['Under vurdering', 'soon'] };
   const LST = { utkast: ['Utkast', 'na'], til: ['Til godkjenning', 'soon'], ok: ['Godkjent', 'ok'] };
   const tag = (t, c) => `<span class="stt stt-${c}">${esc(t)}</span>`;
-  const route = () => { const m = location.hash.match(/^#lcc=([a-z0-9]+)(&a)?/i); if (!m) return ''; if (m[2]) { V.mode[m[1]] = 'lcc'; history.replaceState(null, '', '#lcc=' + m[1]); } return m[1]; };
+  const route = () => { const m = location.hash.match(/^#lcc=([a-z0-9]+)(&a)?(&k)?/i); if (!m) return ''; if (m[2]) { V.mode[m[1]] = 'lcc'; history.replaceState(null, '', '#lcc=' + m[1]); if (m[3]) toProj(m[1]); } return m[1]; };
+  /* «Åpne kalkylen» in Utvikling (#lcc=<id>&a&k) goes straight to Prosjektkostnad – the NS 3453 calculation (JP 2026-12-04 23:55: the two tabs opened the same thing) */
+  function toProj(id) { let n = 0; const go = () => { const T = window.TeamLcc; const up = T && T.showProj && document.querySelector('#lccRoot [data-step="2"]'); if (up && T.cur() !== id) T.open(id); if (up && T.cur() === id) { T.showProj(); return; } if (++n < 80) setTimeout(go, 150); }; setTimeout(go, 80); }
 
   /* ---------- data ---------- */
   function vpOf(id) { const r = recs()[lcId(id)]; return (r && !r.del && r.d && r.d.vp) || {}; }
