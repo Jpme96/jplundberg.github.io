@@ -158,6 +158,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => [...document.querySelectorAll('[data-act=wrmine]')].find(b => /Fra et annet team/.test(b.textContent)).click());
   check(await until(own, () => [...document.querySelectorAll('[data-wrn]')].some(i => i.value === 'Fra et annet team') && !document.querySelector('[data-act=wrmine]')), 'one tap adds it here, with its levels');
   check(await own.evaluate(() => [...document.querySelectorAll('.t-agh, .t-agm')].some(e => e.textContent.trim() === 'Vedlikehold') && [...document.querySelectorAll('select[data-wrl$=":lcc"]')].some(x => x.value === 'read')), 'the work role has an LCC column, at Can read');
+  /* in a narrow card every level says which area it is (JP 2026-12-04 13:49) */
+  check(await own.evaluate(async () => { const c = document.querySelector('.t-acard[data-accr]'); if (!c) return false; const w0 = c.style.width; c.style.width = '560px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const ok = getComputedStyle(c.querySelector('.t-arhead')).display === 'none' && [...c.querySelectorAll('.t-acell .t-agm')].every(e => getComputedStyle(e).display !== 'none' && e.textContent.trim()); c.style.width = w0; return ok; }), 'a narrow Roles card labels every level and hides the header row');
   await own.select('select[data-wrp="kari@y.no"]', await own.evaluate(() => [...document.querySelectorAll('select[data-wrp="kari@y.no"] option')].find(o => /Fra et annet team/.test(o.textContent)).value));
   await own.evaluate(() => { const r = [...document.querySelectorAll('[data-wrn]')].find(i => i.value === 'Fra et annet team').closest('.t-arow'); r.querySelector('[data-wrn]').value = 'Leser LCC'; r.querySelector('[data-wrn]').dispatchEvent(new Event('change', { bubbles: true })); });
   await own.evaluate(() => document.querySelector('[data-act=accsave]').click());

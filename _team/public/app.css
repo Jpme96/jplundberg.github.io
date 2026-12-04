@@ -896,6 +896,11 @@ button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-si
 }
 @container (max-width: 600px) {   /* in the Settings sheet four levels side by side cut "Kan godkjenne" – two by two (live check 2026-12-01) */
   .t-arow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* two by two, every level says which area it is – a header row above two columns read as nonsense (JP 2026-12-04 13:49 "I struggle to see what is what") */
+  .t-arhead { display: none; }
+  .t-arname { grid-column: 1 / -1; } .t-arname small { display: block; }
+  .t-acell .t-agm { display: block; }
+  .t-arow + .t-arow { padding-top: 12px; }
   .t-aown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .t-ipnavb { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
