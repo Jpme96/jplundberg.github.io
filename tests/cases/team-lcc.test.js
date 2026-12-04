@@ -116,7 +116,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, n => document.querySelectorAll('#opts .opt').length === n + 1 && /\(kopi\)/.test(document.querySelector('#opts').textContent), 15000, nA), 'LCC: ⋯ → Kopier copies an alternative');
   await own.evaluate(() => { const b = [...document.querySelectorAll('#opts [data-omenu]')].pop(); b.click(); document.querySelector('#opts .lmenu:not(.hide) [data-orm]').click(); });
   check(await until(own, n => document.querySelectorAll('#opts .opt').length === n && !document.querySelector('#lcUndo').classList.contains('hide'), 15000, nA), 'LCC: Fjern takes it out and offers Angre');
-  check(await own.evaluate(() => [...document.querySelectorAll('#opts .opt')].every(o => o.lastElementChild.matches('button[data-use]'))), 'LCC: the choose button is the last thing in every card');
+  check(await own.evaluate(() => [...document.querySelectorAll('#opts .opt')].every(o => o.lastElementChild.matches('button[data-use]')) && getComputedStyle(document.querySelector('#skipW')).display === 'none'), 'LCC: the choose button is the last thing in every card');
   /* the Bygget card reads the register (JP 2026-12-04): no fields of its own, Endre bygg opens the register's form */
   await own.evaluate(() => document.querySelector('[data-step="0"]').click()); await own.evaluate(() => document.querySelector('[data-tab="setup"]').click());
   check(await until(own, () => /Madeupveien 1/.test((document.querySelector('#bdView') || {}).textContent || '') && /4[\s ]200 m² BTA/.test(document.querySelector('#bdView').textContent) && !document.querySelector('[data-bd="type"]')), 'LCC’s Bygget card shows the register’s building, with no fields of its own');
