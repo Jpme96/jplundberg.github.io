@@ -178,6 +178,13 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await (async () => { for (let i = 0; i < 40; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && bl.del && lcr && lcr.del) return true; await sl(200); } return false; })(), 'deleting the building deletes its LCC too');
   await own.evaluate(() => { const u = document.querySelector('#toast button'); u && u.click(); });
   check(await (async () => { for (let i = 0; i < 40; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && !bl.del && lcr && !lcr.del) return true; await sl(200); } return false; })(), 'Angre brings the building and its LCC back');
+  /* a building that goes away under the open LCC (live errors 2026-12-03: «reading 'e'» in lcc.js) – nothing may throw */
+  const e0 = errs.length;
+  await own.evaluate(() => { location.hash = '#lcc=' + (window.TeamLcc.cur() || '') + '&a'; });
+  await sl(800);
+  await own.evaluate(() => { window.TeamLcc._stale('bdgone0000000001'); const x = document.querySelector('#repXls'); if (x) x.click(); try { const m = window.TeamLcc.menu(); if (m && m.set) m.set(m.st); } catch (e) { throw e; } document.querySelectorAll('#lccRoot [data-bm], #lccRoot [data-bd]').forEach(i => i.dispatchEvent(new Event('change', { bubbles: true }))); window.TeamLcc.refresh(); });
+  await sl(800);
+  check(errs.length === e0, 'a building gone under the open LCC throws nothing ' + JSON.stringify(errs.slice(e0, e0 + 2)));
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });
