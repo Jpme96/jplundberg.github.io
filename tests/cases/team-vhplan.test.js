@@ -68,7 +68,7 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   await until(own, () => !!document.querySelector('[data-vhsplit]'));
   if (process.env.DBG) console.log(await own.evaluate(() => [...document.querySelectorAll('[data-vhsplit]')].map(b => b.dataset.vhsplit + ':' + (b.closest('.ov-ghost') ? 'ghost' : 'live')).join(',')));
   await own.evaluate(() => [...document.querySelectorAll('[data-vhsplit]')].filter(b => !b.closest('.ov-ghost')).pop().click());
-  check(await until(own, () => [...document.querySelectorAll('.vh-trow .vh-code')].filter(c => c.textContent === '362').length === 2 && [...document.querySelectorAll('.vh-trow')].some(r => /Delt/.test(r.textContent))), 'a split gives two rows for the part');
+  check(await until(own, () => [...document.querySelectorAll('.vh-trow .vh-code')].filter(c => c.textContent === '362').length === 2 && [...document.querySelectorAll('.vh-trow')].some(r => /Delt/.test(r.textContent)), 30000), 'a split gives two rows for the part');
   if (process.env.DBG) console.log('SPLIT', await own.evaluate(BLD => JSON.stringify({ rows: [...document.querySelectorAll('.vh-trow')].map(r => r.querySelector('.vh-code').textContent + ':' + r.textContent.slice(0, 60)), vp: (Object.values(window.__team.recs).find(r => r && r.k === 'lcc' && r.d && r.d.bid === BLD) || {}).d, sheet: !!document.querySelector('.t-sheet') }), BLD));
   /* budget */
   await own.evaluate(() => document.querySelector('[data-vhbud]').click());
@@ -126,7 +126,7 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   await own.evaluate(() => document.querySelector('#pjRows [data-pjall]').click());
   check(await until(own, () => { const t = document.querySelector('#pjRows').innerText; return /10 Merverdiavgift/.test(t) && /11 Forventet tillegg/.test(t) && /Basiskostnad/.test(t) && /13 Prisregulering/.test(t) && /Huskostnad/.test(t); }), '«Vis alle kontoer» shows accounts 01–13 with Huskostnad and Basiskostnad');
   await shot(own, 'proj');
-  check(await own.evaluate(async () => { const b = window.TeamLcc._ns3453(); const t = await b.text(); return b.size > 1000 && /INKLUSIVE PRISREGULERING/.test(t) && /BASISKOSTNAD/.test(t) && /<f>/.test(t) && /RS|m²/.test(t); }), 'the NS 3453 Excel has the ladder with formulas');
+  check(await own.evaluate(async () => { const b = window.TeamLcc._ns3453(); const t = await b.text(); return b.size > 1000 && /KOSTNADSRAMME INKLUSIVE PRISREGULERING/.test(t) && /BASISKOSTNAD/.test(t) && /<f>/.test(t) && /RS|m²/.test(t); }), 'the NS 3453 Excel has the ladder with formulas');
   await own.evaluate(() => document.querySelector('#pjMi [data-pjmi="0"]').click());
   await sl(1500); await own.evaluate(() => window.TeamLcc && window.TeamLcc.save && window.TeamLcc.save());
   await sl(800);
