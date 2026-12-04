@@ -701,7 +701,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '9630a71f394b';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'b6de0a5d4cb7';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2166,7 +2166,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (lccSees()) out += '<section class="t-card t-bglcc"><div class="t-bgch"><p class="t-h">LCC</p><button class="t-btn ghost sm" type="button" data-act="bldlcc" data-id="' + id + '">' + (hasL ? L('Open the LCC', 'Åpne LCC-en') : L('Make its LCC', 'Lag LCC-en')) + '</button></div><p class="t-small">' + (hasL ? L('One LCC per building – status: ', 'Én LCC per bygg – status: ') + esc(lcN) + '.' : L('No LCC yet.', 'Ingen LCC ennå.')) + '</p></section>';
     return out + '</div></div>'; }
   /* the building's documentation per NS code (Dokumentasjon i ringen, JP 2026-12-04): approved FDV, delivered but not approved, and – most important – findings and tiltak with no FDV; the next befaring reads from here */
-  function bldDocCard(id, ins0) { var dl = docLinesB(id), by = {}, nm = function (c) { return nsName(c) || ''; };
+  function bldDocCard(id, ins0) { var dl = docLinesB(id), by = {}, nm = function (c) { return (window.TeamInsp && window.TeamInsp.ns3 && window.TeamInsp.ns3(c)) || (c.length === 3 ? '' : nsName(c)) || ''; };   /* the three-digit part's own name (nsName gave the two-digit group: 255 read «Dekker») */
     dl.forEach(function (l) { var c = String(l.code).slice(0, 3); if (!c) return; by[c] = by[c] || { c: c, ls: [], tg: null, tk: 0 }; });
     Object.keys(by).forEach(function (c) { by[c].ls = docFor(id, c).lines; });   /* the newest delivery for the code decides */
     if (ins0) list('inf').filter(function (f) { return f.d.pi === ins0.id && f.d.code; }).forEach(function (f) { var c = String(f.d.code).split('.')[0].slice(0, 3); if (c.length < 3) return; var g = by[c] = by[c] || { c: c, ls: [], tg: null, tk: 0 }; var tg = String(f.d.tg); if (/^[0-3]$/.test(tg) && (g.tg == null || +tg > +g.tg)) g.tg = tg; if ((f.d.tt && f.d.tt.length) || +f.d.cost > 0 || f.d.action) g.tk++; });
