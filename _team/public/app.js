@@ -701,7 +701,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '61033bcd542f';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '9630a71f394b';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2166,7 +2166,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (lccSees()) out += '<section class="t-card t-bglcc"><div class="t-bgch"><p class="t-h">LCC</p><button class="t-btn ghost sm" type="button" data-act="bldlcc" data-id="' + id + '">' + (hasL ? L('Open the LCC', 'Åpne LCC-en') : L('Make its LCC', 'Lag LCC-en')) + '</button></div><p class="t-small">' + (hasL ? L('One LCC per building – status: ', 'Én LCC per bygg – status: ') + esc(lcN) + '.' : L('No LCC yet.', 'Ingen LCC ennå.')) + '</p></section>';
     return out + '</div></div>'; }
   /* the building's documentation per NS code (Dokumentasjon i ringen, JP 2026-12-04): approved FDV, delivered but not approved, and – most important – findings and tiltak with no FDV; the next befaring reads from here */
-  function bldDocCard(id, ins0) { var dl = docLines(id), by = {}, nm = function (c) { return nsName(c) || ''; };
+  function bldDocCard(id, ins0) { var dl = docLinesB(id), by = {}, nm = function (c) { return nsName(c) || ''; };
     dl.forEach(function (l) { var c = String(l.code).slice(0, 3); if (!c) return; by[c] = by[c] || { c: c, ls: [], tg: null, tk: 0 }; });
     Object.keys(by).forEach(function (c) { by[c].ls = docFor(id, c).lines; });   /* the newest delivery for the code decides */
     if (ins0) list('inf').filter(function (f) { return f.d.pi === ins0.id && f.d.code; }).forEach(function (f) { var c = String(f.d.code).split('.')[0].slice(0, 3); if (c.length < 3) return; var g = by[c] = by[c] || { c: c, ls: [], tg: null, tk: 0 }; var tg = String(f.d.tg); if (/^[0-3]$/.test(tg) && (g.tg == null || +tg > +g.tg)) g.tg = tg; if ((f.d.tt && f.d.tt.length) || +f.d.cost > 0 || f.d.action) g.tk++; });
@@ -2191,7 +2191,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var DST = { ok: [L('Approved', 'Godkjent'), 'ok'], recv: [L('To approve', 'Til godkjenning'), 'soon'], missing: [L('Not delivered', 'Ikke levert'), 'bad'], rej: [L('Not approved', 'Ikke godkjent'), 'bad'], cmt: [L('Comments', 'Kommentarer'), 'soon'], na: [L('Not relevant', 'Ikke relevant'), 'na'] };
   function codeHit(lc, c) { lc = String(lc || ''); c = String(c || '').split('.')[0]; return !!c && lc.indexOf(c) === 0; }
   function bnoOf(bid) { var r = S.recs[bid]; return r && !r.del && r.d && r.k === 'bld' ? String(r.d.bid || '') : String(bid || ''); }   /* a register id or a building number */
-  function docLines(bid) { var b = bnoOf(bid), t = docRO(), out = []; if (!b || !dtabsOn().length || !sees('docs')) return out;
+  function docLinesB(bid) { var b = bnoOf(bid), t = docRO(), out = []; if (!b || !dtabsOn().length || !sees('docs')) return out;
     (t.dctl || []).forEach(function (p) { if (!pHasB(p, b)) return; var F = {}; (p.files || []).forEach(function (f) { F[f.id] = f; });
       (p.lines || []).forEach(function (l) { var fs = (l.files || []).map(function (x) { return F[x]; }).filter(Boolean), yr = l.sa ? +String(l.sa).slice(0, 4) : 0;
         if (!yr) fs.forEach(function (f) { var y = f.lm ? +String(f.lm).slice(0, 4) : 0; if (y > yr) yr = y; });
@@ -2199,7 +2199,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         out.push({ pid: p.id, pname: p.name || '', lid: l.id, code: String(l.code || ''), sys: l.sys || '', type: l.type || '', st: DST[l.st] ? l.st : 'missing', files: fs.map(function (f) { return { name: f.name || '', mp: (f.cc && f.cc.mp) || '' }; }), yr: yr || 0, href: '#dc=' + p.id + '&l=' + l.id }); }); });
     return out; }
   /* the newest delivery wins: the project whose approved or received lines for the code are newest – its year, its product, its lines */
-  function docFor(bid, c) { var A = docLines(bid).filter(function (x) { return codeHit(x.code, c); }), got = A.filter(function (x) { return x.st === 'ok' || x.st === 'recv'; }).sort(function (a, b) { return b.yr - a.yr; }), best = got[0] || A[0] || null, mp = '';
+  function docFor(bid, c) { var A = docLinesB(bid).filter(function (x) { return codeHit(x.code, c); }), got = A.filter(function (x) { return x.st === 'ok' || x.st === 'recv'; }).sort(function (a, b) { return b.yr - a.yr; }), best = got[0] || A[0] || null, mp = '';
     var L0 = best ? A.filter(function (x) { return x.pid === best.pid; }) : [];
     L0.forEach(function (x) { x.files.forEach(function (f) { if (!mp && f.mp) mp = f.mp; }); });
     return { lines: L0, all: A, yr: got[0] ? got[0].yr : 0, mp: mp, pid: best ? best.pid : '', pname: best ? best.pname : '', st: DST }; }
