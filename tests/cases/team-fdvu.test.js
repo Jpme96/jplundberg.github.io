@@ -82,7 +82,7 @@ const live = el => el && !el.closest('.ov-ghost');
   await own.evaluate(() => document.querySelector('#fdRoot .fd-et .fd-blink').click());
   check(await until(own, () => { const p = document.querySelector('.fd-pop'); return p && /Planveien 2/.test(p.textContent) && /Avvik/.test(p.textContent) && /Anlegg/.test(p.textContent) && !!p.querySelector('[data-bkm]') && !!p.querySelector('a[href^="#bg="]'); }), 'a building name opens its popup with Drift, the befaring, ⋯ and «Åpne bygget»');
   await shot(own, 'popup');
-  await own.keyboard.press('Escape');
+  await own.evaluate(() => { location.hash = '#drift=av'; }); check(await until(own, () => !document.querySelector('.fd-pop')), 'the popup closes when the page changes');
   /* Avvik: in Drift and in Oppgaver; closing asks the cost */
   await own.evaluate(() => { location.hash = '#drift=av'; });
   check(await until(own, () => /Reim slitt/.test((document.querySelector('#fdRoot .fd-av') || {}).textContent || '')), 'the avvik is in Drift › Avvik');

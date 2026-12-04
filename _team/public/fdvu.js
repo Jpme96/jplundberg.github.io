@@ -540,6 +540,7 @@
   document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('.fd-drop'); if (d) d.classList.remove('on'); });
   document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('.fd-drop'); if (!d || !DONE) return; e.preventDefault(); d.classList.remove('on'); [].forEach.call(e.dataTransfer.files || [], function (x) { if (x.size <= 55 * 1048576) DONE.files.push(x); }); filesShow(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') popClose(); });
+  window.addEventListener('hashchange', popClose);   /* the building's popup never stays over another page (live check 2026-12-04) */
 
   window.TeamFd = { mount: mount, route: route, refresh: refresh, bldCard: bldCard, bPop: bPop, regFor: regFor, regParts: regParts, costAsk: costAsk, avSheet: function (id) { avForm(id); }, sugN: function (b) { return suggest(b).n; },
     lists: { types: typesSheet, life: lifeSheet, mal: malSheet }, host: function (h) { if (!H) H = h; } };
