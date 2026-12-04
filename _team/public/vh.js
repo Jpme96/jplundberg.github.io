@@ -19,7 +19,9 @@
   const BST = { ib: ['I bruk', 'ok'], ub: ['Under bygging', 'plan'], so: ['Solgt', 'na'], rv: ['Revet', 'na'], uv: ['Under vurdering', 'soon'] };
   const LST = { utkast: ['Utkast', 'na'], til: ['Til godkjenning', 'soon'], ok: ['Godkjent', 'ok'] };
   const tag = (t, c) => `<span class="stt stt-${c}">${esc(t)}</span>`;
-  const route = () => { const m = location.hash.match(/^#lcc=([a-z0-9]+)(&a)?(&k)?/i); if (!m) return ''; if (m[2]) { V.mode[m[1]] = 'lcc'; history.replaceState(null, '', '#lcc=' + m[1]); if (m[3]) toProj(m[1]); } return m[1]; };
+  /* A building has two pages (JP 2026-12-05 00:12 "split it up properly"): its Vedlikeholdsplan under Vedlikehold (#lcc=<id>) and its LCC analysis under Utvikling (#ut=<id>, &k = straight to the NS 3453 calculation). The old #lcc=<id>&a goes to Utvikling. */
+  const ctx = () => /^#ut=/.test(location.hash) ? 'ut' : 'vh';
+  const route = () => { const m = location.hash.match(/^#(lcc|ut)=([a-z0-9]+)(&a)?(&k)?/i); if (!m) return ''; if (m[1] === 'lcc' && m[3]) { location.replace('#ut=' + m[2] + (m[4] ? '&k' : '')); return m[2]; } if (m[1] === 'ut' && m[4]) { history.replaceState(null, '', '#ut=' + m[2]); toProj(m[2]); } return m[2]; };
   /* «Åpne kalkylen» in Utvikling (#lcc=<id>&a&k) goes straight to Prosjektkostnad – the NS 3453 calculation (JP 2026-12-04 23:55: the two tabs opened the same thing) */
   function toProj(id) { let n = 0; const go = () => { const T = window.TeamLcc; const up = T && T.showProj && document.querySelector('#lccRoot [data-step="2"]'); if (up && T.cur() !== id) T.open(id); if (up && T.cur() === id) { T.showProj(); return; } if (++n < 80) setTimeout(go, 150); }; setTimeout(go, 80); }
 
@@ -71,13 +73,13 @@
 
   /* ---------- mount ---------- */
   function mount(el, host) { H = host; R = el; el.classList.add('vhx');
-    if (!inited) { inited = true; window.addEventListener('hashchange', () => { if (R && R.isConnected && /^#lcc/.test(location.hash)) draw(); }); attach(); }
+    if (!inited) { inited = true; window.addEventListener('hashchange', () => { if (R && R.isConnected && /^#(lcc|ut=)/.test(location.hash)) draw(); }); attach(); }
     if (H.docsReady) H.docsReady(); if (H.inspReady) H.inspReady().then(() => { if (R && R.isConnected) draw(); });
     draw(); }
   function refresh() { if (!R || !R.isConnected) return; const a = document.activeElement; if (a && R.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; draw(); }
   function draw() { if (!R || !R.isConnected) return; const id = route(), b = id && recs()[id];
     const lr = document.getElementById('lccRoot');
-    if (id && b && !b.del && b.d) building(b, lr); else { if (lr) lr.hidden = true; portfolio(); } }
+    if (id && b && !b.del && b.d) building(b, lr); else { if (lr) lr.hidden = true; if (ctx() === 'ut') { location.replace('#ut'); return; } portfolio(); } }
 
   /* ---------- the portfolio ---------- */
   function fit(r) { const d = r.d, q = V.q.toLowerCase(); if (q && ![d.adr, d.bn, d.bid, d.eid, d.en, d.type, d.ns].join(' ').toLowerCase().includes(q)) return false;
@@ -133,12 +135,12 @@
     a.href = URL.createObjectURL(blob); a.download = ('Vedlikehold ' + (P.en || e)).replace(/[\\/:*?"<>|,;]/g, ' ').trim() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 
   /* ---------- one building ---------- */
-  function building(b, lr) { const d = b.d, s = sums(b), bf = bfOf(b), vp = vpOf(b.id), mode = V.mode[b.id] || 'vp', L = recs()[lcId(b.id)], ls0 = (L && !L.del && L.d && L.d.st && L.d.st.ST && L.d.st.ST.s) || 'utkast', TL = window.TeamLcc, lm = TL && TL.cur && TL.cur() === b.id && TL.menu(), ls = LST[lm && lm.st] ? lm.st : LST[ls0] ? ls0 : 'utkast';
+  function building(b, lr) { const d = b.d, s = sums(b), bf = bfOf(b), vp = vpOf(b.id), mode = ctx() === 'ut' ? 'lcc' : 'vp', L = recs()[lcId(b.id)], ls0 = (L && !L.del && L.d && L.d.st && L.d.st.ST && L.d.st.ST.s) || 'utkast', TL = window.TeamLcc, lm = TL && TL.cur && TL.cur() === b.id && TL.menu(), ls = LST[lm && lm.st] ? lm.st : LST[ls0] ? ls0 : 'utkast';
     const ps = H.bldProjects ? H.bldProjects(String(d.bid || ''), b.id) : [], ins = list('insp').filter(x => x.d.v === 2 && (x.d.bld === b.id || (d.bid && String(x.d.bid || '') === String(d.bid))));
-    let h = `<a class="vh-back" href="#lcc">‹ Portefølje</a><p class="t-kick">${esc([d.eid ? 'Eiendom ' + d.eid : '', d.bn, d.bid ? 'bygg ' + d.bid : ''].filter(Boolean).join(' · '))}</p>
+    let h = `${mode === 'lcc' ? '<a class="vh-back" href="#ut">‹ Utvikling</a>' : '<a class="vh-back" href="#lcc">‹ Portefølje</a>'}<p class="t-kick">${esc([mode === 'lcc' ? 'LCC-analyse' : 'Vedlikeholdsplan', d.eid ? 'Eiendom ' + d.eid : '', d.bn, d.bid ? 'bygg ' + d.bid : ''].filter(Boolean).join(' · '))}</p>
       <div class="vh-th"><h1 class="vh-h1">${esc(d.adr || d.en || label(d))}</h1>${tag(BST[d.st || 'ib'][0], BST[d.st || 'ib'][1])}${tag('LCC: ' + LST[ls][0], LST[ls][1])}<span class="vh-sp"></span>${mode === 'vp' && s.it.length ? '<span class="t-bkw"><button type="button" class="t-btn ghost sm" data-vh="dlm" data-to="b">Last ned ▾</button></span>' : ''}<span class="t-bkw"><button type="button" class="t-btn ghost sm vh-sw" data-vh="sw"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h9l-2.5-2.5M13 11H4l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Bytt bygg</button></span><span class="t-bkw"><button type="button" class="t-bkmore" data-vh="more" aria-label="Mer for bygget">⋯</button></span></div>
       <p class="vh-live">${esc([typeOf(d), d.bta ? nf(d.bta) + ' m² BTA' : '', d.year ? 'tatt i bruk ' + d.year : ''].filter(Boolean).join(' · '))}${s.n0 ? ` · <b>${s.n0} tiltak må gjøres nå</b>` : ''}${s.it.length ? ` · snitt <b>${nf(s.avg)} kr i året</b> de neste 10 årene` : ''} · <a href="#bg=${b.id}">${ps.length} ${ps.length === 1 ? 'prosjekt' : 'prosjekter'}</a> · <a href="#bg=${b.id}">${ins.length} ${ins.length === 1 ? 'befaring' : 'befaringer'}</a></p>
-      <div class="vh-mode" role="tablist"><button type="button" data-vhmode="vp"${mode === 'vp' ? ' class="on"' : ''}><b>Vedlikeholdsplan</b><small>Hva koster bygget, og hva gjør vi først</small></button><button type="button" data-vhmode="lcc"${mode === 'lcc' ? ' class="on"' : ''}><b>LCC-analyse</b><small>Full analyse og rapport etter standardene</small></button></div>`;
+      <p class="vh-other">${mode === 'lcc' ? `<button type="button" class="t-inlink" data-vhmode="vp">Byggets vedlikeholdsplan (Vedlikehold) ›</button>` : `<button type="button" class="t-inlink" data-vhmode="lcc">Byggets LCC-analyse (Utvikling) ›</button>`}</p>`;
     if (mode === 'vp') h += plan(b, s, bf, vp);
     R.innerHTML = h;
     if (lr) { lr.hidden = mode !== 'lcc'; lr.classList.add('lcx-vh'); if (TL && TL.open && (!TL.cur || TL.cur() !== b.id)) TL.open(b.id); }
@@ -191,7 +193,7 @@
     btn.parentNode.appendChild(pop); setTimeout(() => { const i = pop.querySelector('input'); i && i.focus(); }, 0); }
   function closePops() { document.querySelectorAll('.vh-swpop, .vh-dlpop').forEach(p => p.remove()); }
   function go(id) { closePops(); if (id) { let rec = []; try { rec = JSON.parse(localStorage.getItem('team.vh.rec') || '[]'); } catch (e) {} rec = [id].concat(rec.filter(x => x !== id)).slice(0, 6); try { localStorage.setItem('team.vh.rec', JSON.stringify(rec)); } catch (e) {} }
-    location.hash = id ? '#lcc=' + id : '#lcc'; scrollTo(0, 0); }
+    location.hash = id ? (ctx() === 'ut' ? '#ut=' : '#lcc=') + id : ctx() === 'ut' ? '#ut' : '#lcc'; scrollTo(0, 0); }
   /* Dokumentasjon i ringen: ticked tiltak → one requirements project in Documentation (the building set, the lines from the codes – untick what you don't need) */
   let PJ = null;
   async function pjSheet(b) { const it = items(b).filter(t => V.sel[t.key] && !t.pj && OPEN(t)); if (!it.length) return; const codes = [...new Set(it.map(t => String(t.code).split('.')[0]).filter(Boolean))];
@@ -348,8 +350,8 @@
       const ck = t.closest('.vh-ck'); if (ck) { const i = ck.querySelector('input'); if (t !== i) return; const id = i.dataset.vhcmp; if (i.checked) { if (V.cmp.length >= 4) { i.checked = false; H.toast('Du kan sammenligne opptil 4 bygg'); return; } V.cmp.push(id); } else V.cmp = V.cmp.filter(x => x !== id); cmpBar(); return; }
       const row = t.closest('[data-vhb]'); if (row) { go(row.dataset.vhb); return; }
       const sg = t.closest('[data-vhseg] button'); if (sg) { const w = sg.parentNode.dataset.vhseg; V[w] = w === 'span' ? +sg.dataset.v : sg.dataset.v; draw(); return; }
-      const al = t.closest('[data-vhalt]'); if (al) { const id = route(), c = al.dataset.vhalt; V.mode[id] = 'lcc'; draw(); setTimeout(() => { if (window.TeamLcc && window.TeamLcc.showAlt) window.TeamLcc.showAlt(c); }, 50); return; }
-      const md = t.closest('[data-vhmode]'); if (md) { V.mode[route()] = md.dataset.vhmode; draw(); return; }
+      const al = t.closest('[data-vhalt]'); if (al) { const id = route(), c = al.dataset.vhalt; location.hash = '#ut=' + id; let n = 0; const go2 = () => { const T = window.TeamLcc, up = T && T.showAlt && document.querySelector('#lccRoot [data-step="1"]'); if (up && T.cur() !== id) T.open(id); if (up && T.cur() === id) { T.showAlt(c); return; } if (++n < 80) setTimeout(go2, 150); }; setTimeout(go2, 80); return; }
+      const md = t.closest('[data-vhmode]'); if (md) { location.hash = (md.dataset.vhmode === 'lcc' ? '#ut=' : '#lcc=') + route(); scrollTo(0, 0); return; }
       const sm = t.closest('[data-vhstm]'); if (sm) { if (sm.parentNode.querySelector('.vh-stpop')) { closePops(); return; } stPop(sm, sm.dataset.vhstm); return; }
       const fk = t.closest('[data-vhfk]'); if (fk) { const b = recs()[route()], it = b && itOf(b, fk.dataset.vhfk); if (it) fkSheet(b, it); return; }
       const ss = t.closest('[data-vhstset]'); if (ss) { closePops(); const b = recs()[route()]; if (b) stSet(b, ss.dataset.vhstset, ss.dataset.v); return; }

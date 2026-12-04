@@ -157,7 +157,7 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   check(await until(own, () => document.querySelectorAll('#pjQty [data-pq]').length >= 1 && document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#pjQty input, #pjRows input, #pjRows td.n, #pjTiles .tile')].every(i => i.getBoundingClientRect().right <= innerWidth + 1)), 'Prosjektkostnad fits a phone');
   await shot(own, 'projphone');
   await own.evaluate(BLD => { location.hash = '#lcc=' + BLD; }, BLD);
-  await until(own, () => !!document.querySelector('[data-vhmode="vp"]'), 15000); await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click());
+  await until(own, () => !!document.querySelector('.vh-other'), 15000); await own.evaluate(() => (document.querySelector('[data-vhmode="vp"]') || { click() {} }).click());
   check(await until(own, () => document.querySelectorAll('.vh-trow').length >= 2 && document.documentElement.scrollWidth <= innerWidth + 1, 15000), 'the plan fits a phone');
   await shot(own, 'phone');
   if (process.env.DBG) console.log(await own.evaluate(BLD => JSON.stringify({ ti: !!window.TeamInsp, po: window.TeamInsp && window.TeamInsp.planOf ? window.TeamInsp.planOf('inplan000000new1') : 'none', rows: [...document.querySelectorAll('.vh-trow')].length }), BLD));

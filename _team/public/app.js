@@ -661,7 +661,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
-  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc' || /^lcc=/.test(h)) return lccSees() ? 'lcc' : 'overview'; if (h === 'ut') return lccSees() ? 'ut' : 'overview'; if (/^(fo|dd=)/.test(h)) return pageOn('fo') && sees('fo') ? 'fo' : 'overview'; if (/^drift(=|$)/.test(h)) return pageOn('dr') && sees('drift') ? 'dr' : 'overview';   /* FDVU (JP 2026-12-04): Forvaltning (#fo, #fo=ks, #dd=<case>), Drift (#drift, #drift=av|an – #dr= is a Documentation requirements project), Utvikling (#ut) */ if (/^bg=/.test(h)) return 'bld'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
+  S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc' || /^lcc=/.test(h)) return lccSees() ? 'lcc' : 'overview'; if (h === 'ut') return lccSees() ? 'ut' : 'overview'; if (/^ut=/.test(h)) return lccSees() ? 'utb' : 'overview';   /* a building's LCC analysis, under Utvikling (2026-12-05) */ if (/^(fo|dd=)/.test(h)) return pageOn('fo') && sees('fo') ? 'fo' : 'overview'; if (/^drift(=|$)/.test(h)) return pageOn('dr') && sees('drift') ? 'dr' : 'overview';   /* FDVU (JP 2026-12-04): Forvaltning (#fo, #fo=ks, #dd=<case>), Drift (#drift, #drift=av|an – #dr= is a Documentation requirements project), Utvikling (#ut) */ if (/^bg=/.test(h)) return 'bld'; if ((/^(meetings$|m=)/.test(h) && !sees('meet')) || (h === 'actions' && !sees('act'))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
     return /^(overview|meetings|actions|docs|lcc)$/.test(h) ? h : 'overview'; };
   window.addEventListener('hashchange', function () { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); });
 
@@ -703,7 +703,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'b88c248610c1';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'efd86991af04';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -741,7 +741,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     else if (/^search=/.test(h)) body = viewSearch(decodeURIComponent(h.slice(7)));
     else if (/^in=/.test(h)) body = viewInsp(h.slice(3));
     else if (/^bg=/.test(h)) body = viewBld(h.slice(3));
-    else body = ({ overview: viewOverview, meetings: viewMeetings, actions: viewActions, docs: viewDocs, insp: viewInspPage, lcc: viewLcc, ut: viewUt, fo: viewFd, dr: viewFd })[S.tab()]();
+    else body = ({ overview: viewOverview, meetings: viewMeetings, actions: viewActions, docs: viewDocs, insp: viewInspPage, lcc: viewLcc, utb: viewLcc, ut: viewUt, fo: viewFd, dr: viewFd })[S.tab()]();
     var tab = S.tab();
     var dKey = function (d) { var sm = d.querySelector('summary'); return d.className + '|' + (sm ? sm.textContent.trim() : ''); }, dWas = {};
     [].forEach.call($app.querySelectorAll('details'), function (d) { if (!d.closest('.dc-host, #wkDocCtl, #wkDocReq')) dWas[dKey(d)] = d.open; });   /* a box you opened or closed stays that way when the page is drawn again (JP 2026-11-17 19:59) */
@@ -777,7 +777,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       ['fo', 'house', L('Management', 'Forvaltning'), 'fo', 0, pageOn('fo') && sees('fo'), L('Property (FDVU)', 'Eiendom (FDVU)')], ['dr', 'wrench', L('Operation', 'Drift'), 'drift', 1, pageOn('dr') && sees('drift')],
       ['vh', 'lcc', L('Maintenance', 'Vedlikehold'), lccSees() ? 'lcc' : 'insp', 1, vhOn], ['ut', 'rise', L('Development', 'Utvikling'), 'ut', 0, lccSees()],
       ['docs', 'docs', L('Documentation', 'Dokumentasjon'), 'docs', 1, dtabsOn().length && sees('docs'), L('Shared', 'Felles')]].filter(function (t) { return t[5] === undefined || t[5]; }); }
-  function menuCur(tab, h) { return tab === 'lcc' && /&a(&|$)/.test(h) ? 'ut' : tab === 'insp' || tab === 'lcc' ? 'vh' : tab; }
+  function menuCur(tab, h) { return tab === 'utb' || (tab === 'lcc' && /&a(&|$)/.test(h)) ? 'ut' : tab === 'insp' || tab === 'lcc' ? 'vh' : tab; }
   function menuHtml(tab, h) { var cur = menuCur(tab, h), all = menuItems(), many = all.length > 5, top = all.filter(function (t) { return t[4]; }), rest = all.filter(function (t) { return !t[4]; });
     if (many && top.length < 4) rest.slice(0, 4 - top.length).forEach(function (t) { t[4] = 1; });
     var over = many ? all.filter(function (t) { return !t[4]; }) : [], grpSeen = {};
@@ -2280,7 +2280,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (!k && !p) return null; var nm = (p || k).name || ''; if (!p) return { name: nm, st: 'req', href: '#dr=' + k.id };
     var ls = (p.lines || []).filter(function (l) { return codeHit(l.code, c); }), done = ls.length && ls.every(function (l) { return l.st === 'ok' || l.st === 'na'; });
     return { name: nm, st: done ? 'done' : 'go', href: '#dc=' + p.id }; }
-  function bldOpenLcc(id) { try { localStorage.setItem('team.lcc.cur', id); } catch (e) {} location.hash = '#lcc=' + id + '&a'; return; if (location.hash === '#lcc' && window.TeamLcc && window.TeamLcc.open) window.TeamLcc.open(id); else { location.hash = '#lcc'; if (window.TeamLcc && window.TeamLcc.open) setTimeout(function () { window.TeamLcc.open(id); }, 60); } }
+  function bldOpenLcc(id) { try { localStorage.setItem('team.lcc.cur', id); } catch (e) {} location.hash = '#ut=' + id; return; if (location.hash === '#lcc' && window.TeamLcc && window.TeamLcc.open) window.TeamLcc.open(id); else { location.hash = '#lcc'; if (window.TeamLcc && window.TeamLcc.open) setTimeout(function () { window.TeamLcc.open(id); }, 60); } }
   function bldNewProject(id) { try { sessionStorage.setItem('team.newbld', id); } catch (e) {} location.hash = '#docs'; var n = 0, iv = setInterval(function () { var b = document.querySelector('[data-dcnew]'); if (b || ++n > 60) { clearInterval(iv); if (b) b.click(); } }, 100); }
   function bldNewInsp(id) { inspReady().then(function () { if (window.TeamInsp && window.TeamInsp.newFor) window.TeamInsp.newFor(id); }); }
   /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */

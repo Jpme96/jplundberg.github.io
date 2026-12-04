@@ -185,7 +185,7 @@ PH = [
   # FDVU (2026-12-04 evening): actual cost in the plan, the register in LCC
   ("Fra Anlegg: montert", "From Components: installed"), ("avvik siste 2 år", "deviations in the last 2 years"), ("avvik kostet", "deviations cost"), ("levetid", "lifetime"),
   ("Hva kostet det?", "What did it cost?"), ("anslått", "estimated"), ("Faktisk kostnad (kr, ekskl. mva)", "Actual cost (kr, excl. VAT)"), ("Brukes i planen, rapporten og LCC. Du kan hoppe over og legge det inn senere.", "Used in the plan, the report and LCC. You can skip it and add it later."),
-  ("Hopp over", "Skip"), ("Under vurdering", "Under assessment"), ("Faktisk kostnad lagret", "Actual cost saved"), ("Endre faktisk", "Change actual"), ("Faktisk (kr)", "Actual (kr)"), ("Faktisk kostnad", "Actual cost"),
+  ("Hopp over", "Skip"), ("Byggets vedlikeholdsplan (Vedlikehold) ›", "The building’s maintenance plan (Maintenance) ›"), ("Byggets LCC-analyse (Utvikling) ›", "The building’s LCC analysis (Development) ›"), ("‹ Utvikling", "‹ Development"), ("Under vurdering", "Under assessment"), ("Faktisk kostnad lagret", "Actual cost saved"), ("Endre faktisk", "Change actual"), ("Faktisk (kr)", "Actual (kr)"), ("Faktisk kostnad", "Actual cost"),
 ]
 
 def main():

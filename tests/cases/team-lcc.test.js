@@ -76,11 +76,11 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.type('[data-vhq]', 'zzzz'); check(await until(own, () => !document.querySelector('.vh-row[data-vhb]') && /Ingen bygg passer/.test(document.querySelector('#vhRoot').textContent)), 'search narrows the list');
   await own.evaluate(() => { const i = document.querySelector('[data-vhq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await own.evaluate(() => document.querySelector('.vh-row[data-vhb] .vh-rn').click());
-  check(await until(own, () => /^#lcc=bd/.test(location.hash) && !!document.querySelector('.vh-mode') && /Madeupveien 1/.test(document.querySelector('.vh-h1').textContent)), 'a row opens the building’s page, its address as the title');
+  check(await until(own, () => /^#lcc=bd/.test(location.hash) && !!document.querySelector('.vh-other') && /Madeupveien 1/.test(document.querySelector('.vh-h1').textContent)), 'a row opens the building’s page, its address as the title');
   check(await own.evaluate(() => /Eiendom 99001/.test(document.querySelector('#vhRoot .t-kick').textContent) && /77001/.test(document.querySelector('#vhRoot .t-kick').textContent)), 'the kicker has the property and the building number');
   await own.evaluate(() => document.querySelector('[data-vh="sw"]').click()); check(await until(own, () => !!document.querySelector('.vh-swpop input') && !!document.querySelector('.vh-swpop .t-bkpi.cur')), 'Bytt bygg opens a list with a search');
   await own.keyboard.press('Escape'); check(await until(own, () => !document.querySelector('.vh-swpop')), 'and Esc closes it');
-  await own.evaluate(() => document.querySelector('[data-vhmode="lcc"]').click());
+  await own.evaluate(() => (document.querySelector('[data-vhmode="lcc"]') || { click() {} }).click());
   check(await until(own, () => !document.querySelector('#lccRoot').hidden && !!document.querySelector('#lccRoot #lcSteps') && getComputedStyle(document.querySelector('#lccRoot .top')).display === 'none'), 'LCC-analyse shows the analysis under the building’s own head');
   await own.evaluate(() => document.querySelector('[data-vh="more"]').click()); check(await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=open]') && !!document.querySelector('.t-bkmenu [data-bks=so]')), 'the ⋯ menu has Open, Edit, Status and Delete');
   await own.evaluate(() => document.querySelector('.t-bkmenu [data-bks=ub]').click());
@@ -132,8 +132,8 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => !!document.querySelector('#opts .opt .ofl:not(.hide) [data-of]') && !!document.querySelector('#opts .opt [data-on]')), 'the pen opens that alternative’s fields and name'); await shot(own, 'alt-pen');
   await own.evaluate(() => document.querySelector('#opts .opt .oed').click()); check(await until(own, () => !document.querySelector('#opts .ofl:not(.hide)')), 'and closes them again');
   /* Vedlikehold reads the LCC's tiltaksplan when there is no befaring or file, and a part with alternatives links to them */
-  await own.evaluate(() => { const id = location.hash.replace(/^#lcc=/, '').replace(/&.*$/, ''); location.hash = '#lcc'; setTimeout(() => { location.hash = '#lcc=' + id; }, 200); });
-  await until(own, () => !!document.querySelector('[data-vhmode="vp"]')); await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click());
+  await own.evaluate(() => { const id = location.hash.replace(/^#(lcc|ut)=/, '').replace(/&.*$/, ''); location.hash = '#lcc'; setTimeout(() => { location.hash = '#lcc=' + id; }, 200); });
+  await until(own, () => !!document.querySelector('.vh-other')); await own.evaluate(() => (document.querySelector('[data-vhmode="vp"]') || { click() {} }).click());
   check(await until(own, () => /LCC-analysens tiltaksplan/.test((document.querySelector('.vh-src') || {}).textContent || '') && document.querySelectorAll('.vh-trow').length > 0), 'Vedlikeholdsplan shows the LCC’s tiltaksplan when there is no befaring or file');
   check(await until(own, () => !!document.querySelector('.vh-alt[data-vhalt="325"]')), 'a tiltak whose part has alternatives says so'); await shot(own, 'vh-lccplan');
   await own.evaluate(() => document.querySelector('.vh-alt').click());

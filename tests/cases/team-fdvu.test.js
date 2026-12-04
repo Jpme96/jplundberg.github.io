@@ -127,13 +127,15 @@ const live = el => el && !el.closest('.ov-ghost');
   await shot(own, 'dd');
   /* Utvikling */
   await own.evaluate(() => { location.hash = '#ut'; });
-  check(await until(own, () => document.querySelectorAll('#fdRoot .fd-ut a[href*="&a"]').length === 2 && /Utvikling/.test(document.querySelector('.t-tabs [aria-current="true"]').textContent)), 'Utvikling lists each building’s LCC');
+  check(await until(own, () => document.querySelectorAll('#fdRoot .fd-ut a[href^="#ut="]').length === 2 && /Utvikling/.test(document.querySelector('.t-tabs [aria-current="true"]').textContent)), 'Utvikling lists each building’s LCC');
   await shot(own, 'ut');
   await own.evaluate(() => document.querySelector('#fdRoot [data-fdut="kal"]').click());
-  check(await until(own, () => document.querySelectorAll('#fdRoot .fd-utk a[href$="&a&k"]').length === 2 && !/Utkast/.test(document.querySelector('#fdRoot .fd-utk').textContent)), 'the Kalkyle tab is its own list – its links go to the calculation');
+  check(await until(own, () => document.querySelectorAll('#fdRoot .fd-utk a[href$="&k"]').length === 2 && !/Utkast/.test(document.querySelector('#fdRoot .fd-utk').textContent)), 'the Kalkyle tab is its own list – its links go to the calculation');
   await own.evaluate(() => document.querySelector('#fdRoot .fd-utk a').click());
   check(await until(own, () => { const p = document.querySelector('#lccRoot [data-pane="proj"]'); return p && !p.classList.contains('hide') && !document.querySelector('#lccRoot').hidden; }, 25000), '«Åpne kalkylen» opens straight on Prosjektkostnad (NS 3453)');
-  if (process.env.DBG) console.log('DBG', await own.evaluate(() => JSON.stringify({ h: location.hash, T: !!window.TeamLcc, sp: !!(window.TeamLcc && window.TeamLcc.showProj), cur: window.TeamLcc && window.TeamLcc.cur(), st2: !!document.querySelector('#lccRoot [data-step="2"]'), hid: (document.querySelector('#lccRoot') || {}).hidden, pane: (document.querySelector('#lccRoot [data-pane="proj"]') || {}).className, tabs: [...document.querySelectorAll('#lccRoot .tabs [data-tab]')].filter(b => b.classList.contains('on')).map(b => b.dataset.tab) })), errs);
+  check(await own.evaluate(() => /^#ut=/.test(location.hash) && /Utvikling/.test(document.querySelector('.t-tabs [aria-current="true"]').textContent) && /Utvikling/.test(document.querySelector('.vh-back').textContent) && !document.querySelector('.vh-mode') && !document.querySelector('.vh-trow')), 'the LCC page belongs to Utvikling: its menu item, its back link, no Vedlikeholdsplan on it');
+  await own.evaluate(() => document.querySelector('.vh-other [data-vhmode="vp"]').click());
+  check(await until(own, () => /^#lcc=/.test(location.hash) && /Vedlikehold/.test(document.querySelector('.t-tabs [aria-current="true"]').textContent) && document.querySelector('#lccRoot').hidden && !!document.querySelector('.vh-other [data-vhmode="lcc"]')), 'the building’s Vedlikeholdsplan is its own page under Vedlikehold, with a link across');
   /* the next befaring from the register (E) */
   await own.evaluate(() => { location.hash = '#insp'; });
   await until(own, () => !!window.TeamInsp, 15000);
