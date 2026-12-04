@@ -12,4 +12,7 @@ let ic = true; try { execSync('python3 cmd/icons.py --check', { cwd: R, stdio: '
 check(ic, 'every icon cmd uses is in its icon set (python3 cmd/icons.py)');
 const cfg = fs.readFileSync(path.join(R, '_cloudflare/wrangler.jsonc'), 'utf8');
 check(/"LiveRoom"/.test(cfg) && /"FILES"/.test(cfg) && /"DB"/.test(cfg) && /"VAULT"/.test(cfg) && /keep_vars"\s*:\s*true/.test(cfg), 'wrangler.jsonc keeps all bindings and keep_vars');
+/* Vedlikehold/LCC's English words are made from _team/tx-en.py (2026-12-04) */
+let okT = true; try { execSync('python3 _team/tx-en.py --check', { cwd: R, stdio: 'pipe' }); } catch (e) { okT = false; }
+check(okT, 'vh-en.js is up to date (python3 _team/tx-en.py)');
 done();

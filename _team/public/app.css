@@ -94,7 +94,6 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 @media (prefers-reduced-motion: reduce) { .t-toast { transition: opacity .2s; transform: translateX(-50%); } }
 .t-toast.undo { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
 .t-undo { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; padding: 4px 2px; cursor: pointer; }
-.t-log li { font-size: 14px; min-height: 0; padding: 9px 14px; }
 .t-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .t-hide { display: none !important; }
 .t-printonly { display: none; }
@@ -240,8 +239,6 @@ a.t-icon { text-decoration: none; }
   .t-tcols .t-inv { width: auto; display: inline-flex; padding: 0 22px; }
   .t-tcols .t-col > .t-card:first-child, .t-tcols .t-col > details:first-child { margin-top: 0; }
 }
-.t-logall { margin-top: 10px; }
-.t-sheet-log .t-log { max-height: calc(var(--tvh, 1vh) * 60); overflow: auto; }
 /* the meeting editor as a popup (JP 2026-11-17 21:39); popups leave the menu free and blur what is behind them (21:39/21:43) */
 .t-edov { position: fixed; inset: 0; z-index: 15; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px; overflow: auto; overscroll-behavior: contain; background: rgba(0, 0, 0, .45); }
 .t-edsheet { width: min(640px, 100%); margin: auto 0; background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 6px 20px 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
@@ -888,10 +885,9 @@ button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-si
 .t-asave { justify-content: flex-end; }
 /* a narrower card (the Settings sheet, a phone): a role's name on its own line, the four areas under it with their names */
 @container (max-width: 760px) {
-  .t-arhead { display: none; }
-  .t-arow { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* five areas since LCC (2026-12-03) */
-  .t-arname { grid-column: 1 / -1; }
-  .t-acell .t-agm { display: block; }
+  .t-arow { grid-template-columns: minmax(120px, 1.1fr) repeat(5, minmax(0, 1fr)); gap: 6px; }   /* JP 2026-12-04 "Roles as a table": the Settings sheet keeps the table – roles down, areas across */
+  .t-arow select.t-lv { font-size: 12px; padding: 7px 20px 7px 7px; background-position: right 5px center; }
+  .t-arname small { display: none; }
   .t-aperson { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .t-awrsel, .t-amenu { grid-column: 2 / -1; }
   .t-appbtn { grid-column: 3; grid-row: 1; }
@@ -1448,3 +1444,42 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 @media (max-width: 420px) { .t-tabs { gap: 2px; padding-left: 4px; padding-right: 4px; } .t-tabs button { font-size: 12px; } }
 .vh-none { color: var(--muted); font-weight: 400; }
 .vh-empty h2 { font-size: 16px; margin: 0 0 6px; } .vh-empty p { color: var(--muted); margin: 0 0 12px; max-width: 640px; }
+
+/* a phone: a role's name on its own line, the five areas under it with their names */
+@container (max-width: 540px) {
+  .t-arow select.t-lv { font-size: 13px; padding: 8px 26px 8px 10px; background-position: right 8px center; }
+  .t-arhead { display: none; }
+  .t-arow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .t-arname { grid-column: 1 / -1; } .t-arname small { display: block; }
+  .t-acell .t-agm { display: block; }
+}
+/* six menu items on a phone: four and "More" (JP 2026-12-04) – the computer's side menu shows them all */
+.t-tmore { display: none; }
+@media (max-width: 999px) {
+  html:not(.tz-wide) .t-tabs .t-tov { display: none; }
+  html:not(.tz-wide) .t-tmore { display: flex; flex: 1; max-width: 130px; position: relative; min-width: 0; }
+  .t-tmore > summary { list-style: none; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); padding: 6px 0; min-height: 52px; border-radius: 12px; cursor: pointer; font-size: 12px; }
+  .t-tmore > summary::-webkit-details-marker { display: none; }
+  .t-tmore[data-cur] > summary { color: var(--acc); background: var(--acc-soft); font-weight: 600; }
+  .t-tmore[open] > summary { color: var(--ink); background: var(--card2); }
+  .t-tmpop { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 200px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .t-tabs .t-tmpop button { flex: none; max-width: none; flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 0 12px; font-size: 15px; }
+}
+@media (max-width: 699px) { .t-tmore > summary { min-height: 40px; padding: 3px 0; } }
+/* LCC's Bygget card reads the register (JP 2026-12-04) */
+.lcx .bdv { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 16px; margin: 6px 0 10px; }
+.lcx .bdv > div { display: flex; flex-direction: column; min-width: 0; }
+.lcx .bdv span { font-size: 12px; color: var(--muted); }
+.lcx .bdv b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.vh-alt { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--acc); background: var(--acc-soft); }
+/* LCC alternatives: a calm card, the pen on the right opens its fields (JP 2026-12-04) */
+.lcx .opt header { display: flex; align-items: center; gap: 6px; }
+.lcx .opt header .onm { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.lcx .opt header input { flex: 1; min-width: 0; }
+.lcx .oed { flex: none; margin-left: auto; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
+.lcx .oed.on { background: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); border-color: transparent; }
+.lcx .osum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 10px 0; }
+.lcx .osum > div { display: flex; flex-direction: column; min-width: 0; }
+.lcx .osum span { font-size: 12px; color: var(--muted); }
+.lcx .osum b { font-size: 14px; font-weight: 600; }
+.lcx .ofl.hide { display: none; }

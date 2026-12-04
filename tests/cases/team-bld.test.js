@@ -20,7 +20,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.setViewport({ width: 1440, height: 900 });
   await own.setCookie({ name: 'who', value: encodeURIComponent('owner@x.no'), domain: 'localhost', path: '/' });
   own.on('pageerror', e => errs.push(e.message));
-  await own.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'nb'); });
+  await own.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('keepLang')) localStorage.setItem('team.lang', 'nb'); });
   await own.goto(U); await own.waitForSelector('form[data-form=setup]');
   await own.type('input[name=name]', 'Owner'); await own.type('input[name=pass]', 'owner-pass-1'); await own.type('input[name=pass2]', 'owner-pass-1');
   await own.click('button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
@@ -131,7 +131,32 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'on a phone the plan fits the width'); await shot(own, 'vh-phone');
   await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('.vh-row[data-vhb]'));
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and so does the portfolio'); await shot(own, 'vh-phone-port');
+  /* six menu items on a phone: four and More (JP 2026-12-04) */
+  check(await own.evaluate(() => { const m = document.querySelector('.t-tabs .t-tmore'), v = [...document.querySelectorAll('.t-tabs > button')].filter(b => getComputedStyle(b).display !== 'none'); return m && getComputedStyle(m).display !== 'none' && v.length === 4 && m.hasAttribute('data-cur'); }), 'on a phone the menu shows four and More (Vedlikehold is under More, marked)');
+  await own.evaluate(() => { document.querySelector('.t-tmore > summary').click(); });
+  check(await until(own, () => document.querySelector('.t-tmore').open && !!document.querySelector('.t-tmpop [data-go="docs"]')), 'More opens the rest');
+  await own.evaluate(() => document.querySelector('.t-tmpop [data-go="lcc"]').click()); check(await until(own, () => !document.querySelector('.t-tmore').open), 'and closes on a choice');
+  /* a property: download its buildings, upload a file for it */
+  await own.setViewport({ width: 1400, height: 900 }); await own.evaluate(() => document.querySelector('[data-vhseg="pv"] [data-v="prop"]').click()); await until(own, () => !!document.querySelector('.vh-pg'));
+  await own.evaluate(() => document.querySelector('.vh-pg').click()); await until(own, () => !!document.querySelector('[data-vh="propdl"]'));
+  check(await own.evaluate(() => { let got = ''; const o = URL.createObjectURL; URL.createObjectURL = b => { got = b.type + ' ' + b.size; return o.call(URL, b); }; document.querySelector('[data-vh="propdl"]').click(); URL.createObjectURL = o; return /text\/csv/.test(got) && +got.split(' ')[1] > 100; }), 'a property’s buildings download as a file Excel opens');
+  await own.evaluate(() => document.querySelector('.t-sheet [data-vh="up"][data-to="port"]').click());
+  check(await until(own, () => /Til eiendom/.test((document.querySelector('.t-sheet.vh-upsh') || {}).textContent || '')), 'Last opp fil for eiendommen says which property the rows go to');
+  await own.evaluate(() => { const c = document.querySelector('.t-sheet [data-act=close]') || document.querySelector('.t-sheet .t-shx'); if (c) c.click(); });
   await own.setViewport({ width: 1400, height: 900 });
+  /* English (JP 2026-12-04): Vedlikehold and LCC are written in Norwegian; vh-en.js puts the English over them */
+  await own.evaluate(() => { sessionStorage.setItem('keepLang', '1'); localStorage.setItem('team.lang', 'en'); location.hash = '#lcc'; }); await own.reload(); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
+  check(await until(own, () => /Portfolio/.test((document.querySelector('#vhRoot .vh-h1') || {}).textContent || '') && /Where the money is needed most/.test(document.querySelector('#vhRoot').textContent), 20000), 'in English the portfolio is in English ' + await own.evaluate(() => JSON.stringify([!!window.VH_EN, typeof window.__vhTx, (document.querySelector('#vhRoot .vh-h1') || {}).textContent, localStorage.getItem('team.lang'), document.documentElement.lang])));
+  await own.evaluate(() => { location.hash = '#lcc=bdt01aaaaaaaa'; }); await until(own, () => !!document.querySelector('[data-vhmode="vp"]'));
+  check(await until(own, () => /Maintenance plan/.test(document.querySelector('.vh-mode').textContent) && /The numbers come from the inspection/.test(document.querySelector('.vh-src').textContent) && !/Tallene|Vedlikeholdsplan|Når trengs/.test(document.querySelector('#vhRoot').innerText)), 'and so is a building’s maintenance plan');
+  await own.evaluate(() => document.querySelector('[data-vhmode="lcc"]').click());
+  check(await until(own, () => /Costs for the whole building/.test(document.querySelector('#lccRoot').textContent) && /Set-up · building/.test(document.querySelector('#lcSteps').textContent)), 'and the LCC analysis'); await shot(own, 'vh-en');
+  if (process.env.DUMPTX) { const got = new Set(); const grab = () => own.evaluate(() => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const e = n.parentElement; if (!e || !e.closest('.vhx, .lcx, .vhs') || e.closest('[hidden], .hide')) continue; const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (/[æøåÆØÅ]|\b(og|ikke|med|som|det|er|av|til|fra|for|ved|uten|eller|ingen|hver|alle|kostnad|bygg|tiltak|valgt|sum|neste|siste|ennå|vises|seg|per år|i år|år)\b/i.test(t)) out.push(t); } document.querySelectorAll('.vhx [placeholder], .lcx [placeholder], .lcx [title], .lcx [aria-label]').forEach(e => ['placeholder', 'title', 'aria-label'].forEach(a => { const v = e.getAttribute(a); if (v && /[æøå]|\b(og|med|for|til)\b/i.test(v)) out.push(v); })); return out; });
+    for (const st of [0, 1, 2, 3]) { await own.evaluate(i => document.querySelector('[data-step="' + i + '"]').click(), st); await sl(300); const tabs = await own.evaluate(() => [...document.querySelectorAll('#lccRoot .tabs [data-tab]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.dataset.tab)); for (const tb of tabs) { await own.evaluate(t => document.querySelector('#lccRoot .tabs [data-tab="' + t + '"]').click(), tb); await sl(600); (await grab()).forEach(x => got.add(x)); } }
+    await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click()); await sl(500); (await grab()).forEach(x => got.add(x));
+    await own.evaluate(() => { location.hash = '#lcc'; }); await sl(800); (await grab()).forEach(x => got.add(x));
+    require('fs').writeFileSync('/tmp/tx/left.json', JSON.stringify([...got], null, 0)); }
+  await own.evaluate(() => { sessionStorage.removeItem('keepLang'); localStorage.setItem('team.lang', 'nb'); });
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); done();
 })().catch(e => { check(false, 'crashed: ' + (e && e.stack || e)); done(); });

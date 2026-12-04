@@ -103,7 +103,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var $app = document.getElementById('app');
   var ROLES = ['read', 'edit', 'approve', 'admin'];
   function roleName(r) { return { read: L('Can read', 'Kan lese'), edit: L('Can edit', 'Kan redigere'), approve: L('Can approve', 'Kan godkjenne'), admin: L('Admin', 'Admin') }[r] || r; }
-  var S = { me: null, keys: {}, priv: null, recs: {}, raw: {}, seq: 0, locks: {}, members: [], requests: [], invites: [], log: [], edit: null, sheet: null, timer: 0, hb: 0 };
+  var S = { me: null, keys: {}, priv: null, recs: {}, raw: {}, seq: 0, locks: {}, members: [], requests: [], invites: [], edit: null, sheet: null, timer: 0, hb: 0 };
   window.__team = S;   /* for the tests */
   window.__teamPut = function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); };   /* for the tests – the same save as the app's own */
   /* which team: ?t= in the link (invites carry it), else the last one used here, else the first team ('team') */
@@ -123,6 +123,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var IC = {
     trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>', bld: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    dots: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     lcc: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -519,7 +520,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         WAREAS.map(function (w) { return '<span class="t-acell"><b class="t-agm">' + L(w[1], w[2]) + '</b>' + lvSel('data-wrl="' + i + ':' + w[0] + '"', lv[w[0]], r.n + ' – ' + L(w[1], w[2])) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>';
     else h += '<p class="t-lnone">' + L('No work roles yet. Everyone has their team role everywhere.', 'Ingen fagroller ennå. Alle har teamrollen sin overalt.') + '</p>';
     /* LCC's column (JP 2026-12-03 12:29 "I cannot see the lcc settings here, who can see what") */
-    h += '<p class="t-small t-awrlcc">' + (E.lcc === 'open' ? L('LCC is open to the team: the LCC column decides who sees it – “No access” keeps it from them. ', 'LCC er åpen for teamet: LCC-kolonnen bestemmer hvem som ser den – «Ikke tilgang» holder den unna. ') : L('LCC is for admins only right now – the LCC column counts once you open it. ', 'LCC er bare for admins nå – LCC-kolonnen gjelder når du åpner den. ')) +
+    h += '<p class="t-small t-awrlcc">' + (E.lcc === 'open' ? L('Maintenance (with LCC) is open to the team: the Maintenance column decides who sees it – “No access” keeps it from them. ', 'Vedlikehold (med LCC) er åpent for teamet: Vedlikehold-kolonnen bestemmer hvem som ser det – «Ikke tilgang» holder det unna. ') : L('Maintenance (with LCC) is for admins only right now – the Maintenance column counts once you open it. ', 'Vedlikehold (med LCC) er bare for admins nå – Vedlikehold-kolonnen gjelder når du åpner det. ')) +
       '<button class="t-inlink" type="button" data-act="settab" data-settab="bygg">' + L('Settings → Buildings', 'Innstillinger → Bygg') + '</button></p>';
     /* your own roles from your other teams (JP 2026-12-03 12:29 "the roles does not go through every team"): offered here, one tap adds; saving here keeps this team's roles in your list */
     var mine = (S.myWr || []).filter(function (x) { return !R.some(function (r) { return r.n.toLowerCase() === x.n.toLowerCase(); }); });
@@ -550,7 +551,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       }
       return out + '</li>'; }).join('') + '</ul><p class="t-small">' + L('Everyone in the team sees the work roles, so you all know who works where.', 'Alle i teamet ser fagrollene, så dere vet hvem som jobber hvor.') + '</p></section>';
     /* 3 – what each access role can do, folded */
-    var roles = ROLES.slice(), grp = [['docs', L('Documentation', 'Dokumentasjon')], ['insp', L('Inspections', 'Befaringer')], ['lcc', L('LCC and buildings', 'LCC og bygg')]], GA = function (a) { return /^(bld|delbld)$/.test(a) ? 'lcc' : WAREA(a); };
+    var roles = ROLES.slice(), grp = [['docs', L('Documentation', 'Dokumentasjon')], ['insp', L('Inspections', 'Befaringer')], ['lcc', L('Maintenance, LCC and buildings', 'Vedlikehold, LCC og bygg')]], GA = function (a) { return /^(bld|delbld)$/.test(a) ? 'lcc' : WAREA(a); };
     var nCh = ACTS.filter(function (a) { return (E.m || {})[a[0]] && E.m[a[0]] !== a[3]; }).length;
     h += '<details class="t-card t-acc" data-accd' + (S.accOpen ? ' open' : '') + '><summary><span><b>' + L('What each access role can do', 'Hva hver tilgangsrolle kan') + '</b><small class="t-small">' + grp.map(function (g) { return g[1] + ' ' + ACTS.filter(function (a) { return GA(a[0]) === g[0]; }).length + L(' rules', ' regler'); }).join(' · ') + ' · ' + (nCh ? L(nCh + ' changed', nCh + ' endret') : L('standard', 'standard')) + '</small></span></summary>';
     h += '<div class="t-mxw"><table class="t-mx"><thead><tr><th></th>' + roles.map(function (r) { return '<th>' + roleName(r) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -652,8 +653,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var cur = S.recs[id]; if (!cur) return false;
     if (cur.reg) return regPut(id, null, true);
     var e = S.me.team.epoch, sm = undefined;   /* no change log (JP 2026-11-24 22:57) */
-    try { var res = await api('rec', { method: 'PUT', body: { id: id, k: cur.k, del: true, v: cur.v, s: sm } }); cur.del = 1; cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
-    catch (err) { if (err.offline) { enqueue({ id: id, k: cur.k, del: true, v: cur.v, s: sm }); cur.del = 1; return true; } toast(failMsg(err)); return false; }
+    try { var res = await api('rec', { method: 'PUT', body: { id: id, k: cur.k, del: true, v: cur.v, s: sm } }); cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
+    catch (err) { if (err.offline) { enqueue({ id: id, k: cur.k, del: true, v: cur.v, s: sm }); cur.del = 1; cur.dt = Date.now(); return true; } toast(failMsg(err)); return false; }
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
@@ -699,7 +700,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '7115d2ac14ba';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '907429c772c9';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -741,8 +742,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var tab = S.tab();
     var dKey = function (d) { var sm = d.querySelector('summary'); return d.className + '|' + (sm ? sm.textContent.trim() : ''); }, dWas = {};
     [].forEach.call($app.querySelectorAll('details'), function (d) { if (!d.closest('.dc-host, #wkDocCtl, #wkDocReq')) dWas[dKey(d)] = d.open; });   /* a box you opened or closed stays that way when the page is drawn again (JP 2026-11-17 19:59) */
-    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['lcc', 'lcc', L('Maintenance', 'Vedlikehold')], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'lcc' ? lccSees() : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t) {
-      return '<button type="button" data-go="' + t[0] + '" aria-current="' + (tab === t[0]) + '">' + ic(t[1]) + '<span>' + t[2] + '</span></button>';
+    var html = (S.edit ? '' : xBar()) + body + '<nav class="t-tabs t-noprint" aria-label="' + L('Team', 'Team') + '">' + [['overview', 'home', L('Overview', 'Oversikt')], ['meetings', 'cal', L('Meetings', 'Møter')], ['actions', 'check', L('Actions', 'Oppgaver')], ['insp', 'clip', L('Inspections', 'Befaringer')], ['lcc', 'lcc', L('Maintenance', 'Vedlikehold')], ['docs', 'docs', L('Documentation', 'Dokumentasjon')], ].filter(function (t) { return t[0] === 'docs' ? dtabsOn().length && sees('docs') : t[0] === 'insp' ? pageOn('insp') && sees('insp') : t[0] === 'lcc' ? lccSees() : t[0] === 'meetings' ? sees('meet') : t[0] === 'actions' ? sees('act') : true; }).map(function (t, i, all) {   /* a phone shows four and "More" when there are six (JP 2026-12-04: "Dokumentasjon" was cut to "Dokument…") */
+      var b = function (cls) { return '<button type="button" class="' + cls + '" data-go="' + t[0] + '" aria-current="' + (tab === t[0]) + '">' + ic(t[1]) + '<span>' + t[2] + '</span></button>'; };
+      var many = all.length > 5, ov = many && i >= 4;
+      return b(ov ? 't-tov' : '') + (many && i === all.length - 1 ? '<details class="t-tmore"' + (all.slice(4).some(function (x) { return x[0] === tab; }) ? ' data-cur' : '') + '><summary>' + ic('dots') + '<span>' + L('More', 'Mer') + '</span></summary><div class="t-tmpop">' + all.slice(4).map(function (x) { return '<button type="button" data-go="' + x[0] + '" aria-current="' + (tab === x[0]) + '">' + ic(x[1]) + '<span>' + x[2] + '</span></button>'; }).join('') + '</div></details>' : '');
     }).join('') + '</nav>';
     if (html === S.lastHtml && $app.querySelector(':scope > .t-tabs')) return;   /* nothing changed: leave the page alone – redrawing it every 15 s made Team stutter (JP 2026-11-17 21:35) */
     var keepL = document.getElementById('lccRoot'); if (keepL && !keepL.childElementCount) keepL = null;
@@ -1074,7 +1077,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return '<div class="t-setrow"><span><b>' + L('Team name', 'Navn på teamet') + '</b><small>' + esc(S.me.team.name) + '</small></span><button class="t-btn ghost sm" type="button" data-act="renameTeam">' + L('Change', 'Endre') + '</button></div>' +
         palAdmin() + dtabsAdmin() + flowAdmin() + clockAdmin() + lockAdmin() + phnAdmin() +
         (S.me.isOwner ? '<p class="t-h">' + L('From /cmd', 'Fra /cmd') + '</p><div class="t-setrow"><span><b>' + L('Import from /cmd', 'Importer fra /cmd') + '</b><small>' + L('A project or all your lists, sent from /cmd (Work → Documentation → Send to Team)', 'Et prosjekt eller alle listene dine, sendt fra /cmd (Jobb → Dokumentasjon → Send til Team)') + '</small></span><button class="t-btn ghost sm" type="button" id="dcImport" data-act="dcImportPick">' + L('Choose file', 'Velg fil') + '</button><input type="file" accept=".json,application/json" data-dcimport hidden></div>' : '') +
-        '<p class="t-h">' + L('Backup', 'Sikkerhetskopi') + '</p><div class="t-setrow"><span><b>' + L('Backup of the team', 'Sikkerhetskopi av teamet') + '</b><small>' + L('A copy of everything in the team, encrypted', 'En kopi av alt i teamet, kryptert') + '</small></span><button class="t-btn ghost sm" type="button" data-act="backup">' + L('Open', 'Åpne') + '</button></div>';
+        '<p class="t-h">' + L('Backup', 'Sikkerhetskopi') + '</p><div class="t-setrow"><span><b>' + L('Backup of the team', 'Sikkerhetskopi av teamet') + '</b><small>' + L('A copy of everything in the team, encrypted', 'En kopi av alt i teamet, kryptert') + '</small></span><button class="t-btn ghost sm" type="button" data-act="backup">' + L('Open', 'Åpne') + '</button></div>' +
+        (S.me.isOwner ? '<p class="t-h">' + L('Delete', 'Slett') + '</p><div class="t-setrow"><span><b>' + L('Delete the team', 'Slett teamet') + '</b><small>' + L('Everything in it is removed for everyone. It cannot be undone.', 'Alt i det fjernes for alle. Det kan ikke angres.') + '</small></span><button class="t-btn ghost sm t-danger" type="button" data-act="deleteTeam">' + L('Delete …', 'Slett …') + '</button></div>' : '');   /* JP 2026-12-04: moved from Account, away from Sign out */
   }
   /* a change while Settings → The team is open (a role, an invite, access ticks) shows there at once, in the same place */
   function refreshSet() {
@@ -1197,22 +1201,6 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (!(await sure(L('Decline ' + f.q.name + '\'s request to join ' + tName(tid) + '?', 'Avslå forespørselen fra ' + f.q.name + ' om å bli med i ' + tName(tid) + '?')))) return;
     try { await api('decline', { method: 'POST', body: { email: email }, tid: tid }); toast(L('Declined', 'Avslått')); await rqAfter(tid); }
     catch (e) { toast(failMsg(e)); }
-  }
-  function logHtml(n) {
-    if (!S.log.length) return '<p class="t-empty">' + L('Nothing yet.', 'Ingenting ennå.') + '</p>';
-    var A = { access: L('changed who may do what', 'endret hvem som kan gjøre hva'), 'log-reset': L('emptied the log', 'tømte loggen'), 'upload-removed': L('removed uploaded files', 'fjernet opplastede filer'), upload: L('sent a file on an upload link', 'sendte en fil med en opplastingslenke'), uplink: L('made an upload link', 'lagde en opplastingslenke'), 'uplink-off': L('switched off an upload link', 'slo av en opplastingslenke'), setup: L('set up the team', 'satte opp teamet'), invite: L('made an invite', 'lagde en invitasjon'), request: L('asked to join', 'ba om å bli med'), approve: L('approved', 'godkjente'), decline: L('declined', 'avslo'), role: L('changed the role of', 'endret rollen til'), remove: L('removed', 'fjernet'), new: L('added', 'la til'), edit: L('changed', 'endret'), del: L('deleted', 'slettet'), restore: L('brought back', 'hentet tilbake'), rename: L('renamed the team to', 'ga teamet navnet') };
-    return '<ul class="t-list t-log">' + (n ? S.log.slice(0, n) : S.log).map(function (l) {
-      var what = l.sum || (l.k ? ({ meeting: L('a meeting', 'et møte'), action: L('an action', 'en oppgave') })[l.k] || '' : '');
-      if (l.a === 'rename') return '<li><span class="grow"><span>' + esc(nameOf(l.by) + ' ' + A.rename + ' «' + (l.name || '') + '»') + '</span><small>' + esc(fmtTime(l.t)) + '</small></span></li>';
-      var who = l.who ? ' ' + (l.who === S.me.email ? nameOf(l.who) : l.name || nameOf(l.who)) + (l.role ? ' (' + roleName(l.role) + ')' : '') : (l.a === 'role' || l.a === 'invite') && l.role ? ' (' + roleName(l.role) + ')' : '';
-      return '<li><span class="grow"><span>' + esc(nameOf(l.by) + ' ' + (A[l.a] || l.a) + who + (what ? ' – ' + what : '')) + '</span><small>' + esc(fmtTime(l.t)) + '</small></span></li>';
-    }).join('') + '</ul>' + (n ? '' : '<p class="t-small">' + L('Nobody can change a line in the log. An admin can empty it – that is written down too.', 'Ingen kan endre en linje i loggen. En admin kan tømme den – det blir også skrevet ned.') + '</p>' +
-      (rank() >= 3 ? '<button class="t-btn sm ghost t-danger" type="button" data-act="logreset">' + L('Empty the log', 'Tøm loggen') + '</button>' : ''));
-  }
-  async function loadLog() {
-    var j = await api('log?n=100');
-    for (var i = 0; i < j.log.length; i++) { var l = j.log[i]; if (l.s) { var x = await unseal(l.s, 'log', l.s.e); l.sum = x ? x.t : ''; } }
-    S.log = j.log;
   }
   /* the invite chooses everything the person gets (JP 2026-12-02 12:15, preview approved): access role, work role, the menu – a change there makes their own
      role – and the whole team or only chosen projects; it is kept with the invite and put in place when they are approved (the Worker's cleanSet) */
@@ -1457,7 +1445,6 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       : tab === 'team' || tab === 'members' || tab === 'roles' ? teamTabHtml(tab)
       : (S.me.isOwner ? '<div id="accessBox" class="t-accbox"></div>' : '') + '<p class="t-small">' + L('Signed in as ', 'Logget inn som ') + esc(S.me.email) + ' · ' + roleName(S.me.member.role) + '</p>' +
         '<div class="t-btns t-setbtns"><button class="t-btn ghost sm" type="button" data-act="changePass">' + L('Change my passcode', 'Bytt koden min') + '</button><a class="t-btn ghost sm" href="/cdn-cgi/access/logout" data-act="signout">' + L('Sign out', 'Logg ut') + '</a><button class="t-btn ghost sm" type="button" data-act="forget">' + L('Forget Team on this device', 'Glem Team på denne enheten') + '</button></div>' +
-        (S.me.isOwner ? '<button class="t-btn ghost sm t-danger t-setdel" type="button" data-act="deleteTeam">' + L('Delete the team …', 'Slett teamet …') + '</button>' : '') +
       '<p class="t-small t-setfoot">' + L('What you write here is encrypted on your device before it is saved. The server only sees names, emails, roles and times.', 'Det du skriver her, krypteres på enheten din før det lagres. Serveren ser bare navn, e-post, roller og tidspunkter.') + '</p>';
     openSheet('<h2>' + L('Settings', 'Innstillinger') + '</h2>' +
       '<div class="t-settabs" role="tablist">' + tabs.map(function (x) { return '<button type="button" role="tab" class="t-settab' + (x[0] === tab ? ' on' : '') + '" aria-selected="' + (x[0] === tab) + '" data-act="settab" data-settab="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
@@ -1911,9 +1898,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (adm) { var wl = S.members.filter(function (m) { return m.role !== 'admin'; }), seeN = wl.filter(function (m) { return S.acc.tr[m.email] !== 'none' && wlv(m.email, 'lcc') !== 'none'; }).length, lo = S.acc && S.acc.lcc === 'open';
       if (on && !BG.regT && !BG.regAsk) { BG.regAsk = 1; setTimeout(function () { regNames().then(function () { BG.regAsk = 0; }); }, 0); }
       out += '<div class="t-bgfoot"><details class="t-bgsec" data-bgsec="sh"' + (BG.shOpen || BG.regPick ? ' open' : '') + '><summary><span><b>' + (on ? L('Shared with ', 'Delt med ') + esc(BG.regT ? BG.regT.map(function (t) { return t.name; }).join(', ') : L('your other teams', 'de andre teamene dine')) : L('Not shared with other teams', 'Ikke delt med andre team')) + '</b><small>' + (on ? L('The buildings and their LCCs are the same in every team that shares them', 'Byggene og LCC-ene er like i alle teamene som deler dem') : L('Teams on the same buildings can share one register', 'Team som jobber med de samme byggene kan dele ett register')) + '</small></span><span class="t-bgcar2">›</span></summary>' + regCard() + '</details>' +
-        '<details class="t-bgsec" data-bgsec="lcc"' + (BG.lcOpen ? ' open' : '') + '><summary><span><b>' + (lo ? L('LCC is open to the team', 'LCC er åpen for teamet') : L('LCC is for admins only', 'LCC er bare for admins')) + '</b><small>' + (lo ? L(seeN + ' of ' + wl.length + ' who aren’t admins see LCC – the work roles’ LCC column decides', seeN + ' av ' + wl.length + ' som ikke er admin ser LCC – fagrollenes LCC-kolonne bestemmer') : L('Nobody else sees LCC or this list yet', 'Ingen andre ser LCC eller denne lista ennå')) + '</small></span><span class="t-bgcar2">›</span></summary>' +
-        '<label class="t-switch"><span><b>' + L('LCC and the building list for the whole team', 'LCC og byggregisteret for hele teamet') + '</b><small>' + L('Off: only admins see LCC and this list (the server sends them to nobody else).', 'Av: bare admins ser LCC og denne lista (serveren sender dem ikke til andre).') + '</small></span><input type="checkbox" data-bgopen' + (lo ? ' checked' : '') + '></label>' +
-        '<p class="t-small">' + L('When it is open, the LCC column in the work roles decides who sees it and who may change it. ', 'Når den er åpen, bestemmer LCC-kolonnen i fagrollene hvem som ser den og hvem som kan endre. ') + '<button class="t-inlink" type="button" data-act="settab" data-settab="roles">' + L('Settings → Roles', 'Innstillinger → Roller') + '</button></p></details></div>'; }
+        '<details class="t-bgsec" data-bgsec="lcc"' + (BG.lcOpen ? ' open' : '') + '><summary><span><b>' + (lo ? L('Maintenance (with LCC) is open to the team', 'Vedlikehold (med LCC) er åpent for teamet') : L('Maintenance (with LCC) is for admins only', 'Vedlikehold (med LCC) er bare for admins')) + '</b><small>' + (lo ? L(seeN + ' of ' + wl.length + ' who aren’t admins see Maintenance – the work roles’ Maintenance column decides', seeN + ' av ' + wl.length + ' som ikke er admin ser Vedlikehold – fagrollenes Vedlikehold-kolonne bestemmer') : L('Nobody else sees Maintenance, LCC or this list yet', 'Ingen andre ser Vedlikehold, LCC eller denne lista ennå')) + '</small></span><span class="t-bgcar2">›</span></summary>' +
+        '<label class="t-switch"><span><b>' + L('Maintenance, LCC and the building list for the whole team', 'Vedlikehold, LCC og byggregisteret for hele teamet') + '</b><small>' + L('Off: only admins see Maintenance, LCC and this list (the server sends them to nobody else).', 'Av: bare admins ser Vedlikehold, LCC og denne lista (serveren sender dem ikke til andre).') + '</small></span><input type="checkbox" data-bgopen' + (lo ? ' checked' : '') + '></label>' +
+        '<p class="t-small">' + L('When it is open, the Maintenance column in the work roles decides who sees it and who may change it. ', 'Når det er åpent, bestemmer Vedlikehold-kolonnen i fagrollene hvem som ser det og hvem som kan endre. ') + '<button class="t-inlink" type="button" data-act="settab" data-settab="roles">' + L('Settings → Roles', 'Innstillinger → Roller') + '</button></p></details></div>'; }
     return out;
   }
   /* the team's own list of building types (JP 22:00: public list + the team's own, kept encrypted in the team) */
@@ -2110,7 +2097,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var nid = id || ('bd' + rid()); if (await putRec('bld', nid, Object.assign({}, id && S.recs[id] ? S.recs[id].d : {}, d), '', undefined, false, true)) { bUsedNow(nid); return nid; } return false; }
   /* a building made from a befaring or a project that wasn't in the register yet */
   async function bldAdd(d) { if (!canDo('bld')) return ''; var b = String(d.bid || '').trim(); var have = b && list('bld').filter(function (r) { return String(r.d.bid || '') === b; })[0]; if (have) return have.id;
-    var nid = 'bd' + rid(); var nd = { eid: d.eid || '', en: d.en || '', bid: b, bn: d.bn || L('Building', 'Bygg'), adr: d.adr || '', gb: d.gb || '', bta: +d.bta || 0, bra: +d.bra || 0, type: d.type || '', year: d.year || '', st: 'ib' };
+    var nid = 'bd' + rid(); var nd = { eid: d.eid || '', en: d.en || '', bid: b, bn: d.bn || L('Building', 'Bygg'), adr: d.adr || '', gb: d.gb || '', bta: +d.bta || 0, bra: +d.bra || 0, type: d.type || '', ns: /^\d{3}$/.test(d.ns || '') ? d.ns : '', year: d.year || '', st: 'ib' };
     if (await putRec('bld', nid, nd, '', undefined, false, true)) { bUsedNow(nid); if (window.TeamLcc) window.TeamLcc.refresh(); return nid; } return ''; }
   async function bldDel(id, after) { var r = S.recs[id]; if (!r || !r.d || !canDo('delbld')) return; var u = bldUse(r.d), lid = 'lc' + r.id.slice(2), lc = S.recs[lid], hasL = lc && !lc.del && lc.d;
     var msg = L('Delete ', 'Slette ') + bLabel(r.d) + '? ' + (u.i || u.p || hasL ? L('Used in ', 'Brukt i ') + [u.i ? u.i + ' ' + L('inspection(s)', 'befaring(er)') : '', u.p ? u.p + ' ' + L('project(s)', 'prosjekt(er)') : '', hasL ? L('an LCC (deleted with it)', 'en LCC (slettes med det)') : ''].filter(Boolean).join(', ') + '. ' + L('Inspections and projects keep the name and number.', 'Befaringer og prosjekter beholder navnet og nummeret.') : L('It is not used anywhere.', 'Det er ikke brukt noe sted.'));
@@ -2125,7 +2112,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function bldVals(box) { var v = function (n) { var i = box.querySelector('[name=' + n + ']'); return i ? i.value.trim() : ''; }, num = function (n) { return +v(n).replace(/\s/g, '').replace(',', '.') || 0; };
     var o = { eid: v('eid'), en: v('en'), bid: v('bid'), bn: v('bn'), adr: v('adr'), gb: v('gb'), bta: num('bta'), bra: num('bra'), type: v('type'), year: v('year'), st: v('st') || 'ib', ns: v('ns') };
     ['kom', 'knr', 'post', 'area'].forEach(function (k) { var x = v(k); if (x) o[k] = x; }); if (o.ns) o.type = btName(o.ns) || o.type; if (!o.adr && o.en) o.adr = ''; return o; }
-  document.addEventListener('change', async function (e) { var t = e.target; if (!t.matches || !t.matches('[data-bgopen]')) return; try { var j = await api('lccopen', { method: 'POST', body: { open: t.checked } }); S.acc.lcc = j.lcc; toast(t.checked ? L('LCC is open to the team', 'LCC er åpen for teamet') : L('LCC is for admins only', 'LCC er bare for admins')); await pull(true).catch(function () {}); draw(); } catch (x) { t.checked = !t.checked; toast(failMsg(x)); } });
+  document.addEventListener('change', async function (e) { var t = e.target; if (!t.matches || !t.matches('[data-bgopen]')) return; try { var j = await api('lccopen', { method: 'POST', body: { open: t.checked } }); S.acc.lcc = j.lcc; toast(t.checked ? L('Maintenance (with LCC) is open to the team', 'Vedlikehold (med LCC) er åpent for teamet') : L('Maintenance (with LCC) is for admins only', 'Vedlikehold (med LCC) er bare for admins')); await pull(true).catch(function () {}); draw(); } catch (x) { t.checked = !t.checked; toast(failMsg(x)); } });
   document.addEventListener('click', async function (e) {
     var t = e.target.closest && e.target.closest('[data-bg]'); if (!t) return; if (!canDo(t.dataset.bg === 'del' ? 'delbld' : 'bld')) return; var a = t.dataset.bg, again = function () { if (S.sheet) settingsSheet(); };
     if (a === 'add') { BG.add = true; BG.ed = ''; again(); return; }
@@ -2185,8 +2172,23 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */
   var lccP = null;
   function viewLcc() { return topBar() + '<div id="vhRoot"></div><div id="lccRoot" class="lcx-vh" hidden></div>'; }   /* Vedlikehold (JP 2026-12-03 22:23): vh.js draws the portfolio and the building page; lcc.js is the LCC analysis under it */
+  /* English for Vedlikehold and LCC (JP 2026-12-04): the two modules write Norwegian; with English chosen, vh-en.js (made by _team/tx-en.py) puts the words over what they draw – phrases matched longest first on whole words */
+  var txP = null, TXR = null, TXM = null;
+  function txOn() { if (nb || txP) return txP; txP = loadJs('/vh-en.js?v=' + BUILD).then(function () {
+      var P = window.VH_EN || []; if (!P.length) return; TXM = {}; P.forEach(function (x) { TXM[x[0]] = x[1]; });
+      TXR = new RegExp('(?<![\\p{L}\\p{N}])(' + P.map(function (x) { return x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
+      var tx = function (t) { return t && /[A-Za-zÆØÅæøå]/.test(t) ? t.replace(TXR, function (m) { return TXM[m] || m; }) : t; };
+      var walk = function (root) { if (!root) return; if (root.nodeType === 3) { var v = tx(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; } if (root.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(root.tagName)) return;
+        ['placeholder', 'title', 'aria-label'].forEach(function (a) { var v = root.getAttribute(a); if (v) { var w = tx(v); if (w !== v) root.setAttribute(a, w); } });
+        for (var c = root.firstChild; c; c = c.nextSibling) walk(c); };
+      var inMine = function (n) { var e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest && e.closest('.vhx, .lcx, .vhs'); };
+      document.querySelectorAll('.vhx, .lcx, .vhs').forEach(walk);
+      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'characterData') { if (inMine(m.target)) walk(m.target); } else if (m.type === 'attributes') { if (inMine(m.target)) walk(m.target); } else m.addedNodes.forEach(function (n) { if (inMine(n)) walk(n); else if (n.nodeType === 1 && n.querySelectorAll) n.querySelectorAll('.vhx, .lcx, .vhs').forEach(walk); }); }); })
+        .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+      window.__vhTx = tx;
+    }, function () { txP = null; }); return txP; }
   var vhP = null;
-  function vhMount(el) { if (!vhP) vhP = loadJs('/vh.js?v=' + BUILD).then(function () { return 0; }, function () { vhP = null; });
+  function vhMount(el) { txOn(); if (!vhP) vhP = loadJs('/vh.js?v=' + BUILD).then(function () { return 0; }, function () { vhP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
     vhP && vhP.then(function () { if (window.TeamVh && el.isConnected) { el.innerHTML = ''; window.TeamVh.mount(el, vhHost()); } }); }
   function vhHost() { var h = lccHost(); return Object.assign(h, { sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver,
@@ -2201,6 +2203,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast, pub: function (q) { return api('pub?' + q); },
       can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
       bldPick: bldPick, bldMenu: bldMenu, bldClose: bkClose,   /* the shared building picker and ⋯ (2026-12-03 13:31) */
+      bldEdit: bldEdit, btName: btName,
       task: function (text, due) { return putRec('action', 'a' + rid(), { text: String(text).slice(0, 300), owner: S.me.email, due: due || '', done: false, meeting: '', doc: '', insp: '' }, '', undefined, false, true); } };
   }
   function viewInspPage() { return head(L('Inspections', 'Befaringer'), L('Condition surveys of the common areas – the building, its parts by NS 3451, the findings and the report.', 'Tilstandsvurdering av fellesarealene – bygget, bygningsdelene etter NS 3451, funnene og rapporten.')) + '<div class="t-ipage">' + inspListHtml() + '</div>'; }
@@ -2216,7 +2219,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
       put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined, false, kind === 'insp' && !list('inf').some(function (r) { return r.d && r.d.pi === id; }) && !list('iph').some(function (r) { return r.d && r.d.pi === id; })); },   /* a befaring with no finding or photo yet tells nobody (live audit 2026-12-02) */ del: function (id) { return delRec(id); },
       send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
-      admin: function () { return rank() >= 3; }, bldPick: bldPick, bldAdd: bldAdd, bldOver: bldOver, bldClose: bkClose, bldUsed: bUsedNow, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
+      admin: function () { return rank() >= 3; }, bldPick: bldPick, bldAdd: bldAdd, bldOver: bldOver, btList: btList, btName: btName, bldClose: bkClose, bldUsed: bUsedNow, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
   }
   function viewInsp(id) {
     var r = S.recs[id];
@@ -2585,8 +2588,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function dtabsAdmin() {
     if (rank() < 3) return '';
     var off = dtabsOff(), pon = pageOn('insp'), sw = function (attr, key, on, t1, t2, onTxt, offTxt) { return '<label class="t-switch"><span><b>' + L(t1, t2) + '</b><small>' + (on ? onTxt : offTxt) + '</small></span><input type="checkbox" ' + attr + '="' + key + '"' + (on ? ' checked' : '') + '></label>'; };
-    return '<p class="t-h">' + L('Inspections', 'Befaringer') + '</p>' + sw('data-pgoff', 'insp', pon, 'Inspections in the menu', 'Befaringer i menyen', L('On for everyone in the team', 'På for alle i teamet'), L('Off – nobody sees Inspections', 'Av – ingen ser Befaringer')) +
-      '<p class="t-h">' + L('Documentation', 'Dokumentasjon') + '</p>' + DTABS.map(function (t) { var on = off.indexOf(t[0]) < 0; return sw('data-dtoff', t[0], on, t[1], t[2], L('On for everyone in the team', 'På for alle i teamet'), L('Off – nobody sees this tab', 'Av – ingen ser denne fanen')); }).join('') +
+    return '<p class="t-h">' + L('The menu', 'Menyen') + '</p>' + sw('data-pgoff', 'insp', pon, 'Inspections in the menu', 'Befaringer i menyen', L('On for everyone in the team', 'På for alle i teamet'), L('Off – nobody sees Inspections', 'Av – ingen ser Befaringer')) +
+      DTABS.map(function (t) { var on = off.indexOf(t[0]) < 0; return sw('data-dtoff', t[0], on, 'Documentation – ' + t[1], 'Dokumentasjon – ' + t[2], L('On for everyone in the team', 'På for alle i teamet'), L('Off – nobody sees this tab', 'Av – ingen ser denne fanen')); }).join('') +
       (off.length === DTABS.length ? '<p class="t-small">' + L('Both are off, so Documentation is gone from the menu.', 'Begge er av, så Dokumentasjon er borte fra menyen.') + '</p>' : '');
   }
   function clockCfg() { var r = S.recs.cfgclock; var d = r && !r.del && r.d ? r.d : {}; return { on: !!d.on, off: Array.isArray(d.off) ? d.off : [] }; }
@@ -2715,9 +2718,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
 
   /* ---------- one place for clicks and forms ---------- */
   document.addEventListener('click', async function (e) {
+    [].forEach.call(document.querySelectorAll('.t-tmore[open]'), function (d) { if (!d.contains(e.target)) d.open = false; });   /* a tap beside the More menu closes it */
     var t = e.target.closest('[data-act], [data-go], [data-filter], [data-mfilter], [data-dtab]');
     if (!t) { if (S.sheet && e.target === S.sheet) closeSheet(); return; }
-    if (t.dataset.go) { e.preventDefault(); location.hash = '#' + t.dataset.go; return; }
+    if (t.dataset.go) { e.preventDefault(); var md = t.closest('.t-tmore'); if (md) md.open = false; location.hash = '#' + t.dataset.go; return; }
     if (t.dataset.filter) { S.afilter = t.dataset.filter; draw(); return; }
     if (t.dataset.mfilter) { S.mfilter = t.dataset.mfilter; draw(); return; }
     if (t.dataset.dtab) { S.dtab = t.dataset.dtab; showDtab(); return; }
@@ -2779,7 +2783,6 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'uprm') { if (!(await sure(L('Remove this file from the list? If it was kept, it stays in the shared files.', 'Fjerne denne filen fra listen? Er den lagt til, blir den liggende i de delte filene.')))) return; t.disabled = true; try { await api('uprm', { method: 'POST', body: { lid: t.dataset.lid, fids: [t.dataset.fid] } }); toast(L('Removed', 'Fjernet')); draw(); } catch (x) { t.disabled = false; toast(failMsg(x)); } return; }
     if (a === 'welcomeOk') { try { localStorage.setItem('team.welcome.' + S.tid, '1'); } catch (x) {} draw(); return; }
     if (a === 'updel') { var ld = S.recs[t.dataset.id]; if (!ld || !ld.d || !(await sure(L('Delete this upload link and everything that came in on it? Files you kept stay in the shared files.', 'Slette denne opplastingslenken og alt som kom inn med den? Filer du har lagt til, blir liggende i de delte filene.')))) return; try { await api('uprm', { method: 'POST', body: { lid: ld.d.lid, all: true } }); await delRec(ld.id, L('Upload link', 'Opplastingslenke')); toast(L('Deleted', 'Slettet')); draw(); } catch (x) { toast(failMsg(x)); } return; }
-    if (a === 'logreset') { if (!(await sure(L('Empty the whole change log for this team? One line will say that you did it.', 'Tømme hele endringsloggen for dette teamet? Én linje sier at du gjorde det.')))) return; try { await api('log', { method: 'DELETE' }); await loadLog(); closeSheet(); draw(); toast(L('The log is empty', 'Loggen er tømt')); } catch (x) { toast(failMsg(x)); } return; }
     if (a === 'upkeepall') { t.disabled = true; await keepUploads(t.dataset.fids.split(',')); return; }
     if (a === 'fdl') { if (S.prevFile) saveFile(S.prevFile); return; }
     if (a === 'fpview') { if (S.prevFile) pdfView(S.prevFile, S.prevFile.name).catch(function () {}); return; }
@@ -2818,8 +2821,6 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'rqno') return rqDecline(t);
     if (a === 'member') return memberSheet(t.dataset.email);
     if (a === 'remove') return removeMember(t.dataset.email, t);
-    if (a === 'logall') { openSheet('<h2>' + L('Change log', 'Endringslogg') + '</h2>' + logHtml() + '<div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Close', 'Lukk') + '</button></div>', 'log'); return; }
-    if (a === 'log') { S.logOpen = !S.logOpen; if (S.logOpen) { try { await loadLog(); } catch (x) { toast(failMsg(x)); } } draw(); return; }
     if (a === 'withdraw') { try { await api('join', { method: 'DELETE' }); await kclear(); S.me = await api('me'); stopPoll(); route(); } catch (x) { toast(failMsg(x)); } return; }
     if (a === 'changePass') return passSheet();
     if (a === 'forget') { if (!(await sure(L('Forget Team on this device? You need your passcode to open it here again.', 'Glemme Team på denne enheten? Du trenger koden for å åpne den her igjen.')))) return; await kclear(); S.keys = {}; closeSheet(true); stopPoll(); route(); return; }

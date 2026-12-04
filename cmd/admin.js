@@ -273,7 +273,7 @@
     /* tabs: Overview · Website · System – cards follow your own order (Settings → Admin page) */
     /* Team (work.jplundberg.com): its own site with its own Worker and storage – only links go from here, no team data */
     var TU = 'https://work.jplundberg.com/';
-    C['team'] = card('team', 'people', L('Team', 'Team'), '', '<p class="muted">' + L('Members, invites, roles and the change log are managed in Team itself, so no team data ever comes into this dashboard. It uses the same sign-in as here.', 'Medlemmer, invitasjoner, roller og endringsloggen styres i Team selv, så ingen teamdata kommer inn i dette dashbordet. Den bruker samme innlogging som her.') + '</p>' +
+    C['team'] = card('team', 'people', L('Team', 'Team'), '', '<p class="muted">' + L('Members, invites and roles are managed in Team itself, so no team data ever comes into this dashboard. It uses the same sign-in as here.', 'Medlemmer, invitasjoner og roller styres i Team selv, så ingen teamdata kommer inn i dette dashbordet. Den bruker samme innlogging som her.') + '</p>' +
       '<div class="cr-team-links"><a class="pill-btn" href="' + TU + '#team">' + L('Members and invites', 'Medlemmer og invitasjoner') + ' <i class="bi bi-box-arrow-up-right"></i></a><a class="pill-btn" href="' + TU + '">' + L('Open Team', 'Åpne Team') + ' <i class="bi bi-box-arrow-up-right"></i></a></div>', true);
     var TABS = { overview: ['site', 'content', 'todo', 'log'], website: ['links', 'preview', 'changes'], system: ['uptime', 'storage', 'clean'], shared: [], team: ['team'] };
     var ord = c.order || [], sortT = function (l) { return l.slice().sort(function (a, b) { var ia = ord.indexOf(a), ib = ord.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }); };

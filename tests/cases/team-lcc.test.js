@@ -107,14 +107,27 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => !!document.querySelector('#opts') && /Madeupveien 1/.test((document.querySelector('#ttl') || {}).textContent || ''), 20000), 'after a reload the same building opens');
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click());
   check(await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(b => /325/.test(b.textContent))), 'with the part that was added');
-  /* a portfolio */
-  await own.evaluate(() => document.querySelector('[data-lvl="port"]').click()); await own.evaluate(() => document.querySelector('#pfNew').click());
-  await until(own, () => !!document.querySelector('[data-eipk="99001"]')); await own.evaluate(() => document.querySelector('[data-eipk="99001"]').click()); await own.evaluate(() => document.querySelector('#ov footer [data-ovx]').click());
-  check(await until(own, () => /Madeupveien 1/.test(document.querySelector('#pRows').textContent)), 'the portfolio holds the property'); await shot(own, 'port');
-  await sl(500); const pf = await api(own, 'recs?since=0'); check(pf.j.recs.some(r => r.k === 'lpf' && !r.del), 'the portfolio is saved');
-  await own.reload(); await until(own, () => !!document.querySelector('.t-tabs'), 20000); await until(own, () => !!document.querySelector('[data-lvl="port"]'), 20000);
-  await own.evaluate(() => document.querySelector('[data-lvl="port"]').click());
-  check(await until(own, () => /Madeupveien 1/.test((document.querySelector('#pRows') || {}).textContent || '')), 'after a reload the portfolio still holds the property (two quick saves in a row)');
+  /* the Bygget card reads the register (JP 2026-12-04): no fields of its own, Endre bygg opens the register's form */
+  await own.evaluate(() => document.querySelector('[data-step="0"]').click()); await own.evaluate(() => document.querySelector('[data-tab="setup"]').click());
+  check(await until(own, () => /Madeupveien 1/.test((document.querySelector('#bdView') || {}).textContent || '') && /4[\s ]200 m² BTA/.test(document.querySelector('#bdView').textContent) && !document.querySelector('[data-bd="type"]')), 'LCC’s Bygget card shows the register’s building, with no fields of its own');
+  check(await own.evaluate(() => !document.querySelector('[data-lvl="port"]') && !document.querySelector('#pRows')), 'LCC’s own portfolio is gone – Vedlikehold has it');
+  /* Hent fra KOSTRA: drift without cleaning and energy into 31, cleaning split into 61/62 (stubbed answer) */
+  await own.evaluate(() => { window.__f1 = window.fetch; window.fetch = (u, o) => String(u).includes('k=kostra') ? Promise.resolve(new Response(JSON.stringify({ yr: '2025', kom: '', v: { KOSdriftperkvm0000: { k: null, l: 200 }, KOSrenholdperkvm0000: { k: null, l: 100 }, KOSenergiperkvm0000: { k: null, l: 60 }, KOSvedlikeholdpe0000: { k: null, l: 120 } } }), { status: 200, headers: { 'content-type': 'application/json' } })) : window.__f1(u, o); document.querySelector('#kosHent').click(); });
+  check(await until(own, () => { const v = c => { const rows = [...document.querySelectorAll('#bwRows tr')]; const r = rows.find(x => (x.querySelector('.code') || {}).textContent === c); return r && r.querySelector('[data-bw]').value; }; return v('31') === '40' && v('61') === '88' && v('62') === '12' && /KOSTRA 2025 for landet/.test(document.querySelector('#kosSrc').textContent); }), 'Hent fra KOSTRA fills drift, regular and periodic cleaning, and says where from');
+  await own.evaluate(() => { window.fetch = window.__f1; });
+  /* the alternatives: calm cards, the pen opens the fields */
+  await own.evaluate(() => { document.querySelector('[data-step="1"]').click(); document.querySelector('[data-tab="alt"]').click(); });
+  check(await until(own, () => document.querySelectorAll('#opts .opt .oed').length >= 2 && document.querySelectorAll('#opts .osum').length >= 2 && !document.querySelector('#opts .ofl:not(.hide)')), 'each alternative is a calm card with a pen');
+  await own.evaluate(() => document.querySelector('#opts .opt .oed').click());
+  check(await until(own, () => !!document.querySelector('#opts .opt .ofl:not(.hide) [data-of]') && !!document.querySelector('#opts .opt [data-on]')), 'the pen opens that alternative’s fields and name'); await shot(own, 'alt-pen');
+  await own.evaluate(() => document.querySelector('#opts .opt .oed').click()); check(await until(own, () => !document.querySelector('#opts .ofl:not(.hide)')), 'and closes them again');
+  /* Vedlikehold reads the LCC's tiltaksplan when there is no befaring or file, and a part with alternatives links to them */
+  await own.evaluate(() => { const id = location.hash.replace(/^#lcc=/, '').replace(/&.*$/, ''); location.hash = '#lcc'; setTimeout(() => { location.hash = '#lcc=' + id; }, 200); });
+  await until(own, () => !!document.querySelector('[data-vhmode="vp"]')); await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click());
+  check(await until(own, () => /LCC-analysens tiltaksplan/.test((document.querySelector('.vh-src') || {}).textContent || '') && document.querySelectorAll('.vh-trow').length > 0), 'Vedlikeholdsplan shows the LCC’s tiltaksplan when there is no befaring or file');
+  check(await until(own, () => !!document.querySelector('.vh-alt[data-vhalt="325"]')), 'a tiltak whose part has alternatives says so'); await shot(own, 'vh-lccplan');
+  await own.evaluate(() => document.querySelector('.vh-alt').click());
+  check(await until(own, () => !document.querySelector('#lccRoot').hidden && !document.querySelector('[data-pane="alt"]').classList.contains('hide') && /325/.test(document.querySelector('#altH').textContent)), 'and it opens LCC-analyse on that part’s alternatives');
   /* open it to the team: Kari sees LCC and the buildings, can change a building but not delete one */
   await own.evaluate(() => { location.hash = '#overview'; }); await own.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(own, () => !!document.querySelector('[data-settab="bygg"]'));
   await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('[data-bgopen]'));
@@ -129,7 +142,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   /* LCC in the work roles (JP 2026-12-03 12:29): Can read on LCC = look only; your roles from your other teams are offered */
   check((await api(own, 'myroles', 'PUT', { r: [{ n: 'Fra et annet team', lv: { lcc: 'read', docs: 'none' } }] })).s === 200, 'the owner keeps a role from another team in his own list');
   await own.evaluate(() => document.querySelector('[data-settab="roles"]').click());
-  check(await until(own, () => /LCC er åpen for teamet/.test((document.querySelector('.t-awrlcc') || {}).textContent || '')), 'the Roles card says who LCC is for');
+  check(await until(own, () => /Vedlikehold \(med LCC\) er åpent for teamet/.test((document.querySelector('.t-awrlcc') || {}).textContent || '')), 'the Roles card says who LCC is for');
   check(await own.evaluate(() => [...document.querySelectorAll('.t-mx td')].some(td => /Lage og endre LCC/.test(td.textContent)) && [...document.querySelectorAll('.t-mx td')].some(td => /Slette bygg fra registeret/.test(td.textContent))), 'what each access role can do lists LCC and the buildings');
   check(await until(own, () => [...document.querySelectorAll('[data-act=wrmine]')].some(b => /Fra et annet team/.test(b.textContent))), 'a role from his other teams is offered'); await shot(own, 'roles');
   await own.evaluate(() => [...document.querySelectorAll('[data-act=wrmine]')].find(b => /Fra et annet team/.test(b.textContent)).click());
@@ -144,7 +157,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(kari, () => !!document.querySelector('#lccRoot.lcx-ro') && getComputedStyle(document.querySelector('#nbBtn2, #nbBtn')).display === 'none', 20000), 'Can read on LCC: Kari only looks – no new building, nothing saved');
   const kw2 = await api(kari, 'rec', 'PUT', { k: 'lcc', id: 'lczzzzzzzzzzzzzzzzzz', v: 0, e: 1, iv: 'aaaa', ct: 'bbbb' }); check(kw2.s === 403, 'and the server refuses an LCC from her (' + kw2.s + ')');
   await own.evaluate(() => document.querySelector('[data-settab="bygg"]').click()); await until(own, () => !!document.querySelector('.t-sheet [data-bkm]'));
-  check(await own.evaluate(() => /1 av 1 som ikke er admin ser LCC/.test(document.querySelector('.t-sheet').textContent)), 'Bygg says how many see LCC');
+  check(await own.evaluate(() => /1 av 1 som ikke er admin ser Vedlikehold/.test(document.querySelector('.t-sheet').textContent)), 'Bygg says how many see LCC');
   /* the admin deletes it – its LCC goes with it – and Angre brings both back */
   await own.evaluate(() => document.querySelector('.t-sheet [data-bkm]').click()); await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=del]')); await own.evaluate(() => document.querySelector('.t-bkmenu [data-bka=del]').click());
   await until(own, () => !!document.querySelector('.ask-ok, [data-ask=ok], .t-ask button'), 5000);

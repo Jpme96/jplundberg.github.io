@@ -40,10 +40,24 @@ async function pubData(url, env) {
       const v = await hit('adr/' + encodeURIComponent(q.toLowerCase()), 86400, async () => { const r = await fetch('https://ws.geonorge.no/adresser/v1/sok?sok=' + encodeURIComponent(q) + '&treffPerSide=8&fuzzy=true', { headers: { accept: 'application/json' } }); if (!r.ok) return null; const j = await r.json();
         return { a: (j.adresser || []).map(a => ({ adr: a.adressetekst || '', post: [a.postnummer, a.poststed ? a.poststed.charAt(0) + a.poststed.slice(1).toLowerCase() : ''].filter(Boolean).join(' '), kom: a.kommunenavn ? a.kommunenavn.charAt(0) + a.kommunenavn.slice(1).toLowerCase() : '', knr: a.kommunenummer || '', gb: a.gardsnummer ? a.gardsnummer + '/' + (a.bruksnummer || 0) : '' })) }; });
       return json(v || { a: [] }); }
-    if (k === 'spot') {   /* the day-ahead price for a price area: the average of one day per month for the last 12 months (hvakosterstrommen.no, from ENTSO-E/Nord Pool) */
+    if (k === 'kostra') {   /* KOSTRA (SSB table 12051): what the municipality's own buildings (formålsbygg) cost per m² a year – maintenance, running, of which cleaning and energy; the municipality and the whole country, the latest year (JP 2026-12-03 "I think Kostra is enough") */
+      const kn = String(url.searchParams.get('knr') || ''); const rg = /^\d{4}$/.test(kn) ? kn : '';
+      const v = await hit('kostra/' + (rg || 'EAK') + '/' + new Date().toISOString().slice(0, 7), 86400 * 7, async () => {
+        const base = 'https://data.ssb.no/api/v0/no/table/12051', mr = await fetch(base, { headers: { accept: 'application/json' } }); if (!mr.ok) return null; const meta = await mr.json();
+        const vars = meta.variables || [], reg = vars.find(x => (x.values || []).indexOf('EAK') >= 0), tid = vars.find(x => x.time || /^tid$/i.test(x.code)), con = vars.find(x => /contents/i.test(x.code));
+        if (!reg || !tid || !con) return null;
+        const C = ['KOSvedlikeholdpe0000', 'KOSdriftperkvm0000', 'KOSrenholdperkvm0000', 'KOSenergiperkvm0000'].filter(c => con.values.indexOf(c) >= 0), R = [rg && reg.values.indexOf(rg) >= 0 ? rg : '', 'EAK'].filter(Boolean);
+        const yrs = tid.values.slice(-2), q = { query: [{ code: con.code, selection: { filter: 'item', values: C } }, { code: reg.code, selection: { filter: 'item', values: R } }, { code: tid.code, selection: { filter: 'item', values: yrs } }], response: { format: 'json-stat2' } };
+        const dr = await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) }); if (!dr.ok) return null; const j = await dr.json();
+        const ids = j.id, size = j.size, ix = (n, c) => { const x = j.dimension[n].category.index; return Array.isArray(x) ? x.indexOf(c) : x[c]; }, at = sel => { let o = 0; for (let i = 0; i < ids.length; i++) { const p = ix(ids[i], sel[ids[i]]); if (p == null || p < 0) return null; o += p * size.slice(i + 1).reduce((a, b) => a * b, 1); } const v = j.value[o]; return v == null ? null : +v; };
+        const out = { yr: '', kom: rg && R[0] === rg ? rg : '', v: {} };
+        for (const y of yrs.slice().reverse()) { const got = {}; let any = false; C.forEach(c => { const a = rg && R[0] === rg ? at({ [con.code]: c, [reg.code]: rg, [tid.code]: y }) : null, l = at({ [con.code]: c, [reg.code]: 'EAK', [tid.code]: y }); if (a != null || l != null) any = true; got[c] = { k: a, l: l }; }); if (any) { out.yr = y; out.v = got; break; } }
+        return out.yr ? out : null; });
+      return json(v || { error: 'none' }); }
+    if (k === 'spot') {   /* the day-ahead price for a price area: the average of three days per month for the last 12 months (hvakosterstrommen.no, from ENTSO-E/Nord Pool) */
       const ar = String(url.searchParams.get('a') || ''); if (!/^NO[1-5]$/.test(ar)) return json({ error: 'bad area' }, 400);
-      const v = await hit('spot/' + ar + '/' + new Date().toISOString().slice(0, 10), 86400, async () => { const now = new Date(), ps = [];
-        for (let i = 1; i <= 12; i++) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 15)); const u = 'https://www.hvakosterstrommen.no/api/v1/prices/' + d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-15_' + ar + '.json';
+      const v = await hit('spot2/' + ar + '/' + new Date().toISOString().slice(0, 10), 86400, async () => { const now = new Date(), ps = [];
+        for (let i = 1; i <= 12; i++) for (const day of [3, 13, 23]) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, day)); const u = 'https://www.hvakosterstrommen.no/api/v1/prices/' + d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0') + '_' + ar + '.json';   /* three days a month (36 days, under the 50 requests a Worker may make) – steadier than one (JP 2026-12-04) */
           ps.push(fetch(u).then(r => r.ok ? r.json() : []).then(a => a.length ? a.reduce((s, x) => s + (+x.NOK_per_kWh || 0), 0) / a.length : null).catch(() => null)); }
         const vals = (await Promise.all(ps)).filter(x => x != null); if (!vals.length) return null;
         return { a: ar, kr: Math.round(vals.reduce((s, x) => s + x, 0) / vals.length * 1000) / 1000, n: vals.length, at: now.toISOString().slice(0, 10) }; });
