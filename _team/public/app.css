@@ -1532,3 +1532,46 @@ html.vh-print body::before { display: none !important; }
 .t-lbl > .t-bftag { align-self: flex-start; width: auto; }
 .lcx #partRest { line-height: 32px; }
 .lcx #partRest .pct { vertical-align: middle; margin: 0 6px; text-align: right; height: 32px; }
+/* LCC: buttons in fixed places (JP 2026-12-04 09:48, preview approved) – section actions in the section's head on the right,
+   actions on one thing in its ⋯ menu, choosing at the bottom of each card on the same line, Team's own button style */
+html .lcx .lhd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+html .lcx .lhd h3, html .lcx .lhd h2 { margin: 0; }
+html .lcx .lmw { position: relative; display: inline-flex; }
+html .lcx .lmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; min-width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(42, 40, 89, .14); padding: 6px; display: flex; flex-direction: column; }
+html .lcx .lmenu.hide { display: none; }
+html .lcx .lmenu > button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); padding: 8px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+html .lcx .lmenu > button:hover { background: var(--soft, #f1f1f6); }
+html .lcx .lmenu > button:disabled { opacity: .5; cursor: default; }
+html .lcx .lmenu > button.dang { color: #b3261e; }
+html .lcx .lmenu .lmnote { font-size: 12px; color: var(--mut); padding: 6px 10px 4px; margin: 4px 0 0; border-top: 1px solid var(--line); }
+html .lcx .btn.sm { padding: 6px 11px; }
+html .lcx .btn.big { width: 100%; padding: 10px 12px; font-size: 14px; }
+html .lcx .ib { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: 9px; cursor: pointer; color: var(--mut); padding: 0; flex: none; }
+html .lcx .ib:hover, html .lcx .ib.on { background: var(--soft, #f1f1f6); color: var(--ink); }
+html .lcx .bfst { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mut); margin: -2px 0 10px; }
+html .lcx .bfst i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok, #1f8a5b); flex: none; }
+html .lcx .bfst i.w { background: var(--warn, #b26a00); }
+html .lcx .bfst .lnk { font-size: 13px; }
+/* parts: ⋯ on the right, seen on the chosen part or on hover */
+html .lcx .parts .prow .pmw { position: absolute; right: 4px; top: 6px; }
+html .lcx .parts button.pbtn { padding-right: 40px; }
+@media (hover: hover) { html .lcx .parts .prow:not(:hover) .pmw > .ib:not([aria-expanded="true"]) { opacity: 0; } html .lcx .parts .prow:has(.on) .pmw > .ib { opacity: 1; } html .lcx .parts .prow .pmw > .ib:focus-visible { opacity: 1; } }
+/* alternatives: the rows line up across the cards */
+html .lcx .opts { row-gap: 0; column-gap: 12px; align-items: stretch; }
+html .lcx .opts .opt { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 10px; margin-bottom: 12px; padding: 14px 16px 16px; }
+html .lcx .opt header { margin: 0; gap: 2px; justify-content: flex-start; }
+html .lcx .opt header .onm, html .lcx .opt header [data-on] { flex: 1; min-width: 0; }
+html .lcx .opt header .ochs { margin-right: 4px; }
+html .lcx .opt.chosen { box-shadow: none; border-color: var(--acc); }
+html .lcx .opt .obody, html .lcx .opt .orep { min-width: 0; }
+html .lcx .opt .orep .note { margin: 0; }
+html .lcx .opt .oskip { display: flex; gap: 6px; align-items: center; font-size: 13px; margin-top: 6px; color: var(--ink); }
+html .lcx .opt .otot { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+html .lcx .opt .otot b { font-size: 18px; }
+html .lcx .oempty { border: 1px dashed var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: var(--mut); height: 100%; }
+html .lcx .oempty b { color: var(--ink); }
+html .lcx .oempty .btn { margin-top: 8px; }
+html .lcx .lcundo { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 12px; display: flex; gap: 14px; align-items: center; font-size: 14px; }
+html .lcx .lcundo.hide { display: none; }
+html .lcx .lcundo .lnk { color: #fff; font-weight: 700; }
+@media (max-width: 640px) { html .lcx .opts .opt { grid-row: auto; grid-template-rows: none; display: flex; flex-direction: column; } }
