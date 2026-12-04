@@ -171,6 +171,17 @@ PH = [
   ("valgte priser er eksempeltall – bytt dem med egne priser før rapporten brukes.", "chosen prices are example figures – replace them with your own prices before the report is used."),
   ("valgte priser er fortsatt eksempeltall fra forslagene. Rapporten sier det på forsiden.", "chosen prices are still example figures from the suggestions. The report says so on its cover."),
   ("Last ned likevel", "Download anyway"), ("Sett inn egne priser først", "Put in your own prices first"), ("Mengde for", "Quantity for"), ("valgt", "chosen"),
+  # NS 3453 in LCC (JP 2026-12-04 20:04)
+  ("Mengder og enhetspriser", "Quantities and unit prices"), ("Bygningsdel · valgt løsning", "Building part · chosen solution"), ("Mengde", "Quantity"), ("Enhetspris", "Unit price"), ("Pris fra", "Price from"), ("Prisliste", "Price list"), ("Egen pris", "Own price"),
+  ("Fra alternativene som er valgt for hver bygningsdel. Et alternativ med bare en sum står som 1 RS (rund sum) – skriv inn mengde og enhet når du har dem, så regnes enhetsprisen ut.", "From the alternatives chosen for each building part. An alternative with only a total shows as 1 RS (lump sum) – enter the quantity and unit when you have them, and the unit price is worked out."),
+  ("Enhetsprisen er regnet ut fra summen – skriv inn en annen om du har den", "The unit price is worked out from the total – enter another if you have it"),
+  ("Velg alternativer med en pris i Alternativer først – da kommer de her med mengde og enhetspris.", "Choose alternatives with a price in Alternatives first – they then show here with quantity and unit price."),
+  ("Kalkyle etter NS 3453", "Calculation following NS 3453"), ("Med mva", "With VAT"), ("Uten mva", "Without VAT"), ("Last ned NS 3453-kalkyle", "Download NS 3453 calculation"),
+  ("Postene 1–13 i NS 3453s rekkefølge (navnene på post 10–13 sjekkes mot standarden). Med mva er merverdiavgiften post 10 slik NS 3453 setter opp prosjektkostnaden; uten mva holdes den utenfor, slik LCC-en regner.", "Posts 1–13 in NS 3453’s order (the names of posts 10–13 are to be checked against the standard). With VAT, VAT is post 10 as NS 3453 sets out the project cost; without VAT it is kept outside, as the LCC counts."),
+  ("Huskostnad", "Building cost (1–6)"), ("Byggekostnad", "Construction cost"), ("Forventede tillegg", "Expected additions"), ("Usikkerhetsavsetning", "Contingency"), ("Prisregulering", "Price adjustment"), ("fram til byggestart", "until construction starts"),
+  ("Kostnadsramme inkl. prisregulering", "Cost frame incl. price adjustment"), ("Inkl. prisregulering og mva", "Incl. price adjustment and VAT"), ("Inkl. prisregulering", "Incl. price adjustment"), ("Merverdiavgift utenfor LCC-en", "VAT outside the LCC"), ("Inkl. mva", "Incl. VAT"),
+  ("holdes utenfor, se under", "kept outside, see below"), ("Vis alle poster", "Show all posts"), ("Vis bare nivåene", "Show only the levels"), ("lagt til", "added"), ("foreslått", "suggested"),
+  ("Merverdiavgift, forventede tillegg, usikkerhetsavsetning og prisregulering er ikke med i LCC-en – LCC-en regner uten mva, og de andre er reserver, ikke forventet kostnad.", "VAT, expected additions, contingency and price adjustment are not in the LCC – the LCC counts without VAT, and the others are reserves, not expected cost."),
 ]
 
 def main():

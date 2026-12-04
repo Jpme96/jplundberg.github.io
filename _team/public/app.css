@@ -1688,3 +1688,40 @@ html .lcx .oprod { margin: 2px 0 0; font-size: 13px; }
 .lcx .lcdots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); } .lcx .lcdots i.on { background: var(--acc-fill, var(--acc)); }
 .lcx .lcdots span { margin-left: 6px; }
 @media (max-width: 699px) { .lcx .gside { grid-template-columns: minmax(0, 1fr) !important; } .lcx .gside > * { min-width: 0; } .lcx #optBtns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; } }
+/* NS 3453 in LCC (JP 2026-12-04 20:04): quantities × unit prices, the ladder 1–13, mva inside or outside */
+html .lcx .lhd .seg.sm { margin-left: auto; padding: 2px; } html .lcx .lhd .seg.sm button { padding: 5px 10px; font-size: 13px; }
+html .lcx .lhd .seg.sm + .btn { margin-left: 0; }
+.lcx .pjqw { overflow-x: auto; }
+.lcx table.pjq td { vertical-align: middle; }
+.lcx .pjq .pjc { color: var(--muted); font-variant-numeric: tabular-nums; width: 56px; }
+.lcx .pjq .pjn b { display: block; font-weight: 600; } .lcx .pjq .pjn small, .lcx .pjq td small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.lcx .pjq input { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums; }
+.lcx .pjq input:focus { border-color: var(--acc-fill, var(--acc)); outline: none; }
+.lcx .pjq .pjqi { width: 84px; text-align: right; } .lcx .pjq .pjui { width: 64px; margin-left: 4px; } .lcx .pjq .pjpi { width: 104px; text-align: right; }
+.lcx .pjq tr.pjg td { background: var(--bg); font-weight: 600; }
+.lcx .pjq .pjs { font-weight: 600; white-space: nowrap; }
+.lcx #pjRows tr.off td { opacity: .5; } .lcx #pjRows tr.sub td { font-weight: 600; }
+.lcx #pjRows tr.pjmore td { border-bottom: 0; padding-top: 10px; }
+@media (max-width: 699px) {
+  .lcx .pjq thead { display: none; }
+  .lcx .pjq tr:not(.pjg) { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .lcx .pjq tr:not(.pjg) td { border: 0; padding: 0; }
+  .lcx .pjq .pjn { grid-column: 2 / -1; } .lcx .pjq .pjqq { grid-column: 2; text-align: left; } .lcx .pjq .pjup { grid-column: 3; }
+  .lcx .pjq .pjsr { grid-column: 2; } .lcx .pjq .pjs { grid-column: 3; text-align: right; }
+  .lcx .pjq tr.pjg { display: flex; justify-content: space-between; } .lcx .pjq tr.pjg td { display: block; border: 0; }
+  .lcx .pjq tr.pjg td[colspan] { flex: 1; }
+  html .lcx .lhd { flex-wrap: wrap; }
+}
+@media (max-width: 699px) {
+  html .lcx #pjTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html .lcx #pjRows td { padding-left: 4px; padding-right: 4px; } html .lcx #pjRows .pct { width: 52px !important; } html .lcx #pjRows input[data-pj="a9"] { width: 84px !important; }
+  html .lcx #pjRows td.n { white-space: nowrap; }
+  html .lcx .gside > .card { min-width: 0; overflow-x: auto; }
+}
+@media (max-width: 699px) {
+  html .lcx #pjRows { font-size: 13px; }
+  html .lcx table:has(> #pjRows) { table-layout: fixed; width: 100%; }
+  html .lcx table:has(> #pjRows) th:nth-child(2) { width: 82px; } html .lcx table:has(> #pjRows) th:nth-child(3) { width: 92px; }
+  html .lcx #pjRows td:first-child { overflow-wrap: anywhere; }
+  html .lcx #pjRows input[data-pj="a9"] { width: 72px !important; }
+}

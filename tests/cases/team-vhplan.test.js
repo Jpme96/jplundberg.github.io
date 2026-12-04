@@ -109,6 +109,25 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   await own.evaluate(() => [...document.querySelectorAll('#partList [data-sel]')].find(x => /255/.test(x.textContent)).click());
   await until(own, () => document.querySelectorAll('#opts [data-use]').length >= 2);
   await own.evaluate(() => { const u = [...document.querySelectorAll('#opts [data-use]')]; u[u.length - 2].click(); });
+  /* NS 3453 (JP 2026-12-04 20:04): quantity × unit price per part (1 RS for a total), the ladder 1–13, mva inside or outside, the Excel */
+  await own.evaluate(() => { document.querySelector('#lccRoot [data-step="2"]').click(); });
+  await own.evaluate(() => { const a = document.querySelector('#lccRoot .tabs [data-lcadv]'); if (!/Skjul/.test(a.textContent)) a.click(); document.querySelector('#lccRoot .tabs [data-tab="proj"]').click(); });
+  check(await until(own, () => document.querySelectorAll('#pjQty [data-pq]').length >= 1 && /RS/.test([...document.querySelectorAll('#pjQty [data-pu]')].map(i => i.value).join(' '))), 'Prosjektkostnad lists the chosen parts with quantity and unit – a total is 1 RS');
+  const rsRow = await own.evaluate(() => { const i = [...document.querySelectorAll('#pjQty [data-pu]')].find(x => x.value === 'RS'); const tr = i.closest('tr'); return { k: i.dataset.pu, sum: tr.querySelector('.pjs').textContent }; });
+  await own.evaluate(k => { const i = document.querySelector('#pjQty [data-pq="' + k + '"]'); i.value = '4'; i.dispatchEvent(new Event('change', { bubbles: true })); }, rsRow.k);
+  check(await until(own, r => { const u = document.querySelector('#pjQty [data-pu="' + r.k + '"]'); return u && u.value === 'm²' && u.closest('tr').querySelector('.pjs').textContent === r.sum; }, 15000, rsRow), 'a quantity on a rund sum keeps the total and works out the unit price');
+  await own.evaluate(k => { const i = document.querySelector('#pjQty [data-pup="' + k + '"]'); i.value = '1000'; i.dispatchEvent(new Event('change', { bubbles: true })); }, rsRow.k);
+  check(await until(own, r => { const tr = document.querySelector('#pjQty [data-pu="' + r.k + '"]').closest('tr'); return /4[\s ]000 kr/.test(tr.querySelector('.pjs').textContent) && /Egen pris/.test(tr.textContent); }, 15000, rsRow), 'a unit price makes the sum quantity × price, marked as an own price');
+  const tile = () => own.evaluate(() => document.querySelectorAll('#pjTiles .tile b')[1].textContent);
+  await own.evaluate(() => document.querySelector('#pjMi [data-pjmi="0"]').click()); const pk0 = await tile();
+  await own.evaluate(() => document.querySelector('#pjMi [data-pjmi="1"]').click()); const pk1 = await tile();
+  check(pk0 !== pk1, 'Med mva changes the project cost (' + pk0 + ' → ' + pk1 + ')');
+  check(await own.evaluate(() => document.querySelectorAll('#pjRows tr.sum, #pjRows tr.tot').length >= 5 && !/^10 Merverdiavgift/m.test(document.querySelector('#pjRows').innerText)), 'the ladder starts short – only the levels');
+  await own.evaluate(() => document.querySelector('#pjRows [data-pjall]').click());
+  check(await until(own, () => { const t = document.querySelector('#pjRows').innerText; return /10 Merverdiavgift/.test(t) && /11 Forventede tillegg/.test(t) && /13 Prisregulering/.test(t) && /Huskostnad/.test(t); }), '«Vis alle poster» shows posts 1–13 with Huskostnad');
+  await shot(own, 'proj');
+  check(await own.evaluate(async () => { const b = window.TeamLcc._ns3453(); const t = await b.text(); return b.size > 1000 && /KOSTNADSRAMME INKL\. PRISREGULERING/.test(t) && /<f>/.test(t) && /RS|m²/.test(t); }), 'the NS 3453 Excel has the ladder with formulas');
+  await own.evaluate(() => document.querySelector('#pjMi [data-pjmi="0"]').click());
   await sl(1500); await own.evaluate(() => window.TeamLcc && window.TeamLcc.save && window.TeamLcc.save());
   await sl(800);
   await own.evaluate(() => { const b = document.querySelector('[data-vhmode="vp"]'); if (b) b.click(); });
@@ -134,6 +153,9 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   check(await until(own, () => { const o = document.querySelector('#opts'), r = o.getBoundingClientRect(), c = [...o.children].find(x => { const b = x.getBoundingClientRect(); return b.left >= r.left - 2 && b.left < r.left + r.width / 2; }); return !!c && c.classList.contains('chosen'); }), 'the chosen alternative is the card in view');
   if (process.env.DBG) console.log(await own.evaluate(() => { const o = document.querySelector('#opts'); return JSON.stringify({ sl: o.scrollLeft, sw: o.scrollWidth, cw: o.clientWidth, k: o.__k, ch: [...o.children].map(c => [c.offsetLeft, c.getBoundingClientRect().left | 0, c.classList.contains('chosen')]), ol: o.getBoundingClientRect().left | 0, dots: document.querySelector('#optDots').textContent, lg: (window.__lg || []).slice(-40) }); }));
   await shot(own, 'lccphone');
+  await own.evaluate(() => { document.querySelector('#lccRoot [data-step="2"]').click(); document.querySelector('#lccRoot .tabs [data-tab="proj"]').click(); });
+  check(await until(own, () => document.querySelectorAll('#pjQty [data-pq]').length >= 1 && document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#pjQty input, #pjRows input, #pjRows td.n, #pjTiles .tile')].every(i => i.getBoundingClientRect().right <= innerWidth + 1)), 'Prosjektkostnad fits a phone');
+  await shot(own, 'projphone');
   await own.evaluate(BLD => { location.hash = '#lcc=' + BLD; }, BLD);
   await until(own, () => !!document.querySelector('[data-vhmode="vp"]'), 15000); await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click());
   check(await until(own, () => document.querySelectorAll('.vh-trow').length >= 2 && document.documentElement.scrollWidth <= innerWidth + 1, 15000), 'the plan fits a phone');
