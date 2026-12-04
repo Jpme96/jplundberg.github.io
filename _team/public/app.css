@@ -1355,7 +1355,10 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .vh-seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
 .vh-tools { display: flex; gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; }
 .vh-tools .t-bgsrch { flex: 1 1 260px; }
-.vh-tools select { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 9px 12px; font: inherit; color: var(--ink); max-width: 100%; }
+.vh-tools select { flex: 0 1 auto; width: auto; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 9px 12px; font: inherit; font-size: 14px; color: var(--ink); max-width: 100%; }
+/* placeholders and typed text the same size and on the same line as the text beside them (JP 2026-12-04) */
+.t-bkq input, .t-bgsrch input, .t-aquick input { font-size: 14px !important; line-height: 20px; }
+.t-bkq input::placeholder, .t-bgsrch input::placeholder, .t-aquick input::placeholder, .lcx input::placeholder, .vhx input::placeholder { font-size: inherit; line-height: inherit; color: var(--muted); opacity: 1; }
 .vh-list { display: flex; flex-direction: column; }
 .vh-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 130px 110px minmax(80px, 1fr); gap: 12px; align-items: center; padding: 10px 6px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; border-radius: 10px; font: inherit; color: var(--ink); width: 100%; }
 .vh-row:hover { background: var(--card2); }
@@ -1508,3 +1511,24 @@ html.vh-print body::before { display: none !important; }
 .vh-rep .vr-t .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .vh-rep .vr-t tr { break-inside: avoid; } .vh-rep h2, .vh-rep h3 { break-after: avoid; }
 .vh-rep em { color: #5b5b6e; } .vh-rep .vr-note { color: #5b5b6e; font-size: 12px; margin-top: 14px; }
 @media print { html.vh-print { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 16mm 14mm; } }
+/* LCC breathes (JP 2026-12-04 08:59 "parts look very compressed"): Documentation's styles (dc.css) also style .note, .card and .seg –
+   a .note became a padded flex row, so short texts were squeezed and buttons inside them wrapped. Here they are LCC's own again. */
+.lcx .note { display: block; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; line-height: 1.5; }
+.lcx .note .btn, .lcx .note .lnk { white-space: nowrap; vertical-align: baseline; }
+.lcx .note.enh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.lcx .note.enh .btn { flex: none; }
+.lcx .card { animation: none; }
+.lcx .card + .card { margin-top: 0; }
+/* the building parts: the code and how many alternatives on one line, the name under it – the same for short and long names */
+.lcx .parts { gap: 8px; }
+.lcx .parts button.pbtn { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 11px 40px 11px 14px; min-height: 0; }
+.lcx .parts button.pbtn .pc { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lcx .parts button.pbtn .pc b { font-size: 13px; color: var(--acc); font-variant-numeric: tabular-nums; }
+.lcx .parts button.pbtn .pc small { font-size: 12px; color: var(--mut, var(--muted)); }
+.lcx .parts button.pbtn .pn { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.lcx .parts .prow .prm { top: 50%; transform: translateY(-50%); right: 8px; }
+.lcx .parts .prow:not(.ad) button.pbtn { padding-right: 14px; }
+/* the address search: the Kartverket tag is a small tag, not a bar across the form */
+.t-lbl > .t-bftag { align-self: flex-start; width: auto; }
+.lcx #partRest { line-height: 32px; }
+.lcx #partRest .pct { vertical-align: middle; margin: 0 6px; text-align: right; height: 32px; }

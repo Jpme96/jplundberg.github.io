@@ -107,6 +107,8 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => !!document.querySelector('#opts') && /Madeupveien 1/.test((document.querySelector('#ttl') || {}).textContent || ''), 20000), 'after a reload the same building opens');
   await own.evaluate(() => document.querySelector('[data-tab="alt"]').click());
   check(await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(b => /325/.test(b.textContent))), 'with the part that was added');
+  /* not squeezed (JP 2026-12-04): Documentation's .note is not a padded flex row inside LCC, and a part shows its code above a name with room */
+  check(await own.evaluate(() => { const n = document.querySelector('.lcx .note'), b = document.querySelector('#partList .pbtn'); if (!n || !b) return false; const cs = getComputedStyle(n); return cs.display === 'block' && parseFloat(cs.paddingLeft) === 0 && !!b.querySelector('.pc b') && !!b.querySelector('.pn') && getComputedStyle(b).flexDirection === 'column'; }), 'LCC notes are plain text and a part reads code, then name');
   /* the Bygget card reads the register (JP 2026-12-04): no fields of its own, Endre bygg opens the register's form */
   await own.evaluate(() => document.querySelector('[data-step="0"]').click()); await own.evaluate(() => document.querySelector('[data-tab="setup"]').click());
   check(await until(own, () => /Madeupveien 1/.test((document.querySelector('#bdView') || {}).textContent || '') && /4[\s ]200 m² BTA/.test(document.querySelector('#bdView').textContent) && !document.querySelector('[data-bd="type"]')), 'LCC’s Bygget card shows the register’s building, with no fields of its own');
