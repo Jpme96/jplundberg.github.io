@@ -69,6 +69,7 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   if (process.env.DBG) console.log(await own.evaluate(() => [...document.querySelectorAll('[data-vhsplit]')].map(b => b.dataset.vhsplit + ':' + (b.closest('.ov-ghost') ? 'ghost' : 'live')).join(',')));
   await own.evaluate(() => [...document.querySelectorAll('[data-vhsplit]')].filter(b => !b.closest('.ov-ghost')).pop().click());
   check(await until(own, () => [...document.querySelectorAll('.vh-trow .vh-code')].filter(c => c.textContent === '362').length === 2 && [...document.querySelectorAll('.vh-trow')].some(r => /Delt/.test(r.textContent))), 'a split gives two rows for the part');
+  if (process.env.DBG) console.log('SPLIT', await own.evaluate(BLD => JSON.stringify({ rows: [...document.querySelectorAll('.vh-trow')].map(r => r.querySelector('.vh-code').textContent + ':' + r.textContent.slice(0, 60)), vp: (Object.values(window.__team.recs).find(r => r && r.k === 'lcc' && r.d && r.d.bid === BLD) || {}).d, sheet: !!document.querySelector('.t-sheet') }), BLD));
   /* budget */
   await own.evaluate(() => document.querySelector('[data-vhbud]').click());
   await until(own, () => !!document.querySelector('form[data-vhbudf]'));
@@ -127,9 +128,11 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   await until(own, () => !!document.querySelector('#lccRoot [data-step="1"]'), 20000);
   await own.evaluate(() => { document.querySelector('#lccRoot [data-step="1"]').click(); document.querySelector('#lccRoot [data-tab="alt"]').click(); });
   await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(x => /255/.test(x.textContent)), 15000);
+  if (process.env.DBG) await own.evaluate(() => { const o = document.querySelector('#opts'); window.__lg = []; new MutationObserver(() => window.__lg.push('mut sl=' + o.scrollLeft + ' k=' + o.__k)).observe(o, { childList: true }); o.addEventListener('scroll', () => window.__lg.push('scr ' + o.scrollLeft)); new MutationObserver(m => window.__lg.push('attr ' + m.map(x => x.target.id || x.target.className).join('|') + ' cw=' + o.clientWidth)).observe(document.querySelector('#lccRoot'), { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] }); });
   await own.evaluate(() => [...document.querySelectorAll('#partList [data-sel]')].find(x => /255/.test(x.textContent)).click());
   check(await until(own, () => { const o = document.querySelector('#opts'), d = document.querySelector('#optDots'); return o && getComputedStyle(o).display === 'flex' && getComputedStyle(o).overflowX === 'auto' && d && !d.classList.contains('hide') && /av \d+/.test(d.textContent) && document.documentElement.scrollWidth <= innerWidth + 1; }), 'on a phone the alternatives are one card at a time with «n av m»');
   check(await until(own, () => { const o = document.querySelector('#opts'), r = o.getBoundingClientRect(), c = [...o.children].find(x => { const b = x.getBoundingClientRect(); return b.left >= r.left - 2 && b.left < r.left + r.width / 2; }); return !!c && c.classList.contains('chosen'); }), 'the chosen alternative is the card in view');
+  if (process.env.DBG) console.log(await own.evaluate(() => { const o = document.querySelector('#opts'); return JSON.stringify({ sl: o.scrollLeft, sw: o.scrollWidth, cw: o.clientWidth, k: o.__k, ch: [...o.children].map(c => [c.offsetLeft, c.getBoundingClientRect().left | 0, c.classList.contains('chosen')]), ol: o.getBoundingClientRect().left | 0, dots: document.querySelector('#optDots').textContent, lg: (window.__lg || []).slice(-40) }); }));
   await shot(own, 'lccphone');
   await own.evaluate(BLD => { location.hash = '#lcc=' + BLD; }, BLD);
   await until(own, () => !!document.querySelector('[data-vhmode="vp"]'), 15000); await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click());

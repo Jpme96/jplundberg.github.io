@@ -701,7 +701,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '7359b072cb65';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'f13ca0514bb2';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -753,10 +753,13 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var keepV = document.getElementById('vhRoot'); if (keepV && !keepV.childElementCount) keepV = null;
     var keepC = document.getElementById('wkDocCtl'), keepR = document.getElementById('wkDocReq'), vkey = h + '|' + tab + '|' + (S.dtab || '') + '|' + !!S.edit;
     if (keepC && !keepC.childElementCount) keepC = null; if (keepR && !keepR.childElementCount) keepR = null;
+    var keepSc = [];   /* moving a kept page out and back loses the scroll of its rows (LCC's alternatives on a phone, JP 2026-12-04) – put it back */
+    [keepL, keepC].forEach(function (k) { if (k) [].forEach.call(k.querySelectorAll('.opts, .tabs'), function (e) { if (e.scrollLeft || e.scrollTop) keepSc.push([e, e.scrollLeft, e.scrollTop]); }); });
     S.lastHtml = html; $app.innerHTML = html; rqBadge();
     if (/^search=/.test(h) && !S.sheet && !S.edit) { var qi = $app.querySelector('.t-srch input[name=q]'); if (qi) { qi.focus(); var qn = qi.value.length; try { qi.setSelectionRange(qn, qn); } catch (x) {} } }   /* ready to type at once, and still there after each live result (live review 2026-11-25) */
     /* Documentation keeps its own page (and an open popup or dropdown in it) when Team redraws around it – it was rebuilt from "Loading …" each time */
-    [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq'], [keepL, 'lccRoot'], [keepV, 'vhRoot']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });
+    [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq'], [keepL, 'lccRoot'], [keepV, 'vhRoot']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { if (x[1] !== 'lccRoot') x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });   /* lccRoot: vh.js decides whether it shows – the new page's static hidden flashed it off and on */
+    keepSc.forEach(function (k) { k[0].scrollLeft = k[1]; k[0].scrollTop = k[2]; });
     { var lr = document.getElementById('lccRoot'); if (lr && !lr.childElementCount) lccMount(lr); var vr = document.getElementById('vhRoot'); if (vr && !vr.childElementCount) vhMount(vr); }
     /* a new page or tab fades in (short and calm; off with reduced motion) */
     if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }

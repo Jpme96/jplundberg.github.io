@@ -298,10 +298,13 @@ async function lpUse(i){const p=P[sel];if(!p||RO()||p.o.length>=6){if(p&&p.o.len
  p.o.push(o);draw();undoBar('«'+o.n+'» er lagt til fra prislista',()=>{const j=p.o.indexOf(o);if(j>=0){p.o.splice(j,1);if(p.pick>=p.o.length)p.pick=0;draw()}})}
 /* on a phone the alternatives are one card at a time – swipe between them, the chosen one first in view, «2 av 4» under (JP 2026-12-04 16:06) */
 function optSwipe(p){const el=$('#opts');if(!el)return;let d=$('#optDots');if(!d){d=document.createElement('p');d.id='optDots';d.className='lcdots';el.after(d)}
- const ph=matchMedia('(max-width: 699px)').matches,n=p.o.length;d.classList.toggle('hide',!ph||n<2);if(!ph||n<2)return;
- const at=()=>{const w=el.clientWidth||1,k=Math.min(n-1,Math.max(0,Math.round(el.scrollLeft/(el.firstElementChild?el.firstElementChild.offsetWidth+12:w))));d.innerHTML=p.o.map((_,j)=>`<i class="${j===k?'on':''}"></i>`).join('')+`<span>${k+1} av ${n}${k===p.pick?' · valgt':''}</span>`};
- if(!el.__sw){el.__sw=1;el.addEventListener('scroll',()=>{if(el.__at)el.__at()},{passive:true})}el.__at=at;
- const c=el.children[p.pick];if(c&&el.__sel!==sel){el.__sel=sel;const go=()=>{const c2=el.children[P[sel]?P[sel].pick:0];if(c2&&el.firstElementChild)el.scrollLeft=c2.offsetLeft-el.firstElementChild.offsetLeft;at()};go();requestAnimationFrame(go)}at()}
+ const ph=matchMedia('(max-width: 699px)').matches,n=p.o.length;d.classList.toggle('hide',!ph||n<2);if(!ph||n<2){el.__k=null;return}
+ const step=()=>el.firstElementChild?(el.children[1]?el.children[1].offsetLeft-el.firstElementChild.offsetLeft:el.firstElementChild.offsetWidth+12):el.clientWidth||1;
+ const at=()=>{const k=Math.min(n-1,Math.max(0,Math.round(el.scrollLeft/step())));el.__k=k;d.innerHTML=p.o.map((_,j)=>`<i class="${j===k?'on':''}"></i>`).join('')+`<span>${k+1} av ${n}${k===p.pick?' · valgt':''}</span>`};
+ if(!el.__sw){el.__sw=1;el.addEventListener('scroll',()=>{if(el.__at)el.__at()},{passive:true});   /* a hidden row (another tab, a redraw of the pane) loses its scroll: put the card back when it shows again */
+  if(window.ResizeObserver)new ResizeObserver(()=>{if(el.__k!=null&&el.clientWidth&&el.__go)el.__go()}).observe(el)}el.__at=at;
+ /* a redraw empties the row, which puts it back at the first card: keep the card that was in view, or show the chosen one when the part changed */
+ const k0=el.__sel===sel&&el.__k!=null?Math.min(n-1,el.__k):p.pick;el.__sel=sel;const go=()=>{el.scrollLeft=k0*step();at()};el.__go=()=>{const want=(el.__k||0)*step();if(Math.abs(el.scrollLeft-want)>step()/2)el.scrollLeft=want};go();requestAnimationFrame(go)}
 function drawAlt(){if(!byOf(curB))return;const fb=byOf(curB).b,gb=$('#bfGet');if(fb.bf&&!P.length&&!RO()&&bfNew(fb).length){bfSync(fb);sel=0;if(svT)clearTimeout(svT);svT=setTimeout(saveNow,800)}   /* an empty LCC follows its befaring by itself */
  const nwN=bfNew(fb).length;gb.classList.toggle('hide',!fb.bf);if(fb.bf){gb.textContent=nwN?'Hent '+nwN+' '+(nwN===1?'del':'deler')+' fra '+fb.bf.replace(/^B/,'b'):'Følger '+fb.bf.replace(/^B/,'b')+' – alt er hentet';gb.disabled=!nwN}
  {const st=$('#bfSt');st.classList.toggle('hide',!fb.bf);if(fb.bf){const nm=fb.bf.replace(/^B/,'b');st.innerHTML=nwN?`<i class="w"></i>${nwN} ${nwN===1?'ny del':'nye deler'} i ${esc(nm)} <button class="lnk" type="button" data-bfget>Hent</button>`:`<i></i>Følger ${esc(nm)}`}}

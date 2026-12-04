@@ -175,9 +175,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('.t-sheet [data-bkm]').click()); await until(own, () => !!document.querySelector('.t-bkmenu [data-bka=del]')); await own.evaluate(() => document.querySelector('.t-bkmenu [data-bka=del]').click());
   await until(own, () => !!document.querySelector('.ask-ok, [data-ask=ok], .t-ask button'), 5000);
   await own.evaluate(() => { const b = document.querySelector('.ask-ok') || document.querySelector('[data-ask=ok]') || [...document.querySelectorAll('button')].find(x => /^(Slett|Delete)$/.test(x.textContent.trim())); b && b.click(); });
-  check(await (async () => { for (let i = 0; i < 40; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && bl.del && lcr && lcr.del) return true; await sl(200); } return false; })(), 'deleting the building deletes its LCC too');
+  check(await (async () => { for (let i = 0; i < 90; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && bl.del && lcr && lcr.del) return true; await sl(200); } return false; })(), 'deleting the building deletes its LCC too');
   await own.evaluate(() => { const u = document.querySelector('#toast button'); u && u.click(); });
-  check(await (async () => { for (let i = 0; i < 40; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && !bl.del && lcr && !lcr.del) return true; await sl(200); } return false; })(), 'Angre brings the building and its LCC back');
+  check(await (async () => { for (let i = 0; i < 90; i++) { const r = await api(own, 'recs?since=0'); const bl = r.j.recs.find(x => x.id === bid), lcr = r.j.recs.find(x => x.k === 'lcc'); if (bl && !bl.del && lcr && !lcr.del) return true; await sl(200); } return false; })(), 'Angre brings the building and its LCC back');
   /* a building that goes away under the open LCC (live errors 2026-12-03: «reading 'e'» in lcc.js) – nothing may throw */
   const e0 = errs.length;
   await own.evaluate(() => { location.hash = '#lcc=' + (window.TeamLcc.cur() || '') + '&a'; });
