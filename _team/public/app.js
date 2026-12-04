@@ -701,7 +701,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '6bd09293faf8';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'efa91954970c';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1877,7 +1877,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     /* calmer (JP 2026-12-03 15:33–15:38, preview approved): the list first – a head with the count, + New building and ⋯ for the rare things; search and one status choice;
        sharing and who sees LCC are two quiet folds at the bottom */
     var menu = (cb && cand.length ? '<button type="button" data-bg="seed">' + L('Take ' + cand.length + ' from inspections and projects', 'Hent ' + cand.length + ' fra befaringer og prosjekter') + '</button>' : '') +
-      (adm ? '<button type="button" data-bgtypes>' + L('Building types …', 'Bygningstyper …') + '</button>' : '') + (adm ? '<button type="button" data-reg="more">' + (on ? L('Share with more teams …', 'Del med flere team …') : L('Share the register with your other teams …', 'Del registeret med de andre teamene dine …')) + '</button>' + (on ? '<button type="button" data-reg="leave">' + L('Stop sharing in this team …', 'Slutt å dele i dette teamet …') + '</button>' : '') : '');
+      (adm ? '<button type="button" data-bgtypes>' + L('Building types …', 'Bygningstyper …') + '</button><button type="button" data-lpsheet>' + L('Price list for LCC …', 'Prisliste for LCC …') + '</button>' : '') + (adm ? '<button type="button" data-reg="more">' + (on ? L('Share with more teams …', 'Del med flere team …') : L('Share the register with your other teams …', 'Del registeret med de andre teamene dine …')) + '</button>' + (on ? '<button type="button" data-reg="leave">' + L('Stop sharing in this team …', 'Slutt å dele i dette teamet …') + '</button>' : '') : '');
     var out = '<div class="t-bghd"><b>' + L('Buildings', 'Bygg') + '</b><small class="t-small" data-bgcount></small><span class="t-bgsp"></span>' +
       (cb && !BG.add ? '<button class="t-btn sm" type="button" data-bg="add">' + L('+ New building', '+ Nytt bygg') + '</button>' : '') +
       (menu ? '<span class="t-bkw"><button class="t-bkmore" type="button" data-bgmenu aria-label="' + esc(L('More', 'Mer')) + '">⋯</button><div class="t-bkmenu t-bgmenu" hidden>' + menu + '</div></span>' : '') + '</div>';
@@ -1918,6 +1918,30 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     txt.split(/\r?\n/).forEach(function (ln) { var q = ln.split(/[;\t]/).map(function (x) { return x.trim(); }); if (/^\d{3}$/.test(q[0]) && q[1]) c.push([q[0], q[1].slice(0, 90), /^x$/i.test(q[2] || '') ? 1 : 0]); });
     if (c.length < 10) { toast(L('Found only ' + c.length + ' codes – check the file (code;name per line).', 'Fant bare ' + c.length + ' koder – sjekk fila (kode;navn per linje).')); return; }
     if (await putRec('cfg', 'cfgbtypes', { c: c, src: t.files[0].name.slice(0, 60), at: new Date().toISOString() }, '', undefined, false, true)) { toast(L(c.length + ' building types loaded', c.length + ' bygningstyper lastet inn')); btSheet(); } });
+  /* the team's price list for LCC (JP 2026-12-04 16:06): NS code → a solution's price per unit – an admin loads it as a file (Settings → Bygg → ⋯), it is kept encrypted in the team (cfg record cfglccpris, sent only to those who see LCC) and LCC offers it per building part */
+  function lpOwn() { var r = S.recs.cfglccpris; return r && !r.del && r.d && Array.isArray(r.d.r) && r.d.r.length ? r.d : null; }
+  function lpParse(txt) { var L0 = txt.replace(/^﻿/, '').split(/\r?\n/).filter(function (x) { return x.trim(); }); if (!L0.length) return [];
+    var d = [';', '\t', ','].filter(function (c) { return L0[0].indexOf(c) >= 0; })[0] || ';', sp = function (l) { return l.split(d).map(function (x) { return x.trim().replace(/^"|"$/g, ''); }); }, h = sp(L0[0]).map(function (x) { return x.toLowerCase(); });
+    var col = function () { var w = [].slice.call(arguments); for (var i = 0; i < h.length; i++) if (w.some(function (k) { return h[i].indexOf(k) >= 0; })) return i; return -1; };
+    var C = { c: col('kode', 'ns', 'code'), n: col('beskr', 'tiltak', 'løsning', 'name', 'navn'), u: col('enhet', 'unit'), p: col('pris', 'price', 'kr'), L: col('levetid', 'life'), mt: col('vedlikehold', 'maint') }, head = C.c >= 0 && C.p >= 0;
+    if (!head) C = { c: 0, n: 1, u: 2, p: 3, L: 4, mt: 5 };
+    var num = function (v) { return +String(v || '').replace(/\s/g, '').replace(',', '.') || 0; }, out = [];
+    L0.slice(head ? 1 : 0).map(sp).forEach(function (q) { var c = String(q[C.c] || '').replace(/[^\d.]/g, ''), pr = num(q[C.p]); if (!/^\d{2,3}/.test(c) || !(pr > 0)) return;
+      out.push({ c: c.slice(0, 7), n: String(q[C.n] || '').slice(0, 90), u: String(C.u >= 0 ? q[C.u] || '' : '').slice(0, 12) || 'stk', p: Math.round(pr * 100) / 100, L: C.L >= 0 ? num(q[C.L]) || 0 : 0, mt: C.mt >= 0 ? num(q[C.mt]) || 0 : 0 }); });
+    return out.slice(0, 3000); }
+  function lpSheet() { var o = lpOwn();
+    openSheet('<h2>' + L('Price list for LCC', 'Prisliste for LCC') + '</h2><p class="t-small">' + (o ? L('The team’s price list: ', 'Teamets prisliste: ') + o.r.length + L(' prices', ' priser') + (o.src ? ' · ' + esc(o.src) : '') + (o.at ? ' · ' + esc(fmtDate(String(o.at).slice(0, 10))) : '') : L('No price list yet – LCC uses the suggestions’ example figures.', 'Ingen prisliste ennå – LCC bruker forslagenes eksempeltall.')) + '</p>' +
+      '<p class="t-small">' + L('Load a CSV file with the columns NS code; description; unit; price per unit (excl. VAT) and, if you have them, lifetime (years) and maintenance per unit per year. In LCC each building part then offers the prices for its code – you give the quantity. It stays encrypted in this team.', 'Last inn en CSV-fil med kolonnene NS-kode; beskrivelse; enhet; pris per enhet (ekskl. mva) og, om dere har dem, levetid (år) og vedlikehold per enhet per år. I LCC tilbyr hver bygningsdel prisene for sin kode – dere gir mengden. Den ligger kryptert i dette teamet.') + '</p>' +
+      (o ? '<div class="t-lptab">' + o.r.slice(0, 8).map(function (x) { return '<div><b>' + esc(x.c) + '</b><span>' + esc(x.n) + '</span><span class="tnum">' + esc(String(x.p).replace('.', ',')) + ' kr/' + esc(x.u) + '</span></div>'; }).join('') + (o.r.length > 8 ? '<p class="t-small">+ ' + (o.r.length - 8) + '</p>' : '') + '</div>' : '') +
+      '<div class="t-btns"><label class="t-btn sm">' + L('Load a file …', 'Last inn fil …') + '<input type="file" accept=".csv,.txt" data-lpfile hidden></label>' + (o ? '<button class="t-btn ghost sm" type="button" data-lpoff>' + L('Remove the price list', 'Fjern prislista') + '</button>' : '') + '<button class="t-btn ghost sm" type="button" data-act="close">' + L('Close', 'Lukk') + '</button></div>', 't-isheet'); }
+  document.addEventListener('click', async function (e) { var t = e.target.closest && e.target.closest('[data-lpsheet],[data-lpoff]'); if (!t) return;
+    if (t.matches('[data-lpsheet]')) { lpSheet(); return; }
+    if (!(await sure(L('Remove the price list? Prices already put into an LCC stay there.', 'Fjerne prislista? Priser som alt er lagt inn i en LCC blir værende.')))) return;
+    if (await putRec('cfg', 'cfglccpris', { r: [], at: new Date().toISOString() }, '', undefined, false, true)) { toast(L('The price list is removed', 'Prislista er fjernet')); lpSheet(); } });
+  document.addEventListener('change', async function (e) { var t = e.target; if (!t.matches || !t.matches('[data-lpfile]') || !t.files[0]) return;
+    var fn = t.files[0].name, r = lpParse(await t.files[0].text()); t.value = '';
+    if (!r.length) { toast(L('Found no prices – check the file (NS code; description; unit; price).', 'Fant ingen priser – sjekk fila (NS-kode; beskrivelse; enhet; pris).')); return; }
+    if (await putRec('cfg', 'cfglccpris', { r: r, src: fn.slice(0, 60), at: new Date().toISOString() }, '', undefined, false, true)) { toast(L(r.length + ' prices loaded', r.length + ' priser lastet inn')); lpSheet(); } });
   /* the search and the filter work on the drawn rows – typing never redraws Settings */
   function bgFilter(root) { root = root || document; var q = (BG.q || '').trim().toLowerCase(), st = BG.st || 'all', nb0 = 0, np = 0;
     [].forEach.call(root.querySelectorAll('.t-bgprop'), function (p) { var n = 0; [].forEach.call(p.querySelectorAll('[data-bgrow]'), function (r) { var ok = (!q || r.dataset.bgt.indexOf(q) >= 0) && (st === 'all' || r.dataset.bgs === st); r.hidden = !ok; if (ok) n++; });
@@ -2261,13 +2285,13 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function vhHost() { var h = lccHost(); return Object.assign(h, { sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver,
     inspReady: function () { return inspReady() || Promise.resolve(); }, docsReady: function () { docsReady(); return docsP; }, bldProjects: function (b, id) { return b ? bldProjects(b) : []; }, rid: rid, btName: btName, changed: bldChanged }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
   function lccMount(el) {
-    if (!lccP) lccP = loadJs('/lcc.js?v=' + BUILD).then(function () { return 0; }, function () { lccP = null; });
+    if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
     lccP && lccP.then(function () { if (window.TeamLcc && el.isConnected) { el.innerHTML = ''; window.TeamLcc.mount(el, lccHost()); } });
   }
   function lccHost() {
     return { recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
-      myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, sure: sure, toast: toast, pub: function (q) { return api('pub?' + q); },
+      myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, prices: function () { var o = lpOwn(); return o ? o : null; }, sure: sure, toast: toast, pub: function (q) { return api('pub?' + q); },
       can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
       bldPick: bldPick, bldMenu: bldMenu, bldClose: bkClose,   /* the shared building picker and ⋯ (2026-12-03 13:31) */
       bldEdit: bldEdit, btName: btName,

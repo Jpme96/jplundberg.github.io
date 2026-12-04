@@ -153,6 +153,24 @@ PH = [
   ("Investering", "Investment"), ("Vedlikehold/år", "Maintenance/year"), ("Drift/år", "Operation/year"), ("Energi kWh/år", "Energy kWh/year"), ("Ble ikke lagret.", "Was not saved."), ("Lagre", "Save"), ("Lukk", "Close"), ("Velg …", "Choose …"),
   ("Kontorbygg", "Office building"), ("Skole", "School"), ("Barnehage", "Kindergarten"), ("Sykehjem", "Nursing home"), ("Boligblokk", "Block of flats"), ("Idrettshall", "Sports hall"), ("Forretningsbygg", "Commercial building"), ("Garasje / lager", "Garage / warehouse"),
   ("Undervisning, kultur og idrett", "Education, culture and sport"), ("Industri og lager", "Industry and storage"), ("Kontor og forretning", "Office and commerce"), ("Hotell og restaurant", "Hotel and restaurant"), ("Helse", "Health"), ("Bolig", "Housing"), ("Samferdsel", "Transport"), ("Beredskap mv.", "Emergency services etc."),
+
+  # the plan you plan in and the LCC additions (JP 2026-12-04 16:06)
+  ("I planen, ikke bestilt", "In the plan, not ordered"), ("Bestilt eller avtalt med noen", "Ordered or agreed with someone"), ("Gjort – går ut av tallene", "Done – leaves the numbers"), ("Skal ikke gjøres – med en grunn", "Not to be done – with a reason"),
+  ("Planlagt", "Planned"), ("Bestilt", "Ordered"), ("Utført", "Done"), ("Ikke aktuelt", "Not relevant"), ("ikke aktuelt", "not relevant"), ("Utført / ikke aktuelt", "Done / not relevant"), ("Åpne", "Open"),
+  ("Endret i planen", "Changed in the plan"), ("endret i planen", "changed in the plan"), ("Delt i to", "Split in two"), ("Delt", "Split"), ("Fra befaring", "From inspection"), ("Fra LCC", "From LCC"), ("valgt i LCC", "chosen in LCC"),
+  ("Ikke sett igjen i den nyeste befaringen.", "Not seen again in the latest inspection."), ("Behold", "Keep"), ("Beholdt i planen", "Kept in the plan"),
+  ("Bruk LCC-valget", "Use the LCC choice"), ("Bruk befaringen", "Use the inspection"), ("Planen bruker LCC-valget", "The plan uses the LCC choice"), ("Planen bruker befaringen", "The plan uses the inspection"), ("LCC har valgt", "LCC has chosen"),
+  ("Tilbake til befaringen", "Back to the inspection"), ("Tilbake til det opprinnelige", "Back to the original"), ("Tilbake til befaringens år og kostnad", "Back to the inspection’s year and cost"), ("Del i to", "Split in two"),
+  ("Merk som ikke aktuelt", "Mark as not relevant"), ("Gjort på annen måte", "Done another way"), ("Ikke lenger nødvendig", "No longer needed"), ("Inngår i et annet tiltak", "Part of another action"), ("Bygget skal selges eller rives", "The building is to be sold or demolished"), ("Annet", "Other"),
+  ("Mer om det (valgfritt)", "More about it (optional)"), ("Grunn", "Reason"),
+  ("Dagens kroner, ekskl. mva – ikke prisen det året.", "Today’s kroner, excl. VAT – not the price that year."), ("Dagens kroner, ekskl. mva.", "Today’s kroner, excl. VAT."), ("Alle beløp i dagens kroner, ekskl. mva.", "All amounts in today’s kroner, excl. VAT."),
+  ("over budsjettet", "over the budget"), ("Budsjettet er satt", "The budget is set"), ("Budsjett per år", "Budget per year"), ("Sett budsjett", "Set a budget"), ("Budsjett", "Budget"), ("kr over", "kr over"), ("kr under", "kr under"),
+  ("Sett et budsjett på byggene for å se over og under.", "Set a budget on the buildings to see over and under."), ("Utført og ikke aktuelle tiltak er ikke med.", "Done and not relevant actions are not included."), ("Ingen tiltak dette året.", "No actions this year."), ("Per år", "Per year"),
+  ("Blyanten endrer år og kostnad i planen, og statusen viser hvor tiltaket står – befaringen, fila og LCC-en endres ikke.", "The pen changes year and cost in the plan, and the status shows where the action stands – the inspection, the file and the LCC are not changed."),
+  ("Avansert", "Advanced"), ("Skjul avansert", "Hide advanced"), ("Fra prislista", "From the price list"), ("Legg til", "Add"), ("er lagt til fra prislista", "is added from the price list"), ("Seks alternativer er nok – fjern ett først", "Six alternatives are enough – remove one first"),
+  ("valgte priser er eksempeltall – bytt dem med egne priser før rapporten brukes.", "chosen prices are example figures – replace them with your own prices before the report is used."),
+  ("valgte priser er fortsatt eksempeltall fra forslagene. Rapporten sier det på forsiden.", "chosen prices are still example figures from the suggestions. The report says so on its cover."),
+  ("Last ned likevel", "Download anyway"), ("Sett inn egne priser først", "Put in your own prices first"), ("Mengde for", "Quantity for"), ("valgt", "chosen"),
 ]
 
 def main():

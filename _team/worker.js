@@ -633,7 +633,7 @@ export class TeamStore {
     const since = +url.searchParams.get('since') || 0, out = [], hid = [];
     /* only what the person may see: a project they have 'none' on – or, with no team access, everything but their own projects – never leaves the server */
     for (const [, v] of await this.s.list({ prefix: 'r:' })) if (v.seq > since) { if (v.k === 'lrn' && v.by !== email && me.role !== 'admin') continue; if ((v.k === 'mine' || v.k === 'here') && v.by !== email) continue;   /* someone's own code list: only them (audit 2026-11-29) */   /* someone's own learning votes: only them and admins (JP 16:34 "I don't want other people to see how much it learned") */
-      if ((LCCK.test(v.k) || (v.k === 'cfg' && v.id === 'cfgregister')) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* the shared register's key goes with LCC */   /* LCC is admins only until opened */
+      if ((LCCK.test(v.k) || (v.k === 'cfg' && (v.id === 'cfgregister' || v.id === 'cfglccpris'))) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* the shared register's key goes with LCC */   /* LCC is admins only until opened */
       if (!/^(dct|dcr|cfg)$/.test(v.k) && !(/^(mine|lrn)$/.test(v.k) && v.by === email) && this.roleIn(me, acc, v.g, areaK(v.k, v.id)) === 'none') { hid.push(v.id); continue; } out.push(v); }   /* project types and client checklists are for everyone in the team */
     const locks = {}, now = Date.now();
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.until > now) locks[k.slice(5)] = v; else await this.s.delete(k);

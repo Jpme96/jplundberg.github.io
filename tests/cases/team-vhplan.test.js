@@ -1,0 +1,141 @@
+/* The plan you plan in (JP 2026-12-04 16:06, preview approved): change a tiltak's year and cost in the plan (the befaring stays), a status per tiltak
+   (Bestilt, Utført, Ikke aktuelt with a reason – closed ones leave the numbers), split a tiltak, a tiltak from an older befaring is kept until someone decides,
+   the LCC's chosen solution can replace the befaring's tiltak, a budget per year (a line in the chart, years over it said), and the portfolio per year.
+   Made-up data only. */
+const { spawn } = require('child_process'); const path = require('path'); const http = require('http');
+const puppeteer = require('puppeteer');
+const { check, done } = require('../lib/check');
+const sl = ms => new Promise(r => setTimeout(r, ms));
+const TPORT = (+process.env.PORT || 8770) + 820, U = 'http://localhost:' + TPORT + '/';
+const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
+process.on('exit', () => srv.kill());
+function raw(p) { return new Promise(res => { http.get(U.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
+async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return true; await sl(120); } return false; }
+const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path: '/tmp/tvp-' + n + '.png', fullPage: true }); };
+const BLD = 'bdplan0aaaaaaaa1', Y0 = new Date().getFullYear();
+const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.querySelector('.vh-code') || {}).textContent === c);
+(async () => {
+  for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
+  const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const errs = [];
+  const ctx = await b.createBrowserContext(), own = await ctx.newPage();
+  await own.setViewport({ width: 1440, height: 900 });
+  await own.setCookie({ name: 'who', value: encodeURIComponent('owner@x.no'), domain: 'localhost', path: '/' });
+  own.on('pageerror', e => errs.push(e.message));
+  await own.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'nb'); });
+  await own.goto(U); await own.waitForSelector('form[data-form=setup]');
+  await own.type('input[name=name]', 'Owner'); await own.type('input[name=pass]', 'owner-pass-1'); await own.type('input[name=pass2]', 'owner-pass-1');
+  await own.click('button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
+  await own.evaluate(async (BLD, Y0) => {
+    await window.__teamPut('bld', BLD, { eid: '93001', en: 'Planveien 2', bid: '7101', bn: 'Hall', adr: 'Planveien 2', bta: 1500, year: 1985, st: 'ib' });
+    await window.__teamPut('insp', 'inplan000000old1', { v: 2, name: 'Planveien 2 – 2024', bld: BLD, bid: '7101', date: (Y0 - 2) + '-05-10', st: 'done', by: 'owner@x.no', revs: [], parts: [{ c: '244' }] });
+    await window.__teamPut('inf', 'ifplan0000000o01', { pi: 'inplan000000old1', code: '244', tg: 2, kg: 1, text: 'Pakninger', tt: [{ typ: 'rep', a: 'Skifte pakninger', c: 30000, p: 'y1' }] });
+    await window.__teamPut('insp', 'inplan000000new1', { v: 2, name: 'Planveien 2', bld: BLD, bid: '7101', date: Y0 + '-11-20', st: 'go', by: 'owner@x.no', revs: [], parts: [{ c: '255' }, { c: '362' }] });
+    await window.__teamPut('inf', 'ifplan0000000n01', { pi: 'inplan000000new1', code: '255', tg: 2, kg: 2, text: 'Slitt belegg', tt: [{ typ: 'rep', a: 'Nytt gulvbelegg', c: 150000, p: 'y3' }] });
+    await window.__teamPut('inf', 'ifplan0000000n02', { pi: 'inplan000000new1', code: '362', tg: 3, kg: 2, text: 'Vifter slitt', tt: [{ typ: 'rep', a: 'Skifte vifter', c: 240000, p: 'now' }] });
+  }, BLD, Y0);
+  await own.evaluate(BLD => { location.hash = '#lcc=' + BLD; }, BLD);
+  check(await until(own, () => document.querySelectorAll('.vh-trow').length === 3, 20000), 'the plan has the two new tiltak and the one from the older befaring');
+  check(await own.evaluate(() => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '244'); return r && /Fra befaring 20\d\d/.test(r.textContent) && !!r.querySelector('[data-vhkeep]') && !!r.querySelector('[data-vhstset][data-v="na"]'); }), 'the older befaring’s tiltak is marked and offers Behold / Ikke aktuelt');
+  /* change in the plan */
+  await own.evaluate(new Function('return (' + rowOf + ')("255").querySelector("[data-vhed]").click()'));
+  check(await until(own, () => !!document.querySelector('form[data-vhedf]')), 'the pen opens the plan’s own year and cost');
+  await own.evaluate(Y0 => { const f = document.querySelector('form[data-vhedf]'); f.y.value = Y0 + 2; f.k.value = 200000; f.n.value = 'Tilbud fra entreprenør'; f.querySelector('[type=submit]').click(); }, Y0);
+  check(await until(own, Y0 => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '255'); return r && /Endret i planen/.test(r.textContent) && /200[\s ]000 kr/.test(r.querySelector('.vh-kr').textContent) && /150[\s ]000 kr · \d{4}/.test((r.querySelector('.vh-kr s') || {}).textContent || '') && r.querySelector('.vh-kr small').textContent.includes(String(Y0 + 2)); }, 15000, Y0), 'the row shows the new year and cost, the befaring’s crossed out beside');
+  await shot(own, 'edit');
+  /* status */
+  await own.evaluate(new Function('return (' + rowOf + ')("362").querySelector("[data-vhstm]").click()'));
+  check(await until(own, () => document.querySelectorAll('.vh-stpop [data-vhstset]').length === 4), 'the status menu has four choices');
+  await own.evaluate(() => document.querySelector('.vh-stpop [data-vhstset][data-v="ord"]').click());
+  check(await until(own, () => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '362'); return r && /Bestilt/.test(r.querySelector('.vh-acts').textContent); }), 'Bestilt shows on the row');
+  await own.evaluate(new Function('return (' + rowOf + ')("362").querySelector("[data-vhstm]").click()'));
+  await until(own, () => !!document.querySelector('.vh-stpop'));
+  await own.evaluate(() => document.querySelector('.vh-stpop [data-vhstset][data-v="done"]').click());
+  check(await until(own, () => ![...document.querySelectorAll('.vh-trow .vh-code')].some(c => c.textContent === '362') && /1 tiltak utført/.test((document.querySelector('.vh-done') || {}).textContent || '')), 'Utført leaves the open list and the numbers');
+  /* Angre */
+  await own.evaluate(() => { const u = document.querySelector('#toast .t-undo'); if (u) u.click(); });
+  check(await until(own, () => [...document.querySelectorAll('.vh-trow .vh-code')].some(c => c.textContent === '362')), 'Angre brings it back');
+  /* Ikke aktuelt with a reason, for the old one */
+  await own.evaluate(new Function('return (' + rowOf + ')("244").querySelector("[data-vhstset][data-v=na]").click()'));
+  check(await until(own, () => !!document.querySelector('form[data-vhnaf] select[name=w]')), 'Ikke aktuelt asks for a reason');
+  await own.evaluate(() => { const f = document.querySelector('form[data-vhnaf]'); f.w.value = 'Ikke lenger nødvendig'; f.querySelector('[type=submit]').click(); });
+  check(await until(own, () => ![...document.querySelectorAll('.vh-trow .vh-code')].some(c => c.textContent === '244')), 'the old tiltak leaves the plan');
+  await own.evaluate(() => document.querySelector('[data-vhseg="tf"] [data-v="closed"]').click());
+  check(await until(own, () => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '244'); return r && r.classList.contains('vh-closed') && /Ikke lenger nødvendig/.test(r.textContent); }), 'the closed filter shows it with its reason');
+  await own.evaluate(() => document.querySelector('[data-vhseg="tf"] [data-v="open"]').click());
+  /* split */
+  await own.evaluate(new Function('return (' + rowOf + ')("362").querySelector("[data-vhed]").click()'));
+  await until(own, () => !!document.querySelector('[data-vhsplit]'));
+  if (process.env.DBG) console.log(await own.evaluate(() => [...document.querySelectorAll('[data-vhsplit]')].map(b => b.dataset.vhsplit + ':' + (b.closest('.ov-ghost') ? 'ghost' : 'live')).join(',')));
+  await own.evaluate(() => [...document.querySelectorAll('[data-vhsplit]')].filter(b => !b.closest('.ov-ghost')).pop().click());
+  check(await until(own, () => [...document.querySelectorAll('.vh-trow .vh-code')].filter(c => c.textContent === '362').length === 2 && [...document.querySelectorAll('.vh-trow')].some(r => /Delt/.test(r.textContent))), 'a split gives two rows for the part');
+  /* budget */
+  await own.evaluate(() => document.querySelector('[data-vhbud]').click());
+  await until(own, () => !!document.querySelector('form[data-vhbudf]'));
+  await own.evaluate(() => { const f = document.querySelector('form[data-vhbudf]'); f.v.value = 100000; f.querySelector('[type=submit]').click(); });
+  check(await until(own, () => !!document.querySelector('.vh-chart .vh-budl') && /over budsjettet/.test(document.querySelector('.vh-over').textContent) && /Budsjett 100/.test(document.querySelector('[data-vhbud]').textContent)), 'the budget is a line in the chart and the years over it are said');
+  check(await own.evaluate(() => /Dagens kroner, ekskl\. mva/.test(document.querySelector('.vh-kr0').textContent)), 'today’s kroner is said under the chart');
+  await shot(own, 'plan');
+  if (process.env.DBG) console.log(await own.evaluate(() => { const g = (q, p) => { const e = document.querySelector(q); if (!e) return q + ' none'; const c = getComputedStyle(e); return q + ' ' + p.map(x => x + '=' + c[x]).join(' ') + ' rect=' + JSON.stringify(e.getBoundingClientRect()); }; return [g('.vh-pen', ['borderTopWidth', 'borderTopStyle', 'backgroundColor']), g('.vh-budl', ['borderTopWidth', 'borderTopStyle', 'position', 'bottom']), g('.vh-lnk', ['borderTopWidth']), [...document.styleSheets].map(x => x.href).join(',')].join('\n'); }));
+  /* the LCC's choice */
+  await own.evaluate(BLD => { location.hash = '#lcc=' + BLD + '&a'; }, BLD);
+  await until(own, () => !!document.querySelector('#lccRoot [data-step="1"]'), 20000);
+  await own.evaluate(() => { document.querySelector('#lccRoot [data-step="1"]').click(); document.querySelector('#lccRoot [data-tab="alt"]').click(); });
+  await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(x => /255/.test(x.textContent)), 20000);
+  await own.evaluate(() => [...document.querySelectorAll('#partList [data-sel]')].find(x => /255/.test(x.textContent)).click());
+  await until(own, () => document.querySelectorAll('#opts [data-use]').length >= 2);
+  await own.evaluate(() => { const u = [...document.querySelectorAll('#opts [data-use]')]; u[u.length - 1].click(); });
+  /* LCC: Avansert (Pakker, Prosjektkostnad, Hva om, Klima behind a fold), the team's price list, the example figures on the report */
+  check(await own.evaluate(() => { const pak = document.querySelector('#lccRoot .tabs [data-tab="pak"]'), adv = document.querySelector('#lccRoot .tabs [data-lcadv]'); return pak.classList.contains('off') && adv && !adv.classList.contains('off') && /Avansert \(1\)/.test(adv.textContent); }), 'Pakker sits behind «Avansert (1)» in its step');
+  await own.evaluate(() => document.querySelector('#lccRoot .tabs [data-lcadv]').click());
+  check(await own.evaluate(() => !document.querySelector('#lccRoot .tabs [data-tab="pak"]').classList.contains('off') && /Skjul avansert/.test(document.querySelector('#lccRoot [data-lcadv]').textContent)), '«Avansert» shows Pakker, and the choice can be taken back');
+  await own.evaluate(() => document.querySelector('#lccRoot .tabs [data-lcadv]').click());
+  await own.evaluate(() => window.__teamPut('cfg', 'cfglccpris', { r: [{ c: '255', n: 'Vinylbelegg komplett', u: 'm²', p: 650, L: 25, mt: 0 }, { c: '36', n: 'Ventilasjon generelt', u: 'stk', p: 1000, L: 0, mt: 0 }], src: 'priser.csv', at: '2026-12-04' }));
+  await own.evaluate(() => { window.TeamLcc.refresh(); const b = document.querySelector('#lccRoot .tabs [data-tab="alt"]'); b.click(); });
+  check(await until(own, () => !!document.querySelector('#optBtns [data-lpmenu]') && document.querySelectorAll('#optBtns [data-lprow]').length === 1), 'the building part offers its price from the team’s price list');
+  const nOpt = await own.evaluate(() => document.querySelectorAll('#opts .opt').length);
+  await own.evaluate(() => { document.querySelector('#optBtns [data-lpmenu]').click(); document.querySelector('#optBtns [data-lprow]').click(); });
+  check(await until(own, () => !!document.querySelector('.ask-in')), 'it asks for the quantity');
+  await own.evaluate(() => { const i = document.querySelector('.ask-in'); i.value = '200'; document.querySelector('.ask-ok').click(); });
+  check(await until(own, n => document.querySelectorAll('#opts .opt').length === n + 1 && /prisliste: 200 m² à 650 kr/.test(document.querySelector('#opts .opt:last-child').textContent) && /130[\s ]000/.test(document.querySelector('#opts .opt:last-child').textContent), 15000, nOpt), 'a new alternative with 200 m² × 650 kr from the price list');
+  await own.evaluate(() => document.querySelector('#lccRoot [data-step="3"]').click());
+  await own.evaluate(() => { const b = document.querySelector('#lccRoot .tabs [data-tab="rap"]'); if (b) b.click(); });
+  check(await until(own, () => /av \d+ valgte priser er eksempeltall/.test((document.querySelector('#repEx') || {}).textContent || '') && /eksempeltall/.test((document.querySelector('#lccRoot .cvex') || {}).textContent || '')), 'the report says how many chosen prices are example figures');
+  await own.evaluate(() => document.querySelector('#repXls').click());
+  check(await until(own, () => /fortsatt eksempeltall/.test(document.body.textContent) && !!document.querySelector('.ask-no')), 'a download asks first while example figures are in');
+  await own.evaluate(() => { document.querySelector('.ask-no').click(); });
+  check(await until(own, () => !document.querySelector('#lccRoot [data-pane="alt"]').classList.contains('hide')), '«Sett inn egne priser først» goes to the alternatives');
+  await own.evaluate(() => [...document.querySelectorAll('#partList [data-sel]')].find(x => /255/.test(x.textContent)).click());
+  await until(own, () => document.querySelectorAll('#opts [data-use]').length >= 2);
+  await own.evaluate(() => { const u = [...document.querySelectorAll('#opts [data-use]')]; u[u.length - 2].click(); });
+  await sl(1500); await own.evaluate(() => window.TeamLcc && window.TeamLcc.save && window.TeamLcc.save());
+  await sl(800);
+  await own.evaluate(() => { const b = document.querySelector('[data-vhmode="vp"]'); if (b) b.click(); });
+  check(await until(own, () => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '255'); return r && !!r.querySelector('.vh-lccl [data-vhuse][data-v="1"]'); }, 20000), 'the plan offers the LCC’s chosen solution');
+  await own.evaluate(new Function('return (' + rowOf + ')("255").querySelector(".vh-lccl [data-vhuse]").click()'));
+  check(await until(own, () => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '255'); return r && /Fra LCC/.test(r.textContent) && /valgt i LCC/.test(r.textContent) && !!r.querySelector('.vh-lccl [data-vhuse][data-v="0"]'); }), '«Bruk LCC-valget» puts the chosen solution in the plan, with the way back');
+  /* the portfolio per year */
+  await own.evaluate(() => { location.hash = '#lcc'; });
+  await until(own, () => !!document.querySelector('[data-vhseg="pv"] [data-v="year"]'), 20000);
+  await own.evaluate(() => document.querySelector('[data-vhseg="pv"] [data-v="year"]').click());
+  check(await until(own, () => document.querySelectorAll('.vh-yr').length === 10 && !!document.querySelector('.vh-yr [data-vhb]') && /budsjett/i.test(document.querySelector('.vh-yhint').textContent)), 'Per år lists ten years with the buildings and the budget');
+  await shot(own, 'year');
+  check(await own.evaluate(() => !/undefined|NaN|\bnull\b/.test(document.querySelector('#app').innerText)), 'no undefined, NaN or null');
+  /* a phone */
+  await own.setViewport({ width: 393, height: 852, isMobile: true, hasTouch: true });
+  await own.evaluate(BLD => { location.hash = '#lcc=' + BLD + '&a'; }, BLD);
+  await until(own, () => !!document.querySelector('#lccRoot [data-step="1"]'), 20000);
+  await own.evaluate(() => { document.querySelector('#lccRoot [data-step="1"]').click(); document.querySelector('#lccRoot [data-tab="alt"]').click(); });
+  await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(x => /255/.test(x.textContent)), 15000);
+  await own.evaluate(() => [...document.querySelectorAll('#partList [data-sel]')].find(x => /255/.test(x.textContent)).click());
+  check(await until(own, () => { const o = document.querySelector('#opts'), d = document.querySelector('#optDots'); return o && getComputedStyle(o).display === 'flex' && getComputedStyle(o).overflowX === 'auto' && d && !d.classList.contains('hide') && /av \d+/.test(d.textContent) && document.documentElement.scrollWidth <= innerWidth + 1; }), 'on a phone the alternatives are one card at a time with «n av m»');
+  check(await until(own, () => { const o = document.querySelector('#opts'), r = o.getBoundingClientRect(), c = [...o.children].find(x => { const b = x.getBoundingClientRect(); return b.left >= r.left - 2 && b.left < r.left + r.width / 2; }); return !!c && c.classList.contains('chosen'); }), 'the chosen alternative is the card in view');
+  await shot(own, 'lccphone');
+  await own.evaluate(BLD => { location.hash = '#lcc=' + BLD; }, BLD);
+  await until(own, () => !!document.querySelector('[data-vhmode="vp"]'), 15000); await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click());
+  check(await until(own, () => document.querySelectorAll('.vh-trow').length >= 2 && document.documentElement.scrollWidth <= innerWidth + 1, 15000), 'the plan fits a phone');
+  await shot(own, 'phone');
+  if (process.env.DBG) console.log(await own.evaluate(BLD => JSON.stringify({ ti: !!window.TeamInsp, po: window.TeamInsp && window.TeamInsp.planOf ? window.TeamInsp.planOf('inplan000000new1') : 'none', rows: [...document.querySelectorAll('.vh-trow')].length }), BLD));
+  check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
+  await b.close(); srv.kill(); done();
+})().catch(e => { console.error(e); check(false, 'crashed: ' + e.message); srv.kill(); done(); });

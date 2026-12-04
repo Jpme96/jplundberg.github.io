@@ -1631,3 +1631,60 @@ html .lcx .oprod { margin: 2px 0 0; font-size: 13px; }
 .vh-pjto { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 6px; }
 .vh-pjto label { display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; }
 .vh-pjto select { flex: 1 1 200px; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; font: inherit; background: var(--card); color: var(--ink); }
+/* the plan you plan in (JP 2026-12-04 16:06, preview approved): status, changes in the plan, the LCC's choice, older befaringer, budget, the year view */
+.vh-chart { position: relative; }
+.vh-budl { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--ink); opacity: .55; pointer-events: none; }
+.vh-col.over i:first-child { box-shadow: inset 0 3px 0 rgba(155, 44, 33, .55); }
+.vh-leg .vh-legb::before { background: none; border-top: 2px dashed var(--ink); height: 0; width: 14px; border-radius: 0; vertical-align: 3px; }
+.vh-leg .vh-lnk { font-size: 12px; }
+.vh-over { margin: 10px 0 0; } .vh-kr0 { margin: 4px 0 0; }
+.vh-lnk { border: 0; background: none; padding: 0; font: inherit; color: var(--acc); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.vh-trow.vh-closed .vh-rn > b, .vh-trow.vh-closed .vh-kr { opacity: .6; }
+.vh-acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.vh-stb { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--muted); }
+.vh-stb i { font-style: normal; font-size: 11px; }
+.vh-pen { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: 9px; cursor: pointer; color: var(--muted); }
+.vh-pen:hover { background: var(--bg); color: var(--ink); }
+.vh-stpop { right: 0; left: auto; min-width: 250px; }
+.vh-stpop .t-bkpi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.vh-stpop .t-bkpi small { font-size: 12px; color: var(--muted); }
+.vh-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
+.vh-lccl, .vh-oldl { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.vh-lccl { background: rgba(52, 70, 168, .08); color: var(--ink); }
+.vh-oldl { background: rgba(178, 106, 0, .1); color: var(--ink); }
+.vh-kr s { display: block; font-size: 12px; color: var(--muted); }
+.vh-ed2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vh-edbtns { align-items: center; }
+.vh-yhint { margin: 0 0 8px; }
+.vh-yr { border-top: 1px solid var(--line); }
+.vh-yr > summary { list-style: none; display: grid; grid-template-columns: 110px minmax(80px, 1fr) auto minmax(0, 260px); gap: 12px; align-items: center; padding: 10px 4px; cursor: pointer; }
+.vh-yr > summary::-webkit-details-marker { display: none; }
+.vh-yr .vh-bar { position: relative; }
+.vh-yr .vh-bar em { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--ink); opacity: .55; }
+.vh-yb { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px 8px 24px; cursor: pointer; border-radius: 10px; }
+.vh-yb:hover { background: var(--bg); }
+.vh-okt { color: var(--ok, #1f8a5b); }
+@media (max-width: 699px) {
+  .vh-trow, .vh-trow.vh-trck { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .vh-trow.vh-trck { grid-template-columns: 22px 44px minmax(0, 1fr); }
+  .vh-trow > .stt { display: none; }
+  .vh-trow.vh-trck .vh-kr, .vh-trow.vh-trck .vh-acts { grid-column: 3; }
+  .vh-trow:not(.vh-trck) .vh-acts { grid-column: 2 / -1; }
+  .vh-acts { justify-content: flex-start; flex-wrap: wrap; }
+  .vh-ed2 { grid-template-columns: 1fr; }
+  .vh-yr > summary { grid-template-columns: 90px minmax(0, 1fr) auto; } .vh-yr > summary > .t-small { grid-column: 1 / -1; }
+}
+.lcx .tabs .lcadv { margin-left: auto; color: var(--acc); font-weight: 600; }
+.lcx .lpmenu { min-width: 280px; max-height: 320px; overflow: auto; }
+.lcx .lpmenu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.lcx .lpmenu small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.t-lptab { display: grid; gap: 4px; margin: 8px 0; font-size: 13px; } .t-lptab > div { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; }
+@media (max-width: 699px) {
+  .lcx .opts, .lcx .opts.o4, .lcx .opts.o6 { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .lcx .opts::-webkit-scrollbar { display: none; }
+  .lcx .opts .opt { flex: 0 0 86%; scroll-snap-align: center; margin-bottom: 0; }
+}
+.lcx .lcdots { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.lcx .lcdots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); } .lcx .lcdots i.on { background: var(--acc-fill, var(--acc)); }
+.lcx .lcdots span { margin-left: 6px; }
+@media (max-width: 699px) { .lcx .gside { grid-template-columns: minmax(0, 1fr) !important; } .lcx .gside > * { min-width: 0; } .lcx #optBtns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; } }
