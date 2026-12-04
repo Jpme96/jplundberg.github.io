@@ -52,6 +52,15 @@ PH = [
   ("Lav – høy", "Low – high"), ("Valgt år", "Chosen year"), ("Kostnad", "Cost"), ("Påslag", "Mark-up"), ("Formål", "Purpose"), ("Vis år", "Show year"), ("Beløp", "Amount"), ("Valgt", "Chosen"), ("Søk", "Search"), ("Høy", "High"), ("Lav", "Low"),
   ("over 60 år", "over 60 years"), ("60 år fra", "60 years from"), ("År 1", "Year 1"), ("År 5", "Year 5"), ("År 10", "Year 10"), ("År 20", "Year 20"), ("År 30", "Year 30"), ("%/år", "%/year"), ("kWh/år", "kWh/year"), ("10 år", "10 years"), ("20 år", "20 years"), ("30 år", "30 years"), ("3 år", "3 years"), ("År", "Year"), ("år", "years"),
   ("på", "on"), ("Hovedbygg", "Main building"), ("Fløy", "Wing"), ("Garasje", "Garage"), ("bygg", "building"), ("eiendom", "property"), ("tiltak", "actions"),
+  # the maintenance plan's downloads (2026-12-04)
+  ("Last ned ▾", "Download ▾"), ("Vedlikeholdsplanen", "The maintenance plan"), ("Porteføljen", "The portfolio"), ("Rapport (PDF)", "Report (PDF)"),
+  ("Byggene rangert, med tallene og hvor de kommer fra", "The buildings ranked, with the numbers and where they come from"), ("Nøkkeltall, når pengene trengs og alle tiltakene", "Key figures, when the money is needed and every action"),
+  ("Ett ark med byggene og ett med alle tiltakene", "One sheet with the buildings and one with every action"), ("Sammendrag, tiltakene og per år – summene er formler", "Summary, the actions and per year – the sums are formulas"),
+  ("Når trengs pengene – de neste 10 årene", "When the money is needed – the next 10 years"), ("Bygningsdel og tiltak", "Building part and action"), ("Kostnad", "Cost"), ("kroner ekskl. mva, dagens priser", "kroner excl. VAT, today’s prices"), ("Laget", "Made"), ("Beløp", "Amounts"),
+  ("Planen er laget i Team fra", "The plan was made in Team from"), ("«Utsatt 3 år» er et valg i planen og endrer ikke befaringen. Etterslep er tiltak med år som er passert.", "“Postponed 3 years” is a choice in the plan and does not change the inspection. Backlog is actions whose year has passed."),
+  ("Byggene, rangert etter det som må gjøres nå", "The buildings, ranked by what must be done now"), ("Bygg med tall", "Buildings with numbers"), ("Neste 5 år", "Next 5 years"), ("ingen tall", "no numbers"),
+  ("Kroner ekskl. mva, dagens priser. «Anslag» = tallene kommer fra en fil, en befaring eldre enn 2 år, eller LCC-analysen.", "Kroner excl. VAT, today’s prices. “Estimate” = the numbers come from a file, an inspection older than 2 years, or the LCC analysis."),
+  ("(fra fil)", "(from a file)"), ("(fra LCC)", "(from the LCC)"), ("– utsatt 3 år", "– postponed 3 years"), ("Excel er ikke klart ennå – prøv igjen om et øyeblikk", "Excel isn’t ready yet – try again in a moment"),
   # Vedlikehold – the portfolio
   ("Hvor pengene trengs mest", "Where the money is needed most"), ("Portefølje", "Portfolio"), ("Vedlikeholdsplan", "Maintenance plan"), ("Vedlikehold", "Maintenance"),
   ("Hva koster bygget, og hva gjør vi først", "What the building costs, and what to do first"), ("Full analyse og rapport etter standardene", "Full analysis and report to the standards"),

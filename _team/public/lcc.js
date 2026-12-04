@@ -597,5 +597,5 @@ function planFor(id){const f=byOf(id);if(!f||!f.b.lcc||!f.b.st)return[];try{retu
 /* parts with more than one solution to choose from (Vedlikehold's «n alternativer i LCC») and opening one of them */
 function alts(id){const f=byOf(id);if(!f||!f.b.lcc||!f.b.st)return{};try{return withB(f.b,()=>{const m={};P.forEach(p=>{if(p.o&&p.o.length>1)m[String(p.c)]=p.o.length});return m})}catch(x){return{}}}
 function showAlt(c){if(!R)return;const st=R.querySelector('[data-step="1"]');if(st)st.click();tab='alt';$$('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab==='alt'));$$('[data-pane]').forEach(p=>p.classList.toggle('hide',p.dataset.pane!=='alt'));const i=P.findIndex(p=>String(p.c)===String(c));if(i>=0)sel=i;stepSync();draw()}
-window.TeamLcc={mount,refresh,save:saveNow,planFor,alts,showAlt,cur:()=>curB,menu:()=>curB?{st:ST.s,can:!RO(),set:v=>{ST={s:v,by:H.myName()||'deg',at:Date.now()};hdr();draw()}}:null,open:id=>{if(!R)return;regLoad();if(byOf(id)){lvl='one';openB(id);draw()}}};
+window.TeamLcc={mount,refresh,save:saveNow,planFor,alts,showAlt,xlsx,dl,cur:()=>curB,menu:()=>curB?{st:ST.s,can:!RO(),set:v=>{ST={s:v,by:H.myName()||'deg',at:Date.now()};hdr();draw()}}:null,open:id=>{if(!R)return;regLoad();if(byOf(id)){lvl='one';openB(id);draw()}}};
 })();

@@ -131,6 +131,19 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'on a phone the plan fits the width'); await shot(own, 'vh-phone');
   await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('.vh-row[data-vhb]'));
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and so does the portfolio'); await shot(own, 'vh-phone-port');
+  /* the maintenance plan downloads (JP 2026-12-04 "I cannot download the vedlikehold rapport"): PDF through print, Excel through lcc.js's writer */
+  await own.setViewport({ width: 1400, height: 900 }); await own.evaluate(() => { location.hash = '#lcc=bdt01aaaaaaaa'; }); await until(own, () => !!document.querySelector('[data-vhmode="vp"]'));
+  await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click()); await until(own, () => !!document.querySelector('[data-vh="dlm"][data-to="b"]'));
+  await own.evaluate(() => document.querySelector('[data-vh="dlm"][data-to="b"]').click()); check(await until(own, () => !!document.querySelector('.vh-dlpop [data-vh="dlpdf"]') && !!document.querySelector('.vh-dlpop [data-vh="dlxls"]')), 'the plan has Last ned ▾ with a PDF report and Excel');
+  await own.evaluate(() => { window.__vhKeepRep = 1; window.__printed = 0; window.print = () => { window.__printed++; }; document.querySelector('.vh-dlpop [data-vh="dlpdf"]').click(); });
+  check(await until(own, () => window.__printed === 1 && document.documentElement.classList.contains('vh-print') && /Vedlikeholdsplan/.test(document.querySelector('#vhRep').textContent) && document.querySelectorAll('#vhRep .vr-t tbody tr').length === 2 && /Testveien 2/.test(document.querySelector('#vhRep').textContent)), 'the PDF report holds the plan’s key numbers and its tiltak, and only it is printed'); await shot(own, 'vh-rep');
+  await own.evaluate(() => { window.dispatchEvent(new Event('afterprint')); }); check(await until(own, () => !document.getElementById('vhRep') && !document.documentElement.classList.contains('vh-print')), 'after printing the page is back');
+  await own.evaluate(() => { window.__dlx = null; const T = window.TeamLcc, d0 = T.dl; T.dl = (n, b) => { window.__dlx = [n, b && b.size, b && b.type]; }; document.querySelector('[data-vh="dlm"][data-to="b"]').click(); setTimeout(() => { document.querySelector('.vh-dlpop [data-vh="dlxls"]').click(); T.dl = d0; }, 50); });
+  check(await until(own, () => window.__dlx && /^Vedlikeholdsplan .*\.xlsx$/.test(window.__dlx[0]) && window.__dlx[1] > 2000), 'the Excel is made, named after the building');
+  await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('[data-vh="dlm"][data-to="port"]'));
+  await own.evaluate(() => { window.__printed = 0; document.querySelector('[data-vh="dlm"][data-to="port"]').click(); setTimeout(() => document.querySelector('.vh-dlpop [data-vh="dlpdf"]').click(), 50); });
+  check(await until(own, () => window.__printed === 1 && document.querySelectorAll('#vhRep .vr-t tbody tr').length >= 5), 'the portfolio has a report too, every building on its row');
+  await own.evaluate(() => { window.dispatchEvent(new Event('afterprint')); window.__vhKeepRep = 0; }); await own.setViewport({ width: 400, height: 860 }); await sl(500);
   /* six menu items on a phone: four and More (JP 2026-12-04) */
   check(await own.evaluate(() => { const m = document.querySelector('.t-tabs .t-tmore'), v = [...document.querySelectorAll('.t-tabs > button')].filter(b => getComputedStyle(b).display !== 'none'); return m && getComputedStyle(m).display !== 'none' && v.length === 4 && m.hasAttribute('data-cur'); }), 'on a phone the menu shows four and More (Vedlikehold is under More, marked)');
   await own.evaluate(() => { document.querySelector('.t-tmore > summary').click(); });
