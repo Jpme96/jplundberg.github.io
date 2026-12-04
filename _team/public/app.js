@@ -701,7 +701,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'b6de0a5d4cb7';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '003b23ebcb8f';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2213,6 +2213,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       if (o.keep) { var keep = {}; o.keep.forEach(function (k) { keep[k] = 1; }); lines = lines.filter(function (l) { return keep[l.code + '|' + (l.t || '')]; }); }
       var t = DFe.tools(), id = rid(); t.dckrav = (t.dckrav || []).concat([{ id: id, name: String(o.name || '').slice(0, 120), no: '', bid: d.bid || '', bname: d.bn || '', pid: d.eid || '', pname: d.en || '', made: new Date().toISOString(), lines: lines, from: { bld: o.bld, tk: (o.tk || []).slice(0, 60) } }]);
       DFe.saveTools(t); return id; }); }
+  /* the building's projects made from tiltak (newest first) – «Legg til i …» in Vedlikehold's sheet (JP 2026-12-04 12:19) */
+  function docTkProjects(bld) { var t = docRO(), out = [];
+    (t.dckrav || []).filter(function (k) { return k.from && k.from.bld === bld; }).forEach(function (k) { var p = (t.dctl || []).filter(function (x) { return x.krav === k.id; })[0]; out.push({ id: k.id, name: (p || k).name || '', made: k.made || '', st: p ? 'go' : 'req' }); });
+    return out.sort(function (a, b) { return String(b.made).localeCompare(String(a.made)); }); }
+  /* more tiltak into a project made from tiltak: the new lines go into the requirements – and into the started project too, if it is started; the same code + type is not added twice */
+  function docAddTiltak(pjid, o) { if (!canDo('newp')) return Promise.resolve(''); docsReady();
+    return docsP.then(function () { var t = DFe.tools(), k = (t.dckrav || []).filter(function (x) { return x.id === pjid; })[0]; if (!k) return '';
+      var codes = (o.codes || []).map(function (c) { return String(c).split('.')[0]; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }),
+        lines = window.DocCtl && window.DocCtl.linesFor ? window.DocCtl.linesFor(codes) : codes.map(function (c, i) { return { id: rid() + i, code: c, sys: nsName(c) || '', type: '', t: '', st: 'missing', files: [] }; });
+      if (o.keep) { var keep = {}; o.keep.forEach(function (x) { keep[x] = 1; }); lines = lines.filter(function (l) { return keep[l.code + '|' + (l.t || '')]; }); }
+      var add = function (p) { var have = {}; (p.lines || []).forEach(function (l) { have[l.code + '|' + (l.t || '')] = 1; }); p.lines = (p.lines || []).concat(lines.filter(function (l) { return !have[l.code + '|' + (l.t || '')]; }).map(function (l, i) { return Object.assign({}, l, { id: rid() + i, files: [] }); })); };
+      add(k); k.from = Object.assign({}, k.from || {}, { tk: ((k.from && k.from.tk) || []).concat(o.tk || []).slice(0, 120) });
+      (t.dctl || []).filter(function (p) { return p.krav === pjid; }).forEach(add);
+      DFe.saveTools(t); return pjid; }); }
   function docLinesFor(codes) { docsReady(); return docsP.then(function () { return window.DocCtl && window.DocCtl.linesFor ? window.DocCtl.linesFor(codes) : []; }); }
   /* where a project made from tiltak stands for one code: requirements not started → started (dctl with krav) → done when every line for the code is approved (or not relevant) */
   function docPj(pjid, c) { var t = docRO(), k = (t.dckrav || []).filter(function (p) { return p.id === pjid; })[0], p = (t.dctl || []).filter(function (x) { return x.id === pjid || (x.krav && x.krav === pjid); })[0];
@@ -2257,7 +2271,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
       bldPick: bldPick, bldMenu: bldMenu, bldClose: bkClose,   /* the shared building picker and ⋯ (2026-12-03 13:31) */
       bldEdit: bldEdit, btName: btName,
-      docFor: docFor, docPj: docPj, docFromTiltak: docFromTiltak, docLinesFor: docLinesFor, nsName: function (c) { return nsName(c) || ''; },
+      docFor: docFor, docPj: docPj, docFromTiltak: docFromTiltak, docTkProjects: docTkProjects, docAddTiltak: docAddTiltak, docLinesFor: docLinesFor, nsName: function (c) { return nsName(c) || ''; },
       task: function (text, due) { return putRec('action', 'a' + rid(), { text: String(text).slice(0, 300), owner: S.me.email, due: due || '', done: false, meeting: '', doc: '', insp: '' }, '', undefined, false, true); } };
   }
   function viewInspPage() { return head(L('Inspections', 'Befaringer'), L('Condition surveys of the common areas – the building, its parts by NS 3451, the findings and the report.', 'Tilstandsvurdering av fellesarealene – bygget, bygningsdelene etter NS 3451, funnene og rapporten.')) + '<div class="t-ipage">' + inspListHtml() + '</div>'; }

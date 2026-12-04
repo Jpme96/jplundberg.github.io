@@ -150,18 +150,20 @@
   async function pjSheet(b) { const it = items(b).filter(t => V.sel[t.key] && !t.pj); if (!it.length) return; const codes = [...new Set(it.map(t => String(t.code).split('.')[0]).filter(Boolean))];
     const ls = H.docLinesFor ? await H.docLinesFor(codes) : []; PJ = { b: b.id, it, ls };
     const yr = Math.min(...it.map(t => Y0 + t.yy)), nm = 'Tiltak ' + yr + ' – ' + (b.d.adr || b.d.en || label(b.d));
-    H.sheet(`<h2>Nytt dokumentasjonsprosjekt</h2><form class="t-form vh-pjf" data-vhpjf><label class="t-lbl">Navn<input name="n" maxlength="120" value="${esc(nm)}" required></label>
+    const tps = H.docTkProjects ? H.docTkProjects(b.id) : [];
+    H.sheet(`<h2>Dokumentasjonsprosjekt</h2><form class="t-form vh-pjf" data-vhpjf>${tps.length ? `<div class="vh-pjto"><label><input type="radio" name="to" value="" checked> Nytt prosjekt</label><label><input type="radio" name="to" value="add"> Legg til i <select name="pj" aria-label="Prosjekt">${tps.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.st === 'go' ? ' (startet)' : ''}</option>`).join('')}</select></label></div>` : ''}<label class="t-lbl vh-pjnm">Navn<input name="n" maxlength="120" value="${esc(nm)}" required></label>
       <div class="t-lbl">Bygg<span class="vh-pjchip">${esc(label(b.d))}${b.d.eid ? ' · ' + esc(b.d.eid) : ''}</span></div>
       <p class="t-small">Kravlinjer fra tiltakene – dokumenttypene fra teamets sjekkliste. Fjern det dere ikke trenger. Prosjektet starter i steg 1 Krav i Dokumentasjon.</p>
       ${codes.map(c => { const mine = ls.filter(l => String(l.code).indexOf(c) === 0), t0 = it.filter(t => String(t.code).split('.')[0] === c);
         return `<div class="vh-pjg"><p><b>${esc(c)}</b> ${esc((t0[0] && t0[0].part) || (H.nsName ? H.nsName(c) : ''))} <span class="t-small">· ${t0.length} tiltak</span></p>${mine.length ? mine.map(l => `<label><input type="checkbox" name="l" value="${esc(l.code + '|' + (l.t || ''))}" checked> ${esc(l.type || l.sys || 'Dokumentasjon')}</label>`).join('') : `<label><input type="checkbox" name="l" value="${esc(c + '|')}" checked> Dokumentasjon for ${esc(c)}</label>`}</div>`; }).join('')}
-      <div class="t-sheetbtns"><button type="button" class="t-btn ghost" data-act="close">Avbryt</button><button type="submit" class="t-btn">Lag prosjektet</button></div></form>`, 'vhs vh-pjsheet'); }
+      <div class="t-sheetbtns"><button type="button" class="t-btn ghost" data-act="close">Avbryt</button><button type="submit" class="t-btn" data-vhpjgo>Lag prosjektet</button></div></form>`, 'vhs vh-pjsheet'); }
   async function pjMake(f) { if (!PJ) return; const b = recs()[PJ.b]; if (!b) return; const keep = [...f.querySelectorAll('input[name=l]:checked')].map(i => i.value), codes = [...new Set(PJ.it.map(t => String(t.code).split('.')[0]))];
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
-    const id = await H.docFromTiltak({ name: f.n.value.trim() || 'Tiltak', bld: b.id, codes, keep, tk: PJ.it.map(t => t.key) });
+    const to = f.to && f.to.value === 'add' && f.pj ? f.pj.value : '', tk = PJ.it.map(t => t.key);
+    const id = to ? await H.docAddTiltak(to, { codes, keep, tk }) : await H.docFromTiltak({ name: f.n.value.trim() || 'Tiltak', bld: b.id, codes, keep, tk });
     if (!id) { btn.disabled = false; H.toast('Fikk ikke laget prosjektet – du trenger tilgang til å lage prosjekter i Dokumentasjon.'); return; }
     await setVp(b.id, vp => { const pj = Object.assign({}, vp.pj || {}); PJ.it.forEach(t => { pj[t.key] = { p: id, c: String(t.code).split('.')[0], a: (t.part || t.a || '').slice(0, 120) }; }); vp.pj = pj; });
-    PJ.it.forEach(t => { delete V.sel[t.key]; }); PJ = null; H.closeSheet(); draw(); H.toast('Prosjektet er laget i Dokumentasjon'); }
+    PJ.it.forEach(t => { delete V.sel[t.key]; }); PJ = null; H.closeSheet(); draw(); H.toast(to ? 'Lagt til i prosjektet i Dokumentasjon' : 'Prosjektet er laget i Dokumentasjon'); }
   async function setVp(id, fn) { const k = lcId(id), r = recs()[k], d = Object.assign({}, (r && !r.del && r.d) || { bid: id }), vp = Object.assign({}, d.vp || {}); fn(vp); d.vp = vp; if (!d.bid) d.bid = id; return H.put('lcc', k, d); }
 
   /* ---------- downloads: the maintenance plan as a PDF (the browser's print, like the LCC report) and as Excel (lcc.js's own writer) – JP 2026-12-04 "I cannot download the vedlikehold rapport" ---------- */
@@ -279,6 +281,7 @@
       if (t.matches('[data-vhwy]')) { V.wy = +t.value; const b = recs()[route()]; if (b) what(sums(b)); return; }
       if (t.matches('[data-vhswq]')) { const q = t.value.toLowerCase(), pop = t.closest('.vh-swpop'); pop.querySelectorAll('[data-t]').forEach(b => { b.hidden = !!q && !b.dataset.t.includes(q); }); pop.querySelectorAll('[data-vhg]').forEach(g => { g.hidden = !g.querySelector('[data-t]:not([hidden])'); }); } });
     document.addEventListener('change', e => { const t = e.target; if (!t.matches) return;
+      if (t.matches('.vh-pjf [name=to], .vh-pjf [name=pj]')) { const f = t.form, add = f.to.value === 'add' || t.name === 'pj'; if (t.name === 'pj') f.querySelector('[name=to][value=add]').checked = true; f.querySelector('.vh-pjnm').hidden = add; f.n.required = !add; f.querySelector('[data-vhpjgo]').textContent = add ? 'Legg til' : 'Lag prosjektet'; return; }
       if (t.matches('[data-vhtk]')) { if (t.checked) V.sel[t.dataset.vhtk] = 1; else delete V.sel[t.dataset.vhtk]; const n = document.querySelectorAll('[data-vhtk]:checked').length, bar = document.querySelector('[data-vhselbar]'); if (bar) { bar.classList.toggle('hide', !n); bar.firstChild.textContent = n + ' tiltak valgt'; } return; }
       if (t.matches('[data-vhf]')) { V.f = t.value; portfolio(); return; }
       if (t.matches('[data-vhfile]') && t.files[0]) { upFile(t.files[0]); return; }

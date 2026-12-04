@@ -62,6 +62,14 @@ const BLD = 'bdring0aaaaaaaa1', INS = 'inring0000000001';
   await own.evaluate(() => document.querySelector('form[data-vhpjf] [type=submit]').click());
   check(await until(own, () => { const r = [...document.querySelectorAll('.vh-trow')].find(x => /255/.test(x.querySelector('.vh-code').textContent)); return r && /Prosjekt: krav/.test(r.textContent) && !!r.querySelector('a.vh-pj[href^="#dr="]') && !r.querySelector('[data-vhtk]'); }, 20000), 'the tiltak shows «Prosjekt: krav» with a link, and no tick');
   const krav = await own.evaluate(() => document.querySelector('a.vh-pj').getAttribute('href').slice(4));
+  /* «Legg til i …»: a tiltak ticked later goes into the same project (JP 2026-12-04 12:19) */
+  await own.evaluate(() => { const r = [...document.querySelectorAll('.vh-trow')].find(x => /362/.test(x.querySelector('.vh-code').textContent)); r.querySelector('[data-vhtk]').click(); });
+  await own.evaluate(() => document.querySelector('[data-vh="mkpj"]').click());
+  check(await until(own, () => !!document.querySelector('form[data-vhpjf] [name=to][value=add]') && document.querySelectorAll('form[data-vhpjf] select[name=pj] option').length === 1, 20000), 'the sheet offers «Legg til i» the project made from tiltak');
+  await own.evaluate(() => { const r = document.querySelector('form[data-vhpjf] [name=to][value=add]'); r.click(); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  check(await until(own, () => document.querySelector('.vh-pjnm').hidden && /Legg til/.test(document.querySelector('[data-vhpjgo]').textContent)), 'adding hides the name and the button says «Legg til»');
+  await own.evaluate(() => document.querySelector('form[data-vhpjf] [type=submit]').click());
+  check(await until(own, k => { const r = [...document.querySelectorAll('.vh-trow')].find(x => /362/.test(x.querySelector('.vh-code').textContent)); return r && !!r.querySelector('a.vh-pj[href="#dr=' + k + '"]'); }, 20000, krav), 'the later tiltak links to the same project');
   /* the project is started and its documents approved → the tiltak is done and leaves the plan's numbers */
   await own.evaluate(async (krav) => { await window.__teamDoc('dctl', { id: 'pjring0002', name: 'Tiltak – gulv', bid: '7001', krav, made: new Date().toISOString(), files: [{ id: 'fr9', name: '255_FDV_Nytt_gulv.pdf', lm: '2027-02-20', cc: { mp: 'Nytt Eksempelgulv 3 mm Gulvleverandør AS' } }], lines: [{ id: 'lr9', code: '255', type: 'FDV-dokumentasjon', st: 'ok', sa: '2027-03-01', files: ['fr9'] }] }); }, krav);
   await own.evaluate(BLD => { location.hash = '#lcc'; setTimeout(() => { location.hash = '#lcc=' + BLD; }, 300); }, BLD);
