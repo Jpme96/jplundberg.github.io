@@ -61,6 +61,8 @@ PH = [
   ("Byggene, rangert etter det som må gjøres nå", "The buildings, ranked by what must be done now"), ("Bygg med tall", "Buildings with numbers"), ("Neste 5 år", "Next 5 years"), ("ingen tall", "no numbers"),
   ("Kroner ekskl. mva, dagens priser. «Anslag» = tallene kommer fra en fil, en befaring eldre enn 2 år, eller LCC-analysen.", "Kroner excl. VAT, today’s prices. “Estimate” = the numbers come from a file, an inspection older than 2 years, or the LCC analysis."),
   ("(fra fil)", "(from a file)"), ("(fra LCC)", "(from the LCC)"), ("– utsatt 3 år", "– postponed 3 years"), ("Excel er ikke klart ennå – prøv igjen om et øyeblikk", "Excel isn’t ready yet – try again in a moment"),
+  ("Bygningsdelene følger befaringen", "The building parts follow the inspection"), ("med kostnad", "with a cost"), ("ny del", "new part"), ("nye deler", "new parts"), ("hent dem under Alternativer", "fetch them under Alternatives"),
+  ("alt er hentet", "everything is fetched"), ("Følger", "Follows"), ("Hent", "Fetch"), ("deler fra", "parts from"), ("del fra", "part from"), ("Tiltak fra befaringen", "Action from the inspection"),
   # Vedlikehold – the portfolio
   ("Hvor pengene trengs mest", "Where the money is needed most"), ("Portefølje", "Portfolio"), ("Vedlikeholdsplan", "Maintenance plan"), ("Vedlikehold", "Maintenance"),
   ("Hva koster bygget, og hva gjør vi først", "What the building costs, and what to do first"), ("Full analyse og rapport etter standardene", "Full analysis and report to the standards"),

@@ -131,6 +131,15 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'on a phone the plan fits the width'); await shot(own, 'vh-phone');
   await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('.vh-row[data-vhb]'));
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and so does the portfolio'); await shot(own, 'vh-phone-port');
+  /* the LCC follows the befaring (JP 2026-12-04 08:41 "shouldn't this follow the befaring"): its parts come in by themselves, a tiltak's cost as the first alternative, a new part offers itself */
+  await own.setViewport({ width: 1400, height: 900 }); await own.evaluate(() => { location.hash = '#lcc=bdt01aaaaaaaa&a'; }); await until(own, () => !document.querySelector('#lccRoot').hidden);
+  await own.evaluate(() => { document.querySelector('#lccRoot [data-step="1"]').click(); document.querySelector('#lccRoot [data-tab="alt"]').click(); });
+  check(await until(own, () => { const p = [...document.querySelectorAll('#partList [data-sel]')].map(b => b.textContent); return p.length === 2 && p.some(t => /^23/.test(t)) && p.some(t => /^26/.test(t)); }), 'an empty LCC takes the befaring’s building parts by itself');
+  check(await own.evaluate(() => [...document.querySelectorAll('#opts .opt .onm, #opts .opt [data-on]')].some(e => /Tiltak fra befaringen/.test(e.textContent || e.value)) && /Følger/.test(document.querySelector('#bfGet').textContent) && document.querySelector('#bfGet').disabled), 'the tiltak’s cost is the first alternative, and the button says it follows the befaring');
+  await own.evaluate(async () => { await window.__teamPut('inf', 'iftest000000003', { pi: 'intest0000000001', code: '41', tg: 2, text: 'Gamle tavler', tt: [] }); });
+  check(await until(own, () => /Hent 1 del/.test(document.querySelector('#bfGet').textContent) && !document.querySelector('#bfGet').disabled, 15000), 'a part added to the befaring later is offered');
+  await own.evaluate(() => document.querySelector('#bfGet').click());
+  check(await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(b => /^41/.test(b.textContent))), 'and fetching brings it in');
   /* the maintenance plan downloads (JP 2026-12-04 "I cannot download the vedlikehold rapport"): PDF through print, Excel through lcc.js's writer */
   await own.setViewport({ width: 1400, height: 900 }); await own.evaluate(() => { location.hash = '#lcc=bdt01aaaaaaaa'; }); await until(own, () => !!document.querySelector('[data-vhmode="vp"]'));
   await own.evaluate(() => document.querySelector('[data-vhmode="vp"]').click()); await until(own, () => !!document.querySelector('[data-vh="dlm"][data-to="b"]'));
