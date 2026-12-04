@@ -124,9 +124,9 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   check(pk0 !== pk1, 'Med mva changes the project cost (' + pk0 + ' → ' + pk1 + ')');
   check(await own.evaluate(() => document.querySelectorAll('#pjRows tr.sum, #pjRows tr.tot').length >= 5 && !/^10 Merverdiavgift/m.test(document.querySelector('#pjRows').innerText)), 'the ladder starts short – only the levels');
   await own.evaluate(() => document.querySelector('#pjRows [data-pjall]').click());
-  check(await until(own, () => { const t = document.querySelector('#pjRows').innerText; return /10 Merverdiavgift/.test(t) && /11 Forventede tillegg/.test(t) && /13 Prisregulering/.test(t) && /Huskostnad/.test(t); }), '«Vis alle poster» shows posts 1–13 with Huskostnad');
+  check(await until(own, () => { const t = document.querySelector('#pjRows').innerText; return /10 Merverdiavgift/.test(t) && /11 Forventet tillegg/.test(t) && /Basiskostnad/.test(t) && /13 Prisregulering/.test(t) && /Huskostnad/.test(t); }), '«Vis alle kontoer» shows accounts 01–13 with Huskostnad and Basiskostnad');
   await shot(own, 'proj');
-  check(await own.evaluate(async () => { const b = window.TeamLcc._ns3453(); const t = await b.text(); return b.size > 1000 && /KOSTNADSRAMME INKL\. PRISREGULERING/.test(t) && /<f>/.test(t) && /RS|m²/.test(t); }), 'the NS 3453 Excel has the ladder with formulas');
+  check(await own.evaluate(async () => { const b = window.TeamLcc._ns3453(); const t = await b.text(); return b.size > 1000 && /INKLUSIVE PRISREGULERING/.test(t) && /BASISKOSTNAD/.test(t) && /<f>/.test(t) && /RS|m²/.test(t); }), 'the NS 3453 Excel has the ladder with formulas');
   await own.evaluate(() => document.querySelector('#pjMi [data-pjmi="0"]').click());
   await sl(1500); await own.evaluate(() => window.TeamLcc && window.TeamLcc.save && window.TeamLcc.save());
   await sl(800);

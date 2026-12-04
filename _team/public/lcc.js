@@ -180,7 +180,7 @@ function drawPak(){if(!P.length){$('#pkHead').innerHTML='';$('#pkRows').innerHTM
 /* ---------- Tiltaksplan: money for tiltak per year against a budget, move a tiltak, tasks ---------- */
 let plY=10;
 function events(X){X=X||E();const ev=[];P.forEach((p,pi)=>{const o=p.o[p.pick],r=calc(o,X,p.skip),f=X.inv*X.pf*idxF(o),ia=o.inv*f,ra=o.rep*f;if(ia>0)ev.push({t:r.t0,a:ia,k:'t',p,pi,o});r.ev.forEach(t=>ev.push({t,a:ra,k:'u',p,pi,o}))});
- if(BX.upAmt&&BX.upYr<X.N)ev.push({t:BX.upYr,a:BX.upAmt*inv0(),k:'b',n:'42 Planlagt oppgradering'});if(PJ.on&&PJ.a9)ev.push({t:0,a:PJ.a9*inv0(),k:'b',n:'13 Spesielle kostnader (post 9)'});return ev.sort((a,b)=>a.t-b.t||b.a-a.a)}
+ if(BX.upAmt&&BX.upYr<X.N)ev.push({t:BX.upYr,a:BX.upAmt*inv0(),k:'b',n:'42 Planlagt oppgradering'});if(PJ.on&&PJ.a9)ev.push({t:0,a:PJ.a9*inv0(),k:'b',n:'13 Spesielle kostnader (konto 09)'});return ev.sort((a,b)=>a.t-b.t||b.a-a.a)}
 const tkKey=e=>e.p.c+'|'+e.o.n+'|'+e.t;
 function moveCost(e,d){const o=e.o,y0=o.yr||0,X=E(),a=calc(o,X,e.p.skip).pv;o.yr=Math.max(0,y0+d);const b=calc(o,X,e.p.skip).pv;o.yr=y0;return b-a}
 function drawPlan(){const X=E(),ev=events(X),Y=plY,bud=BX.bud||0,per=[...Array(Y+1)].map(()=>({t:0,u:0}));ev.forEach(e=>{if(e.t<=Y)per[e.t][e.k==='u'?'u':'t']+=e.a});
@@ -326,10 +326,10 @@ function drawAlt(){if(!byOf(curB))return;const fb=byOf(curB).b,gb=$('#bfGet');if
   </div><div class="orep"><p class="note">${rs[j].nrep?rs[j].nrep+' utskifting'+(rs[j].nrep>1?'er':'')+' i perioden (år '+rs[j].ev.map(t=>2026+t).join(', ')+')':'Ingen utskifting i perioden'}${p.skip?' – den siste er tatt ut':''}. Restverdi ved slutt: ${kr(-rs[j].res)}.</p>${rs[j].nrep&&!lk&&!RO()&&!noP(o)?`<label class="oskip"><input type="checkbox" data-skip${p.skip?' checked':''}> Ta ikke med siste utskifting (står i rapporten)</label>`:''}</div>
   <div class="otot"><span><small class="note">Nåverdi over ${S.N} år</small><br>${noP(o)?'<small class="note">Kommer når prisen er satt</small>':`<b class="tnum">${kr(rs[j].pv)}</b> <small class="note tnum">(${mk(rg[j][0])}–${mk(rg[j][1])})</small><br><small class="note">${k0(rs[j].ann)} kr/år · ${rs[j].co2.toFixed(0)} t CO₂e</small>`}</span>${rs[j].pv===mn&&mn>0&&!noP(o)?'<span class="stt">Billigst</span>':''}</div>
   <button class="btn big${j===p.pick?' p':''}" type="button" data-use="${j}">${j===p.pick?'Valgt for bygget':'Velg denne'}</button></div>`).join('');optSwipe(p)}
-/* ---------- Prosjektkostnad (built up the NS 3453 way – to be checked against the standard) ---------- */
+/* ---------- Prosjektkostnad (NS 3453:2016's accounts 01–13 and its summing levels (checked against JP's copy 2026-12-04)) ---------- */
 function pjCalc(){const X=E(),d={2:0,3:0,4:0,5:0,6:0,7:0};P.forEach(p=>{const o=p.o[p.pick];d[p.c[0]]=(d[p.c[0]]||0)+o.inv*idxF(o)*X.inv});
- const s26=d[2]+d[3]+d[4]+d[5]+d[6],s27=s26+d[7],p1=s27*PJ.p1/100,hus=p1+s26,ent=s27+p1,p8=ent*PJ.p8/100,byg=ent+p8,a9=PJ.a9*inv0(),b9=byg+a9,mi=!!PJ.mi,p10=mi?b9*PJ.mva/100:0,ft=(b9+p10)*PJ.ft/100,pk=b9+p10+ft,ua=pk*PJ.ua/100,kr0=pk+ua,p13=kr0*(PJ.p13||0)/100,k13=kr0+p13,mva=mi?0:k13*PJ.mva/100,krm=k13+mva;
- return{d,s26,s27,p1,hus,ent,p8,byg,a9,b9,p10,ft,pk,ua,kr0,p13,k13,mva,krm}}
+ const s26=d[2]+d[3]+d[4]+d[5]+d[6],s27=s26+d[7],p1=s27*PJ.p1/100,hus=p1+s26,ent=s27+p1,p8=ent*PJ.p8/100,byg=ent+p8,a9=PJ.a9*inv0(),b9=byg+a9,mi=!!PJ.mi,p10=mi?b9*PJ.mva/100:0,ft=(b9+p10)*PJ.ft/100,pk=b9+p10+ft,ua=pk*PJ.ua/100,kr0=pk+ua,p13=kr0*(PJ.p13||0)/100,k13=kr0+p13,mva=mi?0:k13*PJ.mva/100,krm=k13+mva,bas=b9+p10;
+ return{d,s26,s27,p1,hus,ent,p8,byg,a9,b9,p10,bas,ft,pk,ua,kr0,p13,k13,mva,krm}}
 /* quantity × unit price per building part (JP 2026-12-04 – the NS 3453 template's way): an alternative with a total only is 1 RS (rund sum), like the template */
 const isRS=o=>!(o.up>0)||(o.u||'RS')==='RS';
 function qOf(o){return isRS(o)?{q:1,u:'RS',up:o.inv||0}:{q:o.q||0,u:o.u,up:o.up}}
@@ -354,49 +354,50 @@ function pjQty(t){const o=P[+(t.dataset.pq??t.dataset.pu??t.dataset.pup)]&&P[+(t
  else{const up=num(t.value);if(!(up>=0)){drawProj();return}if(isRS(o))setInv(o,up);else{o.up=up;setInv(o,(o.q||0)*up)}o.upOwn=1;o.own=1}
  draw()}
 function drawProj(){const q=pjCalc(),mi=!!PJ.mi;drawQty();
- const sc=pjSc(),T=[['ent','Entreprisekostnad (1–7)',q.ent,'ekskl. mva'],['pk','Prosjektkostnad (1–11)',q.pk,mi?'inkl. mva':'ekskl. mva'],['kr0','Kostnadsramme (1–12)',q.kr0,mi?'inkl. mva':'ekskl. mva'],['krm',mi?'Inkl. prisregulering (1–13)':'Inkl. prisregulering og mva',q.krm,mi?'inkl. mva':'mva '+PJ.mva+' % lagt til']];
+ const sc=pjSc(),bta=+BD.bta||0,pm=v=>bta?' · '+nf.format(Math.round(v/bta))+' kr/m² BTA':'',T=[['ent','Entreprisekostnad (01–07)',q.ent,'ekskl. mva'+pm(q.ent)],['pk','Prosjektkostnad (01–11)',q.pk,(mi?'inkl. mva':'ekskl. mva')+pm(q.pk)],['kr0','Kostnadsramme (01–12)',q.kr0,(mi?'inkl. mva':'ekskl. mva')+pm(q.kr0)],['krm',mi?'Inklusive prisregulering (01–13)':'Inkl. prisregulering og mva',q.krm,(mi?'inkl. mva':'mva '+PJ.mva+' % lagt til')+pm(q.krm)]];
  $('#pjTiles').innerHTML=T.map(([k,l,v,s])=>{const me=PJ.ov&&PJ.ov.k===k;
   if(PJE===k)return `<div class="tile ed"><small>${l}</small><label class="pjin"><input type="text" inputmode="decimal" data-pjov="${k}" value="${nf.format(Math.round(me?PJ.ov.v:v))}" aria-label="${l} i kr"> kr</label><span>Skriv beløpet i kr (eller i mill., f.eks. 8,2) · Enter for å bruke</span><div class="pjact"><button class="btn p sm" data-pjok="${k}">Bruk</button><button class="btn sm" data-pjx>Avbryt</button></div></div>`;
   return `<div class="tile pjt${me?' set':''}"><small>${l}</small><b>${mm(me?PJ.ov.v:v)}</b><span>${me?'<span class="stt">Satt manuelt</span> ':''}${s}</span><div class="pjact"><button class="lnk" data-pjed="${k}">${me?'Endre':'Sett beløp'}</button>${me?'<button class="lnk" data-pjreset>Tilbake til beregnet</button>':''}</div></div>`}).join('');
  const R=(a,b,c,cl)=>`<tr${cl?' class="'+cl+'"':''}><td>${a}</td><td class="n">${b||''}</td><td class="n">${c}</td></tr>`,pc=k=>`<input class="pct" type="number" step="0.5" data-pj="${k}" value="${PJ[k]||0}" aria-label="Prosent"> %`,L=(n,v,cl)=>R('= '+n,'',kr(v),cl||'sum');
  $('#pjMi').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.pjmi===(mi?1:0)));
  let h;
- if(!PJ.all)h=L('Entreprisekostnad (post 1–7)',q.ent)+L('Byggekostnad (post 1–8)',q.byg)+L('Prosjektkostnad (post 1–11)',q.pk)+L('Kostnadsramme (post 1–12)',q.kr0)+L('Kostnadsramme inkl. prisregulering (post 1–13)',q.k13,'tot')+(mi?'':R('Merverdiavgift utenfor LCC-en',PJ.mva+' %',kr(q.mva))+L('Inkl. mva',q.krm));
- else h=R('1 Felleskostnader (rigg og drift o.l.)',pc('p1'),kr(q.p1))+['2 Bygning','3 VVS-installasjoner','4 Elkraft','5 Tele og automatisering','6 Andre installasjoner'].map((n,i)=>R(n+(q.d[i+2]?'':' <span class="note">– ingen valg her</span>'),'',kr(q.d[i+2]||0),q.d[i+2]?'':'off')).join('')+
-  L('Huskostnad (post 1–6)',q.hus,'sub')+R('7 Utendørs'+(q.d[7]?'':' <span class="note">– ingen valg her</span>'),'',kr(q.d[7]||0),q.d[7]?'':'off')+L('Entreprisekostnad (post 1–7)',q.ent)+R('8 Generelle kostnader (prosjektering, administrasjon)',pc('p8'),kr(q.p8))+L('Byggekostnad (post 1–8)',q.byg)+
-  R('9 Spesielle kostnader (inventar, flytting o.l.)',`<input class="pct" style="width:110px!important" type="number" step="10000" data-pj="a9" value="${PJ.a9||0}" aria-label="Beløp"> kr`,kr(q.a9))+
-  (mi?R('10 Merverdiavgift (av post 1–9)',pc('mva'),kr(q.p10)):R('10 Merverdiavgift <span class="note">– holdes utenfor, se under</span>','',kr(0),'off'))+R('11 Forventede tillegg'+(mi?' (inkl. mva)':''),pc('ft'),kr(q.ft))+L('Prosjektkostnad (post 1–11)',q.pk)+
-  R('12 Usikkerhetsavsetning',pc('ua'),kr(q.ua))+L('Kostnadsramme (post 1–12)',q.kr0)+R('13 Prisregulering (fram til byggestart)',pc('p13'),kr(q.p13))+L('Kostnadsramme inkl. prisregulering (post 1–13)',q.k13,'tot')+
+ if(!PJ.all)h=L('Entreprisekostnad (konto 01–07)',q.ent)+L('Byggekostnad (konto 01–08)',q.byg)+L('Basiskostnad (konto 01–10)',q.bas)+L('Prosjektkostnad (konto 01–11)',q.pk)+L('Kostnadsramme (konto 01–12)',q.kr0)+L('Inklusive prisregulering (konto 01–13)',q.k13,'tot')+(mi?'':R('Merverdiavgift utenfor LCC-en',PJ.mva+' %',kr(q.mva))+L('Inkl. mva',q.krm));
+ else h=R('01 Felleskostnader (rigg, drift, administrasjon)',pc('p1'),kr(q.p1))+['02 Bygning','03 VVS-installasjoner','04 Elkraft','05 Tele og automatisering','06 Andre installasjoner'].map((n,i)=>R(n+(q.d[i+2]?'':' <span class="note">– ingen valg her</span>'),'',kr(q.d[i+2]||0),q.d[i+2]?'':'off')).join('')+
+  L('Huskostnad (konto 01–06)',q.hus,'sub')+R('07 Utendørs'+(q.d[7]?'':' <span class="note">– ingen valg her</span>'),'',kr(q.d[7]||0),q.d[7]?'':'off')+L('Entreprisekostnad (konto 01–07)',q.ent)+R('08 Generelle kostnader (prosjektering, administrasjon, bikostnader)',pc('p8'),kr(q.p8))+L('Byggekostnad (konto 01–08)',q.byg)+
+  R('09 Spesielle kostnader (løst inventar, tomt, finansiering o.l.)',`<input class="pct" style="width:110px!important" type="number" step="10000" data-pj="a9" value="${PJ.a9||0}" aria-label="Beløp"> kr`,kr(q.a9))+
+  (mi?R('10 Merverdiavgift (av konto 01–09)',pc('mva'),kr(q.p10)):R('10 Merverdiavgift <span class="note">– holdes utenfor, se under</span>','',kr(0),'off'))+L('Basiskostnad (konto 01–10)',q.bas,'sub')+R('11 Forventet tillegg'+(mi?' (inkl. mva)':''),pc('ft'),kr(q.ft))+L('Prosjektkostnad (konto 01–11)',q.pk)+
+  R('12 Usikkerhetsavsetning'+(mi?' (inkl. mva)':''),pc('ua'),kr(q.ua))+L('Kostnadsramme (konto 01–12)',q.kr0)+R('13 Prisregulering'+(mi?' (inkl. mva)':''),pc('p13'),kr(q.p13))+L('Inklusive prisregulering (konto 01–13)',q.k13,'tot')+
   (mi?'':R('Merverdiavgift utenfor LCC-en',pc('mva'),kr(q.mva))+L('Inkl. mva',q.krm));
- $('#pjRows').innerHTML=h+`<tr class="pjmore"><td colspan="3"><button class="lnk" type="button" data-pjall>${PJ.all?'Vis bare nivåene':'Vis alle poster (1–13)'}</button></td></tr>`;
- const X=E(),f=X.pf,ovn=PJ.ov?(sc.ok?`<p class="pjsc"><span class="stt">Satt manuelt</span> ${T.find(t=>t[0]===PJ.ov.k)[1]} er satt til <b>${kr(PJ.ov.v)}</b>. Postene 2–7 er derfor skalert med <b>${(sc.f*100).toLocaleString('nb-NO',{maximumFractionDigits:1})} %</b> av det som er valgt i Alternativer, og LCC-en regner med de skalerte investeringene. Velger du et annet alternativ, står totalen fast og skaleringen endres.</p>`:`<p class="pjsc"><span class="stt b">Går ikke opp</span> ${kr(PJ.ov.v)} er for lite: post 9 og påslagene alene blir mer enn det. Postene 2–7 er ikke skalert.</p>`):'';$('#pjEff').innerHTML=ovn+(PJ.on?`<p style="margin-top:12px">Investeringene i LCC-en ganges med <b>${f.toLocaleString('nb-NO',{maximumFractionDigits:3})}</b> (post 1 og 8), og <b>${kr(q.a9)}</b> legges inn som 13 Hovedombygging.</p><p class="note">Merverdiavgift, forventede tillegg, usikkerhetsavsetning og prisregulering er ikke med i LCC-en – LCC-en regner uten mva, og de andre er reserver, ikke forventet kostnad.</p>`:'<p style="margin-top:12px">LCC-en bruker investeringene slik de står i Alternativer, uten påslag.</p>')}
+ $('#pjRows').innerHTML=h+`<tr class="pjmore"><td colspan="3"><button class="lnk" type="button" data-pjall>${PJ.all?'Vis bare nivåene':'Vis alle kontoer (01–13)'}</button></td></tr>`;
+ const X=E(),f=X.pf,ovn=PJ.ov?(sc.ok?`<p class="pjsc"><span class="stt">Satt manuelt</span> ${T.find(t=>t[0]===PJ.ov.k)[1]} er satt til <b>${kr(PJ.ov.v)}</b>. Kontoene 02–07 er derfor skalert med <b>${(sc.f*100).toLocaleString('nb-NO',{maximumFractionDigits:1})} %</b> av det som er valgt i Alternativer, og LCC-en regner med de skalerte investeringene. Velger du et annet alternativ, står totalen fast og skaleringen endres.</p>`:`<p class="pjsc"><span class="stt b">Går ikke opp</span> ${kr(PJ.ov.v)} er for lite: konto 09 og påslagene alene blir mer enn det. Kontoene 02–07 er ikke skalert.</p>`):'';$('#pjEff').innerHTML=ovn+(PJ.on?`<p style="margin-top:12px">Investeringene i LCC-en ganges med <b>${f.toLocaleString('nb-NO',{maximumFractionDigits:3})}</b> (konto 01 og 08), og <b>${kr(q.a9)}</b> legges inn som 13 Hovedombygging.</p><p class="note">Merverdiavgift, forventede tillegg, usikkerhetsavsetning og prisregulering er ikke med i LCC-en – LCC-en regner uten mva, og de andre er reserver, ikke forventet kostnad.</p>`:'<p style="margin-top:12px">LCC-en bruker investeringene slik de står i Alternativer, uten påslag.</p>')}
 /* the NS 3453 calculation as Excel in the template's layout (JP 2026-12-04): accounts 1–13, quantity × unit price per NS 3451 code, every sum a formula */
 function ns3453Xlsx(){const f=byOf(curB);if(!f)return null;const q=pjCalc(),X=E(),mi=!!PJ.mi,H=t=>({v:t,s:1}),B=t=>({v:t,s:9}),T=t=>({v:t,s:5}),NT=t=>({v:t,s:8}),rows=[],G={2:'BYGNING (NS 3451)',3:'VVS-INSTALLASJONER (NS 3451)',4:'ELKRAFTINSTALLASJONER (NS 3451)',5:'TELE OG AUTOMATISERING (NS 3451)',6:'ANDRE INSTALLASJONER (NS 3451)',7:'UTENDØRS (NS 3451)'};
  const r=()=>rows.length+1,K=v=>({v:Math.round(v),s:2}),KI=v=>({v:Math.round(v),s:10}),PI=v=>({v:(v||0)/100,s:11});
- rows.push([null,T('NS 3453 – kalkyle')],[null,'Prosjekt / oppdrag:',(f.b.n||'')+(f.b.no?' (bygg '+f.b.no+')':'')],[null,'Eiendom:',f.e.n+' ('+f.e.id+')'],[null,'Dato:',new Date().toISOString().slice(0,10)],[null,NT('Blå tall kan endres – summene regnes om. Beløp i '+IY+'-kroner, prisjustert til i dag.')],[]);
+ rows.push([null,T('NS 3453:2016 – kalkyle')],[null,'Prosjekt / oppdrag:',(f.b.n||'')+(f.b.no?' (bygg '+f.b.no+')':'')],[null,'Eiendom:',f.e.n+' ('+f.e.id+')'],[null,'Dato:',new Date().toISOString().slice(0,10)],[null,NT('Blå tall kan endres – summene regnes om. Beløp i '+IY+'-kroner, prisjustert til i dag.')],[]);
  rows.push([null,H('Konto 1'),H('Konto 2'),H('Kostnadselement'),H('Mengde'),H('Enhet'),H('Enhetspris'),H('Delsum'),H('Sum'),H('Merknad')]);
  const rowOf={};const pst=(k,name,cells)=>{rowOf[k]=r();rows.push([null,String(k),null,B(name),...cells])};
  // 1
- const r1=r()+0;pst(1,'FELLESKOSTNADER (NS 3453)',[null,null,PI(PJ.p1),null,{f:`G${r1}*SUM(H${r1+2}:H${r1+200})`,v:q.p1,s:3},'% av post 2–7']);rows.push([]);
+ const r1=r()+0;pst('01','FELLESKOSTNADER (NS 3453)',[null,null,PI(PJ.p1),null,{f:`G${r1}*SUM(H${r1+2}:H${r1+200})`,v:q.p1,s:3},'% av konto 02–07']);rows.push([]);
  const gr={},start={};[2,3,4,5,6,7].forEach(g=>{const its=P.map(p=>({p,o:p.o[p.pick]})).filter(x=>x.o&&!x.p.skip&&(+x.o.inv||0)>0&&String(x.p.c)[0]===String(g));
-  const hr=r();rows.push([null,String(g),null,B(G[g]),null,null,null,null,null,null]);start[g]=r();
+  const hr=r();rows.push([null,'0'+g,null,B(G[g]),null,null,null,null,null,null]);start[g]=r();
   its.forEach(x=>{const qq=qOf(x.o),ix=idxF(x.o)*X.inv,rr=r(),sr=pSrc(x.o)[0];rows.push([null,null,String(x.p.c),(x.p.n||NM[x.p.c]||'')+(x.o.n?' – '+x.o.n:''),{v:qq.q,s:12},qq.u,KI(qq.up*ix),{f:`E${rr}*G${rr}`,v:Math.round(qq.q*qq.up*ix),s:2},null,sr==='Egen pris'?'':sr])});
   const er=r()-1;gr[g]=hr;rows[hr-1][8]={f:er>=start[g]?`SUM(H${start[g]}:H${er})`:'0',v:Math.round(q.d[g]||0),s:3};rows.push([])});
  // fix post 1 formula to sum the group totals
  rows[r1-1][8]={f:`F${r1}*(${[2,3,4,5,6,7].map(g=>'I'+gr[g]).join('+')})`,v:Math.round(q.p1),s:3};rows[r1-1][5]=PI(PJ.p1);rows[r1-1][6]=null;
  const sumL=(name,f,v)=>{rows.push([null,null,null,B(name),null,null,null,null,{f,v:Math.round(v),s:3}]);return r()-1};
- const rHus=sumL('HUSKOSTNAD (sum 1–6)',`I${r1}+${[2,3,4,5,6].map(g=>'I'+gr[g]).join('+')}`,q.hus);const rEnt=sumL('ENTREPRISEKOSTNAD (sum 1–7)',`I${rHus}+I${gr[7]}`,q.ent);rows.push([]);
- const r8=r();rows.push([null,'8',null,B('GENERELLE KOSTNADER (NS 3453)'),null,PI(PJ.p8),null,null,{f:`F${r8}*I${rEnt}`,v:Math.round(q.p8),s:3},'% av entreprisekostnaden']);
- const rByg=sumL('BYGGEKOSTNAD (sum 1–8)',`I${rEnt}+I${r8}`,q.byg);rows.push([]);
- const r9=r();rows.push([null,'9',null,B('SPESIELLE KOSTNADER (NS 3453)'),null,null,null,null,KI(q.a9),'inventar, flytting o.l.']);
- const r10=r();rows.push([null,'10',null,B('Merverdiavgift'),null,mi?PI(PJ.mva):{v:0,s:11},null,null,{f:`F${r10}*(I${rByg}+I${r9})`,v:Math.round(q.p10),s:3},mi?'% av post 1–9':'holdes utenfor (LCC-en regner uten mva) – sett satsen her for å ta den med']);
- const r11=r();rows.push([null,'11',null,B('Forventede tillegg'),null,PI(PJ.ft),null,null,{f:`F${r11}*(I${rByg}+I${r9}+I${r10})`,v:Math.round(q.ft),s:3},'']);
- const rPk=sumL('PROSJEKTKOSTNAD (sum 1–11)',`I${rByg}+I${r9}+I${r10}+I${r11}`,q.pk);rows.push([]);
- const r12=r();rows.push([null,'12',null,B('Usikkerhetsavsetning'),null,PI(PJ.ua),null,null,{f:`F${r12}*I${rPk}`,v:Math.round(q.ua),s:3},'']);
- const rKr=sumL('KOSTNADSRAMME (sum 1–12)',`I${rPk}+I${r12}`,q.kr0);rows.push([]);
- const r13=r();rows.push([null,'13',null,B('Prisregulering'),null,PI(PJ.p13||0),null,null,{f:`F${r13}*I${rKr}`,v:Math.round(q.p13),s:3},'fram til byggestart']);
- sumL('KOSTNADSRAMME INKL. PRISREGULERING (sum 1–13)',`I${rKr}+I${r13}`,q.k13);
- rows.push([],[null,NT('Oppsettet følger NS 3453 og malen for kalkyle; postene 2–7 er bygningsdelene etter NS 3451. RS = rund sum. Prisene markert «Eksempeltall» er forslag, ikke priser for dette bygget.')]);
+ const rHus=sumL('HUSKOSTNAD (sum konto 01–06)',`I${r1}+${[2,3,4,5,6].map(g=>'I'+gr[g]).join('+')}`,q.hus);const rEnt=sumL('ENTREPRISEKOSTNAD (sum konto 01–07)',`I${rHus}+I${gr[7]}`,q.ent);rows.push([]);
+ const r8=r();rows.push([null,'08',null,B('GENERELLE KOSTNADER (NS 3453)'),null,PI(PJ.p8),null,null,{f:`F${r8}*I${rEnt}`,v:Math.round(q.p8),s:3},'% av entreprisekostnaden']);
+ const rByg=sumL('BYGGEKOSTNAD (sum konto 01–08)',`I${rEnt}+I${r8}`,q.byg);rows.push([]);
+ const r9=r();rows.push([null,'09',null,B('SPESIELLE KOSTNADER (NS 3453)'),null,null,null,null,KI(q.a9),'løst inventar, tomt, finansiering o.l.']);
+ const r10=r();rows.push([null,'10',null,B('Merverdiavgift'),null,mi?PI(PJ.mva):{v:0,s:11},null,null,{f:`F${r10}*(I${rByg}+I${r9})`,v:Math.round(q.p10),s:3},mi?'% av konto 01–09':'holdes utenfor (LCC-en regner uten mva) – sett satsen her for å ta den med']);
+ const rBas=sumL('BASISKOSTNAD (sum konto 01–10)',`I${rByg}+I${r9}+I${r10}`,q.bas);
+ const r11=r();rows.push([null,'11',null,B('Forventet tillegg'),null,PI(PJ.ft),null,null,{f:`F${r11}*I${rBas}`,v:Math.round(q.ft),s:3},mi?'inkl. mva':'']);
+ const rPk=sumL('PROSJEKTKOSTNAD (sum konto 01–11)',`I${rBas}+I${r11}`,q.pk);rows.push([]);
+ const r12=r();rows.push([null,'12',null,B('Usikkerhetsavsetning'),null,PI(PJ.ua),null,null,{f:`F${r12}*I${rPk}`,v:Math.round(q.ua),s:3},mi?'inkl. mva':'']);
+ const rKr=sumL('KOSTNADSRAMME (sum konto 01–12)',`I${rPk}+I${r12}`,q.kr0);rows.push([]);
+ const r13=r();rows.push([null,'13',null,B('Prisregulering'),null,PI(PJ.p13||0),null,null,{f:`F${r13}*I${rKr}`,v:Math.round(q.p13),s:3},mi?'inkl. mva':'']);
+ sumL('INKLUSIVE PRISREGULERING (sum konto 01–13)',`I${rKr}+I${r13}`,q.k13);
+ rows.push([],[null,NT('Kontoene og summeringsnivåene følger NS 3453:2016; kontoene 02–07 er bygningsdelene etter NS 3451. RS = rund sum. Prisene markert «Eksempeltall» er forslag, ikke priser for dette bygget.')]);
  return xlsx([{name:'NS 3453',cols:[2,8,9,52,11,9,14,15,16,40],freeze:[0,7],rows}])}
 /* ---------- Resultater ---------- */
 function lineChart(svg,series,X){const W0=svg.clientWidth||600,H=svg.clientHeight||300,l=60,b=26,t=10,r=12;const N=X.N,mx=Math.max(...series.map(s=>Math.max(...s.v)));
