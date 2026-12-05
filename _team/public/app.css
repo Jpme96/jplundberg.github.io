@@ -1497,6 +1497,7 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 .vh-rep .vr-col b { font-size: 12px; font-weight: 600; order: -1; margin-bottom: 2px; } .vh-rep .vr-col em { position: absolute; bottom: -16px; font-size: 12px; font-style: normal; color: #5b5b6e; }
 .vh-rep .vr-t { width: 100%; border-collapse: collapse; margin-bottom: 6px; } .vh-rep .vr-t th { text-align: left; font-size: 12px; color: #5b5b6e; border-bottom: 1px solid #bbb; padding: 4px 6px; } .vh-rep .vr-t td { border-bottom: 1px solid #e5e5e5; padding: 5px 6px; vertical-align: top; }
 .vh-rep .vr-t .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .vh-rep .vr-t tr { break-inside: avoid; } .vh-rep h2, .vh-rep h3 { break-after: avoid; }
+.vh-rep .vr-t th, .vh-rep .vr-t td, .vh-rep .vr-kv th, .vh-rep .vr-kv td { overflow-wrap: normal; word-break: normal; }   /* the PDF maker's wrapper breaks anywhere – «Kontorbyg / g» in a narrow column (live 2026-12-05) */
 .vh-rep em { color: #5b5b6e; } .vh-rep .vr-note { color: #5b5b6e; font-size: 12px; margin-top: 14px; }
 /* LCC breathes (JP 2026-12-04 08:59 "parts look very compressed"): Documentation's styles (dc.css) also style .note, .card and .seg –
    a .note became a padded flex row, so short texts were squeezed and buttons inside them wrapped. Here they are LCC's own again. */

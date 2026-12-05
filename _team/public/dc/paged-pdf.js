@@ -27,8 +27,8 @@
     var btn = 'border:0;border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;';
     el.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:#16191f;border-bottom:1px solid rgba(255,255,255,.08)">' +
       '<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(file.name) + '</b><small style="opacity:.7">' + esc(K('ui.pp-pages', '{n} pages', { n: file._pages || n })) + '</small></div>' +
-      (canShare ? '<button type="button" data-ppshare style="' + btn + 'background:#7c5cff;color:#fff"><i class="bi bi-box-arrow-up"></i> ' + esc(K('ui.share', 'Share')) + '</button>' : '') +
-      '<button type="button" data-ppsave style="' + btn + 'background:' + (canShare ? '#2a2f38;color:#f4f5f7' : '#7c5cff;color:#fff') + '"><i class="bi bi-download"></i> ' + esc(K('ui.save', 'Save')) + '</button>' +
+      (canShare ? '<button type="button" data-ppshare style="' + btn + 'background:var(--acc-fill,#7c5cff);color:var(--acc-ink,#fff)"><i class="bi bi-box-arrow-up"></i> ' + esc(K('ui.share', 'Share')) + '</button>' : '') +
+      '<button type="button" data-ppsave style="' + btn + 'background:' + (canShare ? '#2a2f38;color:#f4f5f7' : 'var(--acc-fill,#7c5cff);color:var(--acc-ink,#fff)') + '"><i class="bi bi-download"></i> ' + esc(K('ui.save', 'Save')) + '</button>' +
       '<button type="button" data-ppclose aria-label="' + esc(K('ui.close', 'Close')) + '" style="' + btn + 'background:#2a2f38;color:#f4f5f7;padding:9px 12px"><i class="bi bi-x-lg"></i></button></div>' +
       '<div data-ppbody style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 12px calc(24px + env(safe-area-inset-bottom,0px))">' +
       (n ? imgs.map(function (src, i) { if (!i && file._bleed) return '<figure style="margin:0 auto 16px;max-width:820px;background:#fff;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.35);overflow:hidden"><img src="' + src + '" alt="" style="display:block;width:100%;height:auto"></figure>';
