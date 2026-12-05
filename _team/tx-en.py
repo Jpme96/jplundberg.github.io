@@ -8,6 +8,12 @@ import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PH = [
+  # what the walk of every English page still showed (2026-12-05) – team-bld now fails when a Norwegian word is left
+  ("Samlet nåverdi år for år, uten restverdi. Der linjene krysser, har den dyreste investeringen tjent seg inn.", "Total present value year by year, without residual value. Where the lines cross, the dearest investment has paid for itself."),
+  ("kostnad over tid", "cost over time"), ("er både billigst og best for klima.", "is both cheapest and best for the climate."), ("mer over", "more over"),
+  ("år enn den billigste blandingen. Det kan være riktig – for eksempel for klima eller drift.", "years than the cheapest mix. That can be right – for the climate or for operation, for example."),
+  ("fra forslaget", "from the suggestion"), ("Mer for", "More for"), ("Skifte ut", "Replace"), ("er billigst over levetiden:", "is cheapest over the lifetime:"), ("Pakken", "The package"), ("mindre.", "less."),
+  ("viser bare hva det gjør med tallene.", "only shows what it does to the figures."), ("Alle", "All"), ("Basisinstallasjoner for elkraft", "Basic installations for electric power"),
   # the audit of 5 Dec 2026: what was still Norwegian on the English pages, and the new texts
   ("1 tiltak må gjøres nå", "1 action must be done now"), ("1 bygg med anslag", "1 building with estimates"), ("1 tiltak", "1 action"),
   ("Inn i LCC-en", "Into the LCC"), ("Ta med påslagene (konto 01, 08 og 09) i LCC-en", "Include the mark-ups (accounts 01, 08 and 09) in the LCC"),

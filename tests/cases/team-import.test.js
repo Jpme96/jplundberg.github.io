@@ -159,6 +159,20 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   check(await own.evaluate(() => /Fant bare 2/.test(document.querySelector('.im-sh .im-body').textContent) && document.querySelector('.im-sh [data-im="run"]').disabled && /Koden må ha tre sifre/.test(document.querySelector('.im-sh .im-rows').textContent)), 'building types: too few codes stops the import, as before');
   await own.evaluate(() => document.querySelector('.im-sh .t-shx').click()); await until(own, () => !document.querySelector('.t-sheet.im-sh:not(.ov-ghost)')); await sl(300);
 
+  /* ---- who sees what: whoever may add a row by hand may import: Kan lese only reads, Kan redigere has the register (Drift needs a work role), the price list and building types stay with admins ---- */
+  const as = async role => { await own.evaluate(role => { window.__team.me.member.role = role; window.__team.lastHtml = ''; location.hash = '#overview'; }, role); await sl(250); };
+  const btns = async (hash, sel) => { await own.evaluate(h => { location.hash = h; }, hash); await until(own, s => !!document.querySelector(s), 10000, sel); await sl(250); return own.evaluate(() => [...document.querySelectorAll('#fdRoot .fd-ch button, #fdRoot .t-start button')].map(x => x.textContent.trim()).join('|')); };
+  await as('read');
+  let t1 = await btns('#drift=et', '#fdRoot .fd-ch'), t2 = await btns('#drift=an', '#fdRoot .fd-ch'), t3 = await btns('#drift=avt', '#fdRoot .fd-ch'), t4 = await btns('#fo', '#fdRoot .fd-ch');
+  check(![t1, t2, t3, t4].some(t => /Importer|\+ /.test(t)) && [t1, t2, t3, t4].every(t => /Last ned/.test(t)), 'Kan lese sees the lists and Last ned, but no Importer and no + Ny – ' + [t1, t2, t3, t4].join(' / '));
+  check(await own.evaluate(() => { location.hash = '#drift=et'; return true; }) && await until(own, () => /Du kan lese Drift/.test((document.querySelector('#fdRoot .fd-ro') || {}).textContent || '')), 'and Drift says why');
+  await as('edit');
+  t1 = await btns('#drift=et', '#fdRoot .fd-ch'); t2 = await btns('#drift=an', '#fdRoot .fd-ch'); t3 = await btns('#drift=avt', '#fdRoot .fd-ch'); t4 = await btns('#fo', '#fdRoot .fd-ch');
+  check(/Importer/.test(t4) && /\+ Nytt bygg/.test(t4) && ![t1, t2, t3].some(t => /Importer|\+ /.test(t)), 'Kan redigere imports buildings; in Drift only a work role gives more than reading (as for adding by hand) – ' + [t1, t2, t3, t4].join(' / '));
+  await fake('data-lpimp'); await sl(500);
+  check(await own.evaluate(() => !document.querySelector('.t-sheet.im-sh')), 'but not the import of the price list');
+  await as('admin');
+
   /* ---- a phone: the sheet fits ---- */
   await own.setViewport({ width: 393, height: 800, isMobile: true, hasTouch: true }); await own.reload(); await until(own, () => !!document.querySelector('.t-tabs') || !!document.querySelector('form[data-form=unlock]'), 20000);
   if (await own.$('form[data-form=unlock]')) { await own.type('form[data-form=unlock] input[type=password]', 'owner-pass-1'); await own.click('form[data-form=unlock] button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000); }

@@ -1968,3 +1968,9 @@ a.t-nextr, button.t-nextr { cursor: pointer; } a.t-nextr:hover .grow, button.t-n
 .t-setupl .grow { flex: 1; min-width: 180px; } .t-setupl .grow b { font-weight: 600; } .t-setupl .grow small { display: block; color: var(--muted); font-size: 13px; } .t-setupl li.done .grow b { font-weight: 400; color: var(--muted); }
 .t-setupb { display: flex; flex-wrap: wrap; gap: 8px; }
 .t-setup { margin-bottom: 14px; }
+
+/* LCC's switches and cards as on the rest of Team (JP 2026-12-05, consistency): a segmented switch is the plan's .vh-seg – white on grey, never a filled pill */
+html .lcx .seg { background: var(--card2); border: 0; border-radius: 10px; padding: 3px; gap: 2px; }
+html .lcx .seg button { font-size: 13px; padding: 5px 10px; border-radius: 8px; color: var(--ink); }
+html .lcx .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
+html .lcx .card, html .lcx .tile { box-shadow: var(--shadow); }
