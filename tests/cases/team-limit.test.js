@@ -101,6 +101,13 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => /Kari asks for 24 hours more/.test((document.querySelector('.t-xrq') || {}).textContent || ''), 20000), 'the admin sees it in Requests');
   await own.evaluate(() => document.querySelector('.t-xrq [data-xrq="yes"]').click());
   check(await until(kari, () => !!document.querySelector('.t-tabs'), 30000), '“Give 24 hours more” opens her Team by itself');
+  /* about to end: the server notes it once per end time (and pushes to her own devices – nothing about what) (JP 2026-12-05) */
+  const mem = () => own.evaluate(() => fetch('/__mem').then(r => r.text()));
+  const kariM = async () => { const t = await mem(); const i = t.indexOf('"m:kari@y.no"'); return i < 0 ? '' : t.slice(i, i + 900); };
+  const u0 = (await api(own, 'members')).j.members.find(m => m.email === 'kari@y.no').until; await own.evaluate(() => fetch('/api/recs?since=0', { headers: { 'x-team': '1' } }));
+  check(u0 > Date.now() + 20 * 3600e3 && !new RegExp('"xw":' + u0).test(await kariM()), 'a day left of 24 hours: no warning for that end yet');
+  const soon = Date.now() + 2 * 3600e3; await api(own, 'until', 'POST', { email: 'kari@y.no', d: soon });
+  check(await (async () => { for (let i = 0; i < 60; i++) { await own.evaluate(() => fetch('/api/recs?since=0', { headers: { 'x-team': '1' } })); if (new RegExp('"xw":' + soon).test(await kariM())) return true; await sl(250); } return false; })(), 'two hours left: it is noted for that end time');
   /* … and "No limit" from her sheet takes the limit away */
   await own.evaluate(() => { location.hash = '#team'; }); await until(own, () => !!document.querySelector('[data-act=member][data-email="kari@y.no"]'), 15000);
   await own.evaluate(() => document.querySelector('[data-act=member][data-email="kari@y.no"]').click()); await until(own, () => !!document.querySelector('.t-xbox [data-xm="none"]'));

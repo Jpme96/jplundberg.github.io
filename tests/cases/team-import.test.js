@@ -159,6 +159,42 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   check(await own.evaluate(() => /Fant bare 2/.test(document.querySelector('.im-sh .im-body').textContent) && document.querySelector('.im-sh [data-im="run"]').disabled && /Koden må ha tre sifre/.test(document.querySelector('.im-sh .im-rows').textContent)), 'building types: too few codes stops the import, as before');
   await own.evaluate(() => document.querySelector('.im-sh .t-shx').click()); await until(own, () => !document.querySelector('.t-sheet.im-sh:not(.ov-ghost)')); await sl(300);
 
+  /* ---- Møter and Oppgaver have Last ned and Importer too (JP 2026-12-05 18:46) ---- */
+  await own.evaluate(() => { location.hash = '#actions'; });
+  check(await until(own, () => { const b = [...document.querySelectorAll('.t-lbar button')].filter(x => !x.closest('.t-bgmenu')).map(x => x.textContent.trim()); const i = b.indexOf('Importer'); return i > 0 && /^Last ned/.test(b[i - 1]) && /Ny oppgave/.test(b[b.length - 1]); }), 'Oppgaver has Last ned, Importer and Ny oppgave in that order');
+  await own.evaluate(() => document.querySelector('.t-lbar [data-limp="act"][data-w="open"]').click()); await until(own, () => !!document.querySelector('.t-sheet.im-sh [data-imfile]'));
+  await up(file('oppgaver.csv', ['Oppgave;Ansvarlig;Frist;Ferdig', 'Bestille filter;Owner;10.01.2027;', 'Sende tilbud;;15.01.2027;ja', ';Owner;;'].join('\n')));
+  await until(own, () => /Kolonner/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
+  check((await tiles()).join(',') === '2,0,1', 'two actions are new, one row lacks its text – got ' + (await tiles()).join(','));
+  await click('run'); await until(own, () => !!document.querySelector('.im-sh .im-fin'));
+  check(await own.evaluate(() => { const A = Object.values(window.__team.recs).filter(r => r.k === 'action' && !r.del && r.d && !r.d.avv); const a = A.find(x => x.d.text === 'Bestille filter'), b2 = A.find(x => x.d.text === 'Sende tilbud'); return a && a.d.owner === 'owner@x.no' && a.d.due === '2027-01-10' && a.d.done === false && b2 && b2.d.done === true && b2.d.owner === 'owner@x.no'; }), 'they are ordinary actions: who, deadline, done');
+  await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
+  check(await until(own, () => /Bestille filter/.test(document.querySelector('#app').textContent)), 'and the list shows them');
+  await own.evaluate(() => { window.__dl = []; });
+  await own.evaluate(() => document.querySelector('.t-lbar [data-limp="act"][data-w="list"]').click());
+  check(await until(own, () => window.__dl.length === 1 && window.__dl[0].name === 'Oppgaver.xlsx' && window.__dl[0].rows.length === 3 && !window.__dl[0].rows.some(r => /himlingsplate/.test(JSON.stringify(r)))), 'the list downloads – without Drift’s deviations');
+  await own.evaluate(() => { location.hash = '#meetings'; }); await until(own, () => !!document.querySelector('.t-lbar [data-limp="meet"][data-w="open"]'));
+  await own.evaluate(() => document.querySelector('.t-lbar [data-limp="meet"][data-w="open"]').click()); await until(own, () => !!document.querySelector('.t-sheet.im-sh [data-imfile]'));
+  await up(file('moter.csv', ['Tittel,Dato,Fra,Til,Sted', 'Driftsmøte,12.01.2027,9.00,10:30,Rom 2', 'Feil tid,13.01.2027,kl ni,,'].join('\n')));
+  await until(own, () => /Kolonner/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
+  check((await tiles()).join(',') === '1,0,1' && await own.evaluate(() => /Klokkeslettet må være tt:mm/.test(document.querySelector('.im-sh .im-rows').textContent)), 'a meeting needs a proper time – got ' + (await tiles()).join(','));
+  await click('run'); await until(own, () => !!document.querySelector('.im-sh .im-fin'));
+  check(await own.evaluate(() => { const m = Object.values(window.__team.recs).find(r => r.k === 'meeting' && !r.del && r.d && r.d.title === 'Driftsmøte'); return m && m.d.date === '2027-01-12' && m.d.from === '09:00' && m.d.to === '10:30' && m.d.place === 'Rom 2' && Array.isArray(m.d.att); }), 'the meeting has its date, times and place');
+  await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
+  /* the register's list and template (they did nothing: the Excel writer wasn't loaded for them) */
+  await own.evaluate(() => { location.hash = '#fo'; }); await until(own, () => !!document.querySelector('#fdRoot [data-fd="dlm"][data-to="reg"]'));
+  await own.evaluate(() => { window.__dl = []; document.querySelector('#fdRoot [data-fd="dlm"][data-to="reg"]').click(); }); await until(own, () => !!document.querySelector('.fd-dlpop [data-k="list"]')); await own.evaluate(() => document.querySelector('.fd-dlpop [data-k="list"]').click());
+  check(await until(own, () => window.__dl.length === 1 && /^Bygg.*\.xlsx$/.test(window.__dl[0].name || '') && window.__dl[0].rows.length >= 3), 'the register’s list downloads');
+  /* ---- sorting a list by a column ---- */
+  await own.evaluate(() => { location.hash = '#drift=et'; }); await until(own, () => document.querySelectorAll('#fdRoot .fd-tbl .fd-tr.fd-click').length >= 2 && !!document.querySelector('#fdRoot [data-fdsort]'));
+  const names = () => own.evaluate(() => [...document.querySelectorAll('#fdRoot .fd-tbl .fd-tr.fd-click b')].map(x => x.textContent));
+  const n0 = await names(); await own.evaluate(() => document.querySelector('#fdRoot .fd-th [data-fdsort="0"]').click());
+  const n1 = await names(); check(n1.join('|') === n0.slice().sort((a, b2) => a.toLowerCase().localeCompare(b2.toLowerCase(), 'nb')).join('|') && await own.evaluate(() => document.querySelector('#fdRoot .fd-th [data-fdsort="0"]').dataset.dir === 'up'), 'a click on a heading sorts the list by that column – ' + n1.join(', '));
+  await own.evaluate(() => document.querySelector('#fdRoot .fd-th [data-fdsort="0"]').click());
+  check((await names()).join('|') === n1.slice().reverse().join('|'), 'a second click turns it');
+  await own.evaluate(() => document.querySelector('#fdRoot .fd-th [data-fdsort="2"]').click());
+  check(await own.evaluate(() => { const d = [...document.querySelectorAll('#fdRoot .fd-tbl .fd-tr.fd-click')].map(r => { const m = /(\d{2})\.(\d{2})\.(\d{4})/.exec(r.children[2].textContent); return m ? m[3] + m[2] + m[1] : ''; }).filter(Boolean); return d.length >= 2 && d.join() === d.slice().sort().join(); }), 'dates sort as dates');
+
   /* ---- who sees what: whoever may add a row by hand may import: Kan lese only reads, Kan redigere has the register (Drift needs a work role), the price list and building types stay with admins ---- */
   const as = async role => { await own.evaluate(role => { window.__team.me.member.role = role; window.__team.lastHtml = ''; location.hash = '#overview'; }, role); await sl(250); };
   const btns = async (hash, sel) => { await own.evaluate(h => { location.hash = h; }, hash); await until(own, s => !!document.querySelector(s), 10000, sel); await sl(250); return own.evaluate(() => [...document.querySelectorAll('#fdRoot .fd-ch button, #fdRoot .t-start button')].map(x => x.textContent.trim()).join('|')); };

@@ -92,6 +92,7 @@ function audit() {
         await look('steg2-start', 'step 2\'s choice');
         const csv = path.join(tmp, 'survey.csv'); fs.writeFileSync(csv, CSV);
         await p.setInputFiles('.t-ichoose input[data-iximp]', csv);
+        await until(p, () => !!document.querySelector('.im-sh [data-im="next"]') || !!document.querySelector('[data-ixgo=""]')); await p.evaluate(() => { const b = document.querySelector('.im-sh [data-im="next"]'); if (b) b.click(); });
         await until(p, () => !!document.querySelector('[data-ixgo=""]')); await look('import', 'the survey import');
         await ck('[data-ixgo=""]'); await until(p, () => document.querySelectorAll('.t-iparts .kit-main').length >= 5);
         report.pi = pi;

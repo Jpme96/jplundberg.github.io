@@ -1971,3 +1971,8 @@ html .lcx .card, html .lcx .tile { box-shadow: var(--shadow); }
 
 /* PDFs as files (JP 2026-12-05 18:13): while LCC's A4 pages are drawn for the file they have no frame or shadow */
 html.t-pdfing .lcx .a4 { box-shadow: none !important; border: 0 !important; }
+
+/* sorting a Drift / Forvaltning list by a column, and Last ned ▾ on Møter and Oppgaver (JP 2026-12-05 18:46) */
+.fd-sorth { cursor: pointer; user-select: none; } .fd-sorth:hover { color: var(--ink); }
+.fd-sorth[data-dir]::after { content: ' ▲'; font-size: 9px; vertical-align: 1px; } .fd-sorth[data-dir="down"]::after { content: ' ▼'; }
+.t-ldl { position: relative; } .t-ldl .t-bgmenu { right: 0; left: auto; min-width: 220px; }

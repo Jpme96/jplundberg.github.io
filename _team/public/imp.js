@@ -99,7 +99,9 @@
     if (!a.length) a.push(x.r.filter(Boolean).slice(0, 2).join(' · ')); return '<b>' + esc(a.join(' · ')) + '</b>' + (b.length ? '<small>' + esc(b.slice(0, 4).join(' · ')) + '</small>' : ''); }
 
   /* ---------- drawing ---------- */
-  function stepsHtml() { return '<div class="im-steps">' + [L('File', 'Fil'), L('Columns', 'Kolonner'), L('Check', 'Kontroll'), L('Done', 'Ferdig')].map((n, i) => '<span class="' + (i === I.st ? 'on' : i < I.st ? 'done' : '') + '"><i>' + (i < I.st ? '✓' : i + 1) + '</i>' + n + '</span>').join('') + '</div>'; }
+  function stepsHtml(at) { const st = at != null ? at : I.st; return '<div class="im-steps">' + [L('File', 'Fil'), L('Columns', 'Kolonner'), L('Check', 'Kontroll'), L('Done', 'Ferdig')].map((n, i) => '<span class="' + (i === st ? 'on' : i < st ? 'done' : '') + '"><i>' + (i < st ? '✓' : i + 1) + '</i>' + n + '</span>').join('') + '</div>'; }
+  /* a list whose check is its own (the befaring's condition survey: the first row per code, the flats) takes over after the columns: handoff({ rows, col, name }) */
+  function goCheck() { const sp = I.spec; if (!sp.handoff) { I.st = 2; return draw(); } remember(); const col = {}; fields().forEach(f => { const j = colOf(f.k); col[f.k] = j < 0 ? null : j; }); const o = { rows: I.rows.slice(I.hi + 1), col, name: I.name }; I = null; H.closeSheet(); sp.handoff(o); }
   function tag(t, c) { return '<span class="t-atag' + (c ? ' ' + c : '') + '">' + esc(t) + '</span>'; }
   function draw() { if (!I) return; const sp = I.spec; let b = '', f = '';
     const back = '<button class="t-btn ghost" type="button" data-im="back">' + L('Back', 'Tilbake') + '</button>', sp0 = '<span class="im-sp"></span>';
@@ -157,14 +159,14 @@
     return sheetDl(fname(sp.file || sp.title) + '.xlsx', [head(sp)].concat(rows), widths(sp)); }
   function rest() { const R = I.res, hd = hdr(); return sheetDl(fname(I.spec.file || I.spec.title) + ' – ' + L('left out', 'ikke med') + '.xlsx', [hd.map(h => ({ v: h, s: 1 })).concat([{ v: L('What is missing', 'Hva mangler'), s: 1 }])].concat(R.left.map(x => x.r.concat(Array(Math.max(0, hd.length - x.r.length)).fill('')).slice(0, hd.length).concat([x.s === 'nob' ? L('The building «' + x.msg + '» is not in the register', 'Bygget «' + x.msg + '» finnes ikke i registeret') : x.msg]))), hd.map(() => 22).concat([40])); }
 
-  async function take(f) { if (!f || !I) return; try { I.rows = await read(f); I.name = String(f.name).slice(0, 80); I.fix = {}; guess(); I.st = I.mem && !missing().length ? 2 : 1; draw(); }
+  async function take(f) { if (!f || !I) return; try { I.rows = await read(f); I.name = String(f.name).slice(0, 80); I.fix = {}; guess(); if (I.mem && !missing().length) return goCheck(); I.st = 1; draw(); }
     catch (e) { H.toast(L('The file could not be read – use Excel (.xlsx) or CSV.', 'Fila kunne ikke leses – bruk Excel (.xlsx) eller CSV.')); } }
-  function open(spec, host) { H = host; if (spec.can && !spec.can()) return; I = { spec, st: 0, name: '', rows: null, hi: 0, map: {}, dup: 'skip', fix: {}, res: null, busy: false, mem: false }; draw(); }
+  function open(spec, host, file) { H = host; if (spec.can && !spec.can()) return; I = { spec, st: 0, name: '', rows: null, hi: 0, map: {}, dup: 'skip', fix: {}, res: null, busy: false, mem: false }; draw(); if (file) take(file); }
 
   document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('[data-im]'); if (!t || !I || !t.closest('.im-sh')) return; const k = t.dataset.im;
     if (k === 'tpl') return void template(I.spec);
     if (k === 'back') { I.st = Math.max(0, I.st === 2 ? 1 : I.st - 1); I.mem = false; return draw(); }
-    if (k === 'next') { I.st = 2; return draw(); }
+    if (k === 'next') return goCheck();
     if (k === 'run') return void run(t);
     if (k === 'undo') { t.disabled = true; return void undo().then(draw); }
     if (k === 'rest') return void rest();
@@ -176,5 +178,5 @@
     if (t.name === 'imdup') { I.dup = t.value; return draw(); } });
   ['dragover', 'drop'].forEach(ev => document.addEventListener(ev, e => { const z = e.target && e.target.closest && e.target.closest('[data-imdrop]'); if (!z || !I) return; e.preventDefault(); if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files[0]) take(e.dataTransfer.files[0]); }));
 
-  window.TeamImp = { open, template, exportList, host: h => { H = h; }, _csv: csv, _date: dateOf };
+  window.TeamImp = { open, template, exportList, steps: (at, host) => { if (host) H = host; return stepsHtml(at); }, host: h => { H = h; }, _csv: csv, _date: dateOf };
 })();

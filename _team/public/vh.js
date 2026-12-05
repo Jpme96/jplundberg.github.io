@@ -226,11 +226,11 @@
   const itOf = (b, key) => items(b).find(t => t.key === key);
   const isoD = () => new Date().toISOString().slice(0, 10);
   function stPop(btn, key) { closePops(); const pop = document.createElement('div'); pop.className = 't-bkpop vh-dlpop vh-stpop';
-    pop.innerHTML = `<p class="t-bkph">Status</p>` + Object.keys(STV).map(k => `<button type="button" class="t-bkpi" data-vhstset="${esc(key)}" data-v="${k}">${tag(STV[k][0], STV[k][1])}<small>${{ plan: 'I planen, ikke bestilt', ord: 'Bestilt eller avtalt med noen', done: 'Gjort – går ut av tallene', na: 'Skal ikke gjøres – med en grunn' }[k]}</small></button>`).join('');
+    pop.innerHTML = `<p class="t-bkph">Status</p>` + Object.keys(STV).map(k => `<button type="button" class="t-bkpi" data-vhstset="${esc(key)}" data-v="${k}">${tag(STV[k][0], STV[k][1])}<small>${{ plan: 'I planen, ikke bestilt', ord: 'Bestilt eller avtalt med noen', done: 'Gjort – går ut av tallene', na: 'Skal ikke gjøres – med en grunn' }[k]}</small></button>`).join('') + `<button type="button" class="t-bkpi" data-vhstset="${esc(key)}" data-v="ord" data-task="1">${tag('Bestilt', STV.ord[1])}<small>… og lag en oppgave til deg i Oppgaver</small></button>`;   /* Bestilt can make a task for following it up (JP 2026-12-05 18:46) – only when you pick this line */
     btn.parentNode.appendChild(pop); }
-  function stSet(b, key, v) { const t = itOf(b, key); if (!t) return;
+  function stSet(b, key, v, task) { const t = itOf(b, key); if (!t) return;
     if (v === 'na') { naSheet(b, t); return; }
-    vpDo(b.id, vp => { if (v === 'plan') delete vp.st[key]; else vp.st[key] = { s: v, at: isoD(), by: H.myName() || '' }; if (t.old) vp.keep[key] = 1; }, t.code + ': ' + STV[v][0]).then(() => { if (v === 'done') fkSheet(b, t); }); }
+    vpDo(b.id, vp => { if (v === 'plan') delete vp.st[key]; else vp.st[key] = { s: v, at: isoD(), by: H.myName() || '' }; if (t.old) vp.keep[key] = 1; }, t.code + ': ' + STV[v][0]).then(() => { if (v === 'done') fkSheet(b, t); if (task && H.task) H.task(((H.nb ? 'Følg opp bestilt tiltak: ' : 'Follow up the ordered action: ') + t.code + ' ' + (t.part || '') + ' – ' + (t.a || '') + ' (' + label(b.d) + ')').replace(/\s+/g, ' ').slice(0, 300), '').then(ok => { if (ok) H.toast(H.nb ? 'Oppgaven ligger i Oppgaver' : 'The task is in Actions'); }); }); }
   /* «Hva kostet det?» when a tiltak is done (FDVU B): the estimate stays, the actual cost stands beside it in the plan, the PDF and the Excel */
   function fkSheet(b, t) { H.sheet(`<h2>Hva kostet det?</h2><p class="t-small">${esc(t.code)} ${esc(t.part || t.a)} · anslått ${nf(t.kr)} kr</p><form class="t-form" data-vhfkf="${esc(t.key)}"><label class="t-lbl">Faktisk kostnad (kr, ekskl. mva)<input name="k" inputmode="numeric" autocomplete="off" value="${t.fk != null ? esc(t.fk) : ''}"></label><p class="t-small">Brukes i planen, rapporten og LCC. Du kan hoppe over og legge det inn senere.</p><div class="t-sheetbtns"><button type="button" class="t-btn ghost" data-act="close">Hopp over</button><button type="submit" class="t-btn">Lagre</button></div></form>`, 'vhs'); }
   const NAW = ['Gjort på annen måte', 'Ikke lenger nødvendig', 'Inngår i et annet tiltak', 'Bygget skal selges eller rives', 'Annet'];
@@ -335,7 +335,7 @@
       const md = t.closest('[data-vhmode]'); if (md) { location.hash = (md.dataset.vhmode === 'lcc' ? '#ut=' : '#lcc=') + route(); scrollTo(0, 0); return; }
       const sm = t.closest('[data-vhstm]'); if (sm) { if (sm.parentNode.querySelector('.vh-stpop')) { closePops(); return; } stPop(sm, sm.dataset.vhstm); return; }
       const fk = t.closest('[data-vhfk]'); if (fk) { const b = recs()[route()], it = b && itOf(b, fk.dataset.vhfk); if (it) fkSheet(b, it); return; }
-      const ss = t.closest('[data-vhstset]'); if (ss) { closePops(); const b = recs()[route()]; if (b) stSet(b, ss.dataset.vhstset, ss.dataset.v); return; }
+      const ss = t.closest('[data-vhstset]'); if (ss) { closePops(); const b = recs()[route()]; if (b) stSet(b, ss.dataset.vhstset, ss.dataset.v, ss.dataset.task === '1'); return; }
       const ed = t.closest('[data-vhed]'); if (ed) { const b = recs()[route()], it = b && itOf(b, ed.dataset.vhed); if (it) edSheet(b, it); return; }
       const us = t.closest('[data-vhuse]'); if (us) { const b = recs()[route()], k = us.dataset.vhuse, on = us.dataset.v === '1'; if (b) vpDo(b.id, vp => { if (on) vp.lc[k] = 1; else delete vp.lc[k]; }, on ? 'Planen bruker LCC-valget' : 'Planen bruker befaringen'); return; }
       const kp = t.closest('[data-vhkeep]'); if (kp) { const b = recs()[route()]; if (b) vpDo(b.id, vp => { vp.keep[kp.dataset.vhkeep] = 1; }, 'Beholdt i planen'); return; }

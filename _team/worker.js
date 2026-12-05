@@ -318,7 +318,7 @@ export class TeamStore {
       if (p === 'access' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); return this.setAccess(email, b); }
       /* older Documentation records get their project's group id once (an admin's device knows it; the Worker can't read them) */
       if (p === 'gtag' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); let n = 0; for (const id of Object.keys(b.g || {}).slice(0, 20000)) { const g = b.g[id]; if (!ID.test(id) || typeof g !== 'string' || !GID.test(g)) continue; const r = await this.s.get('r:' + id); if (r && !r.g && /^(dcp|dcl|dcf|dce|file|upl)$/.test(r.k)) { r.g = g; await this.s.put('r:' + id, r); n++; if (r.k === 'upl') { const l = await this.s.get('u:' + id.slice(2)); for (const fid of (l && l.files) || []) if (!(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, g); } } } for (const fid of Object.keys(b.f || {}).slice(0, 20000)) { const g = b.f[fid]; if (!FID.test(fid) || typeof g !== 'string' || !GID.test(g) || (await this.s.get('fg:' + fid))) continue; await this.s.put('fg:' + fid, g); n++; } return json({ ok: true, n }); }
-      if (p === 'recs' && m === 'GET') { this.ctx.waitUntil(this.daily()); return this.recs(url, team, email, me, acc); }
+      if (p === 'recs' && m === 'GET') { this.ctx.waitUntil(this.daily()); this.ctx.waitUntil(this.limitWarn(team)); return this.recs(url, team, email, me, acc); }
       if (p === 'tidy') { if (!owner || email !== owner) return json({ error: 'only the owner' }, 403); return this.tidy(m, m === 'GET' ? { cur: url.searchParams.get('cur') || '' } : b); }
       if (p === 'rec' && m === 'PUT') { if (rank < 1 && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && b.k !== 'here' && !elev) return json({ error: 'read only' }, 403); return this.putRec(email, me, team, b, acc); }
       if (p === 'batch' && m === 'PUT') { if (rank < 1 && !elev) return json({ error: 'read only' }, 403); return this.batch(email, me, team, b, acc); }
@@ -580,7 +580,8 @@ export class TeamStore {
     else if (b.until === 0) delete t.until;
     else return json({ error: 'how long?' }, 400);
     if (x) { await this.s.delete('x:' + t.email); t.xd = { at: now, ok: 1, until: t.until || 0 }; } else if (!t.until || t.until > was) delete t.xd;   /* more time from the admin clears an old no (a shorter end keeps it) */
-    await this.s.put('m:' + t.email, t);
+    if (t.until) t.us = now; else delete t.us;   /* when this end was set: a short grant is warned about late */
+    await this.s.put('m:' + t.email, t); this.xwAt = 0;   /* a new end time is looked at on the next poll */
     return json({ ok: true, until: t.until || 0 });
   }
   async pushAdmins(team, body) {
@@ -830,6 +831,25 @@ export class TeamStore {
       const r = await webPush(v, x.sub, { title: team.name || 'Team', body: 'Drift · ' + n + (n === 1 ? ' påminnelse' : ' påminnelser') + ' / ' + (n === 1 ? 'reminder' : 'reminders'), tag: 'team-remind', url: '/#drift' }).catch(() => null); sentN++;
       if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
     return sentN; }
+  /* time-limited access about to end (JP 2026-12-05): one push to that person's own devices – three days before, or three hours
+     before when they got two days or less. Once per end time (m.xw); never who, what or why in the push. Looked at when someone
+     in the team polls, at most every ten minutes. */
+  async limitWarn(team) {
+    const now = Date.now(); if (this.xwBusy || now - (this.xwAt || 0) < 600e3) return 0; this.xwBusy = 1; this.xwAt = now; let n = 0;
+    try {
+      let subs = null, v = null;
+      for (const [k, m] of await this.s.list({ prefix: 'm:' })) {
+        if (m.role === 'admin' || !m.until || m.until <= now || m.xw === m.until) continue;
+        const win = m.until - (m.us || m.joined || 0) <= 2 * DAY ? 3 * 3600e3 : 3 * DAY; if (m.until - now > win) continue;
+        m.xw = m.until; await this.s.put(k, m); n++;
+        if (!subs) { subs = await this.s.list({ prefix: 'p:' }); v = subs.size ? await this.vapid() : null; }
+        for (const [pk, x] of subs) { if (x.email !== m.email) continue;
+          const r = await webPush(v, x.sub, { title: (team && team.name) || 'Team', body: 'Tilgangen din går snart ut / Your access ends soon', tag: 'team-limit', url: '/' }).catch(() => null);
+          if (r && (r.status === 404 || r.status === 410)) await this.s.delete(pk); }
+      }
+    } catch (e) {} finally { this.xwBusy = 0; }
+    return n;
+  }
   async nudge(by, me, team, kinds, gs) {
     kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn' && k !== 'here' && !LCCK.test(k) && !/^(anl|ets|etu|dds|avt)$/.test(k));   /* LCC and the building register are no news for the others (2026-12-03) */ if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
     const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return;

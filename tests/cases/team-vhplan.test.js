@@ -45,9 +45,12 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   await shot(own, 'edit');
   /* status */
   await own.evaluate(new Function('return (' + rowOf + ')("362").querySelector("[data-vhstm]").click()'));
-  check(await until(own, () => document.querySelectorAll('.vh-stpop [data-vhstset]').length === 4), 'the status menu has four choices');
+  check(await until(own, () => document.querySelectorAll('.vh-stpop [data-vhstset]').length === 5 && document.querySelectorAll('.vh-stpop [data-vhstset][data-task]').length === 1), 'the status menu has four choices, and Bestilt with a task');
   await own.evaluate(() => document.querySelector('.vh-stpop [data-vhstset][data-v="ord"]').click());
   check(await until(own, () => { const r = [...document.querySelectorAll('.vh-trow')].find(x => x.querySelector('.vh-code').textContent === '362'); return r && /Bestilt/.test(r.querySelector('.vh-acts').textContent); }), 'Bestilt shows on the row');
+  await own.evaluate(new Function('return (' + rowOf + ')("362").querySelector("[data-vhstm]").click()')); await until(own, () => !!document.querySelector('.vh-stpop [data-vhstset][data-task]'));
+  await own.evaluate(() => document.querySelector('.vh-stpop [data-vhstset][data-task]').click());
+  check(await until(own, () => Object.values(window.__team.recs).some(r => r.k === 'action' && !r.del && r.d && /362/.test(r.d.text || '') && r.d.done === false && !r.d.avv && !!r.d.owner)), 'Bestilt with a task puts one of your own in Oppgaver');
   await own.evaluate(new Function('return (' + rowOf + ')("362").querySelector("[data-vhstm]").click()'));
   await until(own, () => !!document.querySelector('.vh-stpop'));
   await own.evaluate(() => document.querySelector('.vh-stpop [data-vhstset][data-v="done"]').click());

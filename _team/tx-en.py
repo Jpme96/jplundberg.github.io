@@ -8,6 +8,7 @@ import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PH = [
+  ("… og lag en oppgave til deg i Oppgaver", "… and make a task for you in Actions"),
   # what the walk of every English page still showed (2026-12-05) – team-bld now fails when a Norwegian word is left
   ("Samlet nåverdi år for år, uten restverdi. Der linjene krysser, har den dyreste investeringen tjent seg inn.", "Total present value year by year, without residual value. Where the lines cross, the dearest investment has paid for itself."),
   ("kostnad over tid", "cost over time"), ("er både billigst og best for klima.", "is both cheapest and best for the climate."), ("mer over", "more over"),

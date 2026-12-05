@@ -52,8 +52,12 @@ const CSV = ['Anlegg nr;Anleggsnavn;Tilstandsgrad;KG;KT;Tilstandsdato;Tilstandsb
   /* the last condition survey */
   const csv = path.join(tmp, 'survey.csv'); fs.writeFileSync(csv, CSV);
   await (await pg.$('.t-ichoose input[data-iximp]')).uploadFile(csv);
+  /* the file goes through the same import as every list: Fil → Kolonner, then its own check (JP 2026-12-05 18:46) */
+  check(await until(pg, () => /Columns/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '') && !document.querySelector('.im-sh [data-im="next"]').disabled), 'the survey file comes into the one import, its columns guessed');
+  await pg.evaluate(() => document.querySelector('.im-sh [data-im="next"]').click());
   check(await until(pg, () => !!document.querySelector('[data-ixgo=""]')), 'the file is read and shown before anything is made');
   const pv = await pg.evaluate(() => document.querySelector('.t-sheet').innerText);
+  check(/Check/.test((await pg.evaluate(() => (document.querySelector('.t-sheet .im-steps .on') || {}).textContent)) || ''), 'its own check is step 3 of the same four');
   check(/Rows in the file\s*7/.test(pv) && /first row per code\)\s*5/.test(pv) && /2021/.test(pv), 'it says 7 rows → 5 building parts, last assessed 2021 ' + JSON.stringify(pv.slice(0, 200)));
   check(await pg.evaluate(() => document.querySelectorAll('[data-ixkeep]').length === 1 && /200/.test(document.querySelector('.t-ixflat').textContent)), 'the row about the flats is left out (the common areas only)');
   await ck('[data-ixkeep]'); check(await until(pg, () => /\(6 building parts\)/.test(document.querySelector('[data-ixgo=""]').textContent)), '… ticking it takes it in'); await ck('[data-ixkeep]');

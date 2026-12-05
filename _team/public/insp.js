@@ -1233,12 +1233,9 @@
   var XCOL = { c: /^(anlegg\s*nr\.?|ns(\s*3451)?|kode|bygningsdel\s*(nr|kode)|nr\.?)$/i, n: /^(anleggsnavn|bygningsdel|navn)$/i, tg: /^(tilstandsgrad|tg)$/i, kg: /^(kg|konsekvensgrad)$/i, kt: /^(kt|konsekvenstype)$/i, dt: /dato/i, t: /^(tilstandsbeskr|beskrivelse)/i, a: /^tiltak/i, bno: /^bygg\s*nr/i, bname: /^byggnavn/i, cost: /kostnad|bel[øo]p/i };
   var FLAT = /\bleilighet|\bv[åa]trom|\bbaderom|\bbad(ene|et)?\b|\bkj[øo]kken|\bboligseksjon/i;
   function ktOfX(v) { var c = String(v || '').trim().charAt(0).toUpperCase(); return { S: 'safety', H: 'health', M: 'env', 'Ø': 'cost', O: 'cost', E: 'look', P: 'order', U: 'uu' }[c] || ''; }
-  function parseSurvey(rows) {
-    var hi = -1, col = {};
-    for (var i = 0; i < Math.min(rows.length, 15) && hi < 0; i++) { var m = {}; (rows[i] || []).forEach(function (v, j) { v = String(v || '').trim(); Object.keys(XCOL).forEach(function (key) { if (m[key] == null && XCOL[key].test(v)) m[key] = j; }); }); if (m.c != null && (m.tg != null || m.n != null)) { hi = i; col = m; } }
-    if (hi < 0) return null;
+  function surveyRows(data, col) {   /* the rows of a survey file with its columns known: one entry per row, the anlegg number worked out */
     var out = [], v = function (row, key) { return col[key] == null ? '' : String(row[col[key]] == null ? '' : row[col[key]]).trim(); };
-    rows.slice(hi + 1).forEach(function (row) {
+    data.forEach(function (row) {
       if (!row || !row.length) return; var raw = v(row, 'c'); if (!raw) return;
       var rq = raw.replace(/\s/g, '').split(/[.,]/), c = rq[0].replace(/\D/g, '').slice(0, 6), sx = String(rq[1] || '').replace(/\D/g, '').slice(0, 3); if (!c) return;
       var an = c + '.' + (sx ? ('00' + sx).slice(-3) : '000'); if (sx && +sx > 0) c = c + '.' + ('00' + sx).slice(-3);   /* the import's anlegg number: 360.000 is the part 360, 360.001 a second anlegg of its own */
@@ -1251,20 +1248,27 @@
     });
     return out;
   }
+  function parseSurvey(rows) {
+    var hi = -1, col = {};
+    for (var i = 0; i < Math.min(rows.length, 15) && hi < 0; i++) { var m = {}; (rows[i] || []).forEach(function (v, j) { v = String(v || '').trim(); Object.keys(XCOL).forEach(function (key) { if (m[key] == null && XCOL[key].test(v)) m[key] = j; }); }); if (m.c != null && (m.tg != null || m.n != null)) { hi = i; col = m; } }
+    if (hi < 0) return null;
+    return surveyRows(rows.slice(hi + 1), col);
+  }
+  /* the file goes through the same import as every list (JP 2026-12-05 18:46): Fil → Kolonner, and then this sheet is its Kontroll –
+     the first row per NS code, the flats left out, «Lag rapport fra fila» stay as they were */
   function importSurvey(pi, file) {
-    var r = rec(pi); if (!r || locked(r)) return; var X = window.DocCtl || {};
-    var isX = /\.xls[xm]$/i.test(file.name);
-    (isX && X.readBook ? file.arrayBuffer().then(X.readBook) : file.text().then(function (t) { var sep = /;/.test(t.split('\n')[0]) ? ';' : /\t/.test(t) ? '\t' : ','; return [{ rows: t.replace(/^﻿/, '').split(/\r?\n/).map(function (l) { return l.split(sep).map(function (c) { return c.replace(/^"|"$/g, ''); }); }) }]; })).then(function (sheets) {
-      var rows = null; (sheets || []).some(function (s) { rows = parseSurvey(s.rows || []); return rows && rows.length; });
-      if (!rows || !rows.length) { H.toast(k('ui.tb-x-none', 'No NS codes found – the file needs a column for the code (Anlegg nr / NS) and one for the condition grade or the name.')); return; }
-      IS.xi = { pi: pi, name: file.name, rows: rows, keep: {} }; xiSheet();
-    }, function () { H.toast(k('ui.tb-docs-bad', 'That file could not be read.')); });
+    var r = rec(pi); if (!r || locked(r)) return; var en = function (a, b) { return nb() ? b : a; };
+    var F = [['c', en('Component no. / NS code', 'Anlegg nr / NS-kode'), 1], ['n', en('Building part', 'Bygningsdel')], ['tg', en('Condition grade (TG)', 'Tilstandsgrad (TG)')], ['kg', en('Consequence grade (KG)', 'Konsekvensgrad (KG)')], ['kt', en('Consequence type', 'Konsekvenstype')], ['dt', en('Date', 'Dato')], ['t', en('Condition described', 'Tilstandsbeskrivelse')], ['a', 'Tiltak'], ['cost', en('Cost', 'Kostnad')], ['bno', en('Building no.', 'Bygg nr')], ['bname', en('Building name', 'Byggnavn')]];
+    H.impOpen({ id: 'survey', title: en('The last condition survey', 'Siste tilstandsanalyse'), file: en('Condition survey', 'Tilstandsanalyse'), one: function (n) { return n + ' ' + en('rows', 'rader'); }, have: function () { return []; },
+      fields: F.map(function (f) { return { k: f[0], n: f[1], req: f[2] || 0, rx: XCOL[f[0]] }; }),
+      handoff: function (o) { var rows = surveyRows(o.rows, o.col); if (!rows.length) { H.toast(k('ui.tb-x-none', 'No NS codes found – the file needs a column for the code (Anlegg nr / NS) and one for the condition grade or the name.')); return; }
+        IS.xi = { pi: pi, name: o.name, rows: rows, keep: {} }; xiSheet(); } }, file);
   }
   function xiGroups(x) { var by = {}, order = []; x.rows.forEach(function (q, i) { if (q.flat && !x.keep[i]) return; if (!by[q.c]) { by[q.c] = []; order.push(q.c); } by[q.c].push(q); }); return order.map(function (c) { return [c, by[c]]; }); }
   function xiSheet() {
     var x = IS.xi; if (!x) return; var gs = xiGroups(x), flats = x.rows.map(function (q, i) { return [q, i]; }).filter(function (z) { return z[0].flat; });
     var yrs = x.rows.map(function (q) { return q.dt.slice(0, 4); }).filter(Boolean).sort(), yr = yrs[yrs.length - 1] || '';
-    H.sheet('<h2>' + esc(k('ui.tb-x-h', 'The last condition survey')) + '</h2><p class="t-small">' + esc(x.name) + '</p>' +
+    H.sheet('<h2>' + esc(k('ui.tb-x-h', 'The last condition survey')) + '</h2><p class="t-small">' + esc(x.name) + '</p>' + (H.impSteps ? H.impSteps(2) : '') +
       '<table class="fdv-kv"><tr><th>' + esc(k('ui.tb-x-rows', 'Rows in the file')) + '</th><td>' + x.rows.length + '</td></tr><tr><th>' + esc(k('ui.tb-x-parts', 'Building parts (the first row per code)')) + '</th><td>' + gs.length + '</td></tr>' + (yr ? '<tr><th>' + esc(k('ui.tb-x-last', 'Last assessed')) + '</th><td>' + esc(yr) + '</td></tr>' : '') + '</table>' +
       (flats.length ? '<p class="fdv-h">' + esc(k('ui.tb-x-flats', 'About the flats – left out')) + '</p><p class="muted dc-help">' + esc(k('ui.tb-x-flats-s', 'The inspection covers the common areas. Tick a row to take it in anyway.')) + '</p><ul class="t-ixflat">' + flats.map(function (z) { return '<li><label class="t-ileaf"><input type="checkbox" data-ixkeep="' + z[1] + '"' + (x.keep[z[1]] ? ' checked' : '') + '><span class="t-icode">' + esc(z[0].c) + '</span><span class="grow">' + esc((z[0].n ? z[0].n + ' – ' : '') + z[0].t.slice(0, 120)) + '</span></label></li>'; }).join('') + '</ul>' : '') +
       '<div class="t-irow t-ixbtns"><button class="t-btn ghost" type="button" data-ixgo="rep">' + esc(k('ui.tb-x-rep', 'Make a report from the file')) + '</button><button class="t-btn" type="button" data-ixgo>' + esc(k('ui.tb-x-go', 'Make the list ({n} building parts)', { n: gs.length })) + '</button></div><p class="t-small">' + esc(k('ui.tb-x-rep-s', 'A report from the file takes every row in as a finding, marked as not inspected now – ready for the report at once.')) + '</p>', 't-isheet');

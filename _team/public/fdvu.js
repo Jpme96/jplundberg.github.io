@@ -83,7 +83,7 @@
     var me = tab === 'dr' && /&e=([a-z0-9]+)/.exec(h); if (me && rec(me[1])) { history.replaceState(null, '', '#' + h.replace(/&e=[a-z0-9]+/, '')); CUR.h = h.replace(/&e=[a-z0-9]+/, ''); if (rec(me[1]).k === 'avt') avtSheet(me[1]); else etSheet(me[1]); } }
   function refresh() { if (R && R.isConnected && !busyNow()) draw(); }
   function busyNow() { var a = document.activeElement; return !!(a && R && R.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
-  function draw() { if (!R) return; var h = CUR.tab === 'dr' ? viewDr() : CUR.tab === 'ut' ? viewUt() : /^dd=/.test(CUR.h) ? viewDd(CUR.h.slice(3)) : viewFo(); R.innerHTML = h; applyQ(); }
+  function draw() { if (!R) return; var h = CUR.tab === 'dr' ? viewDr() : CUR.tab === 'ut' ? viewUt() : /^dd=/.test(CUR.h) ? viewDd(CUR.h.slice(3)) : viewFo(); R.innerHTML = h; applySort(); applyQ(); }
   function tabs(list, cur, attr) { return '<div class="t-ptabs fd-tabs" role="tablist">' + list.map(function (t) { return '<a role="tab" href="#' + t[2] + '" aria-selected="' + (t[0] === cur) + '">' + esc(t[1]) + '</a>'; }).join('') + '</div>'; }
   function head(kick, title, live, right) { return '<div class="fd-head"><div><p class="t-kick">' + esc(kick) + '</p><h1 class="fd-h1">' + esc(title) + '</h1>' + (live ? '<p class="fd-live">' + live + '</p>' : '') + '</div>' + (right ? '<span class="fd-sp"></span><div class="fd-hr">' + right + '</div>' : '') + '</div>'; }
   function tiles(t) { return '<div class="fd-tiles">' + t.map(function (x) { return '<div class="fd-tile' + (x[2] && +x[1] ? ' ' + x[2] : '') + '"><small>' + esc(x[0]) + '</small><b class="tnum">' + x[1] + '</b>' + (x[3] ? '<small>' + esc(x[3]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
@@ -92,6 +92,14 @@
   function empty(t) { return '<p class="t-empty">' + t + '</p>'; }
   /* a list with nothing in it yet says what it is for and offers the way in – the same box on every list (JP 2026-12-05, consistency) */
   function start(t, btns) { return '<div class="t-start"><p>' + t + '</p>' + (btns ? '<div class="t-startb">' + btns + '</div>' : '') + '</div>'; }
+  /* sort a list by a column: a click on its heading sorts the drawn rows (no redraw – like the search), a second click turns it; kept per list while Team is open (JP 2026-12-05 18:46) */
+  function sortVal(cell) { var t = (cell ? cell.textContent : '').replace(/\s+/g, ' ').trim(), m = /(\d{2})\.(\d{2})\.(\d{4})/.exec(t); if (m) return [0, +(m[3] + m[2] + m[1])];
+    var n = /^-?[\d\s ]+([.,]\d+)?(\s*(kr|m²|år|%))?$/.test(t) ? parseFloat(t.replace(/[\s ]/g, '').replace(',', '.')) : NaN; if (!isNaN(n)) return [0, n]; return t && t !== '–' ? [1, t.toLowerCase()] : [2, '']; }
+  function applySort() { if (!R) return; [].forEach.call(R.querySelectorAll('.fd-tbl'), function (tb) { var th = tb.querySelector('.fd-th'); if (!th) return; var key = tb.className.replace(/\s*fd-tbl\s*/, '').trim() || 'x', st = (F.srt || {})[key];
+      [].forEach.call(th.children, function (h, i) { if (!h.textContent.trim()) return; h.classList.add('fd-sorth'); h.setAttribute('role', 'button'); h.tabIndex = 0; h.dataset.fdsort = i; h.removeAttribute('data-dir'); if (st && st[0] === i) h.dataset.dir = st[1] > 0 ? 'up' : 'down'; });
+      if (!st) return; var rows = [].filter.call(tb.children, function (r) { return r.classList.contains('fd-click'); }), last = rows.length ? rows[rows.length - 1].nextSibling : null;
+      rows.map(function (r) { return [sortVal(r.children[st[0]]), r]; }).sort(function (a, b) { var x = a[0], y = b[0]; if (x[0] !== y[0]) return x[0] - y[0]; if (x[0] === 2) return 0; return (x[0] === 0 ? x[1] - y[1] : String(x[1]).localeCompare(String(y[1]), 'nb')) * st[1]; }).forEach(function (p) { tb.insertBefore(p[1], last); }); }); }
+  function sortBy(h) { var tb = h.closest('.fd-tbl'); if (!tb) return; var key = tb.className.replace(/\s*fd-tbl\s*/, '').trim() || 'x', i = +h.dataset.fdsort; F.srt = F.srt || {}; var st = F.srt[key]; F.srt[key] = st && st[0] === i ? (st[1] > 0 ? [i, -1] : null) : [i, 1]; if (!F.srt[key]) { delete F.srt[key]; draw(); return; } applySort(); }
   /* search on the drawn rows – typing never redraws the page (like Settings → Bygg) */
   function qBox() { return '<label class="fd-q"><span class="sr">' + L('Search', 'Søk') + '</span><input type="search" data-fdq value="' + esc(F.q || '') + '" placeholder="' + esc(L('Search …', 'Søk …')) + '" autocomplete="off"></label>'; }
   function applyQ() { if (!R) return; var q = (F.q || '').trim().toLowerCase(), n = 0, all = 0; [].forEach.call(R.querySelectorAll('.fd-tbl .fd-tr.fd-click'), function (r) { var ok = !q || r.textContent.toLowerCase().indexOf(q) >= 0; r.hidden = !ok; all++; if (ok) n++; });
@@ -573,7 +581,8 @@
     if (k === 'ddown') { var n = t.dataset.n; if (!n) { n = window.prompt ? '' : ''; return ownAsk(id); } return ddPatch(id, function (d) { d.own = (d.own || []).concat([{ n: n }]); }).then(draw); }
     if (k === 'ddfopen') { var x3 = rec(id), o = x3 && (x3.d.own || [])[+t.dataset.i]; if (o && o.f) H.fileView(o.f, o.n); return; } }
   function ownAsk(id) { H.sheet('<h2>' + L('Another document', 'Et annet dokument') + '</h2><form class="t-form" data-fdform="ddown" data-id="' + id + '"><label class="t-lbl">' + L('What is it', 'Hva er det') + '<input name="n" required maxlength="120"></label><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Add', 'Legg til') + '</button></div></form>', 'fd'); }
-  function onClick(e) { var t = e.target.closest('[data-fd]'); if (t && R.contains(t)) { e.preventDefault(); act(t); return; }
+  function onClick(e) { var sh = e.target.closest('[data-fdsort]'); if (sh && R.contains(sh)) { e.preventDefault(); sortBy(sh); return; }
+    var t = e.target.closest('[data-fd]'); if (t && R.contains(t)) { e.preventDefault(); act(t); return; }
     var c = e.target.closest('[data-fdef]'); if (c) { F.ef = c.dataset.fdef; draw(); return; }
     c = e.target.closest('[data-fdaf]'); if (c) { F.af = c.dataset.fdaf; draw(); return; }
     c = e.target.closest('[data-fdstep]'); if (c) { F.ddstep = c.dataset.fdstep; draw(); return; }
