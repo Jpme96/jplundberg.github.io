@@ -40,8 +40,34 @@ const { check, done } = require('../lib/check');
   const back = await call(OWNER, 'rec', 'PUT', Object.assign({}, l, { v: 5 }));
   check(back.s === 200 && mem.get('r:' + l.id).ct === B.ct, 'Undo after a delete still works (the device sends the content again)');
 
+  /* 1b. the papirkurv: a deleted whole thing keeps its last sealed copy 30 days, for admins only */
+  {
+    const m1 = rec('meeting'), i1 = rec('insp'), f1 = rec('inf'), f2 = rec('inf');
+    await call(OWNER, 'batch', 'PUT', { recs: [m1, i1, f1, f2] });
+    await call(OWNER, 'rec', 'PUT', { id: f2.id, k: 'inf', del: true, v: 1 });   /* one finding removed on its own */
+    check(!mem.has('b:' + f2.id) && !mem.get('r:' + f2.id).ct, 'a part deleted on its own is not kept (only whole things are)');
+    await call(OWNER, 'batch', 'PUT', { recs: [{ id: f1.id, k: 'inf', del: true, v: 1, bn: i1.id }, { id: i1.id, k: 'insp', del: true, v: 1 }] });
+    await call(OWNER, 'rec', 'PUT', { id: m1.id, k: 'meeting', del: true, v: 1 });
+    const bi = mem.get('b:' + i1.id), bf = mem.get('b:' + f1.id);
+    check(bi && bi.ct === B.ct && bi.p === i1.id && bi.by === OWNER && bf && bf.p === i1.id && !mem.get('r:' + i1.id).ct, 'a deleted befaring and what went with it are in the bin – the record itself keeps only its mark');
+    check((await call('kari@x.no', 'bin')).s === 403 && (await call('kari@x.no', 'bin', 'POST', { restore: [i1.id] })).s === 403, 'only admins see or use the bin');
+    check(!(await call('kari@x.no', 'recs?since=0')).j.recs.some(r => r.id === i1.id && r.ct), 'the others still get only the mark');
+    const lst = await call(OWNER, 'bin'); check(lst.s === 200 && lst.j.bin.length === 3 && lst.j.bin.every(x => x.ct && x.p), 'the admin gets the three entries, still sealed ' + lst.j.bin.length);
+    const rs = await call(OWNER, 'bin', 'POST', { restore: [i1.id, f1.id] });
+    const ri = mem.get('r:' + i1.id); check(rs.j.n === 2 && ri.ct === B.ct && !ri.del && ri.v === 3 && !mem.has('b:' + i1.id) && !mem.has('b:' + f1.id) && mem.has('b:' + m1.id), 'restore puts them back as new versions and takes them out of the bin');
+    check((await call('kari@x.no', 'recs?since=0')).j.recs.some(r => r.id === i1.id && r.ct && !r.del), 'and the others get it again');
+    await call(OWNER, 'rec', 'PUT', Object.assign({}, m1, { v: 2 }));
+    check(!mem.has('b:' + m1.id), 'Angre right after a delete takes it out of the bin too');
+    await call(OWNER, 'rec', 'PUT', { id: m1.id, k: 'meeting', del: true, v: 3 }); await call(OWNER, 'rec', 'PUT', Object.assign({}, m1, { v: 4 })); 
+    await call(OWNER, 'rec', 'PUT', { id: m1.id, k: 'meeting', del: true, v: 5 });
+    check((await call(OWNER, 'bin', 'POST', { purge: [m1.id] })).j.n === 1 && !mem.has('b:' + m1.id), '«Slett for godt» removes the entry');
+    const a1 = rec('action'); await call(OWNER, 'rec', 'PUT', a1); await call(OWNER, 'rec', 'PUT', { id: a1.id, k: 'action', del: true, v: 1 });
+    mem.set('b:' + a1.id, Object.assign(mem.get('b:' + a1.id), { t: Date.now() - 36 * 864e5 })); await store.binSweep(Date.now());
+    check(!mem.has('b:' + a1.id), 'after its time an entry is gone by itself');
+  }
+
   /* 2. the owner's one-time clean-up of what was kept before */
-  const now = Date.now(), old = now - 3 * 864e5;
+  const now = Date.now(), old = now - 31 * 864e5;   /* a deleted project's files are kept 30 days, like the bin (was one day) */
   for (let i = 0; i < 60; i++) mem.set('h:' + l.id + ':' + i, { id: l.id, k: 'dcl', iv: B.iv, ct: B.ct + 'x'.repeat(200), v: i });
   const gone = rec('dcf', 'gd0000002'); mem.set('r:' + gone.id, Object.assign({}, gone, { del: 1, v: 3, t: old, by: OWNER, seq: 90 }));   /* deleted before, content still kept */
   const fresh = rec('dcp', 'gf0000003'); mem.set('r:' + fresh.id, { id: fresh.id, k: 'dcp', del: 1, v: 2, t: now - 3600e3, by: OWNER, seq: 91, g: 'gf0000003' });   /* deleted an hour ago */
@@ -58,15 +84,15 @@ const { check, done } = require('../lib/check');
   check(!mem.get('r:' + gone.id).ct && mem.get('r:' + gone.id).del === 1, 'deleted records keep only their mark');
   check(!mem.has('f:' + 'a'.repeat(24) + ':0') && !mem.has('f:' + 'a'.repeat(24) + ':1') && !mem.has('fg:' + 'a'.repeat(24)), 'the file pieces of a deleted project are gone');
   check(mem.has('f:' + 'b'.repeat(24) + ':0'), 'a live project\'s file stays');
-  check(mem.has('f:' + 'c'.repeat(24) + ':0'), 'a project deleted less than a day ago keeps its files for now');
+  check(mem.has('f:' + 'c'.repeat(24) + ':0'), 'a project deleted less than 30 days ago keeps its files for now');
 
   /* 3. after the clean-up, the daily job keeps it so */
   const t31 = rec('dcl', 'gp0000001'); mem.set('r:' + t31.id, { id: t31.id, k: 'dcl', del: 1, v: 2, t: now - 31 * 864e5, by: OWNER, seq: 92, g: 'gp0000001' });
   const t5 = rec('dcl', 'gp0000001'); mem.set('r:' + t5.id, { id: t5.id, k: 'dcl', del: 1, v: 2, t: now - 5 * 864e5, by: OWNER, seq: 93, g: 'gp0000001' });
-  mem.set('r:' + fresh.id, Object.assign(mem.get('r:' + fresh.id), { t: now - 2 * 864e5 }));
+  mem.set('r:' + fresh.id, Object.assign(mem.get('r:' + fresh.id), { t: now - 31 * 864e5 }));
   mem.set('daily', 0); await store.daily();
   check(!mem.has('r:' + t31.id) && mem.has('r:' + t5.id), 'a deleted mark goes after 30 days, a newer one stays');
-  check(!mem.has('f:' + 'c'.repeat(24) + ':0') && mem.has('f:' + 'b'.repeat(24) + ':0'), 'a project deleted more than a day ago loses its file pieces; a live one keeps them');
+  check(!mem.has('f:' + 'c'.repeat(24) + ':0') && mem.has('f:' + 'b'.repeat(24) + ':0'), 'a project deleted more than 30 days ago loses its file pieces; a live one keeps them');
 
   /* 4. upload links follow their project's access */
   await call(OWNER, 'access', 'POST', { m: {}, pp: { 'kari@x.no': { gp0000001: 'none' } }, tr: {} });

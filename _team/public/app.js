@@ -106,7 +106,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var S = { me: null, keys: {}, priv: null, recs: {}, raw: {}, seq: 0, locks: {}, members: [], requests: [], invites: [], edit: null, sheet: null, timer: 0, hb: 0 };
   window.__team = S;   /* for the tests */
   window.__teamDoc = function (key, p) { var h = JSON.parse(JSON.stringify(p)), ls = h.lines || []; delete h.lines; return putRec('dcp', drid('p', key, p.id), { key: key, p: h }, '', undefined, false, true).then(function () { return Promise.all(ls.map(function (l, i) { return putRec('dcl', drid('l', key, p.id, l.id), { key: key, pid: p.id, l: l, o: i }, '', undefined, false, true); })); }).then(function () { S.docGen = (S.docGen || 0) + 1; S.lastHtml = ''; draw(); }); };   /* for the tests */
-  window.__teamPut = function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); };   /* for the tests – the same save as the app's own */
+  window.__teamPut = function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); };
+  window.__teamDel = function (id, bn) { return delRec(id, '', bn); };   /* for the tests – the same save as the app's own */
   /* which team: ?t= in the link (invites carry it), else the last one used here, else the first team ('team') */
   var TID = /^(team|[a-z0-9]{12})$/;
   S.tid = (function () { var q = new URLSearchParams(location.search).get('t'), v = null; try { v = localStorage.getItem('team.cur'); } catch (e) {} return TID.test(q || '') ? q : TID.test(v || '') ? v : 'team'; })();
@@ -653,12 +654,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       toast(failMsg(err)); return false;
     }
   }
-  async function delRec(id, sum) {
-    var cur = S.recs[id]; if (!cur) return false;
+  async function delRec(id, sum, bn) {   /* bn: the whole thing this goes with (a befaring's finding) – it follows it into the papirkurv */
+    var cur = S.recs[id]; if (!cur) return false; BIN.at = 0;   /* the papirkurv is read again next time it is shown */
     if (cur.reg) return regPut(id, null, true);
     var e = S.me.team.epoch, sm = undefined;   /* no change log (JP 2026-11-24 22:57) */
-    try { var res = await api('rec', { method: 'PUT', body: { id: id, k: cur.k, del: true, v: cur.v, s: sm } }); cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
-    catch (err) { if (err.offline) { enqueue({ id: id, k: cur.k, del: true, v: cur.v, s: sm }); cur.del = 1; cur.dt = Date.now(); return true; } toast(failMsg(err)); return false; }
+    try { var res = await api('rec', { method: 'PUT', body: Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {}) }); cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
+    catch (err) { if (err.offline) { enqueue(Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {})); cur.del = 1; cur.dt = Date.now(); return true; } toast(failMsg(err)); return false; }
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
@@ -704,7 +705,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '6e2dbc9b65f5';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '6cbd9e77b1f0';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -1189,6 +1190,53 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }
     return out[t.epoch] ? out : null;
   }
+  /* ---------- Papirkurv (JP 2026-12-03 "yeah", preview approved 2026-12-05 19:46) ----------
+     Settings → Papirkurv, admins only: whole things that were deleted (a befaring with its findings and photos, a project with its lines, a building with
+     its LCC, a meeting, a task) for 30 days. The server keeps the last sealed copy (`/api/bin`); the names are opened here with the team key. */
+  var BIN = { at: 0, list: [], days: 30, busy: false, err: 0 };
+  var BINK = { meeting: ['Meeting', 'Møte'], action: ['Action', 'Oppgave'], insp: ['Inspection', 'Befaring'], dcp: ['Project', 'Prosjekt'], bld: ['Building', 'Bygg'], lcc: ['LCC', 'LCC'] };
+  async function binLoad() { BIN.busy = true; try { var r = await api('bin'), out = []; for (var i = 0; i < (r.bin || []).length; i++) { var x = r.bin[i]; out.push(Object.assign({}, x, { d: (await unseal({ iv: x.iv, ct: x.ct }, x.id + '|' + x.k + '|' + x.e, x.e)) || {} })); } BIN.list = out; BIN.days = r.days || 30; BIN.err = 0; } catch (e) { BIN.err = 1; } BIN.at = Date.now(); BIN.busy = false;
+    var old = binTops().filter(function (t) { return binLeft(t) <= 0; }); if (old.length) { await binPurge(old); } }   /* past its time: gone, with its photo pieces */
+  function binLeft(x) { return BIN.days - Math.floor((Date.now() - (x.t || 0)) / 864e5); }
+  function binLcOf(b) { var id = 'lc' + b.id.slice(2); return BIN.list.filter(function (x) { return x.k === 'lcc' && x.id === id; })[0]; }
+  function binTops() { return BIN.list.filter(function (x) { return x.p === x.id && !(x.k === 'lcc' && BIN.list.some(function (b) { return b.k === 'bld' && 'lc' + b.id.slice(2) === x.id; })); }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); }
+  function binKids(t) { var ks = BIN.list.filter(function (x) { return x.p === t.id && x.id !== t.id; }); if (t.k === 'bld') { var lc = binLcOf(t); if (lc) ks.push(lc); } return ks; }
+  function binName(x) { var d = x.d || {}; if (x.k === 'meeting') return d.title || L('Meeting', 'Møte'); if (x.k === 'action') return d.text || L('Action', 'Oppgave'); if (x.k === 'insp') return d.name || L('Inspection', 'Befaring'); if (x.k === 'dcp') return ((d.p && d.p.name) || L('Project', 'Prosjekt')) + (d.key === 'dckrav' ? ' ' + L('(requirements)', '(krav)') : ''); if (x.k === 'bld') return bTitle(d);
+    var b = S.recs['bd' + x.id.slice(2)]; return 'LCC – ' + (b && b.d ? bTitle(b.d) : L('a building', 'et bygg')); }
+  function binWith(t) { var ks = binKids(t), n = function (k) { return ks.filter(function (x) { return x.k === k; }).length; }, out = [];
+    if (t.k === 'insp') { if (n('inf')) out.push(L(n('inf') + (n('inf') === 1 ? ' finding' : ' findings'), n('inf') + ' funn')); if (n('iph')) out.push(L(n('iph') + (n('iph') === 1 ? ' photo' : ' photos'), n('iph') + (n('iph') === 1 ? ' bilde' : ' bilder'))); }
+    if (t.k === 'dcp' && n('dcl')) out.push(L(n('dcl') + (n('dcl') === 1 ? ' line' : ' lines'), n('dcl') + (n('dcl') === 1 ? ' linje' : ' linjer')));
+    if (t.k === 'bld' && n('lcc')) out.push(L('its LCC analysis comes with it', 'LCC-analysen følger med'));
+    return out.join(' · '); }
+  function binPieces(list) { var out = []; list.forEach(function (x) { var d = x.d || {}; if (x.k === 'iph' && d.pf) out.push(d.pf); if (x.k === 'inf') { (d.photos || []).forEach(function (q) { if (q && q.pf) out.push(q.pf); }); if (d.pf) out.push(d.pf); } if (x.k === 'insp') { if (d.cv && d.cv.pf && !d.cv.fi) out.push(d.cv.pf); (d.dl || []).forEach(function (q) { if (q && q.pf) out.push(q.pf); }); } }); return out.filter(function (pf) { return pf && pf.fid; }); }
+  async function binPurge(tops) { var all = []; tops.forEach(function (t) { all.push(t); binKids(t).forEach(function (k) { all.push(k); }); });
+    binPieces(all).forEach(function (pf) { api('fdel', { method: 'POST', body: { fid: pf.fid, n: pf.n } }).catch(function () {}); });   /* a befaring's photo pieces go when it goes for good */
+    try { await api('bin', { method: 'POST', body: { purge: all.map(function (x) { return x.id; }) } }); } catch (e) { toast(failMsg(e)); return false; }
+    var gone = {}; all.forEach(function (x) { gone[x.id] = 1; }); BIN.list = BIN.list.filter(function (x) { return !gone[x.id]; }); return true; }
+  async function binRestore(t) { var ks = binKids(t), ids = [t.id].concat(ks.map(function (x) { return x.id; })), r;
+    try { r = await api('bin', { method: 'POST', body: { restore: ids } }); } catch (e) { toast(failMsg(e)); return; }
+    await pull(false).catch(function () {}); await binLoad(); binShow(); draw();
+    if (r.skipped && r.skipped.length && !r.n) { toast(L('It is already there – nothing was brought back.', 'Det finnes allerede – ingenting ble hentet tilbake.')); return; }
+    undoToast(L('“' + binName(t) + '” is back.', '«' + binName(t) + '» er hentet tilbake.'), async function () { for (var i = 0; i < ks.length; i++) if (S.recs[ks[i].id] && !S.recs[ks[i].id].del) await delRec(ks[i].id, '', ks[i].k === 'lcc' ? undefined : t.id); if (S.recs[t.id] && !S.recs[t.id].del) await delRec(t.id); await binLoad(); binShow(); draw(); }); }
+  function binBody() {
+    var head = '<p class="t-small">' + L('Whole things that were deleted stay here for ' + BIN.days + ' days – only admins see them. Older versions of something that still exists are never kept.', 'Hele ting som er slettet, ligger her i ' + BIN.days + ' dager – bare admin ser dem. Eldre versjoner av noe som fortsatt finnes, lagres aldri.') + '</p>';
+    if (!BIN.at) return head + '<p class="t-small" id="binWait">' + L('Looking in the bin …', 'Ser i papirkurven …') + '</p>';
+    if (BIN.err) return head + '<p class="t-small t-err">' + L('The bin could not be read just now.', 'Papirkurven kunne ikke leses akkurat nå.') + '</p>';
+    var tops = binTops(); if (!tops.length) return head + '<div class="t-lnone t-binnone">' + L('The bin is empty.', 'Papirkurven er tom.') + '</div>';
+    var kinds = {}; tops.forEach(function (t) { kinds[t.k] = 1; });
+    return head + '<div class="t-bintools"><span class="t-bgsrch">' + ic('search') + '<input type="search" data-binq placeholder="' + esc(L('Search the bin', 'Søk i papirkurven')) + '" aria-label="' + esc(L('Search the bin', 'Søk i papirkurven')) + '"></span>' +
+      '<select data-bink aria-label="' + esc(L('Kind', 'Type')) + '"><option value="">' + L('All kinds', 'Alle typer') + '</option>' + Object.keys(BINK).filter(function (k) { return kinds[k]; }).map(function (k) { return '<option value="' + k + '">' + L(BINK[k][0], BINK[k][1]) + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="t-btn ghost sm t-bindanger" data-act="binempty">' + L('Empty the bin', 'Tøm papirkurven') + '</button></div>' +
+      '<p class="t-small t-binsum">' + L(tops.length + (tops.length === 1 ? ' thing in the bin' : ' things in the bin'), tops.length + ' ting i papirkurven') + '</p><div class="t-binlist">' +
+      tops.map(function (t) { var left = binLeft(t), days = Math.max(0, Math.floor((Date.now() - (t.t || 0)) / 864e5)), w = binWith(t), nm = binName(t), kn = t.k === 'action' && t.d && t.d.avv ? L('Deviation', 'Avvik') : L(BINK[t.k][0], BINK[t.k][1]);
+        return '<div class="t-binrow" data-bin="' + esc(t.id) + '" data-k="' + t.k + '" data-s="' + esc((nm + ' ' + kn + ' ' + nameOf(t.by)).toLowerCase()) + '"><div class="t-binmain"><b>' + esc(nm) + '</b><small><span class="stt stt-plan">' + esc(kn) + '</span> ' + (w ? esc(w) + ' · ' : '') + esc(L('deleted by ' + nameOf(t.by) + (days ? ' ' + days + (days === 1 ? ' day ago' : ' days ago') : ' today'), 'slettet av ' + nameOf(t.by) + (days ? ' for ' + days + (days === 1 ? ' dag siden' : ' dager siden') : ' i dag'))) + '</small></div>' +
+          '<div class="t-binacts"><span class="stt stt-' + (left <= 3 ? 'bad' : left <= 7 ? 'soon' : 'na') + '">' + L(left + (left === 1 ? ' day left' : ' days left'), left + (left === 1 ? ' dag igjen' : ' dager igjen')) + '</span><button type="button" class="t-btn sm" data-act="binres" data-id="' + esc(t.id) + '">' + L('Restore', 'Gjenopprett') + '</button><button type="button" class="t-btn ghost sm t-bindanger" data-act="binpurge" data-id="' + esc(t.id) + '">' + L('Delete for good', 'Slett for godt') + '</button></div></div>'; }).join('') +
+      '</div><p class="t-small t-binno" hidden>' + L('Nothing matches.', 'Ingenting passer med søket.') + '</p>';
+  }
+  function binShow() { var b = document.querySelector('.t-sheet-set .t-setbody') || document.querySelector('.t-setbody'); if (b && S.setTab === 'bin') { var q = (b.querySelector('[data-binq]') || {}).value || '', k = (b.querySelector('[data-bink]') || {}).value || ''; b.innerHTML = binBody(); var qi = b.querySelector('[data-binq]'), ki = b.querySelector('[data-bink]'); if (qi) qi.value = q; if (ki && k) ki.value = k; binFilter(b); } }
+  function binFilter(root) { var q = ((root.querySelector('[data-binq]') || {}).value || '').toLowerCase().trim(), k = (root.querySelector('[data-bink]') || {}).value || '', n = 0; root.querySelectorAll('.t-binrow').forEach(function (r) { var on = (!k || r.dataset.k === k) && (!q || r.dataset.s.indexOf(q) >= 0); r.hidden = !on; if (on) n++; }); var no = root.querySelector('.t-binno'); if (no) no.hidden = n > 0 || !root.querySelector('.t-binrow'); }
+  document.addEventListener('input', function (e) { var t = e.target; if (t && t.matches && t.matches('[data-binq]')) binFilter(t.closest('.t-setbody') || document); });   /* on the drawn rows – typing never redraws */
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.matches && t.matches('[data-bink]')) binFilter(t.closest('.t-setbody') || document); });
   function rqBody() {
     if (!RQ.at) return '<p class="t-small" id="rqWait">' + L('Looking in your teams …', 'Ser i teamene dine …') + '</p>';
     var ts = RQ.teams.filter(function (t) { return t.requests.length || (t.more || []).length; });
@@ -1490,9 +1538,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   function settingsSheet() {
     var ob = document.querySelector('.t-sheet-set .t-setbody'), keepTop = ob && S.setShown === S.setTab ? ob.scrollTop : 0; S.setShown = S.setTab;
-    var adm = rank() >= 3, tabs = [['you', L('You', 'Deg')]].concat(adm ? [['team', L('The team', 'Teamet')]] : []).concat([['members', L('Members', 'Medlemmer')]]).concat(adm ? [['roles', L('Roles', 'Roller')]] : []).concat(lccSees() ? [['bygg', L('Buildings', 'Bygg')]] : []).concat([['acct', L('Account', 'Konto')]]).concat(rqAdmin() ? [['req', L('Requests', 'Forespørsler')]] : []);
+    var adm = rank() >= 3, tabs = [['you', L('You', 'Deg')]].concat(adm ? [['team', L('The team', 'Teamet')]] : []).concat([['members', L('Members', 'Medlemmer')]]).concat(adm ? [['roles', L('Roles', 'Roller')]] : []).concat(lccSees() ? [['bygg', L('Buildings', 'Bygg')]] : []).concat([['acct', L('Account', 'Konto')]]).concat(rqAdmin() ? [['req', L('Requests', 'Forespørsler')]] : []).concat(adm ? [['bin', L('Bin', 'Papirkurv')]] : []);
     var tab = tabs.some(function (x) { return x[0] === S.setTab; }) ? S.setTab : 'you', nOn = ((function () { try { return localStorage.getItem('team.notify') === '1'; } catch (e) { return false; } })());
-    var body = tab === 'req' ? rqBody() : tab === 'bygg' ? bldTabHtml() : tab === 'you' ?
+    var body = tab === 'req' ? rqBody() : tab === 'bin' ? binBody() : tab === 'bygg' ? bldTabHtml() : tab === 'you' ?
       '<div class="t-set2">' +
       '<label class="t-lbl">' + L('Appearance', 'Utseende') + '<select data-themepick>' + [['light', L('Light', 'Lys')], ['dark', L('Dark', 'Mørk')], ['auto', L('Like the device', 'Som enheten')]].map(function (o) { var cur = 'light'; try { cur = localStorage.getItem('team.theme') || 'light'; } catch (e) {} return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="t-lbl">' + L('Language', 'Språk') + '<select data-lang><option value="en"' + (nb ? '' : ' selected') + '>English</option><option value="nb"' + (nb ? ' selected' : '') + '>Norsk</option></select></label>' + '</div>' +
@@ -1512,6 +1560,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var sb = document.querySelector('.t-sheet-set .t-setbody'); if (sb) sb.__h = /^(team|members|roles)$/.test(tab) ? body : '';
     if (keepTop && sb) sb.scrollTop = keepTop;
     if (tab === 'acct' && S.me.isOwner) fillAccess();
+    if (tab === 'bin' && !BIN.busy && (!BIN.at || Date.now() - BIN.at > 15000)) binLoad().then(binShow);
     if (tab === 'req') { setTimeout(rqCodes, 0); if (!RQ.at || Date.now() - RQ.at > 15000) loadRq().then(function () { if ((S.sheet && S.sheet.querySelector && S.sheet.querySelector('.t-settabs')) && S.setTab === 'req') { var b = document.querySelector('.t-setbody'); if (b) { b.innerHTML = rqBody(); rqCodes(); } } }); }
     rqBadge();
     var onT = document.querySelector('.t-sheet-set .t-settab.on'); if (onT && onT.scrollIntoView) onT.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1774,7 +1823,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       ops.push({ id: id, k: w.k, d: w.d, g: w.g });
       var pn = w.k === 'dcp' ? w.d.p.name : w.k === 'dcl' ? (want[drid('p', w.d.key, w.d.pid)] || { d: { p: {} } }).d.p.name : ''; if (pn) names[pn] = 1;
     }
-    for (var rid2 in base) if (!want[rid2] && S.recs[rid2] && !S.recs[rid2].del) ops.push({ id: rid2, k: S.recs[rid2].k, del: true });
+    for (var rid2 in base) if (!want[rid2] && S.recs[rid2] && !S.recs[rid2].del) { var dr = S.recs[rid2], dpid = dr.k === 'dcl' && dr.d && dr.d.key ? drid('p', dr.d.key, dr.d.pid) : '';   /* a line that goes with its whole project follows it into the papirkurv */
+      ops.push(Object.assign({ id: rid2, k: dr.k, del: true }, dpid && !want[dpid] ? { bn: dpid } : {})); }
     if (blocked) toast(L('Only people who can approve can mark a document Approved.', 'Bare de som kan godkjenne, kan merke et dokument Godkjent.'));
     if (!ops.length) { if (blocked) window.dispatchEvent(new Event('tools:change')); return; }
     /* show it at once; the server's answer follows */
@@ -1801,7 +1851,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var part = ops.slice(i, i + 400), recs = [];
       for (var j = 0; j < part.length; j++) {
         var o = part[j], v = S.recs[o.id] ? S.recs[o.id].v || 0 : 0;
-        if (o.del) recs.push({ id: o.id, k: o.k, del: true, v: v });
+        if (o.del) BIN.at = 0;
+        if (o.del) recs.push(Object.assign({ id: o.id, k: o.k, del: true, v: v }, o.bn ? { bn: o.bn } : {}));
         else { var sl = await seal(o.d, o.id + '|' + o.k + '|' + e, e), rc = { id: o.id, k: o.k, e: e, iv: sl.iv, ct: sl.ct, v: v }; if (o.g && !(S.raw[o.id] && S.raw[o.id].g)) rc.g = o.g; recs.push(rc); }
       }
       try {
@@ -2482,7 +2533,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function inspHost() {
     return { impOpen: function (spec, file) { var h = vhHost(); return h.imp().then(function (T) { if (T) T.open(spec, h, file); return T; }); }, impSteps: function (at) { return window.TeamImp ? window.TeamImp.steps(at, vhHost()) : ''; }, regParts: function (b) { return sees('drift') ? fdLoad().then(function (T) { return T ? T.regParts(b) : null; }) : Promise.resolve(null); }, recs: function () { return S.recs; }, list: list, ic: ic, canG: canG, gOfPid: gOfPid, projects: projects, projName: function (pid) { var p = projects().filter(function (x) { return x.id === pid; })[0]; return p ? p.name : ''; },
       nameOf: nameOf, realName: function (em) { for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return S.me && S.me.email === em && S.me.member ? S.me.member.name || '' : ''; }, teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, me: function () { return S.me; },
-      put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined, false, kind === 'insp' && !list('inf').some(function (r) { return r.d && r.d.pi === id; }) && !list('iph').some(function (r) { return r.d && r.d.pi === id; })); },   /* a befaring with no finding or photo yet tells nobody (live audit 2026-12-02) */ del: function (id) { return delRec(id); },
+      put: function (kind, id, d, g) { return putRec(kind, id, d, '', g || undefined, false, kind === 'insp' && !list('inf').some(function (r) { return r.d && r.d.pi === id; }) && !list('iph').some(function (r) { return r.d && r.d.pi === id; })); },   /* a befaring with no finding or photo yet tells nobody (live audit 2026-12-02) */ del: function (id, bn) { return delRec(id, '', bn); },
       send: function (b, g) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, g || ''); }, getFile: getFile, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
       admin: function () { return rank() >= 3; }, docFor: docFor, docProjects: docProjects, bldPick: bldPick, bldAdd: bldAdd, canBld: function () { return lccSees() && canDo('bld'); }, bldOver: bldOver, btList: btList, btName: btName, bldClose: bkClose, bldUsed: bUsedNow, workRole: function (em) { return wrName(em); }, load: function (p) { return loadJs(p + '?v=' + BUILD); }, accent: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc-fill').trim() || getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, accentText: function () { var v = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }, kget: kget, kset: kset, sheet: openSheet, closeSheet: function () { closeSheet(); }, busy: busy, toast: toast, undo: undoToast, sure: sure, draw: function () { S.lastHtml = ''; draw(); }, view: function (f, sub) { return fileView(f, f.name, sub); } };
   }
@@ -3030,6 +3081,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (a === 'accpp') { var pe = t.dataset.email; S.accPp = S.accPp === pe ? '' : pe; draw(); return; }
     if (a === 'accstd') { if (S.accEdit) { S.accEdit.m = {}; draw(); } return; }
     if (a === 'fopen') { var fr = S.recs[t.dataset.id]; if (fr && fr.d) openFile(fr.d); return; }
+    if (a === 'binres' || a === 'binpurge') { var bt = binTops().filter(function (x) { return x.id === t.dataset.id; })[0]; if (!bt) return; t.disabled = true;
+      if (a === 'binres') { await binRestore(bt); return; }
+      if (!(await sure(L('Delete “' + binName(bt) + '” for good? It cannot be brought back afterwards.', 'Slette «' + binName(bt) + '» for godt? Det kan ikke hentes tilbake etterpå.')))) { t.disabled = false; return; }
+      if (await binPurge([bt])) binShow(); return; }
+    if (a === 'binempty') { var ball = binTops(); if (!ball.length || !(await sure(L('Empty the bin? ' + ball.length + (ball.length === 1 ? ' thing is' : ' things are') + ' deleted for good and cannot be brought back.', 'Tømme papirkurven? ' + ball.length + ' ting slettes for godt og kan ikke hentes tilbake.')))) return; if (await binPurge(ball)) binShow(); return; }
     if (a === 'fdel') { var fd = S.recs[t.dataset.id]; if (!fd || !(await sure(L('Delete this file for everyone?', 'Slette denne filen for alle?')))) return; if (await delRec(t.dataset.id, L('File: ', 'Fil: ') + (fd.d ? fd.d.name : ''))) draw(); return; }
     if (a === 'upopen') { var um = (S.upMeta || {})[t.dataset.fid]; if (um) openFile(um); return; }
     if (a === 'updl1') { var u1 = (S.upMeta || {})[t.dataset.fid]; if (!u1) return; t.disabled = true; try { saveFile(await getFile(u1)); } catch (x) { toast(failMsg(x)); } t.disabled = false; return; }   /* one file, as it is – it stays on the card until you name, move or delete it */

@@ -363,6 +363,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
     await own.evaluate(() => { const b = document.querySelector('[data-dcfreshok]'); b && b.click(); }); await sl(300);
   }
   if (pid) { await own.goto(T + '#docs'); await sl(800); await own.goto(T + '#dc=' + pid); await until(own, () => !!document.querySelector('[data-dcprojinfo], [data-dcdel]'), 8000); await own.evaluate(() => { let b = document.querySelector('[data-dcdel]'); if (!b) { const i = document.querySelector('[data-dcprojinfo], [data-dctab="over"]'); i && i.click(); b = document.querySelector('[data-dcdel]'); } b && b.click(); }); await sl(500); await own.evaluate(() => { const ok = document.querySelector('.ask-ov .ask-ok'); ok && ok.click(); }); await sl(2500); await own.goto(T + '#overview'); await own.reload(); await sl(2500); }
+  if (pid) { const bn = await own.evaluate(() => fetch('/api/bin', { headers: { 'x-team': '1' } }).then(r => r.json())); const tops = bn.bin.filter(x => x.k === 'dcp' && x.p === x.id), kids = bn.bin.filter(x => x.k === 'dcl'); check(tops.length >= 1 && kids.every(x => tops.some(t => t.id === x.p)), 'a deleted project is in the papirkurv, its lines with it (' + tops.length + ' / ' + kids.length + ')'); }
   check(pid && !/Testveien 9/.test(await own.evaluate(() => (document.querySelector('.t-projs') || {}).textContent || '')), 'a project can be deleted in Team (' + pid + ')');
   check(!errs.length, 'no errors ' + errs.join(' | ').slice(0, 400));
   await b.close(); srv.kill(); fs.rmSync(tmp, { recursive: true, force: true });

@@ -28,6 +28,7 @@ const areaK = (k, id) => /^(anl|ets|etu|avt)$/.test(k) || (k === 'cfg' && /^cfg(
 function madeBy(r) { return r ? r.cb || (r.v === 1 ? r.by : '') : ''; }
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
 const MAXREC = 900000, MAXLOG = 2000, LOCKMS = 90000, MAXBATCH = 600;
+const BINTOP = /^(meeting|action|insp|dcp|bld|lcc)$/, BINSUB = /^(inf|iph|dcl|dcf|dce)$/, BINMAX = 35 * 864e5;   /* papirkurv (JP 2026-12-03 "yeah", built 2026-12-05): the last sealed copy of a deleted whole thing, and of what was deleted with it (bn = its id), is kept 30 days for admins to restore */
 const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept 30 days, so a device that was away catches the delete (JP 2026-11-29: no history) */
 const TTL = { '15m': 15 * 60e3, '1d': 864e5, '7d': 7 * 864e5 };
 const FID = /^[a-f0-9]{20,32}$/, LID = /^[a-f0-9]{16}$/, MAXCHUNK = 1500000, MAXCHUNKS = 60, TEAMBYTES = 10e9, LINKBYTES = 1e9, LINKFILES = 300;
@@ -362,6 +363,7 @@ export class TeamStore {
       if (p === 'invites' && m === 'DELETE') { const id = url.searchParams.get('id') || ''; if (!/^[a-f0-9]{16}$/.test(id)) return json({ error: 'bad id' }, 400); for (const [k, v] of await this.s.list({ prefix: 'i:' })) if (k.slice(2, 18) === id) await this.s.delete(k); return json({ ok: true }); }
       if (p === 'approve' && m === 'POST') return this.approve(email, team, b);
       if (p === 'until' && m === 'POST') return this.setUntil(email, b);
+      if (p === 'bin') { if (me.role !== 'admin') return json({ error: 'admins only' }, 403); return this.bin(email, m, b); }
       if (p === 'rename' && m === 'POST') { const nm = str(b.name, 60); if (!nm) return json({ error: 'a name is needed' }, 400); const old = team.name; team.name = nm; await this.s.put('team', team); await this.log(email, 'rename', { name: nm, from: old }); return json({ ok: true }); }
       if (p === 'wipe' && m === 'POST') { if (!owner || email !== owner) return json({ error: 'only the owner can delete a team' }, 403); if (typeof b.confirm !== 'string' || b.confirm.trim() !== team.name) return json({ error: 'type the team name to delete it' }, 409); await this.wipeFiles(); await this.s.deleteAll(); return json({ ok: true }); }
       if (p === 'decline' && m === 'POST') { const q = await this.s.get('q:' + low(b.email)); if (!q) return json({ error: 'no request' }, 404); await this.s.delete('q:' + q.email); await this.log(email, 'decline', { who: q.email, name: q.name }); return json({ ok: true }); }
@@ -696,6 +698,9 @@ export class TeamStore {
     if (g) rec.g = g;
     { const cb = old ? madeBy(old) : email; if (cb) rec.cb = cb; }   /* who first saved it – kept on every version and on the deleted mark */
     if (!del) delete rec.del;
+    if (del && old && !old.del && old.ct) { const bp = BINTOP.test(b.k) ? b.id : BINSUB.test(b.k) && typeof b.bn === 'string' && ID.test(b.bn) ? b.bn : '';
+      if (bp) await this.s.put('b:' + b.id, Object.assign({ id: b.id, k: b.k, e: old.e, iv: old.iv, ct: old.ct, p: bp, by: email, t: rec.t, wb: old.by || '' }, old.g ? { g: old.g } : {}, madeBy(old) ? { cb: madeBy(old) } : {})); }
+    else if (!del && old && old.del) await this.s.delete('b:' + b.id);   /* back again (Angre): nothing of it stays in the bin */
     await this.s.put('r:' + b.id, rec); await this.s.put('seq', seq);
     return { v: rec.v, seq, t: rec.t, g: rec.g || '', a: del ? 'del' : old ? (old.del ? 'restore' : 'edit') : 'new' };
   }
@@ -834,6 +839,22 @@ export class TeamStore {
   /* time-limited access about to end (JP 2026-12-05): one push to that person's own devices – three days before, or three hours
      before when they got two days or less. Once per end time (m.xw); never who, what or why in the push. Looked at when someone
      in the team polls, at most every ten minutes. */
+  /* the papirkurv: admins only. GET lists the entries (still sealed – the names are opened on the device); POST { restore: [ids] } puts each back as a
+     new version of its record (one whose id is in use again is left, and said); POST { purge: [ids] | 'all' } removes them for good. */
+  async bin(email, m, b) {
+    if (m === 'GET') { const out = []; for (const [, v] of await this.s.list({ prefix: 'b:' })) out.push(v); return json({ ok: true, bin: out, days: 30 }); }
+    if (m !== 'POST') return json({ error: 'not found' }, 404);
+    if (b.purge) { const ks = b.purge === 'all' ? Array.from((await this.s.list({ prefix: 'b:' })).keys()) : (Array.isArray(b.purge) ? b.purge : []).filter(x => typeof x === 'string' && ID.test(x)).slice(0, 2000).map(x => 'b:' + x);
+      for (let i = 0; i < ks.length; i += 128) await this.s.delete(ks.slice(i, i + 128)); return json({ ok: true, n: ks.length }); }
+    if (Array.isArray(b.restore)) { let n = 0; const skipped = []; let seq = (await this.s.get('seq')) || 0;
+      for (const id of b.restore.slice(0, 2000)) { if (typeof id !== 'string' || !ID.test(id)) continue; const x = await this.s.get('b:' + id); if (!x) continue;
+        const old = await this.s.get('r:' + id); if (old && !old.del) { skipped.push(id); continue; }
+        const rec = { id, k: x.k, e: x.e, iv: x.iv, ct: x.ct, v: (old ? old.v : 0) + 1, t: Date.now(), by: email, seq: ++seq }; if (x.g) rec.g = x.g; if (x.cb) rec.cb = x.cb;
+        await this.s.put('r:' + id, rec); await this.s.delete('b:' + id); n++; }
+      await this.s.put('seq', seq); return json({ ok: true, n, skipped }); }
+    return json({ error: 'bad request' }, 400);
+  }
+  async binSweep(now) { const gone = []; for (const [k, v] of await this.s.list({ prefix: 'b:' })) if ((v.t || 0) < now - BINMAX) gone.push(k); for (let i = 0; i < gone.length; i += 128) await this.s.delete(gone.slice(i, i + 128)); return gone.length; }
   async limitWarn(team) {
     const now = Date.now(); if (this.xwBusy || now - (this.xwAt || 0) < 600e3) return 0; this.xwBusy = 1; this.xwAt = now; let n = 0;
     try {
@@ -874,9 +895,10 @@ export class TeamStore {
      Once the owner has run the one-time clean-up (tidy, 'tidied'), a daily job keeps it so: deleted records' small marks go after
      30 days, and the file pieces of a project whose every record is deleted (for more than a day) go too. */
   async daily() {
-    const now = Date.now(); if (this.dailyRun || now - ((await this.s.get('daily')) || 0) < DAY || !(await this.s.get('tidied'))) return;
+    const now = Date.now(); if (this.dailyRun || now - ((await this.s.get('daily')) || 0) < DAY) return;
     this.dailyRun = 1;
-    try { await this.s.put('daily', now); await this.sweep(now, now + 20000, true); await this.staleUps(now, now + 25000); } catch (e) {} finally { this.dailyRun = 0; }
+    try { await this.s.put('daily', now); await this.binSweep(now);   /* the bin empties itself whether or not the one-time clean-up was run */
+      if (await this.s.get('tidied')) { await this.sweep(now, now + 20000, true); await this.staleUps(now, now + 25000); } } catch (e) {} finally { this.dailyRun = 0; }
   }
   /* a file a contractor started but never finished (the page closed, the line went) is gone after two days – its pieces no longer
      take room on the link or in the team (2026-11-29 review: they stayed for ever) */
@@ -895,20 +917,20 @@ export class TeamStore {
   async deadGroups(now) {
     const live = new Set(), dead = {};
     for (const [, v] of await this.s.list({ prefix: 'r:' })) { if (!v.g) continue; if (!v.del) live.add(v.g); else dead[v.g] = Math.max(dead[v.g] || 0, v.t || 0); }
-    const out = new Set(); for (const g in dead) if (!live.has(g) && dead[g] < now - DAY) out.add(g);
+    const out = new Set(); for (const g in dead) if (!live.has(g) && dead[g] < now - TOMB) out.add(g);   /* 30 days, like the bin: a restored project gets its files back (was one day) */
     return out;
   }
   async sweep(now, until, prune) {
     let tomb = 0, files = 0, more = false;
-    if (prune) { const gone = []; for (const [k, v] of await this.s.list({ prefix: 'r:' })) if (v.del && !v.ct && (v.t || 0) < now - TOMB) gone.push(k);
-      for (let i = 0; i < gone.length; i += 128) await this.s.delete(gone.slice(i, i + 128)); tomb = gone.length; }
-    const dead = await this.deadGroups(now); let used = (await this.s.get('fbytes')) || 0;
+    const dead = await this.deadGroups(now); let used = (await this.s.get('fbytes')) || 0;   /* before the marks go: a group is known dead only by its marks */
     for (const [k, g] of await this.s.list({ prefix: 'fg:' })) {
       if (!dead.has(g)) continue; if (Date.now() > until) { more = true; break; }
       const fid = k.slice(3); for (let i = 0; i < MAXCHUNKS; i++) { const c = await this.cGet(fid, i); if (!c) break; used -= (c.ct || '').length; await this.cDel(fid, i); }
       await this.s.delete(k); files++;
     }
     await this.s.put('fbytes', Math.max(0, used));
+    if (prune && !more) { const gone = []; for (const [k, v] of await this.s.list({ prefix: 'r:' })) if (v.del && !v.ct && (v.t || 0) < now - TOMB) gone.push(k);
+      for (let i = 0; i < gone.length; i += 128) await this.s.delete(gone.slice(i, i + 128)); tomb = gone.length; }
     return { tomb, files, more };
   }
   /* the owner's one-time clean-up: GET counts what would go, POST { go: 1 } removes it (in rounds – call again while more) */

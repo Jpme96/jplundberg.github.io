@@ -1378,10 +1378,10 @@
       H.sure(k('ui.ti-delq2', 'Delete the inspection “{n}” with its findings and photos? You can undo it right after.', { n: ir.d.name })).then(function (yes) { if (!yes) return;
         var g0 = gOf(ir), keepI = JSON.parse(JSON.stringify(ir.d)), keepF = H.list('inf').filter(function (r) { return r.d && r.d.pi === ir.id; }).map(function (r) { return { id: r.id, k: 'inf', d: JSON.parse(JSON.stringify(r.d)) }; }).concat(H.list('iph').filter(function (r) { return r.d && r.d.pi === ir.id; }).map(function (r) { return { id: r.id, k: 'iph', d: JSON.parse(JSON.stringify(r.d)) }; })), undone = false;   /* the photo round's photos go with it (live audit 2026-12-02: they were left behind) */
         var pieces = []; keepF.forEach(function (x) { if (x.k === 'iph') { if (x.d.pf) pieces.push(x.d.pf); return; } photosOf(x.d).forEach(function (q) { if (q.pf) pieces.push(q.pf); }); }); if (keepI.cv && keepI.cv.pf && !keepI.cv.fi) pieces.push(keepI.cv.pf); docsOf(keepI).forEach(function (x) { if (x.pf) pieces.push(x.pf); });
-        keepF.reduce(function (p, x) { return p.then(function () { return H.del(x.id); }); }, Promise.resolve()).then(function () { return H.del(ir.id); }).then(function () {
+        keepF.reduce(function (p, x) { return p.then(function () { return H.del(x.id, ir.id); }); }, Promise.resolve()).then(function () { return H.del(ir.id); }).then(function () {   /* the findings and photos follow the befaring into the papirkurv (ir.id) */
           IS.menu = ''; location.hash = '#insp'; H.draw();
           H.undo(k('ui.ti-deleted', 'Inspection deleted'), function () { undone = true; H.put('insp', ir.id, keepI, g0).then(function () { return keepF.reduce(function (p, x) { return p.then(function () { return H.put(x.k, x.id, x.d, g0); }); }, Promise.resolve()); }).then(function () { H.draw(); }); });
-          setTimeout(function () { if (!undone) pieces.forEach(function (pf) { H.fdel(pf); }); }, 20000);
+          /* the photo pieces stay while the befaring is in the papirkurv (30 days) – «Slett for godt» there removes them (was: gone after 20 s) */
         }); }); return; }
     if ((b = t.closest('[data-irevdel]'))) { var q = b.dataset.irevdel.split(':'), rr = rec(q[0]); if (!rr) return; var oldRevs = revs(rr.d).slice(), gone = oldRevs.filter(function (v) { return v.id === q[1]; })[0]; if (!gone) return;
       H.sure(k('ui.tb-revdel-q', 'Remove revision {n} from the report?', { n: gone.n })).then(function (yes) { if (!yes) return;

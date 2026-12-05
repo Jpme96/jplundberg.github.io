@@ -79,6 +79,27 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   await until(own, () => !!document.querySelector('form[data-vhbudf]'));
   await own.evaluate(() => { const f = document.querySelector('form[data-vhbudf]'); f.v.value = 100000; f.querySelector('[type=submit]').click(); });
   check(await until(own, () => !!document.querySelector('.vh-chart .vh-budl') && /over budsjettet/.test(document.querySelector('.vh-over').textContent) && /Budsjett 100/.test(document.querySelector('[data-vhbud]').textContent)), 'the budget is a line in the chart and the years over it are said');
+  /* «Tilpass til budsjettet» (JP 2026-12-05 19:46): a suggestion you tick, nothing saved before the button, Angre after */
+  check(await until(own, () => !!document.querySelector('.vh-over [data-vhfit]')), 'a year over the budget offers «Tilpass til budsjettet»');
+  const before = await own.evaluate(() => JSON.stringify(Object.values(window.__team.recs).filter(r => r.k === 'lcc' && !r.del).map(r => (r.d.vp || {}).ed || {})));
+  await own.evaluate(() => document.querySelector('[data-vhfit]').click());
+  check(await until(own, () => !!document.querySelector('.vh-fit [data-vhfitgo]')), 'it opens a sheet with the suggestion');
+  check(await own.evaluate(b4 => /Ingenting kan flyttes/.test(document.querySelector('.vh-fit').textContent) && document.querySelector('[data-vhfitgo]').disabled && JSON.stringify(Object.values(window.__team.recs).filter(r => r.k === 'lcc' && !r.del).map(r => (r.d.vp || {}).ed || {})) === b4, before), 'a tiltak bigger than the budget is not pushed on – nothing can be moved, nothing saved');
+  await own.evaluate(() => document.querySelector('.t-sheet [data-act="close"]').click()); await until(own, () => !document.querySelector('.vh-fit'));
+  /* two real rows in one year, a third that is ordered, one TG 3: the least urgent that fits moves to the first year with room */
+  const keys = await own.evaluate(() => [...document.querySelectorAll('.vh-trow [data-vhed]')].map(b => b.dataset.vhed));
+  await own.evaluate(k => { const m = (key, o) => Object.assign({ key, code: '2' + o.n, part: 'Del ' + o.n, a: 'Tiltak ' + o.n, yy: 2, y: 2, w: 0, kr: 60000, tg: 1, st: 'plan' }, o);
+    window.__vhFit = [m(k[0], { n: 1, kr: 70000, tg: 2 }), m(k[1] || 'x|1', { n: 2, kr: 60000, tg: 1 }), m('x|2', { n: 3, st: 'ord', tg: 0 }), m('x|3', { n: 4, tg: '3', kr: 10000 }), m('x|4', { n: 5, yy: 3, y: 3, kr: 90000 })]; }, keys);
+  await own.evaluate(() => document.querySelector('[data-vhfit]').click()); await until(own, () => !!document.querySelector('.vh-fit [data-vhfitmv]'));
+  const fit = await own.evaluate(() => ({ rows: [...document.querySelectorAll('.vh-fit .vh-fitr')].map(r => r.textContent.replace(/\s+/g, ' ')), btn: document.querySelector('[data-vhfitgo]').textContent, stay: document.querySelector('.vh-fit').textContent }));
+  check(fit.rows.length === 2 && /Del 2/.test(fit.rows[0] + fit.rows[1]) && /Del 1/.test(fit.rows[0] + fit.rows[1]) && /Flytt 2 tiltak/.test(fit.btn), 'the two movable ones are offered, least urgent first to fit – ' + JSON.stringify(fit.rows));
+  check(fit.rows.some(r => new RegExp((Y0 + 2) + ' → ' + (Y0 + 4)).test(r)) && fit.rows.some(r => new RegExp((Y0 + 2) + ' → ' + (Y0 + 5)).test(r)), 'each goes to the first year with room (the year after is full)');
+  check(/Flyttes ikke:[^.]*bestilt/.test(fit.stay) && /TG 3/.test(fit.stay) && !fit.rows.some(r => /Del 3|Del 4/.test(r)), 'ordered and TG 3 are never offered, and it says so');
+  await own.evaluate(() => document.querySelectorAll('.vh-fit [data-vhfitmv]')[1].click());
+  check(await until(own, () => /Flytt 1 tiltak/.test(document.querySelector('[data-vhfitgo]').textContent)), 'unticking one takes it out of the move');
+  const moved = await own.evaluate(() => document.querySelector('.vh-fit [data-vhfitmv]:checked').dataset.vhfitmv);
+  await own.evaluate(() => { document.querySelector('[data-vhfitgo]').click(); window.__vhFit = null; });
+  check(await until(own, a => { const eds = Object.values(window.__team.recs).filter(r => r.k === 'lcc' && !r.del).map(r => (r.d.vp || {}).ed || {}); return eds.some(e => e[a[0]] && e[a[0]].y >= a[1] + 4) && !document.querySelector('.vh-fit'); }, 10000, [moved, Y0]), '«Flytt» sets the plan’s own year on the ticked tiltak only');
   check(await own.evaluate(() => /Dagens kroner, ekskl\. mva/.test(document.querySelector('.vh-kr0').textContent)), 'today’s kroner is said under the chart');
   await shot(own, 'plan');
   if (process.env.DBG) console.log(await own.evaluate(() => { const g = (q, p) => { const e = document.querySelector(q); if (!e) return q + ' none'; const c = getComputedStyle(e); return q + ' ' + p.map(x => x + '=' + c[x]).join(' ') + ' rect=' + JSON.stringify(e.getBoundingClientRect()); }; return [g('.vh-pen', ['borderTopWidth', 'borderTopStyle', 'backgroundColor']), g('.vh-budl', ['borderTopWidth', 'borderTopStyle', 'position', 'bottom']), g('.vh-lnk', ['borderTopWidth']), [...document.styleSheets].map(x => x.href).join(',')].join('\n'); }));

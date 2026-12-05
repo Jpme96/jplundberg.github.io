@@ -183,7 +183,30 @@
     el.innerHTML = cols.map((c, ci) => `<div class="vh-col${s.bud && c[0] + c[1] > s.bud ? ' over' : ''}" title="${Y0 + c[2]}: ${nf(c[0] + c[1])} kr${s.bud ? ' · budsjett ' + nf(s.bud) + ' kr' : ''}"><i style="height:${c[1] / mx * 160}px;background:var(--warn)"></i><i style="height:${c[0] / mx * 160}px;background:var(--bad)"></i>${few && tot(c) > 0 && tot(cols[ci - 1]) <= tot(c) && tot(cols[ci + 1]) <= tot(c) ? `<b class="vh-cv">${sh(c[0] + c[1])}</b>` : ''}<em>${c[2] % (n > 20 ? 5 : 2) ? '' : Y0 + c[2]}</em></div>`).join('') +
       (s.bud ? `<span class="vh-budl" style="bottom:${s.bud / mx * 160}px" aria-hidden="true"></span>` : '');
     const ov = $('.vh-over'); if (ov) { const o = cols.filter(c => s.bud && c[0] + c[1] > s.bud), sumO = o.reduce((a, c) => a + c[0] + c[1] - s.bud, 0);
-      ov.innerHTML = s.bud ? (o.length ? `<b class="vh-wt">${o.length} av ${n} år over budsjettet</b> – til sammen ${nf(sumO)} kr over. «Hva om vi venter» viser hva det koster å flytte noe.` : `Alle ${n} årene er innenfor budsjettet.`) : ''; } }
+      ov.innerHTML = s.bud ? (o.length ? `<b class="vh-wt">${o.length} av ${n} år over budsjettet</b> – til sammen ${nf(sumO)} kr over. «Hva om vi venter» viser hva det koster å flytte noe.${H.can && H.can('lcc') === false ? '' : ' <button type="button" class="t-btn ghost sm vh-fitb" data-vhfit>Tilpass til budsjettet …</button>'}` : `Alle ${n} årene er innenfor budsjettet.`) : ''; } }
+  /* «Tilpass til budsjettet» (JP 2026-12-05 19:46, preview approved): a suggestion only – year by year, what matters least (lowest TG, then the
+     smallest amount) moves to the first year with room for it, at most three years on. Never moved: what must be done now, TG 3, Bestilt, a tiltak that
+     follows the LCC's solution. Nothing is saved before «Flytt n tiltak»; a move is the plan's own year (`vp.ed[key].y`), so the pen and Angre work as for any other. */
+  const FITN = 10, FITMAX = 3; let FIT = null;
+  const fitCan = t => OPEN(t) && t.st === 'plan' && t.yy > 0 && String(t.tg) !== '3' && !t.useL;
+  function fitCalc(list, bud) { const it = list.map(t => ({ t, yy: t.yy, y0: t.yy })), tot = y => it.filter(x => x.yy === y).reduce((a, x) => a + x.t.kr, 0);
+    if (bud) for (let y = 1; y < FITN - 1; y++) { let g = 0; while (tot(y) > bud && g++ < 200) { const c = it.filter(x => x.yy === y && x.y0 === y && !x.no && fitCan(x.t)).sort((a, c2) => (+a.t.tg || 0) - (+c2.t.tg || 0) || a.t.kr - c2.t.kr)[0]; if (!c) break;
+        let to = 0; for (let z = y + 1; z <= Math.min(y + FITMAX, FITN - 1) && !to; z++) if (tot(z) + c.t.kr <= bud) to = z;   /* only to a year where it fits – moving a problem on helps nobody */
+        if (to) c.yy = to; else c.no = 1; } }
+    return { bud, it, moves: it.filter(x => x.yy !== x.y0) }; }
+  function fitSuggest(b) { const s = sums(b); return fitCalc(window.__vhFit || s.it, s.bud || 0); }   /* __vhFit: a list for tests */
+  function fitSheet(b) { const R = fitSuggest(b); FIT = { b: b.id, R, on: {} }; R.moves.forEach(m => { FIT.on[m.t.key] = 1; }); H.sheet('<div class="vh-fit"></div>', 'vhs t-isheet'); fitDraw(); }
+  function fitDraw() { const el = document.querySelector('.vh-fit'); if (!el || !FIT) return; const R = FIT.R, yy = x => (x.yy !== x.y0 && FIT.on[x.t.key] ? x.yy : x.y0), col = (f, y) => R.it.filter(x => f(x) === y).reduce((a, x) => a + x.t.kr, 0);
+    const cols = []; for (let y = 0; y < FITN; y++) cols.push([col(x => x.y0, y), col(yy, y)]); const mx = Math.max(1, R.bud, ...cols.map(c => Math.max(c[0], c[1]))), left = cols.map((c, y) => c[1] > R.bud ? Y0 + y : 0).filter(Boolean), n = R.moves.filter(m => FIT.on[m.t.key]).length;
+    const stay = R.it.filter(x => x.y0 > 0 && x.y0 < FITN - 1 && !fitCan(x.t) && cols[x.y0][0] > R.bud);
+    el.innerHTML = `<h2>Tilpass til budsjettet</h2><p class="t-small">Budsjett ${nf(R.bud)} kr per år. Forslaget flytter det som haster minst til første år med plass, høyst ${FITMAX} år fram. «Må gjøres nå», TG 3 og bestilte tiltak flyttes aldri.</p>
+      <div class="vh-chart vh-fitch">${cols.map((c, y) => `<div class="vh-col${c[1] > R.bud ? ' over' : ''}" title="${Y0 + y}: ${nf(c[1])} kr"><i style="height:${c[1] / mx * 130}px;background:${y === 0 ? 'var(--bad)' : 'var(--warn)'}"></i>${c[0] !== c[1] ? `<u class="vh-fitg" style="height:${c[0] / mx * 130}px"></u>` : ''}<em>${Y0 + y}</em></div>`).join('')}<span class="vh-budl" style="bottom:${R.bud / mx * 130}px" aria-hidden="true"></span></div>
+      <p class="t-small vh-fitl">${left.length ? `<b class="vh-wt">Fortsatt over: ${left.join(', ')}</b> – det som er igjen der haster for mye til å flyttes. Øk budsjettet eller del et tiltak i to.` : tag('Alle år er innenfor budsjettet', 'ok')} Stiplet = slik det er i dag.</p>
+      ${R.moves.length ? `<div class="vh-fitrows">${R.moves.map(m => `<label class="vh-fitr"><input type="checkbox" data-vhfitmv="${esc(m.t.key)}"${FIT.on[m.t.key] ? ' checked' : ''}><span><b>${esc(m.t.code)} ${esc(m.t.part || '')}</b><small>${esc(m.t.a || '')}${m.t.tg !== '' && m.t.tg != null ? ' · TG ' + esc(m.t.tg) : ''}</small></span><span class="vh-fity"><s>${Y0 + m.y0}</s> → <b>${Y0 + m.yy}</b></span><span class="vh-fitk">${nf(m.t.kr)} kr</span></label>`).join('')}</div>` : '<p class="t-small">Ingenting kan flyttes.</p>'}
+      ${stay.length ? `<p class="t-small">Flyttes ikke: ${stay.slice(0, 6).map(x => esc(x.t.code + ' ' + (x.t.part || x.t.a || '')) + (x.t.st === 'ord' ? ' (bestilt)' : String(x.t.tg) === '3' ? ' (TG 3)' : x.t.useL ? ' (følger LCC)' : '')).join(', ')}${stay.length > 6 ? ' …' : ''}.</p>` : ''}
+      <div class="t-sheetbtns"><button type="button" class="t-btn ghost" data-act="close">Avbryt</button><button type="button" class="t-btn" data-vhfitgo${n ? '' : ' disabled'}>${n ? 'Flytt ' + n + ' tiltak' : 'Bruk forslaget'}</button></div>`; }
+  function fitGo() { if (!FIT) return; const F = FIT, mv = F.R.moves.filter(m => F.on[m.t.key]); FIT = null; H.closeSheet(); if (!mv.length) return;
+    vpDo(F.b, vp => { mv.forEach(m => { const t = m.t, e = Object.assign({}, vp.ed[t.key] || {}); e.y = Y0 + m.yy - (t.w || 0); if (!e.n) e.n = 'Tilpasset budsjettet'; vp.ed[t.key] = e; }); }, mv.length + ' tiltak er flyttet'); }
   function budSheet(b) { const v = +(vpOf(b.id).bud) || 0, s = sums(b);
     H.sheet(`<h2>Budsjett per år</h2><p class="t-small">Hva bygget har å bruke på vedlikehold i året. Det vises som en linje i diagrammet, og år over budsjettet merkes. Snitt de neste 10 årene: ${nf(s.avg)} kr.</p><form class="t-form" data-vhbudf><label class="t-lbl">Kroner per år (ekskl. mva)<input name="v" type="number" min="0" step="10000" value="${v || ''}" placeholder="${nf(Math.round(s.avg / 10000) * 10000)}"></label><div class="t-sheetbtns"><button type="button" class="t-btn ghost" data-act="close">Avbryt</button><button type="submit" class="t-btn">${v ? 'Lagre' : 'Sett budsjettet'}</button></div><p class="t-small">Tomt felt fjerner budsjettet.</p></form>`, 'vhs'); }
   function what(s) { const y = V.wy, base = s.it.filter(t => t.y === 0).reduce((a, t) => a + t.kr, 0), extra = Math.round(base * (Math.pow(1.035, y) - 1) + (y >= 2 ? base * 0.08 * (y - 1) : 0));
@@ -327,6 +350,7 @@
       const spb = t.closest('[data-vhsplit]'); if (spb) { const b = recs()[route()], it = b && itOf(b, spb.dataset.vhsplit); if (!it) return; const half = Math.round(it.kr / 2 / 1000) * 1000 || Math.round(it.kr / 2);
         H.closeSheet(); vpDo(b.id, vp => { const k = it.key; vp.ed[k] = Object.assign({}, vp.ed[k] || {}, { k: it.kr - half }); vp.sp[k] = (vp.sp[k] || []).concat([{ a: (it.a || it.part) + ' (del ' + ((vp.sp[k] || []).length + 2) + ')', y: Y0 + it.y + 1, k: half }]); }, 'Delt i to – juster år og kostnad på hver'); return; }
       const rsb = t.closest('[data-vhedreset]'); if (rsb) { const b = recs()[route()]; H.closeSheet(); if (b) vpDo(b.id, vp => { delete vp.ed[rsb.dataset.vhedreset]; }, 'Tilbake til befaringens år og kostnad'); return; }
+      if (t.closest('[data-vhfitgo]')) { fitGo(); return; }
       if (!R.contains(t)) return;
       const ck = t.closest('.vh-ck'); if (ck) { const i = ck.querySelector('input'); if (t !== i) return; const id = i.dataset.vhcmp; if (i.checked) { if (V.cmp.length >= 4) { i.checked = false; H.toast('Du kan sammenligne opptil 4 bygg'); return; } V.cmp.push(id); } else V.cmp = V.cmp.filter(x => x !== id); cmpBar(); return; }
       const row = t.closest('[data-vhb]'); if (row) { go(row.dataset.vhb); return; }
@@ -340,6 +364,7 @@
       const us = t.closest('[data-vhuse]'); if (us) { const b = recs()[route()], k = us.dataset.vhuse, on = us.dataset.v === '1'; if (b) vpDo(b.id, vp => { if (on) vp.lc[k] = 1; else delete vp.lc[k]; }, on ? 'Planen bruker LCC-valget' : 'Planen bruker befaringen'); return; }
       const kp = t.closest('[data-vhkeep]'); if (kp) { const b = recs()[route()]; if (b) vpDo(b.id, vp => { vp.keep[kp.dataset.vhkeep] = 1; }, 'Beholdt i planen'); return; }
       const sgo = t.closest('[data-vhseg-go]'); if (sgo) { V.tf = sgo.dataset.vhsegGo; draw(); return; }
+      if (t.closest('[data-vhfit]')) { const b = recs()[route()]; if (b) fitSheet(b); return; }
       const bu = t.closest('[data-vhbud]'); if (bu) { const b = recs()[route()]; if (b) budSheet(b); return; }
       const wt = t.closest('[data-vhwait]'); if (wt) { wt.disabled = true; await setVp(route(), vp => { const w = Object.assign({}, vp.wait || {}); if (w[wt.dataset.vhwait]) delete w[wt.dataset.vhwait]; else w[wt.dataset.vhwait] = 3; vp.wait = w; }); draw(); return; } });
     document.addEventListener('input', e => { const t = e.target; if (!t.matches) return;
@@ -347,6 +372,7 @@
       if (t.matches('[data-vhwy]')) { V.wy = +t.value; const b = recs()[route()]; if (b) what(sums(b)); return; }
       if (t.matches('[data-vhswq]')) { const q = t.value.toLowerCase(), pop = t.closest('.vh-swpop'); pop.querySelectorAll('[data-t]').forEach(b => { b.hidden = !!q && !b.dataset.t.includes(q); }); pop.querySelectorAll('[data-vhg]').forEach(g => { g.hidden = !g.querySelector('[data-t]:not([hidden])'); }); } });
     document.addEventListener('change', e => { const t = e.target; if (!t.matches) return;
+      if (t.matches('[data-vhfitmv]')) { if (FIT) { FIT.on[t.dataset.vhfitmv] = t.checked ? 1 : 0; fitDraw(); } return; }
       if (t.matches('.vh-pjf [name=to], .vh-pjf [name=pj]')) { const f = t.form, add = f.to.value === 'add' || t.name === 'pj'; if (t.name === 'pj') f.querySelector('[name=to][value=add]').checked = true; f.querySelector('.vh-pjnm').hidden = add; f.n.required = !add; f.querySelector('[data-vhpjgo]').textContent = add ? 'Legg til' : 'Lag prosjektet'; return; }
       if (t.matches('[data-vhtk]')) { if (t.checked) V.sel[t.dataset.vhtk] = 1; else delete V.sel[t.dataset.vhtk]; const n = document.querySelectorAll('[data-vhtk]:checked').length, bar = document.querySelector('[data-vhselbar]'); if (bar) { bar.classList.toggle('hide', !n); bar.firstChild.textContent = n + ' tiltak valgt'; } return; }
       if (t.matches('[data-vhf]')) { V.f = t.value; portfolio(); return; } });

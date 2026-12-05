@@ -1976,3 +1976,27 @@ html.t-pdfing .lcx .a4 { box-shadow: none !important; border: 0 !important; }
 .fd-sorth { cursor: pointer; user-select: none; } .fd-sorth:hover { color: var(--ink); }
 .fd-sorth[data-dir]::after { content: ' ▲'; font-size: 9px; vertical-align: 1px; } .fd-sorth[data-dir="down"]::after { content: ' ▼'; }
 .t-ldl { position: relative; } .t-ldl .t-bgmenu { right: 0; left: auto; min-width: 220px; }
+
+/* «Tilpass til budsjettet» (JP 2026-12-05) */
+.vh-fitb { margin-left: 8px; vertical-align: baseline; }
+.vh-fitch { height: 150px; margin: 10px 0 26px; }
+.vh-fitch .vh-col u.vh-fitg { position: absolute; left: 0; right: 0; bottom: 0; border: 1.5px dashed var(--muted); border-bottom: 0; border-radius: 3px 3px 0 0; pointer-events: none; }
+.vh-fitrows { border-top: 1px solid var(--line); margin: 8px 0; }
+.vh-fitr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+.vh-fitr small { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vh-fitr input { width: 18px; height: 18px; }
+.vh-fity, .vh-fitk { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; }
+.vh-fity s { color: var(--muted); }
+@media (max-width: 560px) { .vh-fitr { grid-template-columns: auto minmax(0, 1fr) auto; } .vh-fitk { display: none; } }
+
+/* Papirkurv (Settings, admins) */
+.t-bintools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 6px; }
+.t-bintools .t-bgsrch { flex: 1; min-width: 160px; }
+.t-bintools select { min-height: 40px; }
+.t-bindanger { color: var(--bad, #a3262a); }
+.t-binrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.t-binrow[hidden] { display: none; }
+.t-binmain b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.t-binmain small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.t-binacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 620px) { .t-binrow { grid-template-columns: minmax(0, 1fr); } .t-binacts { justify-content: flex-start; } }
