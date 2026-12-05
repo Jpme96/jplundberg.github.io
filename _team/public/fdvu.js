@@ -366,7 +366,7 @@
     var h = head('FDVU', L('Management', 'Forvaltning'), esc(H.bCount(B)) + ' · ' + L(list('dds').filter(function (x) { return x.d.st !== 'done'; }).length + ' buying/selling in progress', list('dds').filter(function (x) { return x.d.st !== 'done'; }).length + ' kjøp/salg pågår')) + tabs(T, F.ft);
     return h + (F.ft === 'ks' ? viewKs() : F.ft === 'rap' ? viewRap() : viewReg()); }
   function viewReg() { var B = blds();
-    var h = '<section class="t-card fd-card"><div class="fd-ch"><h2>' + L(B.length + ' buildings', B.length + ' bygg') + '</h2><span class="fd-sp"></span>' + btn(L('Manage the register', 'Administrer registeret'), 'data-fd="regset"') + (can('bld') ? btn(L('+ New building', '+ Nytt bygg'), 'data-fd="bnew"', 'sm') : '') + '</div>';
+    var h = '<section class="t-card fd-card"><div class="fd-ch"><h2>' + L(B.length + ' buildings', B.length + ' bygg') + '</h2><span class="fd-sp"></span>' + btn(L('Manage the register', 'Administrer registeret'), 'data-fd="regset"') + '<span class="t-bkw">' + btn(L('Download ▾', 'Last ned ▾'), 'data-fd="dlm" data-to="reg"') + '</span>' + (can('bld') ? btn(L('Import', 'Importer'), 'data-fd="imp" data-to="reg"') : '') + (can('bld') ? btn(L('+ New building', '+ Nytt bygg'), 'data-fd="bnew"', 'sm') : '') + '</div>';
     if (!B.length) return h + empty(L('No buildings yet.', 'Ingen bygg ennå.')) + '</section>';
     var lc = H.sees('lcc') !== false;
     h += '<div class="fd-tbl fd-reg"><div class="fd-tr fd-th"><span>' + L('Building', 'Bygg') + '</span><span class="fd-hm">' + L('Used as', 'Brukes som') + '</span><span>' + L('Operation', 'Drift') + '</span><span class="fd-hm">' + L('Maintenance', 'Vedlikehold') + '</span><span class="fd-hm">' + L('Buying / selling', 'Kjøp / salg') + '</span></div>' +
@@ -491,7 +491,7 @@
     var el = document.createElement('div'); el.className = 't-bkpop fd-dlpop'; el.__for = t;
     var it = function (k, a, b) { return '<button type="button" class="t-bkpi" data-fd="dl" data-k="' + k + '" data-to="' + to + '" data-id="' + esc(t.dataset.id || '') + '"><span class="vh-rn"><b>' + a + '</b><small>' + b + '</small></span></button>'; };
     var lst = to === 'dd' ? '' : it('list', L('The list (Excel)', 'Lista (Excel)'), L('The same columns as Import reads – fix it in Excel and import it again', 'Samme kolonner som Importer leser – rett i Excel og importer igjen')) + it('tpl', L('Empty template (Excel)', 'Tom mal (Excel)'), L('Only the headings, for a new file', 'Bare overskriftene, til en ny fil'));
-    if (to === 'an' || to === 'avt') el.innerHTML = lst; else
+    if (to === 'an' || to === 'avt' || to === 'reg') el.innerHTML = lst; else
     el.innerHTML = it('pdf', L('Report (PDF)', 'Rapport (PDF)'), to === 'dd' ? L('Summary, condition, documents, costs, limitations', 'Sammendrag, tilstand, dokumenter, kostnader, begrensninger') : L('Status, done, overdue and deviations, in the team’s colour', 'Status, utført, forfalt og avvik, i teamets farge')) + it('xlsx', 'Excel', L('One row per check and deviation', 'Én rad per ettersyn og avvik')) + (to === 'et' ? it('zip', L('All attached reports (.zip)', 'Alle vedlagte rapporter (.zip)'), L('The files from “Mark done”, a folder per building', 'Filene fra «Merk utført», en mappe per bygg')) : '') + lst;
     wrap.appendChild(el); setTimeout(function () { document.addEventListener('click', function cl(e) { if (!el.contains(e.target)) { el.remove(); document.removeEventListener('click', cl, true); } }, true); }, 0); }
   function fname(s) { return String(s).replace(/[\\/:*?"<>|,;]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120); }
@@ -657,8 +657,8 @@
       make: function (v) { return { done: false, meeting: '', doc: '', insp: '', text: v.text, owner: v.owner || respOf(v.b) || H.me().email, due: v.due || addM(today(), 1), avv: Object.assign({ b: v.b, a: '', c: v.c || '', sev: v.sev || 'mid', where: v.where || '' }, v.typ ? { typ: v.typ } : {}) }; },
       vals: function (r) { var d = r.d, a = d.avv; return { text: d.text, b: a.b, sev: a.sev, typ: a.typ, where: a.where, due: d.due, owner: d.owner, c: a.c }; } };
     return null; }
-  function impOpen(to) { var sp = impSpec(to); if (!sp) return; H.imp().then(function (T) { if (T) T.open(sp, H); else H.toast(L('The import could not be loaded – check the connection.', 'Importen kunne ikke lastes – sjekk nettet.')); }); }
-  function impDl(to, k) { var sp = impSpec(to); if (!sp) return; H.imp().then(function (T) { if (!T) return; if (k === 'tpl') return T.template(sp, H);
+  function impOpen(to) { if (to === 'reg') return void H.bldImp(''); var sp = impSpec(to); if (!sp) return; H.imp().then(function (T) { if (T) T.open(sp, H); else H.toast(L('The import could not be loaded – check the connection.', 'Importen kunne ikke lastes – sjekk nettet.')); }); }
+  function impDl(to, k) { if (to === 'reg') return void H.bldImp('', k); var sp = impSpec(to); if (!sp) return; H.imp().then(function (T) { if (!T) return; if (k === 'tpl') return T.template(sp, H);
     var recs = to === 'an' ? anls(sp.to || '') : to === 'et' ? etss(F.bf || '') : to === 'av' ? avvs(F.bf || '') : avts(F.bf || ''); return T.exportList(sp, H, recs); }); }
 
   window.TeamFd = { mount: mount, route: route, refresh: refresh, bldCard: bldCard, bPop: bPop, regFor: regFor, regParts: regParts, costAsk: costAsk, avSheet: function (id) { avForm(id); }, sugN: function (b) { return suggest(b).n; },

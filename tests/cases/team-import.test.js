@@ -132,6 +132,33 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   check(await own.evaluate(BLD => { const A = Object.values(window.__team.recs).filter(r => r.k === 'action' && !r.del && r.d && r.d.avv); return A.length === 2 && A.every(a => a.d.avv.b === BLD && a.d.owner === 'owner@x.no' && a.d.done === false) && A.some(a => a.d.avv.sev === 'hoy') && A.some(a => a.d.due === '2027-02-01'); }, BLD), 'each is a task with its building, severity and deadline');
   await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
 
+  /* ---- the register, the price list and the building types use the same import ---- */
+  await own.evaluate(() => { location.hash = '#fo'; }); await until(own, () => !!document.querySelector('#fdRoot [data-fd="imp"][data-to="reg"]'));
+  check(await own.evaluate(() => { const t = [...document.querySelector('#fdRoot .fd-ch').querySelectorAll('button')].map(x => x.textContent.trim()), i = t.indexOf('Importer'); return i > 0 && /^Last ned/.test(t[i - 1]) && /^\+/.test(t[i + 1]); }), 'the register has Last ned, Importer and + Nytt bygg');
+  await own.evaluate(() => document.querySelector('#fdRoot [data-fd="imp"][data-to="reg"]').click()); await until(own, () => !!document.querySelector('.t-sheet.im-sh [data-imfile]'));
+  await up(file('bygg.csv', ['Eiendomsnummer;Byggnummer;Byggnavn;Adresse;BTA;Byggeår;Bygningstype', '95001;8201;Skolen;Importveien 1;1200;1975;613', '95002;8301;Barnehagen;Lekeveien 4;420;2009;612', ';;;;300;;'].join('\n')));
+  await until(own, () => /Kolonner/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
+  check((await tiles()).join(',') === '1,1,1' && await own.evaluate(() => /Mangler byggnummer, navn eller adresse/.test(document.querySelector('.im-sh .im-rows').textContent)), 'buildings: a known building number is already there, a row with nothing to call it is left out – got ' + (await tiles()).join(','));
+  await click('run'); await until(own, () => !!document.querySelector('.im-sh .im-fin'));
+  check(await own.evaluate(() => { const b = Object.values(window.__team.recs).find(r => r.k === 'bld' && !r.del && r.d && r.d.bid === '8301'); return b && b.d.eid === '95002' && b.d.bta === 420 && b.d.year === '2009' && b.d.ns === '612' && !!b.d.type && b.d.st === 'ib' && b.d.en === 'Lekeveien 4'; }), 'the new building has its fields, with the type’s name from the code');
+  await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
+  const fake = attr => own.evaluate(attr => { const b = document.createElement('button'); b.setAttribute(attr, ''); document.body.appendChild(b); b.click(); b.remove(); }, attr);
+  await fake('data-lpimp'); await until(own, () => !!document.querySelector('.t-sheet.im-sh [data-imfile]'));
+  await up(file('priser.csv', ['232;Yttervegg, ny kledning;m2;1 250,50;40;12', '362;Aggregat;stk;480000;25;', 'abc;Uten kode;stk;10;;', '263;Uten pris;m2;;;'].join('\n')));
+  check(await until(own, () => /Fila har ingen overskrifter/.test((document.querySelector('.im-sh .im-body') || {}).textContent || '') && [...document.querySelectorAll('.im-sh [data-immap]')].map(x => x.value).join() === 'c,n,u,p,L,mt'), 'a price list without headings is read by the order of its columns');
+  await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
+  check((await tiles()).join(',') === '2,0,2' && await own.evaluate(() => /tas med/.test(document.querySelector('.im-sh .im-tiles').textContent) && !document.querySelector('.im-sh .im-pick')), 'two prices are taken, two rows lack a code or a price – got ' + (await tiles()).join(','));
+  await click('run'); await until(own, () => /2 priser lagt inn/.test((document.querySelector('.im-sh .im-fin') || {}).textContent || ''));
+  check(await own.evaluate(() => { const r = window.__team.recs.cfglccpris; return r && r.d.r.length === 2 && r.d.r[0].c === '232' && r.d.r[0].p === 1250.5 && r.d.r[0].L === 40 && r.d.r[1].u === 'stk' && r.d.src === 'priser.csv'; }), 'the price list is saved as before');
+  await click('undo'); check(await until(own, () => /Importen er angret/.test(document.querySelector('.im-sh .im-fin').textContent) && !(window.__team.recs.cfglccpris.d.r || []).length), 'Angre takes the price list back to what it was');
+  await click('fin'); check(await until(own, () => !document.querySelector('.t-sheet.im-sh') && /Prisliste for LCC/.test((document.querySelector('.t-sheet h2') || {}).textContent || '')), 'Ferdig goes back to the price list’s own sheet');
+  await own.evaluate(() => { const c = document.querySelector('.t-sheet [data-act=close]'); if (c) c.click(); }); await sl(300);
+  await fake('data-btimp'); await until(own, () => !!document.querySelector('.t-sheet.im-sh [data-imfile]'));
+  await up(file('typer.csv', ['kode;navn', '111;Enebolig', '112;Enebolig med hybel', '9;Feil kode'].join('\n')));
+  await until(own, () => /Kolonner/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
+  check(await own.evaluate(() => /Fant bare 2/.test(document.querySelector('.im-sh .im-body').textContent) && document.querySelector('.im-sh [data-im="run"]').disabled && /Koden må ha tre sifre/.test(document.querySelector('.im-sh .im-rows').textContent)), 'building types: too few codes stops the import, as before');
+  await own.evaluate(() => document.querySelector('.im-sh .t-shx').click()); await until(own, () => !document.querySelector('.t-sheet.im-sh:not(.ov-ghost)')); await sl(300);
+
   /* ---- a phone: the sheet fits ---- */
   await own.setViewport({ width: 393, height: 800, isMobile: true, hasTouch: true }); await own.reload(); await until(own, () => !!document.querySelector('.t-tabs') || !!document.querySelector('form[data-form=unlock]'), 20000);
   if (await own.$('form[data-form=unlock]')) { await own.type('form[data-form=unlock] input[type=password]', 'owner-pass-1'); await own.click('form[data-form=unlock] button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000); }
