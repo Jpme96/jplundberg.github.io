@@ -1904,3 +1904,18 @@ html .lcx td.note, html .lcx td.emp { display: table-cell; } html .lcx td.emp { 
 .t-srfd .t-code svg { width: 16px; height: 16px; }
 @media (max-width: 699px) { html .lcx .pjq td.note { grid-column: 1 / -1; } }   /* the empty quantity table's note has the whole row on a phone (it stood in the 44 px code column) */
 .t-sheet [data-bgid] > .t-btns { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); z-index: 2; background: var(--bg); padding: 10px 0 calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -8px var(--bg); border-top: 1px solid var(--line); }   /* the building form too */
+
+/* ---------- the rest of the audit (JP 2026-12-05 11:25) ---------- */
+.t-phm { margin: 6px 0 14px; } .t-phm .t-h { margin-bottom: 2px; }
+.t-phmrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.t-chipb { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.t-chipb svg { width: 16px; height: 16px; }
+.t-chipb[aria-pressed="true"] { background: var(--acc-fill, var(--acc)); border-color: var(--acc-fill, var(--acc)); color: var(--acc-ink, #fff); }
+.t-edsheet { position: relative; }
+.t-edsheet .t-shx { top: 12px; right: 12px; }
+@media (max-width: 699px) { .t-edsheet .t-shx { display: none; } }
+.vh-chart { height: 196px; }
+.vh-col b.vh-cv { display: block; text-align: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); margin: 0 -40px 3px; pointer-events: none; }
+/* 26 – on a phone Vedlikehold's buttons come after the tabs, on one line */
+.vh-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+@media (max-width: 699px) { .vh-acts { margin: 0 0 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .vh-acts::-webkit-scrollbar { display: none; } .vh-acts .t-btn { flex: none; } }

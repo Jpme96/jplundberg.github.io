@@ -21,14 +21,14 @@ const BLD = 'bdaudit0aaaaaaa1', BLD2 = 'bdaudit0aaaaaaa2', BLD3 = 'bdaudit0aaaaa
   await own.setCookie({ name: 'who', value: encodeURIComponent('owner@x.no'), domain: 'localhost', path: '/' });
   own.on('pageerror', e => errs.push(e.message));
   own.on('request', r => { if (/\/api\/remind$/.test(r.url()) && r.method() === 'PUT') reminds.push(r.postData() || ''); });
-  await own.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'nb'); window.print = () => {}; });
+  await own.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('keepLang')) localStorage.setItem('team.lang', 'nb'); window.print = () => {}; });
   await own.goto(U); await own.waitForSelector('form[data-form=setup]');
   await own.type('input[name=name]', 'Owner'); await own.type('input[name=pass]', 'owner-pass-1'); await own.type('input[name=pass2]', 'owner-pass-1');
   await own.click('button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
   await own.evaluate(async (BLD, BLD2, BLD3, Y0) => {
     const P = window.__teamPut, d = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     await P('bld', BLD, { eid: '94001', en: 'Prøveveien 2', bid: '8101', bn: 'Hall A', adr: 'Prøveveien 2', bta: 1500, year: 1985, st: 'ib' });
-    await P('bld', BLD2, { eid: '94001', en: 'Prøveveien 2', bid: '8102', bn: 'Hall B', adr: 'Prøveveien 2', bta: 900, st: 'ib' });
+    await P('bld', BLD2, { eid: '94001', en: 'Prøveveien 2', bid: '8102', bn: 'Hall B', adr: 'Prøveveien 2', bta: 900, st: 'ib', ns: '653', type: 'Svømmehall' });
     await P('bld', BLD3, { eid: '', en: '', bid: '8103', bn: 'Lagerbua', adr: 'Lagerbua', bta: 100, st: 'ib' });   /* no property number, and the name is the address */
     await P('insp', 'inaudit000000001', { v: 2, name: 'Prøveveien 2 – ' + Y0, bld: BLD, bid: '8101', date: d(-10), st: 'go', by: 'owner@x.no', revs: [], parts: [{ c: '262' }, { c: '362' }] });
     await P('inf', 'ifaudit000000001', { pi: 'inaudit000000001', code: '362', tg: 3, kg: 2, text: 'Viftemotor bråker', tt: [{ typ: 'rep', a: 'Ny viftemotor', c: 38000, p: 'now' }] });
@@ -134,6 +134,29 @@ const BLD = 'bdaudit0aaaaaaa1', BLD2 = 'bdaudit0aaaaaaa2', BLD3 = 'bdaudit0aaaaa
   check(await own.evaluate(() => innerWidth <= 394 && document.documentElement.scrollWidth <= 394 && [...document.querySelectorAll('.t-bggrid > *')].every(c => c.getBoundingClientRect().right <= 394)), 'the building’s page is never wider than the phone');
   await own.evaluate(() => { location.hash = '#fo'; });
   check(await until(own, () => { const t = document.querySelector('#fdRoot .t-ptabs'); return t && /gradient/.test(getComputedStyle(t).backgroundImage); }), 'a row of tabs that can scroll shows it');
+  /* the rest (JP 2026-12-05 11:25): Vedlikehold's buttons after the tabs on a phone, the chart's amounts, the four on the phone's menu, the meeting editor's ✕, building types in English */
+  await own.evaluate(() => { location.hash = '#lcc'; });
+  check(await until(own, () => { const a = document.querySelector('#vhRoot .vh-acts'), t = document.querySelector('#vhRoot .t-ptabs'); return a && t && (t.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING) && !document.querySelector('#vhRoot .vh-top .vh-acts'); }, 20000), 'on a phone Vedlikehold’s buttons come after the tabs');
+  await own.evaluate(BLD => { location.hash = '#lcc=' + BLD; }, BLD);
+  check(await until(own, () => { const v = [...document.querySelectorAll('#vhRoot .vh-chart .vh-cv')].map(x => x.textContent); return v.length === 1 && /38\s000/.test(v[0]); }, 20000), 'with one year to pay in, the chart’s bar says its amount');
+  await own.evaluate(() => { location.hash = '#overview'; }); await sl(600);
+  check(await own.evaluate(() => { const n = document.querySelector('nav.t-tabs'); return !!n.querySelector('button.t-tov[data-go="fo"]') && !n.querySelector(':scope > button.t-tov[data-go="docs"]'); }), 'by default Forvaltning is under Mer on a phone');
+  await own.evaluate(() => document.querySelector('[data-act="settings"]').click()); await until(own, () => !!document.querySelector('.t-sheet [data-phm]'));
+  await own.evaluate(() => document.querySelector('.t-sheet [data-phm="fo"]').click()); await sl(300);
+  check(await own.evaluate(() => document.querySelector('.t-sheet [data-phm="fo"]').getAttribute('aria-pressed') === 'false' && /Fire får plass/.test(document.getElementById('toast').textContent)), 'a fifth on the phone’s menu is refused – four fit');
+  await own.evaluate(() => { document.querySelector('.t-sheet [data-phm="docs"]').click(); document.querySelector('.t-sheet [data-phm="fo"]').click(); }); await sl(400);
+  check(await own.evaluate(() => { const n = document.querySelector('nav.t-tabs'); return !n.querySelector(':scope > button.t-tov[data-go="fo"]') && !!n.querySelector(':scope > button[data-go="fo"]') && !!n.querySelector('button.t-tov[data-go="docs"]') && JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^team\.phm\./.test(k)))).includes('fo'); }), 'the four on the phone’s menu are yours to choose – Forvaltning in, Dokumentasjon under Mer, kept on this device');
+  await own.evaluate(() => { const x = document.querySelector('.t-sheet .t-shx, .t-sheet [data-act="close"]'); if (x) x.click(); }); await sl(500);
+  await own.setViewport({ width: 1440, height: 800 }); await own.evaluate(() => { sessionStorage.setItem('keepLang', '1'); localStorage.setItem('team.lang', 'en'); }); await own.reload(); await sl(1200);
+  if (await own.$('input[name=pass]')) { await own.type('input[name=pass]', 'owner-pass-1'); await own.click('button[type=submit]'); }
+  await until(own, () => !!document.querySelector('.t-tabs'), 20000);
+  await own.evaluate(() => { location.hash = '#fo'; });
+  check(await until(own, () => /Swimming pool building/.test((document.querySelector('#fdRoot .fd-reg') || {}).textContent || '') && !/Svømmehall/.test(document.querySelector('#fdRoot .fd-reg').textContent)), 'in English a building’s type reads in English');
+  await own.evaluate(() => { location.hash = '#meetings'; }); await until(own, () => !!document.querySelector('[data-act="newMeeting"]'));
+  await own.evaluate(() => document.querySelector('[data-act="newMeeting"]').click());
+  check(await until(own, () => { const x = document.querySelector('.t-edsheet .t-shx[data-act="cancelEdit"]'); return x && x.getBoundingClientRect().width > 20; }), 'the meeting editor has the same ✕ as every other popup');
+  await own.evaluate(() => document.querySelector('.t-edsheet .t-shx').click());
+  check(await until(own, () => !document.querySelector('.t-edov:not(.ov-ghost)')), 'and it closes an untouched one without asking');
   check(await own.evaluate(() => !/undefined|NaN|\bnull\b/.test(document.querySelector('#app').innerText)), 'no undefined, NaN or null');
   check(!errs.length, 'no page errors ' + JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.kill(); done();

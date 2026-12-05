@@ -207,6 +207,11 @@ def main():
     seen = set(a for a, _ in pairs)
     for k, v in nb.items():
         if k in no and v not in seen and v != no[k]: pairs.append([v, no[k]]); seen.add(v)
+    app = open(os.path.join(ROOT, 'public', 'app.js'), encoding='utf-8').read()
+    bno = dict(x.split('|', 1) for x in re.search(r"var BTPUB = '((?:[^'\\]|\\.)*)'", app).group(1).split(';'))
+    ben = dict(x.split('|', 1) for x in re.search(r"var BTEN = \{\}; '((?:[^'\\]|\\.)*)'", app).group(1).replace("\\'", "'").split(';'))
+    for k, v in bno.items():   # the building types (NS 3457-3's public list), from app.js
+        if k in ben and v not in seen and v != ben[k]: pairs.append([v, ben[k]]); seen.add(v)
     pairs.sort(key=lambda p: -len(p[0]))
     js = ('/* made by _team/tx-en.py – the English words for Vedlikehold and LCC (JP 2026-12-04); loaded only when English is chosen */\n'
           'window.VH_EN=' + json.dumps(pairs, ensure_ascii=False, separators=(',', ':')) + ';\n')
