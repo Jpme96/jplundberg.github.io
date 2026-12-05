@@ -1922,3 +1922,32 @@ html .lcx td.note, html .lcx td.emp { display: table-cell; } html .lcx td.emp { 
 /* live check 2026-12-05 15:45: LCC's small labels were under Team's smallest size (a bare <small> is 11.67 px), and the building page's LCC card stood alone at half width */
 html .lcx .tile small, html .lcx .src, html .lcx .bf, html .lcx .pill { font-size: 12px; }
 .t-bggrid > .t-bglcc { grid-column: 1 / -1; }
+
+/* ---------- the one import (imp.js, JP 2026-12-05): File → Columns → Check → Done, the same sheet for every list ---------- */
+.im-sh h2 { margin: 0; } .im-sh .im-file { margin: 2px 0 0; }
+.im-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.im-steps span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+.im-steps span i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.im-steps span.on { background: var(--acc-soft); color: var(--ink); font-weight: 600; } .im-steps span.done i { background: var(--acc-fill, var(--acc)); color: var(--acc-ink); border-color: transparent; }
+.im-body { display: flex; flex-direction: column; gap: 12px; min-height: 220px; } .im-body p { margin: 0; }
+.im-drop { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 16px; border: 1.5px dashed var(--muted); border-radius: 12px; text-align: center; cursor: pointer; font-size: 15px; }
+.im-drop:hover { background: var(--card2); }
+.im-lnk { background: none; border: 0; padding: 0; min-height: 0; color: var(--acc); text-decoration: underline; cursor: pointer; font: inherit; font-weight: 500; }
+.im-map { display: grid; grid-template-columns: minmax(0, 1.1fr) 20px minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+.im-col { min-width: 0; } .im-col b { display: block; font-size: 14px; overflow-wrap: anywhere; } .im-col small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.im-arr { color: var(--muted); text-align: center; } .im-map select { width: 100%; min-width: 0; }
+.im-note { padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--card2); } .im-note.bad { background: var(--bad-soft); } .im-note.ok { background: var(--ok-soft); }
+.im-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .im-tiles > div { background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+.im-tiles b { display: block; font-size: 22px; line-height: 1.2; } .im-tiles small { color: var(--muted); font-size: 12px; }
+.im-nob { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); font-size: 14px; }
+.im-nob label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .im-nob label span { flex: 1; min-width: 140px; } .im-nob select { flex: 1; min-width: 180px; }
+.im-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.im-pick label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; min-height: 36px; }
+.im-pick label:has(input:checked) { background: var(--acc-soft); border-color: var(--acc); } .im-pick input { width: 16px; height: 16px; min-height: 0; margin: 0; }
+.im-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: calc(var(--tvh, 1vh) * 34); overflow-y: auto; }
+.im-rows li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; } .im-rows li:last-child { border-bottom: 0; }
+.im-rows li > span:first-child { flex: 1; min-width: 0; } .im-rows b { font-weight: 600; overflow-wrap: anywhere; } .im-rows small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.im-why { max-width: 55%; text-align: right; } .im-why .t-atag { white-space: normal; display: inline-block; border-radius: 10px; text-align: left; }
+.im-fin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 26px 0; } .im-fin > b { font-size: 16px; } .im-finb { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.im-foot .im-sp { flex: 1; }
+@media (max-width: 540px) { .im-map { grid-template-columns: minmax(0, 1fr); } .im-arr { display: none; } .im-map select { margin-bottom: 8px; } .im-tiles b { font-size: 16px; } .im-why { max-width: 50%; } }

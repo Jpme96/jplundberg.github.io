@@ -703,7 +703,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'af2bfb215476';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'c7854e68dcc9';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2354,8 +2354,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       teamName: function () { return (S.me && S.me.team && S.me.team.name) || ''; }, inspReady: function () { return inspReady() || Promise.resolve(); }, lccReady: function () { if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; }); return lccP || Promise.resolve(); },
       settingsTab: function (t) { S.setTab = t; settingsSheet(); }, draw: function () { S.lastHtml = ''; draw(); },
       remind: function (r) { var k = 'team.rm.' + S.tid, sum = JSON.stringify(r); try { if (localStorage.getItem(k) === sum) return; } catch (e) {} if (!navigator.onLine) return; api('remind', { method: 'PUT', body: { r: r } }).then(function () { try { localStorage.setItem(k, sum); } catch (e) {} }, function () {}); }, today: today, cfg: function (id) { var r = S.recs[id]; return r && !r.del && r.d ? r.d : null; } }); }
+  var impP = null;   /* the one import (imp.js), loaded the first time an import opens */
   function vhHost() { var h = lccHost(); return Object.assign(h, { tabs: function () { return vhTabs('lcc'); }, sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver, bTitle: bTitle, bCount: bCount,
-    inspReady: function () { return inspReady() || Promise.resolve(); }, docsReady: function () { docsReady(); return docsP; }, bldProjects: function (b, id) { return b ? bldProjects(b) : []; }, rid: rid, btName: btName, changed: bldChanged }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
+    inspReady: function () { return inspReady() || Promise.resolve(); }, docsReady: function () { docsReady(); return docsP; }, bldProjects: function (b, id) { return b ? bldProjects(b) : []; }, rid: rid, btName: btName, changed: bldChanged, tid: function () { return S.tid; }, list: list, nameOf: nameOf, fullName: fullName, members: function () { return S.members || []; }, undo: undoToast,
+    putQ: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, imp: function () { var me = this; if (!impP) impP = loadJs('/imp.js?v=' + BUILD).then(function () { return 0; }, function () { impP = null; }); return (impP || Promise.resolve()).then(function () { if (window.TeamImp) window.TeamImp.host(me); return window.TeamImp; }); } }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
   function lccMount(el) {
     if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';

@@ -99,7 +99,7 @@ const live = el => el && !el.closest('.ov-ghost');
   await own.evaluate(() => { location.hash = '#drift'; });
   await until(own, () => !!document.querySelector('#fdRoot [data-fd="dlm"]'));
   await own.evaluate(() => document.querySelector('#fdRoot [data-fd="dlm"]').click());
-  check(await until(own, () => document.querySelectorAll('.fd-dlpop [data-fd="dl"]').length === 3), 'Last ned offers PDF, Excel and the attached reports');
+  check(await until(own, () => [...document.querySelectorAll('.fd-dlpop [data-fd="dl"]')].map(x => x.dataset.k).join() === 'pdf,xlsx,zip,list,tpl'), 'Last ned offers PDF, Excel, the attached reports, and the list and template for import');
   await own.evaluate(() => document.querySelector('.fd-dlpop [data-k="pdf"]').click());
   check(await until(own, () => window.__printed >= 1), 'the PDF is laid out for printing');
   check(await until(own, () => !document.getElementById('vhRep') && !document.documentElement.classList.contains('vh-print')), 'the print layout goes away afterwards');
