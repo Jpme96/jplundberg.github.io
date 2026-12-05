@@ -501,10 +501,7 @@
     el.innerHTML = it('pdf', L('Report (PDF)', 'Rapport (PDF)'), to === 'dd' ? L('Summary, condition, documents, costs, limitations', 'Sammendrag, tilstand, dokumenter, kostnader, begrensninger') : L('Status, done, overdue and deviations, in the team’s colour', 'Status, utført, forfalt og avvik, i teamets farge')) + it('xlsx', 'Excel', L('One row per check and deviation', 'Én rad per ettersyn og avvik')) + (to === 'et' ? it('zip', L('All attached reports (.zip)', 'Alle vedlagte rapporter (.zip)'), L('The files from “Mark done”, a folder per building', 'Filene fra «Merk utført», en mappe per bygg')) : '') + lst;
     wrap.appendChild(el); setTimeout(function () { document.addEventListener('click', function cl(e) { if (!el.contains(e.target)) { el.remove(); document.removeEventListener('click', cl, true); } }, true); }, 0); }
   function fname(s) { return String(s).replace(/[\\/:*?"<>|,;]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120); }
-  function printRep(html, title) { var w = document.getElementById('vhRep'); if (w) w.remove(); w = document.createElement('div'); w.id = 'vhRep'; w.className = 'vh-rep fd-rep'; w.innerHTML = html; document.body.appendChild(w);
-    var t0 = document.title; document.title = fname(title); document.documentElement.classList.add('vh-print');
-    var done = function () { document.documentElement.classList.remove('vh-print'); document.title = t0; w.remove(); window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done); setTimeout(function () { try { window.print(); } catch (e) {} setTimeout(done, 400); }, 60); }   /* print() waits for the dialog in a browser */
+  function printRep(html, title) { return H.pdf(html, 'fd-rep', fname(title)); }   /* a file like the befaring's – no print dialog (JP 2026-12-05 18:13) */
   function repHead(k, t, s) { return '<header class="vr-head"><p>' + esc(k) + '</p><h1>' + esc(t) + '</h1><p>' + esc(s) + '</p></header>'; }
   function etRows(b) { return etss(b).sort(function (x, y) { return bName(x.d.b).localeCompare(bName(y.d.b), 'nb') || String(x.d.next || '9').localeCompare(String(y.d.next || '9')); }); }
   function etPdf() { var b = F.bf || '', E = etRows(b), A = avvs(b).filter(function (a) { return !a.d.done; }), t = today();

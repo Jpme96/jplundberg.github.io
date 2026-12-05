@@ -623,7 +623,7 @@ R.addEventListener('click',e=>{const t=e.target.closest('button,a');
  else if(t.id==='plTask'){const ev=events().filter(e=>e.k!=='b'&&e.t<=5);let n=0;const f=byOf(curB);if(!f)return;ev.forEach(e=>{const k=tkKey(e);if(!TKS[k]){TKS[k]={w:H.myName()||'deg',at:Date.now()};n++;H.task(`LCC ${f.e.n} – ${f.b.n}: ${e.p.c} ${e.p.n} – ${e.o.n}`,(2026+e.t)+'-12-31')}});drawPlan();saveSoon();$('#plMsg').textContent=n?`${n} oppgaver lagt i Oppgaver, med frist i tiltaksåret og deg som ansvarlig.`:'Tiltakene de neste 5 årene har oppgaver allerede.'}
  else if(t.id==='unlock'){ST={s:'utkast'};hdr();draw()}
  else if(t.id==='repPdf'&&!t.__exok){exAsk(()=>{t.__exok=1;t.click();t.__exok=0})}
-  else if(t.id==='repPdf'){document.documentElement.classList.add('lc-print');setTimeout(()=>{window.print();setTimeout(()=>document.documentElement.classList.remove('lc-print'),300)},50)}
+  else if(t.id==='repPdf'){const f=byOf(curB);H.pdfPages($$('#rep .a4'),'LCC '+(f?(f.b.adr||f.e.n)+' '+f.b.n:''))}/* a file like the befaring's – no print dialog (JP 2026-12-05 18:13) */
  else if(t.id==='repXls'&&!t.__exok){exAsk(()=>{t.__exok=1;t.click();t.__exok=0})}
  else if(t.id==='repXls'){const f=byOf(curB);if(!f)return;dl(('LCC '+f.e.n+' '+f.b.n).replace(/[^\wæøåÆØÅ -]/g,'')+'.xlsx',lccXlsx())}
  else if(t.id==='impBtn'){$('#impFile').click()}

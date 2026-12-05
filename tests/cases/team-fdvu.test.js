@@ -101,8 +101,9 @@ const live = el => el && !el.closest('.ov-ghost');
   await own.evaluate(() => document.querySelector('#fdRoot [data-fd="dlm"]').click());
   check(await until(own, () => [...document.querySelectorAll('.fd-dlpop [data-fd="dl"]')].map(x => x.dataset.k).join() === 'pdf,xlsx,zip,list,tpl'), 'Last ned offers PDF, Excel, the attached reports, and the list and template for import');
   await own.evaluate(() => document.querySelector('.fd-dlpop [data-k="pdf"]').click());
-  check(await until(own, () => window.__printed >= 1), 'the PDF is laid out for printing');
-  check(await until(own, () => !document.getElementById('vhRep') && !document.documentElement.classList.contains('vh-print')), 'the print layout goes away afterwards');
+  check(await until(own, () => !!document.getElementById('ppView') && /\.pdf$/.test(document.querySelector('#ppView b').textContent) && document.querySelectorAll('#ppView figure img').length >= 1, 60000), 'the PDF is made as a file and shown with Save – no print dialog');
+  await own.evaluate(() => document.querySelector('#ppView [data-ppclose]').click());
+  check(await until(own, () => !document.getElementById('ppView') && !document.querySelector('.rp-pdfbox')), 'closing it leaves the page as it was');
   /* Forvaltning: the register and Kjøp og salg */
   await own.evaluate(() => { location.hash = '#fo'; });
   check(await until(own, () => document.querySelectorAll('#fdRoot .fd-reg [data-fdbg]').length === 2 && /avvik|I orden|forfalt/i.test(document.querySelector('#fdRoot .fd-reg').textContent)), 'Forvaltning lists the buildings with Drift’s state');

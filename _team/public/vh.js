@@ -266,10 +266,7 @@
     const tk = { name: 'Alle tiltak', cols: [12, 24, 8, 14, 10, 28, 44, 6, 14, 12], freeze: [0, 1], rows: [[Hd('Eiendomsnr'), Hd('Bygg'), Hd('År'), Hd('Når'), Hd('NS-kode'), Hd('Bygningsdel'), Hd('Tiltak'), Hd('TG'), Hd('Kostnad (kr)'), Hd('Kommer fra')]].concat(all) };
     xl('Vedlikehold portefølje ' + new Date().toISOString().slice(0, 10), [by, tk]); }
   /* the PDF: a report laid on the page only for printing (html.vh-print shows nothing else), like LCC's own report */
-  function printRep(html, title) { let w = document.getElementById('vhRep'); if (w) w.remove(); w = document.createElement('div'); w.id = 'vhRep'; w.className = 'vh-rep vhs'; w.innerHTML = html; document.body.appendChild(w);
-    const t0 = document.title; document.title = fname(title); document.documentElement.classList.add('vh-print');
-    const done = () => { document.documentElement.classList.remove('vh-print'); document.title = t0; w.remove(); window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done); setTimeout(() => { try { window.print(); } catch (e) {} if (!window.__vhKeepRep) setTimeout(done, 400); }, 60); }
+  function printRep(html, title) { return H.pdf(html, 'vhs', fname(title)); }   /* a file like the befaring's – no print dialog (JP 2026-12-05 18:13) */
   const kv = rows => '<table class="vr-kv">' + rows.filter(r => r[1] !== '' && r[1] != null).map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('') + '</table>';
   function bPdf(b) { if (!b) return; const d = b.d, s = sums(b), it = s.it.slice().sort((x, y) => x.yy - y.yy || String(x.code).localeCompare(String(y.code))), mx = Math.max(1, ...Array.from({ length: 10 }, (_, i) => it.filter(t => t.yy === i).reduce((a, t) => a + t.kr, 0)));
     const bars = Array.from({ length: 10 }, (_, i) => { const v = it.filter(t => t.yy === i).reduce((a, t) => a + t.kr, 0); return `<div class="vr-col"><i style="height:${Math.round(v / mx * 110)}px${i === 0 ? ';background:#b23b2a' : ''}"></i><b>${v ? mill(v) : ''}</b><em>${Y0 + i}</em></div>`; }).join('');

@@ -704,7 +704,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '7ffc8f9b634c';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '97e2609a66c3';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2423,8 +2423,27 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
     lccP && lccP.then(function () { if (window.TeamLcc && el.isConnected) { el.innerHTML = ''; window.TeamLcc.mount(el, lccHost()); } });
   }
+  /* PDFs as files, like the befaring's (JP 2026-12-05 18:13 "just go with the pdf"): Vedlikehold's, Drift's and Kjøp og salg's reports go through the same
+     maker as the befaring (FdvPdf.html: pages cut between rows, the team's colour band, the page number at the foot); LCC's report is already laid out
+     as A4 pages and is drawn page by page. Both open in the viewer with Save / Share – no print dialog any more. */
+  function pdfAcc() { var cs = getComputedStyle(document.documentElement), v = cs.getPropertyValue('--acc-fill').trim() || cs.getPropertyValue('--acc').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#2a2859'; }
+  function pdfName(t) { return String(t || 'Rapport').replace(/[\\/:*?"<>|,;]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Rapport'; }
+  function pdfFail() { toast(L('The PDF could not be made – try again.', 'PDF-en kunne ikke lages – prøv igjen.')); return null; }
+  var pdfOn = false;
+  function pdfFlow(html, cls, title) { if (pdfOn) return Promise.resolve(null); pdfOn = true; docsReady(); toast(L('Making the PDF …', 'Lager PDF-en …')); var tn = (S.me && S.me.team && S.me.team.name) || '';
+    return docsP.then(function () { return window.FdvPdf.html('<div class="vh-rep ' + (cls || '') + '">' + html + '</div>', (tn ? tn + ' · ' : '') + title, pdfName(title) + '.pdf', { bar: pdfAcc(), head: title }); })
+      .then(function (f) { pdfOn = false; window.PagedPdf.view(f); return f; }, function () { pdfOn = false; return pdfFail(); }); }
+  function pdfPages(els, title) { if (pdfOn || !els || !els.length) return Promise.resolve(null); pdfOn = true; docsReady(); toast(L('Making the PDF …', 'Lager PDF-en …'));
+    var de = document.documentElement, back = function () { de.__pdf = 0; de.style.zoom = ''; de.classList.remove('t-pdfing'); if (window.__teamFit) window.__teamFit(); pdfOn = false; };
+    return docsP.then(function () { var v = (window.PagedPdf && window.PagedPdf.vendor) || '/dc/vendor/'; return Promise.all([window.jspdf ? 1 : loadJs(v + 'jspdf.umd.min.js?v=2.5.2'), window.html2canvas ? 1 : loadJs(v + 'html2canvas.min.js?v=1.4.1')]); })
+      .then(function () { de.__pdf = 1; de.style.zoom = '1'; de.classList.add('t-pdfing'); var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), imgs = [];
+        return els.reduce(function (pr, el, i) { return pr.then(function () { return new Promise(function (ok) { setTimeout(ok, 0); }); }).then(function () {
+          return window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }); }).then(function (cv) {
+            var w = 210, h = cv.height / cv.width * 210; if (h > 297) { w = 210 * 297 / h; h = 297; } var du = cv.toDataURL('image/jpeg', .9); imgs.push(du); if (i) pdf.addPage(); pdf.addImage(du, 'JPEG', (210 - w) / 2, 0, w, h, undefined, 'FAST'); cv.width = cv.height = 0; }); }, Promise.resolve())
+          .then(function () { var f = new File([pdf.output('blob')], pdfName(title) + '.pdf', { type: 'application/pdf' }); f._pages = imgs.length; f._imgs = imgs; f._foot = ''; back(); window.PagedPdf.view(f); return f; }); })
+      .catch(function () { back(); return pdfFail(); }); }
   function lccHost() {
-    return { recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
+    return { pdf: pdfFlow, pdfPages: pdfPages, recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },
       myName: function () { return (S.me && S.me.member && S.me.member.name) || ''; }, prices: function () { var o = lpOwn(); return o ? o : null; }, sure: sure, toast: toast, pub: function (q) { return api('pub?' + q); },
       can: function (a) { return canDo(a); },   /* lcc / bld: Can read looks only (JP 2026-12-03 12:29) */
       bldPick: bldPick, bldMenu: bldMenu, bldClose: bkClose,   /* the shared building picker and ⋯ (2026-12-03 13:31) */

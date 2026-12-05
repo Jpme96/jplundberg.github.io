@@ -1482,11 +1482,6 @@ html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 /* the maintenance plan's download menu and its printed report (JP 2026-12-04) */
 .vh-dlpop { left: auto; right: 0; width: 320px; }
 .vh-dlpop .t-bkpi { text-align: left; }
-#vhRep { display: none; }
-html.vh-print body > *:not(#vhRep) { display: none !important; }
-html.vh-print #vhRep { display: block; }
-html.vh-print, html.vh-print body { zoom: 1 !important; background: #fff !important; }
-html.vh-print body::before { display: none !important; }
 .vh-rep { color: #1d1d29; font-size: 12px; line-height: 1.4; padding: 0; max-width: 780px; margin: 0 auto; }
 .vh-rep .vr-head { border-bottom: 3px solid var(--acc-fill, #2a2859); padding-bottom: 10px; margin-bottom: 14px; }
 .vh-rep .vr-head p { margin: 0; color: #5b5b6e; font-size: 12px; }
@@ -1503,7 +1498,6 @@ html.vh-print body::before { display: none !important; }
 .vh-rep .vr-t { width: 100%; border-collapse: collapse; margin-bottom: 6px; } .vh-rep .vr-t th { text-align: left; font-size: 12px; color: #5b5b6e; border-bottom: 1px solid #bbb; padding: 4px 6px; } .vh-rep .vr-t td { border-bottom: 1px solid #e5e5e5; padding: 5px 6px; vertical-align: top; }
 .vh-rep .vr-t .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .vh-rep .vr-t tr { break-inside: avoid; } .vh-rep h2, .vh-rep h3 { break-after: avoid; }
 .vh-rep em { color: #5b5b6e; } .vh-rep .vr-note { color: #5b5b6e; font-size: 12px; margin-top: 14px; }
-@media print { html.vh-print { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 16mm 14mm; } }
 /* LCC breathes (JP 2026-12-04 08:59 "parts look very compressed"): Documentation's styles (dc.css) also style .note, .card and .seg –
    a .note became a padded flex row, so short texts were squeezed and buttons inside them wrapped. Here they are LCC's own again. */
 .lcx .note { display: block; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; line-height: 1.5; }
@@ -1974,3 +1968,6 @@ html .lcx .seg { background: var(--card2); border: 0; border-radius: 10px; paddi
 html .lcx .seg button { font-size: 13px; padding: 5px 10px; border-radius: 8px; color: var(--ink); }
 html .lcx .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
 html .lcx .card, html .lcx .tile { box-shadow: var(--shadow); }
+
+/* PDFs as files (JP 2026-12-05 18:13): while LCC's A4 pages are drawn for the file they have no frame or shadow */
+html.t-pdfing .lcx .a4 { box-shadow: none !important; border: 0 !important; }
