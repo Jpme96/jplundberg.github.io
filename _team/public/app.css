@@ -1939,3 +1939,13 @@ html .lcx .tile small, html .lcx .src, html .lcx .bf, html .lcx .pill { font-siz
 .im-fin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 26px 0; } .im-fin > b { font-size: 16px; } .im-finb { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .im-foot .im-sp { flex: 1; }
 @media (max-width: 540px) { .im-map { grid-template-columns: minmax(0, 1fr); } .im-arr { display: none; } .im-map select { margin-bottom: 8px; } .im-tiles b { font-size: 16px; } .im-why { max-width: 50%; } }
+
+/* ---------- «Neste steg» on a building's page and «Bygg som trenger noe» on Oversikt (JP 2026-12-05) ---------- */
+.t-next { margin-bottom: 14px; } .t-next .t-h { margin: 0 0 6px; }
+.t-nextl { list-style: none; margin: 0; padding: 0; } .t-nextl li + li { border-top: 1px solid var(--line); }
+.t-nextr { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 2px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: default; box-sizing: border-box; }
+a.t-nextr, button.t-nextr { cursor: pointer; } a.t-nextr:hover .grow, button.t-nextr:hover .grow { text-decoration: underline; }
+.t-nextr .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; } .t-nextr .grow b { font-weight: 600; } .t-nextr .grow small { display: block; color: var(--muted); font-size: 13px; }
+.t-nextgo { color: var(--muted); font-size: 16px; flex: none; }
+.t-dot.bad { background: var(--bad); } .t-dot.soon { background: #d69e2e; }
+.t-need { padding-top: 6px; padding-bottom: 6px; }

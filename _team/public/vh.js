@@ -362,5 +362,7 @@
       if (f.matches('[data-vhbudf]')) { e.preventDefault(); if (!b) return; const v = Math.max(0, Math.round(+String(f.v.value).replace(/\s/g, '') || 0)); H.closeSheet(); setVp(b.id, vp => { if (v) vp.bud = v; else delete vp.bud; }).then(() => { draw(); H.toast(v ? 'Budsjettet er satt' : 'Budsjettet er fjernet'); }); return; } });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.vh-swpop')) { closePops(); e.stopPropagation(); } }, true);
   }
-  window.TeamVh = { mount, refresh };
+  /* the building's page and Oversikt ask what is waiting in the plan (JP 2026-12-05 «next step») – the same numbers as the plan itself */
+  function sumFor(id) { const b = H && recs()[id]; if (!b || b.del || !b.d) return null; const s = sums(b); return { n: s.it.length, n0: s.n0, now: s.now, late: s.late }; }
+  window.TeamVh = { mount, refresh, sumFor, host: h => { if (!H) H = h; } };
 })();

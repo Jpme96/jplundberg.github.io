@@ -77,7 +77,7 @@
   /* ---------- mount and route ---------- */
   function mount(el, host) { H = host; R = el; R.classList.add('fd-root'); R.addEventListener('click', onClick); R.addEventListener('change', onChange); R.addEventListener('input', onInput); }
   function route(tab, h) { CUR = { tab: tab, h: h || '' }; var m;
-    if (tab === 'dr') { m = /^drift=(et|avt|av|an)/.exec(h); F.dt = m ? m[1] : 'et'; var mb = /[&=]b=([a-z0-9]+)/.exec(h); if (mb) { F.an = mb[1]; keepF(); } }
+    if (tab === 'dr') { m = /^drift=(et|avt|av|an)/.exec(h); F.dt = m ? m[1] : 'et'; var mb = /[&=]b=([a-z0-9]+)/.exec(h); if (mb) { F.an = mb[1]; F.bf = mb[1]; keepF(); } }   /* a link from a building shows that building's checks and deviations too (next step, 2026-12-05) */
     if (tab === 'fo') { m = /^fo=(reg|ks|rap)/.exec(h); F.ft = /^dd=/.test(h) ? 'ks' : m ? m[1] : 'reg'; }
     draw();
     var me = tab === 'dr' && /&e=([a-z0-9]+)/.exec(h); if (me && rec(me[1])) { history.replaceState(null, '', '#' + h.replace(/&e=[a-z0-9]+/, '')); CUR.h = h.replace(/&e=[a-z0-9]+/, ''); if (rec(me[1]).k === 'avt') avtSheet(me[1]); else etSheet(me[1]); } }
@@ -661,6 +661,20 @@
   function impDl(to, k) { if (to === 'reg') return void H.bldImp('', k); var sp = impSpec(to); if (!sp) return; H.imp().then(function (T) { if (!T) return; if (k === 'tpl') return T.template(sp, H);
     var recs = to === 'an' ? anls(sp.to || '') : to === 'et' ? etss(F.bf || '') : to === 'av' ? avvs(F.bf || '') : avts(F.bf || ''); return T.exportList(sp, H, recs); }); }
 
-  window.TeamFd = { mount: mount, route: route, refresh: refresh, bldCard: bldCard, bPop: bPop, regFor: regFor, regParts: regParts, costAsk: costAsk, avSheet: function (id) { avForm(id); }, sugN: function (b) { return suggest(b).n; },
+  /* what is waiting in Drift for one building – for «Neste steg» on the building's page and Oversikt (JP 2026-12-05). p = how urgent (lowest first). */
+  function nextFor(b, lite) { var out = [], t = today(), E = etss(b), bad = E.filter(function (e) { return etState(e) === 'bad'; }).length, soon = E.filter(function (e) { return etState(e) === 'soon'; }).length;
+    var A = openAvv(b), pal = A.filter(function (a) { return a.d.avv.sev === 'pal'; }).length, late = A.filter(function (a) { return a.d.avv.sev !== 'pal' && a.d.due && a.d.due < t; }).length, rest = A.length - pal - late;
+    var av = list('avt').filter(function (x) { return x.d.b === b && avtState(x) === 'soon'; }).length, q = '&b=' + b;
+    if (pal) out.push({ p: 0, c: 'bad', t: L(pal === 1 ? '1 order from the authorities is open' : pal + ' orders from the authorities are open', pal === 1 ? '1 pålegg er åpent' : pal + ' pålegg er åpne'), href: '#drift=av' + q });
+    if (bad) out.push({ p: 1, c: 'bad', t: L(bad === 1 ? '1 check is overdue' : bad + ' checks are overdue', bad + ' ettersyn er forfalt'), href: '#drift=et' + q });
+    if (late) out.push({ p: 2, c: 'bad', t: L(late === 1 ? '1 deviation is past its deadline' : late + ' deviations are past their deadline', late + ' avvik er over fristen'), href: '#drift=av' + q });
+    if (av) out.push({ p: 4, c: 'soon', t: L(av === 1 ? '1 agreement ends or needs notice within 90 days' : av + ' agreements end or need notice within 90 days', av === 1 ? '1 avtale går ut eller må sies opp innen 90 dager' : av + ' avtaler går ut eller må sies opp innen 90 dager'), href: '#drift=avt' });
+    if (soon) out.push({ p: 5, c: 'soon', t: L(soon === 1 ? '1 check is due within 30 days' : soon + ' checks are due within 30 days', soon + ' ettersyn innen 30 dager'), href: '#drift=et' + q });
+    if (rest > 0) out.push({ p: 6, c: '', t: L(rest === 1 ? '1 open deviation' : rest + ' open deviations', rest === 1 ? '1 åpent avvik' : rest + ' åpne avvik'), href: '#drift=av' + q });
+    if (ed() && !lite) { var sg = suggest(b).n; if (sg) out.push({ p: 7, c: '', t: L(sg === 1 ? '1 suggestion for the component register is waiting' : sg + ' suggestions for the component register are waiting', sg + ' forslag til anleggsregisteret venter'), href: '#drift=an' + q });
+      if (!E.length) out.push({ p: 8, c: '', t: L('No checks are set up for this building', 'Ingen ettersyn er satt opp for dette bygget'), href: '#drift=et' + q }); }
+    return out; }
+
+  window.TeamFd = { next: nextFor, mount: mount, route: route, refresh: refresh, bldCard: bldCard, bPop: bPop, regFor: regFor, regParts: regParts, costAsk: costAsk, avSheet: function (id) { avForm(id); }, sugN: function (b) { return suggest(b).n; },
     lists: { types: typesSheet, life: lifeSheet, mal: malSheet, avtyp: avTypSheet }, remindSync: function () { remindSync(); }, host: function (h) { if (!H) H = h; } };
 })();
