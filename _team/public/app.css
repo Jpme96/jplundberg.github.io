@@ -1949,3 +1949,22 @@ a.t-nextr, button.t-nextr { cursor: pointer; } a.t-nextr:hover .grow, button.t-n
 .t-nextgo { color: var(--muted); font-size: 16px; flex: none; }
 .t-dot.bad { background: var(--bad); } .t-dot.soon { background: #d69e2e; }
 .t-need { padding-top: 6px; padding-bottom: 6px; }
+
+/* ---------- one look for filters, search and empty lists; the admin's first steps (JP 2026-12-05, consistency and flow) ---------- */
+/* a filter chip is the same on every list: Møter and Oppgaver (.t-pick), Drift (.fd-chip) and the plan's Åpne / Alle / Utført */
+.fd-chip { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.fd-chip[aria-pressed="true"], .fd-rad:has(input:checked) { background: var(--acc-soft); color: var(--ink); border-color: var(--acc); }
+.vh-seg[data-vhseg="tf"] { background: none; padding: 0; gap: 6px; border-radius: 0; flex-wrap: wrap; }
+.vh-seg[data-vhseg="tf"] button { min-height: 40px; padding: 0 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+.vh-seg[data-vhseg="tf"] button.on { background: var(--acc-soft); border-color: var(--acc); box-shadow: none; font-weight: 400; }
+.fd-chips { align-items: center; } .fd-q { margin-left: auto; flex: 0 1 220px; min-width: 140px; } .fd-qrow .fd-q { margin-left: 0; }
+.fd-q input { width: 100%; height: 40px; min-height: 0; padding: 0 12px; border-radius: 999px; font-size: 14px; box-sizing: border-box; }
+.t-start { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; border: 1px dashed var(--muted); border-radius: 14px; font-size: 15px; }
+.t-start p { margin: 0; color: var(--muted); max-width: 62ch; } .t-startb { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-setup h2 small { font-weight: 400; margin-left: 6px; }
+.t-setupl { list-style: none; margin: 12px 0 0; padding: 0; } .t-setupl li { display: flex; align-items: center; gap: 12px; padding: 10px 0; flex-wrap: wrap; } .t-setupl li + li { border-top: 1px solid var(--line); }
+.t-setupn { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 600; flex: none; color: var(--muted); }
+.t-setupl li.now .t-setupn { border-color: var(--acc); color: var(--acc); } .t-setupl li.done .t-setupn { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.t-setupl .grow { flex: 1; min-width: 180px; } .t-setupl .grow b { font-weight: 600; } .t-setupl .grow small { display: block; color: var(--muted); font-size: 13px; } .t-setupl li.done .grow b { font-weight: 400; color: var(--muted); }
+.t-setupb { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-setup { margin-bottom: 14px; }

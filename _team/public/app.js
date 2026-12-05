@@ -704,7 +704,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '0aa6704ee8ba';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'fd71de46b3d4';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -875,7 +875,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var next = ms.filter(ahead).sort(function (a, b) { return (a.d.date + (a.d.from || '')).localeCompare(b.d.date + (b.d.from || '')); })[0] || ms[0];
     var mine = actions().filter(function (a) { return !a.d.done && a.d.owner === S.me.email; }).sort(byDue);
     var out = head(S.me.team.name, nMembers(S.members.length) + L(' · your role: ', ' · din rolle: ') + roleName(S.me.member.role));
-    out += welcomeCard();
+    out += welcomeCard() + setupCard();
     out += '<div class="t-cols"><div class="t-col">' + (sees('docs') ? hereCard() : '') + clockCard() + newsCard();   /* "Denne uka" is gone – Oversikt shows what needs doing (JP 2026-11-24 22:57) */
     if (rank() >= 3 && S.requests.length) out += '<a class="t-card acc t-link" href="#req"><h2>' + L(S.requests.length + ' waiting to join', S.requests.length + ' venter på å bli med') + '</h2><span class="t-small">' + L('Check their code and approve them under Team.', 'Sjekk koden deres og godkjenn dem under Team.') + '</span></a>';
     if (sees('meet') && pageOn('meet')) {
@@ -901,6 +901,17 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return '<div class="t-card t-welcome"><div class="t-whead"><h2>' + L('Welcome to ', 'Velkommen til ') + esc(S.me.team.name) + '</h2><button class="t-btn sm ghost" type="button" data-act="welcomeOk">' + L('Got it', 'Skjønner') + '</button></div><p class="t-small">' + L('Everything here is encrypted in your browser – the server never sees what you write.', 'Alt her krypteres i nettleseren din – serveren ser aldri det du skriver.') + '</p><ol class="t-wsteps">' +
       steps.map(function (s) { return '<li>' + ic(s[0]) + '<span><b>' + esc(s[1]) + '</b><small>' + esc(s[2]) + '</small></span></li>'; }).join('') + '</ol></div>';
   }
+  /* getting a new team going (JP 2026-12-05, flow): the admin's first steps in order, each ticked from what is really there – buildings, checks,
+     an inspection, the others. It goes away when all are done, or with «Skjul» (kept per team on this device). Nothing is made by itself. */
+  function setupCard() { if (rank() < 3) return ''; var key = 'team.setup.' + S.tid; try { if (localStorage.getItem(key) || (navigator.webdriver && !window.__setupTest)) return ''; } catch (e) { return ''; }
+    var nB = list('bld').length, st = [['bld', L('Add the buildings', 'Legg inn byggene'), L('Everything hangs on them. Import the list you have, or add them one by one.', 'Alt henger på dem. Importer lista du har, eller legg dem inn ett og ett.'), nB > 0, '<button class="t-btn sm" type="button" data-bgimp="open">' + L('Import', 'Importer') + '</button><button class="t-btn ghost sm" type="button" data-act="setupgo" data-k="bygg">' + L('+ New building', '+ Nytt bygg') + '</button>']];
+    if (sees('drift') && pageOn('dr')) st.push(['et', L('Set up the checks', 'Sett opp ettersynene'), L('Fire alarm, lift, ventilation … with how often and who. They remind you before they are due.', 'Brannalarm, heis, ventilasjon … med hvor ofte og hvem. De minner deg på før de forfaller.'), list('ets').length > 0, '<a class="t-btn ghost sm" href="#drift">' + L('Open Operation', 'Åpne Drift') + '</a>']);
+    if (pageOn('insp') && sees('insp')) st.push(['in', L('Do the first inspection', 'Gjør den første befaringen'), L('Its findings become the maintenance plan by themselves.', 'Funnene blir til vedlikeholdsplanen av seg selv.'), list('insp').some(function (x) { return x.d.v === 2; }), '<a class="t-btn ghost sm" href="#insp">' + L('Open Inspections', 'Åpne Befaringer') + '</a>']);
+    st.push(['mem', L('Invite the others', 'Inviter de andre'), L('You choose what each one sees and may change.', 'Du velger hva hver enkelt ser og kan endre.'), (S.members || []).length > 1, '<button class="t-btn ghost sm" type="button" data-act="setupgo" data-k="members">' + L('Open Members', 'Åpne Medlemmer') + '</button>']);
+    var left = st.filter(function (x) { return !x[3]; }); if (!left.length) return '';
+    var nx = left[0][0];
+    return '<div class="t-card t-setup"><div class="t-whead"><h2>' + L('Get going', 'Kom i gang') + ' <small class="t-small">' + L((st.length - left.length) + ' of ' + st.length + ' done', (st.length - left.length) + ' av ' + st.length + ' gjort') + '</small></h2><button class="t-btn sm ghost" type="button" data-act="setupOk">' + L('Hide', 'Skjul') + '</button></div><ol class="t-setupl">' +
+      st.map(function (x, i) { return '<li class="' + (x[3] ? 'done' : x[0] === nx ? 'now' : '') + '"><span class="t-setupn" aria-hidden="true">' + (x[3] ? '✓' : i + 1) + '</span><span class="grow"><b>' + esc(x[1]) + '</b>' + (x[3] ? '' : '<small>' + esc(x[2]) + '</small>') + '</span>' + (x[0] === nx ? '<span class="t-setupb">' + x[4] + '</span>' : '') + '</li>'; }).join('') + '</ol></div>'; }
   function meetingCard(m) {
     var open = actions().filter(function (a) { return a.d.meeting === m.id && !a.d.done; }).length;
     var who = (m.d.att || []).length + (lines(m.d.guests).length);
@@ -3010,6 +3021,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         '<div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button></div>'); return; }
     if (a === 'upprojgo') { await linkToProject(t.dataset.lid, t.dataset.pid); return; }
     if (a === 'uprm') { if (!(await sure(L('Remove this file from the list? If it was kept, it stays in the shared files.', 'Fjerne denne filen fra listen? Er den lagt til, blir den liggende i de delte filene.')))) return; t.disabled = true; try { await api('uprm', { method: 'POST', body: { lid: t.dataset.lid, fids: [t.dataset.fid] } }); toast(L('Removed', 'Fjernet')); draw(); } catch (x) { t.disabled = false; toast(failMsg(x)); } return; }
+    if (a === 'setupOk') { try { localStorage.setItem('team.setup.' + S.tid, '1'); } catch (x) {} draw(); return; }
+    if (a === 'setupgo') { S.setTab = t.dataset.k; settingsSheet(); return; }
     if (a === 'welcomeOk') { try { localStorage.setItem('team.welcome.' + S.tid, '1'); } catch (x) {} draw(); return; }
     if (a === 'updel') { var ld = S.recs[t.dataset.id]; if (!ld || !ld.d || !(await sure(L('Delete this upload link and everything that came in on it? Files you kept stay in the shared files.', 'Slette denne opplastingslenken og alt som kom inn med den? Filer du har lagt til, blir liggende i de delte filene.')))) return; try { await api('uprm', { method: 'POST', body: { lid: ld.d.lid, all: true } }); await delRec(ld.id, L('Upload link', 'Opplastingslenke')); toast(L('Deleted', 'Slettet')); draw(); } catch (x) { toast(failMsg(x)); } return; }
     if (a === 'upkeepall') { t.disabled = true; await keepUploads(t.dataset.fids.split(',')); return; }

@@ -23,6 +23,13 @@ const B1 = 'bdnext00aaaaaaa1', B2 = 'bdnext00aaaaaaa2', B3 = 'bdnext00aaaaaaa3';
   await own.goto(U); await own.waitForSelector('form[data-form=setup]');
   await own.type('input[name=name]', 'Owner'); await own.type('input[name=pass]', 'owner-pass-1'); await own.type('input[name=pass2]', 'owner-pass-1');
   await own.click('button[type=submit]'); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
+  /* ---- a new team: the admin's first steps ---- */
+  await own.evaluate(() => { window.__setupTest = true; location.hash = '#overview'; window.__team.lastHtml = ''; }); await own.evaluate(() => { location.hash = '#act'; }); await sl(300); await own.evaluate(() => { location.hash = '#overview'; });
+  check(await until(own, () => { const c = document.querySelector('.t-setup'); return c && /Kom i gang/.test(c.textContent) && /0 av 4 gjort/.test(c.textContent) && c.querySelectorAll('.t-setupl li').length === 4; }), 'a new team’s admin sees «Kom i gang» with four steps');
+  check(await own.evaluate(() => { const li = document.querySelector('.t-setupl li.now'); return li && /Legg inn byggene/.test(li.textContent) && !!li.querySelector('[data-bgimp="open"]') && document.querySelectorAll('.t-setupl .t-setupb').length === 1; }), 'the first step is the one to do now, with Importer and + Nytt bygg');
+  await own.evaluate(() => document.querySelector('.t-setupl [data-bgimp="open"]').click());
+  check(await until(own, () => /Importer bygg/.test((document.querySelector('.t-sheet.im-sh h2') || {}).textContent || '')), 'Importer opens the import of buildings');
+  await own.evaluate(() => document.querySelector('.im-sh .t-shx').click()); await until(own, () => !document.querySelector('.t-sheet.im-sh:not(.ov-ghost)'));
   await own.evaluate(async (B1, B2, B3) => { const P = window.__teamPut, d = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     await P('bld', B1, { eid: '96001', en: 'Nesteveien 1', bid: '8401', bn: 'Skolen', adr: 'Nesteveien 1', bta: 1000, st: 'ib' });
     await P('bld', B2, { eid: '96001', en: 'Nesteveien 1', bid: '8402', bn: 'Hallen', adr: 'Nesteveien 3', bta: 600, st: 'ib' });
@@ -37,6 +44,19 @@ const B1 = 'bdnext00aaaaaaa1', B2 = 'bdnext00aaaaaaa2', B3 = 'bdnext00aaaaaaa3';
     await P('insp', 'innext0000000003', { v: 2, name: 'Roligveien 2', bld: B3, bid: '8403', date: d(-60), st: 'done', by: 'owner@x.no', revs: [], parts: [] });
   }, B1, B2, B3);
 
+  await own.evaluate(() => { location.hash = '#act'; }); await sl(300); await own.evaluate(() => { location.hash = '#overview'; });
+  check(await until(own, () => { const c = document.querySelector('.t-setup'); return c && /3 av 4 gjort/.test(c.textContent) && document.querySelectorAll('.t-setupl li.done').length === 3 && /Inviter de andre/.test(document.querySelector('.t-setupl li.now').textContent); }), 'the steps tick themselves from what is there – only inviting is left');
+  await own.evaluate(() => document.querySelector('[data-act="setupOk"]').click());
+  check(await until(own, () => !document.querySelector('.t-setup')), '«Skjul» takes the card away');
+  /* ---- Drift: search on the rows, and an empty list that offers the way in ---- */
+  await own.evaluate(() => { location.hash = '#drift=et'; }); await until(own, () => !!document.querySelector('#fdRoot [data-fdq]') && document.querySelectorAll('#fdRoot .fd-tr.fd-click').length === 3);
+  await own.type('#fdRoot [data-fdq]', 'heis');
+  check(await until(own, () => { const v = [...document.querySelectorAll('#fdRoot .fd-tr.fd-click')].filter(r => !r.hidden); return v.length === 1 && /Heis/.test(v[0].textContent) && document.activeElement.matches('[data-fdq]'); }), 'typing in the search leaves the rows that match – and the cursor stays');
+  await own.type('#fdRoot [data-fdq]', 'xx'); check(await until(own, () => /Ingenting passer med søket/.test(document.querySelector('#fdRoot').textContent)), 'no match says so');
+  await own.evaluate(() => { const i = document.querySelector('#fdRoot [data-fdq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); });
+  await own.evaluate(() => { location.hash = '#drift=avt'; });
+  check(await until(own, () => { const s = document.querySelector('#fdRoot .t-start'); return s && /Ingen avtaler ennå/.test(s.textContent) && [...s.querySelectorAll('button')].map(b => b.textContent.trim()).join('|') === '+ Ny avtale|Importer'; }), 'an empty list says what it is for and offers + Ny and Importer');
+  check(await own.evaluate(() => { location.hash = '#drift=av'; return true; }) && await until(own, () => { const c = document.querySelector('#fdRoot .fd-chip[aria-pressed="true"]'); if (!c) return false; const cs = getComputedStyle(c), p = document.createElement('div'); p.className = 't-pick'; p.innerHTML = '<label><input type="radio" checked>x</label>'; document.body.appendChild(p); const ps = getComputedStyle(p.firstChild), same = cs.backgroundColor === ps.backgroundColor && cs.borderTopColor === ps.borderTopColor && cs.minHeight === ps.minHeight; p.remove(); return same; }), 'a chosen filter looks the same in Drift as in Oppgaver');
   /* ---- the building's page ---- */
   await own.evaluate(B1 => { location.hash = '#bg=' + B1; }, B1);
   check(await until(own, () => document.querySelectorAll('.t-next .t-nextr').length >= 4 && /tiltak må gjøres nå/.test(document.querySelector('.t-next').textContent), 25000), 'the building has «Neste steg» with what is waiting');
