@@ -622,11 +622,8 @@ R.addEventListener('click',e=>{const t=e.target.closest('button,a');
  else if(t.id==='plFit'){const n=planFit();draw();$('#plMsg').textContent=n.length?`Flyttet ${n.length} tiltak: ${n.join(', ')}. LCC-en over viser hva det koster.`:'Planen holder budsjettet, eller tiltakene kan ikke flyttes mer.'}
  else if(t.id==='plTask'){const ev=events().filter(e=>e.k!=='b'&&e.t<=5);let n=0;const f=byOf(curB);if(!f)return;ev.forEach(e=>{const k=tkKey(e);if(!TKS[k]){TKS[k]={w:H.myName()||'deg',at:Date.now()};n++;H.task(`LCC ${f.e.n} – ${f.b.n}: ${e.p.c} ${e.p.n} – ${e.o.n}`,(2026+e.t)+'-12-31')}});drawPlan();saveSoon();$('#plMsg').textContent=n?`${n} oppgaver lagt i Oppgaver, med frist i tiltaksåret og deg som ansvarlig.`:'Tiltakene de neste 5 årene har oppgaver allerede.'}
  else if(t.id==='unlock'){ST={s:'utkast'};hdr();draw()}
- else if(t.dataset&&t.dataset.repdl){const b=$('#'+t.dataset.repdl);if(b)b.click()}
-else if(t.id==='repPdf'&&!t.__exok){exAsk(()=>{t.__exok=1;t.click();t.__exok=0})}
-  else if(t.id==='repPdf'){const f=byOf(curB);H.pdfPages($$('#rep .a4'),'LCC '+(f?(f.b.adr||f.e.n)+' '+f.b.n:''))}/* a file like the befaring's – no print dialog (JP 2026-12-05 18:13) */
- else if(t.id==='repXls'&&!t.__exok){exAsk(()=>{t.__exok=1;t.click();t.__exok=0})}
- else if(t.id==='repXls'){const f=byOf(curB);if(!f)return;dl(('LCC '+f.e.n+' '+f.b.n).replace(/[^\wæøåÆØÅ -]/g,'')+'.xlsx',lccXlsx())}
+ /* one path for the downloads, top and bottom – never a second .click() on a button inside its own click: the browser ignores it (with no example prices left the question is skipped and the download did nothing – live 2026-12-05) */
+ else if(t.id==='repPdf'||t.id==='repXls'||(t.dataset&&t.dataset.repdl)){const w=t.id||t.dataset.repdl,go=w==='repPdf'?()=>{const f=byOf(curB);H.pdfPages($$('#rep .a4'),'LCC '+(f?(f.b.adr||f.e.n)+' '+f.b.n:''))}:()=>{const f=byOf(curB);if(!f)return;dl(('LCC '+f.e.n+' '+f.b.n).replace(/[^\wæøåÆØÅ -]/g,'')+'.xlsx',lccXlsx())};if(t.__exok)go();else exAsk(go)}
  else if(t.id==='impBtn'){$('#impFile').click()}
  else if(t.id==='impTpl'){dl('LCC-mal.csv',TPL,'text/csv;charset=utf-8')}
  else if(t.id==='nbGo'){nbGo()}

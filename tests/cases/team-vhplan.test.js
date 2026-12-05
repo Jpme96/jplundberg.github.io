@@ -113,7 +113,7 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   if (process.env.DBG) console.log(await own.evaluate(() => { const g = (q, p) => { const e = document.querySelector(q); if (!e) return q + ' none'; const c = getComputedStyle(e); return q + ' ' + p.map(x => x + '=' + c[x]).join(' ') + ' rect=' + JSON.stringify(e.getBoundingClientRect()); }; return [g('.vh-pen', ['borderTopWidth', 'borderTopStyle', 'backgroundColor']), g('.vh-budl', ['borderTopWidth', 'borderTopStyle', 'position', 'bottom']), g('.vh-lnk', ['borderTopWidth']), [...document.styleSheets].map(x => x.href).join(',')].join('\n'); }));
   /* the LCC's choice */
   await own.evaluate(BLD => { location.hash = '#lcc=' + BLD + '&a'; }, BLD);
-  await until(own, () => !!document.querySelector('#lccRoot [data-step="1"]'), 20000);
+  await until(own, () => !!document.querySelector('#lccRoot [data-step="1"]') && !!document.querySelector('#lccRoot [data-tab="alt"]'), 20000);
   await own.evaluate(() => { document.querySelector('#lccRoot [data-step="1"]').click(); document.querySelector('#lccRoot [data-tab="alt"]').click(); });
   await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(x => /255/.test(x.textContent)), 20000);
   await own.evaluate(() => [...document.querySelectorAll('#partList [data-sel]')].find(x => /255/.test(x.textContent)).click());

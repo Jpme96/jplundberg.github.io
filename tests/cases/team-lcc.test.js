@@ -188,9 +188,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   const nA4 = await own.evaluate(() => document.querySelectorAll('#rep .a4').length);
   if (nA4) { /* the downloads are also on top of the report – the 11 pages put the only button 12,000 px down (live 2026-12-05) */
     const top = await own.evaluate(async () => { window.scrollTo(0, 0); const t = document.querySelector('#lccRoot [data-repdl="repPdf"]'), r = document.getElementById('rep'); if (!t) return null; const o = { above: t.getBoundingClientRect().bottom <= r.getBoundingClientRect().top + 1, xls: !!document.querySelector('#lccRoot [data-repdl="repXls"]') };
-      t.click(); await new Promise(r => setTimeout(r, 600)); const k = document.querySelector('.ask-ok'); o.ask = !!k; if (k) k.click(); return o; });
+      const A = window.Ask; window.Ask = null; t.click(); window.Ask = A;   /* no question (as when every price is your own): the download must still start – a button re-clicked inside its own click does nothing */
+      await new Promise(r => setTimeout(r, 600)); o.ask = !!document.querySelector('.ask-ok'); return o; });
     check(top && top.above && top.xls, 'LCC: «Last ned PDF» and Excel sit above the report as well');
-    if (top && !top.ask) await own.evaluate(() => { window.__exDirect = 1; });
     await own.evaluate(() => { window.print = () => { window.__printedLcc = 1; }; });
     const t0 = Date.now(); let ok = false; while (Date.now() - t0 < 90000 && !ok) { ok = await own.evaluate(n => { const v = document.getElementById('ppView'); return !!v && /^LCC .*\.pdf$/.test(v.querySelector('b').textContent) && v.querySelectorAll('figure img').length === n; }, nA4); if (!ok) await new Promise(r => setTimeout(r, 300)); }
     check(ok && await own.evaluate(() => !window.__printedLcc), 'the LCC report is made as a PDF file with every A4 page (' + nA4 + '), and nothing is printed');
