@@ -163,6 +163,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function rank() { return S.me && S.me.member ? ROLES.indexOf(S.me.member.role) : -1; }
   function nameOf(em) { if (!em) return '—'; if (S.me && em === S.me.email) return L('You', 'Deg'); for (var i = 0; i < S.members.length; i++) if (S.members[i].email === em) return S.members[i].name; return em.split('@')[0]; }
   var toastT = 0;
+  function toastOff() { var el = document.getElementById('toast'); if (el) el.classList.remove('on'); clearTimeout(toastT); }   /* «Lager PDF-en …» lay over the finished PDF */
   function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.classList.remove('undo'); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 3200); }
   /* a delete is asked first and can be undone right after (JP 2026-11-24 21:56): the message gets an Angre button for 8 s */
   function undoToast(t, fn) { var el = document.getElementById('toast'); el.innerHTML = ''; el.appendChild(document.createTextNode(t + ' '));
@@ -709,7 +710,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'eaa84c1924de';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'a066d394d335';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -888,7 +889,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     out += next ? meetingCard(next) : '<div class="t-card"><p class="t-empty">' + L('No meetings yet.', 'Ingen møter ennå.') + '</p>' + (canA('meet') ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>'; }
     if (sees('act') && pageOn('act')) {
     out += '<p class="t-h"><span>' + L('My open actions', 'Mine åpne oppgaver') + '</span><span>' + mine.length + '</span></p>';
-    out += mine.length ? actionList(mine) : '<p class="t-empty">' + L('Nothing open for you.', 'Ingenting åpent for deg.') + '</p>'; }
+    out += mine.length ? actionList(mine.slice(0, 8)) + (mine.length > 8 ? '<a class="t-nxmore t-nxlink" href="#actions">' + L('All ' + mine.length + ' in Actions ›', 'Alle ' + mine.length + ' i Oppgaver ›') + '</a>' : '') : '<p class="t-empty">' + L('Nothing open for you.', 'Ingenting åpent for deg.') + '</p>'; }
     out += '</div><div class="t-col">' + needCard() + (sees('docs') ? projectsCard() : '') + (sees('insp') ? inspCard() : '') + '</div></div>';   /* two columns on a computer (JP 2026-11-17 11:43) */
     return out;
   }
@@ -2367,7 +2368,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function nextRow(x, id) { var inner = '<span class="t-dot' + (x.c ? ' ' + x.c : '') + '"></span><span class="grow">' + esc(x.t) + '</span>' + (x.href || x.act ? '<span class="t-nextgo" aria-hidden="true">›</span>' : '');
     return '<li>' + (x.href ? '<a class="t-nextr" href="' + esc(x.href) + '">' + inner + '</a>' : x.act ? '<button class="t-nextr" type="button" data-act="' + x.act + '" data-id="' + id + '">' + inner + '</button>' : '<span class="t-nextr">' + inner + '</span>') + '</li>'; }
   function bldNextCard(id) { var N = bldNext(id);
-    return '<section class="t-card t-next"><p class="t-h">' + L('Next step', 'Neste steg') + '</p>' + (N.length ? '<ul class="t-nextl">' + N.slice(0, 6).map(function (x) { return nextRow(x, id); }).join('') + '</ul>' + (N.length > 6 ? '<p class="t-small">' + L('… and ' + (N.length - 6) + ' more', '… og ' + (N.length - 6) + ' til') + '</p>' : '') : '<p class="t-small">' + L('Nothing is waiting for this building.', 'Ingenting venter på dette bygget.') + '</p>') + '</section>'; }
+    return '<section class="t-card t-next"><p class="t-h">' + L('Next step', 'Neste steg') + '</p>' + (N.length ? '<ul class="t-nextl">' + N.slice(0, NXA.b === id ? 99 : 6).map(function (x) { return nextRow(x, id); }).join('') + '</ul>' + (N.length > 6 ? '<button type="button" class="t-nxmore" data-nxall="' + id + '">' + (NXA.b === id ? L('Show fewer', 'Vis færre') : L('Show all ' + N.length, 'Vis alle ' + N.length)) + '</button>' : '') : '<p class="t-small">' + L('Nothing is waiting for this building.', 'Ingenting venter på dette bygget.') + '</p>') + '</section>'; }
   /* Oversikt: the buildings where something is overdue or about to be – yours first when you are responsible for any (bld.resp) */
   function needCard() { if (!(lccSees() || sees('drift') || sees('insp'))) return ''; var B = list('bld').filter(function (r) { return r.d.st !== 'so' && r.d.st !== 'rv'; }); if (!B.length) return '';
     if ((sees('drift') && pageOn('dr') && !window.TeamFd) || (planOn() && !window.TeamVh)) { Promise.all([sees('drift') && pageOn('dr') ? fdLoad() : 0, planOn() ? planLoad() : 0]).then(function () { if (S.tab() === 'overview') { S.lastHtml = ''; draw(); } }); return ''; }
@@ -2375,8 +2376,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       .sort(function (a, c) { return a[1][0].p - c[1][0].p || c[1].length - a[1].length; });
     var out = '<p class="t-h"><span>' + (own ? L('Your buildings that need something', 'Byggene dine som trenger noe') : L('Buildings that need something', 'Bygg som trenger noe')) + '</span><span>' + rows.length + '</span></p>';
     if (!rows.length) return out + '<p class="t-empty">' + (own ? L('Nothing overdue or due soon on your buildings.', 'Ingenting forfalt eller nært forestående på byggene dine.') : L('Nothing overdue or due soon.', 'Ingenting forfalt eller nært forestående.')) + '</p>';
-    return out + '<div class="t-card t-need"><ul class="t-nextl">' + rows.slice(0, 6).map(function (x) { var r = x[0], N = x[1]; return '<li><a class="t-nextr" href="#bg=' + r.id + '"><span class="t-dot' + (N[0].c ? ' ' + N[0].c : '') + '"></span><span class="grow"><b>' + esc(bTitle(r.d)) + '</b><small>' + esc(N[0].t + (N.length > 1 ? L(' · + ' + (N.length - 1) + ' more', ' · + ' + (N.length - 1) + ' til') : '')) + '</small></span><span class="t-nextgo" aria-hidden="true">›</span></a></li>'; }).join('') + '</ul>' +
-      (rows.length > 6 ? '<p class="t-small">' + L('… and ' + (rows.length - 6) + ' more buildings', '… og ' + (rows.length - 6) + ' bygg til') + '</p>' : '') + '</div>'; }
+    return out + '<div class="t-card t-need"><ul class="t-nextl">' + rows.slice(0, NXA.n ? 99 : 6).map(function (x) { var r = x[0], N = x[1]; return '<li><a class="t-nextr" href="#bg=' + r.id + '"><span class="t-dot' + (N[0].c ? ' ' + N[0].c : '') + '"></span><span class="grow"><b>' + esc(bTitle(r.d)) + '</b><small>' + esc(N[0].t + (N.length > 1 ? L(' · + ' + (N.length - 1) + ' more', ' · + ' + (N.length - 1) + ' til') : '')) + '</small></span><span class="t-nextgo" aria-hidden="true">›</span></a></li>'; }).join('') + '</ul>' +
+      (rows.length > 6 ? '<button type="button" class="t-nxmore" data-nxall="need">' + (NXA.n ? L('Show fewer', 'Vis færre') : L('Show all ' + rows.length + ' buildings', 'Vis alle ' + rows.length + ' bygg')) + '</button>' : '') + '</div>'; }
+  /* «… og 5 bygg til» was only text – the rest could not be opened (live 2026-12-06) */
+  var NXA = { b: '', n: 0 };
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-nxall]'); if (!t) return; var v = t.getAttribute('data-nxall'); if (v === 'need') NXA.n = NXA.n ? 0 : 1; else NXA.b = NXA.b === v ? '' : v; draw(); });
   /* the building's documentation per NS code (Dokumentasjon i ringen, JP 2026-12-04): approved FDV, delivered but not approved, and – most important – findings and tiltak with no FDV; the next befaring reads from here */
   function bldDocCard(id, ins0) { var dl = docLinesB(id), by = {}, nm = function (c) { return (window.TeamInsp && window.TeamInsp.ns3 && window.TeamInsp.ns3(c)) || (c.length === 3 ? '' : nsName(c)) || ''; };   /* the three-digit part's own name (nsName gave the two-digit group: 255 read «Dekker») */
     dl.forEach(function (l) { var c = String(l.code).slice(0, 3); if (!c) return; by[c] = by[c] || { c: c, ls: [], tg: null, tk: 0 }; });
@@ -2503,7 +2507,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var pdfOn = false;
   function pdfFlow(html, cls, title) { if (pdfOn) return Promise.resolve(null); pdfOn = true; docsReady(); toast(L('Making the PDF …', 'Lager PDF-en …')); var tn = (S.me && S.me.team && S.me.team.name) || '';
     return docsP.then(function () { return window.FdvPdf.html('<div class="vh-rep ' + (cls || '') + '">' + html + '</div>', (tn ? tn + ' · ' : '') + title, pdfName(title) + '.pdf', { bar: pdfAcc(), head: title }); })
-      .then(function (f) { pdfOn = false; window.PagedPdf.view(f); return f; }, function () { pdfOn = false; return pdfFail(); }); }
+      .then(function (f) { pdfOn = false; toastOff(); window.PagedPdf.view(f); return f; }, function () { pdfOn = false; return pdfFail(); }); }
   function pdfPages(els, title) { if (pdfOn || !els || !els.length) return Promise.resolve(null); pdfOn = true; docsReady(); toast(L('Making the PDF …', 'Lager PDF-en …'));
     var de = document.documentElement, back = function () { de.__pdf = 0; de.style.zoom = ''; de.classList.remove('t-pdfing'); if (window.__teamFit) window.__teamFit(); pdfOn = false; };
     return docsP.then(function () { var v = (window.PagedPdf && window.PagedPdf.vendor) || '/dc/vendor/'; return Promise.all([window.jspdf ? 1 : loadJs(v + 'jspdf.umd.min.js?v=2.5.2'), window.html2canvas ? 1 : loadJs(v + 'html2canvas.min.js?v=1.4.1')]); })
@@ -2511,7 +2515,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         return els.reduce(function (pr, el, i) { return pr.then(function () { return new Promise(function (ok) { setTimeout(ok, 0); }); }).then(function () {
           return window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }); }).then(function (cv) {
             var w = 210, h = cv.height / cv.width * 210; if (h > 297) { w = 210 * 297 / h; h = 297; } var du = cv.toDataURL('image/jpeg', .9); imgs.push(du); if (i) pdf.addPage(); pdf.addImage(du, 'JPEG', (210 - w) / 2, 0, w, h, undefined, 'FAST'); cv.width = cv.height = 0; }); }, Promise.resolve())
-          .then(function () { var f = new File([pdf.output('blob')], pdfName(title) + '.pdf', { type: 'application/pdf' }); f._pages = imgs.length; f._imgs = imgs; f._foot = ''; back(); window.PagedPdf.view(f); return f; }); })
+          .then(function () { var f = new File([pdf.output('blob')], pdfName(title) + '.pdf', { type: 'application/pdf' }); f._pages = imgs.length; f._imgs = imgs; f._foot = ''; back(); toastOff(); window.PagedPdf.view(f); return f; }); })
       .catch(function () { back(); return pdfFail(); }); }
   function lccHost() {
     return { pdf: pdfFlow, pdfPages: pdfPages, recs: function () { return S.recs; }, put: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, del: function (id) { return delRec(id); },

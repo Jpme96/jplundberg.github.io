@@ -125,6 +125,18 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   check(await own.evaluate(BLD2 => { const x = Object.values(window.__team.recs).find(r => r.k === 'avt' && !r.del && r.d && r.d.n === 'Service ventilasjon'); return x && x.d.b === BLD2 && x.d.kr === 48000 && x.d.opp === 3 && x.d.from === '2026-01-01' && x.d.to === '2028-12-31'; }, BLD2), 'dates, months and kroner are read');
   await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
 
+  /* ---- live 2026-12-06: the same agreement on two buildings is two; an ettersyn finds «Heis hovedinngang» from «Heis» and the team's type from its words ---- */
+  await open('avt', 'avt'); await up(file('avtaler2.csv', ['Avtale;Firma;Bygg', 'Renhold dag;Madeup Rent;8201', 'Renhold dag;Madeup Rent;8202'].join('\n')));
+  await until(own, () => /Kolonner|Kontroll/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); if (await own.evaluate(() => /Kolonner/.test(document.querySelector('.im-sh .im-steps .on').textContent))) await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
+  check((await tiles()).join(',') === '2,0,0', 'the same agreement and firm on two buildings is two agreements – got ' + (await tiles()).join(','));
+  await own.evaluate(() => { const x = document.querySelector('.t-sheet.im-sh .t-shx, .t-sheet.im-sh [data-im="back"]'); }); await own.keyboard.press('Escape'); await new Promise(r => setTimeout(r, 400)); await own.evaluate(() => { const s = document.querySelector('.t-sheetbg'); if (s && document.querySelector('.t-sheet.im-sh')) { const x = document.querySelector('.t-sheet.im-sh .t-shx'); if (x) x.click(); } }); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
+  await own.evaluate(BLD2 => window.__teamPut('anl', 'animport0heis001', { b: BLD2, c: '621.001', n: 'Heis hovedinngang', p: '', y: 2015, life: 30, tg: '', tgdt: '', src: 'man', note: '' }), BLD2); await until(own, () => !!window.__team.recs.animport0heis001);
+  await open('et', 'et'); await up(file('ettersyn2.csv', ['Bygg;Ettersyn;Anlegg', '8202;Periodisk kontroll av heis;Heis'].join('\n')));
+  await until(own, () => /Kolonner|Kontroll/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); if (await own.evaluate(() => /Kolonner/.test(document.querySelector('.im-sh .im-steps .on').textContent))) await click('next'); await until(own, () => !!document.querySelector('.im-sh [data-im="run"]')); await click('run'); await until(own, () => !!document.querySelector('.im-sh .im-fin'));
+  check(await own.evaluate(() => { const e = Object.values(window.__team.recs).find(r => r && r.k === 'ets' && !r.del && r.d && r.d.n === 'Periodisk kontroll av heis'); return !!e && e.d.a === 'animport0heis001' && e.d.typ === 'heis'; }), 'the ettersyn is linked to the one anlegg whose name starts with «Heis», and gets the team\'s type «Heis – periodisk kontroll»');
+  await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
+
+  check(await own.evaluate(BLD2 => { const P = window.TeamFd.regParts(BLD2) || [], h = P.find(p => p.c === '621.001'); return !!h && h.n === 'Heis hovedinngang' && h.an === '621.001' && P.every(p => p.c !== '621'); }, BLD2), 'a befaring started from the register keeps an anlegg\'s own number and name (621.001 Heis hovedinngang)');
   /* ---- Avvik: always new, as tasks ---- */
   check(await open('av', 'av'), 'Avvik has Importer');
   await up(file('avvik.csv', ['Avvik;Bygg;Alvorlighet;Hvor;Frist', 'Løs himlingsplate;8201;lav;Gang 2. etg;01.02.2027', 'Løs himlingsplate;8201;Høy;Gang 2. etg;'].join('\n')));
