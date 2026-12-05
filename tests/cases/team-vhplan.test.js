@@ -100,6 +100,14 @@ const rowOf = c => [...document.querySelectorAll('.vh-trow')].find(r => (r.query
   const moved = await own.evaluate(() => document.querySelector('.vh-fit [data-vhfitmv]:checked').dataset.vhfitmv);
   await own.evaluate(() => { document.querySelector('[data-vhfitgo]').click(); window.__vhFit = null; });
   check(await until(own, a => { const eds = Object.values(window.__team.recs).filter(r => r.k === 'lcc' && !r.del).map(r => (r.d.vp || {}).ed || {}); return eds.some(e => e[a[0]] && e[a[0]].y >= a[1] + 4) && !document.querySelector('.vh-fit'); }, 10000, [moved, Y0]), '«Flytt» sets the plan’s own year on the ticked tiltak only');
+  /* as few moves as it takes (live walk 2026-12-05): 150 000 in a year with 100 000 to spend – the 50 000 one alone, not two */
+  await own.evaluate(k => { const m = (key, o) => Object.assign({ key, code: '3' + o.n, part: 'Post ' + o.n, a: 'Tiltak ' + o.n, yy: 2, y: 2, w: 0, tg: 1, st: 'plan' }, o);
+    window.__vhFit = [m(k[0], { n: 1, kr: 40000 }), m(k[1] || 'y|1', { n: 2, kr: 50000 }), m('y|2', { n: 3, kr: 60000, st: 'ord' })]; }, keys);
+  await own.evaluate(() => document.querySelector('[data-vhfit]').click()); await until(own, () => !!document.querySelector('.vh-fit [data-vhfitmv]'));
+  const one = await own.evaluate(() => [...document.querySelectorAll('.vh-fit .vh-fitr')].map(r => r.textContent.replace(/\s+/g, ' ')));
+  check(one.length === 1 && /Post 2/.test(one[0]), 'one move when one is enough – ' + JSON.stringify(one));
+  await own.evaluate(() => { window.__vhFit = null; document.querySelector('.t-sheet [data-act="close"]').click(); }); await until(own, () => !document.querySelector('.vh-fit'));
+  check(await own.evaluate(() => { const r = [...document.querySelectorAll('.vh-trow')].find(x => /TG ?3/.test(x.textContent)); return !r || !r.querySelector('[data-vhwait]'); }), 'a TG 3 tiltak is never offered «Vent 3 år»');
   check(await own.evaluate(() => /Dagens kroner, ekskl\. mva/.test(document.querySelector('.vh-kr0').textContent)), 'today’s kroner is said under the chart');
   await shot(own, 'plan');
   if (process.env.DBG) console.log(await own.evaluate(() => { const g = (q, p) => { const e = document.querySelector(q); if (!e) return q + ' none'; const c = getComputedStyle(e); return q + ' ' + p.map(x => x + '=' + c[x]).join(' ') + ' rect=' + JSON.stringify(e.getBoundingClientRect()); }; return [g('.vh-pen', ['borderTopWidth', 'borderTopStyle', 'backgroundColor']), g('.vh-budl', ['borderTopWidth', 'borderTopStyle', 'position', 'bottom']), g('.vh-lnk', ['borderTopWidth']), [...document.styleSheets].map(x => x.href).join(',')].join('\n'); }));

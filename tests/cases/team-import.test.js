@@ -22,6 +22,7 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   await own.setViewport({ width: 1440, height: 800 });
   await own.setCookie({ name: 'who', value: encodeURIComponent('owner@x.no'), domain: 'localhost', path: '/' });
   own.on('pageerror', e => errs.push(e.message));
+  const dels = []; own.on('request', r => { if (/\/api\/rec$/.test(r.url()) && r.method() === 'PUT') { try { const j = JSON.parse(r.postData() || '{}'); if (j.del) dels.push(j); } catch (e) {} } });
   await own.evaluateOnNewDocument(() => { localStorage.setItem('team.lang', 'nb'); });
   await own.goto(U); await own.waitForSelector('form[data-form=setup]');
   await own.type('input[name=name]', 'Owner'); await own.type('input[name=pass]', 'owner-pass-1'); await own.type('input[name=pass2]', 'owner-pass-1');
@@ -66,8 +67,9 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   check(await own.evaluate(BLD2 => { const R = Object.values(window.__team.recs).filter(r => r.k === 'anl' && !r.del && r.d); const h = R.find(r => r.d.n === 'Heis hovedinngang'), a2 = R.find(r => r.d.n === 'Aggregat 2'), old = R.find(r => r.d.n === 'Aggregat 1'), br = R.find(r => r.d.n === 'Brannsentral');
     return h && h.d.b === BLD2 && h.d.y === 2015 && a2 && a2.d.tg === 2 && a2.d.life === 25 && a2.d.note === 'Filter; byttet' && old.d.p === 'Gammel vifte' && br && br.d.b === BLD2; }, BLD2), 'the values land in the right fields, a building is found by number or name, and the one already there is untouched');
   check(await own.evaluate(() => { const m = localStorage.getItem('team.imp.' + window.__team.tid + '.anl') || ''; return /bygning/.test(m) && !/Rådhuset|Aggregat|Importveien|8201/i.test(m); }), 'only the headings are remembered, never the content');
-  await click('undo');
+  dels.length = 0; await click('undo');
   check(await until(own, () => /Importen er angret/.test((document.querySelector('.im-sh .im-fin') || {}).textContent || '')) && await n('anl') === before, 'Angre takes the whole import back');
+  check(dels.length >= 1 && dels.every(j => j.nq === 1), 'and as quietly as the import itself – no push to the others (' + dels.length + ')');
   await click('fin'); await until(own, () => !document.querySelector('.t-sheet.im-sh'));
 
   /* ---- the same file again: straight to Check, and Oppdater ---- */

@@ -2000,3 +2000,6 @@ html.t-pdfing .lcx .a4 { box-shadow: none !important; border: 0 !important; }
 .t-binmain small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
 .t-binacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 620px) { .t-binrow { grid-template-columns: minmax(0, 1fr); } .t-binacts { justify-content: flex-start; } }
+
+/* a field a form is waiting for */
+.t-inv { outline: 2px solid var(--bad, #a3262a); outline-offset: 1px; }

@@ -148,7 +148,7 @@
       else { const old = JSON.parse(JSON.stringify(x.old.d)), d = sp.make(x.v, JSON.parse(JSON.stringify(x.old.d))); if (same(old, d)) { R.skip++; continue; } if (await put(x.old.id, d)) R.upd.push([x.old.id, old]); else { R.fail = true; break; } } }
     remember(); I.res = R; I.busy = false; I.st = 3; draw(); if (sp.after) sp.after(); }
   async function undo() { const R = I && I.res, sp = I && I.spec; if (!R || R.undone) return; R.undone = true; const put = sp.put || ((id, d) => H.putQ(sp.kind, id, d));
-    if (R.undoFn) await R.undoFn(); else { for (const id of R.made) await H.del(id); for (const u of R.upd) await put(u[0], u[1]); } if (sp.after) sp.after(); }
+    if (R.undoFn) await R.undoFn(); else { for (const id of R.made) await (H.delQ || H.del)(id);   /* quietly, like the import itself – its Angre told the others (live walk 2026-12-05) */ for (const u of R.upd) await put(u[0], u[1]); } if (sp.after) sp.after(); }
   async function sheetDl(name, rows, widths) { await H.lccReady(); if (!window.TeamLcc || !window.TeamLcc.xlsx) { H.toast(L('Excel could not be made.', 'Excel kunne ikke lages.')); return; }
     window.TeamLcc.dl(name, window.TeamLcc.xlsx([{ name: L('Import', 'Import'), cols: widths, freeze: [0, 1], rows }])); }
   function fname(s) { return String(s).replace(/[\\/:*?"<>|,;]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100); }

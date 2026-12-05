@@ -52,7 +52,11 @@ const live = el => el && !el.closest('.ov-ghost');
   check(await until(own, () => !!document.querySelector('.t-sheet [data-fd="anedit"]')), 'a row opens the component');
   await own.evaluate(() => document.querySelector('.t-sheet [data-fd="anedit"]').click());
   await until(own, () => !!document.querySelector('form[data-fdform="an"]'));
+  /* live walk 2026-12-05: a form that lacks something says what, and a save says it was saved */
+  await own.evaluate(() => { const f = document.querySelector('form[data-fdform="an"]'); f.dataset.n0 = f.n.value; f.n.value = ''; f.querySelector('[type=submit]').click(); });
+  check(await until(own, () => /Fyll ut|Fill in/.test(document.getElementById('toast').textContent) && document.querySelector('form[data-fdform="an"] [name=n]').classList.contains('t-inv'), 5000), 'an empty required field is named and marked');
   await own.evaluate(() => { const f = document.querySelector('form[data-fdform="an"]'); f.n.value = 'Aggregat 1'; f.p.value = 'Testvifte TV-09'; f.y.value = '2001'; f.querySelector('[type=submit]').click(); });
+  check(await until(own, () => /Lagret|Saved/.test(document.getElementById('toast').textContent), 8000), 'saving says «Lagret»');
   check(await until(own, () => /Aggregat 1/.test(document.querySelector('#fdRoot .fd-an').textContent) && /over levetiden|år igjen/.test(document.querySelector('#fdRoot .fd-an').textContent)), 'the component keeps its product and year, and says the lifetime left');
   await shot(own, 'anlegg');
   /* Ettersyn: from the team's list, mark done with a report and an avvik */

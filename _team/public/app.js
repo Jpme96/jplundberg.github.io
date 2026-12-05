@@ -654,11 +654,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       toast(failMsg(err)); return false;
     }
   }
-  async function delRec(id, sum, bn) {   /* bn: the whole thing this goes with (a befaring's finding) – it follows it into the papirkurv */
+  async function delRec(id, sum, bn, nq) {   /* bn: the whole thing this goes with (a befaring's finding) – it follows it into the papirkurv */
     var cur = S.recs[id]; if (!cur) return false; BIN.at = 0;   /* the papirkurv is read again next time it is shown */
     if (cur.reg) return regPut(id, null, true);
     var e = S.me.team.epoch, sm = undefined;   /* no change log (JP 2026-11-24 22:57) */
-    try { var res = await api('rec', { method: 'PUT', body: Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {}) }); cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
+    try { var res = await api('rec', { method: 'PUT', body: Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {}, nq ? { nq: 1 } : {}) }); cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
     catch (err) { if (err.offline) { enqueue(Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {})); cur.del = 1; cur.dt = Date.now(); return true; } toast(failMsg(err)); return false; }
   }
 
@@ -705,7 +705,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '6cbd9e77b1f0';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'd10f3f54e3dd';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2353,7 +2353,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function bldInsps(id) { var r = S.recs[id], b = r && r.d ? String(r.d.bid || '') : ''; return list('insp').filter(function (x) { return x.d.v === 2 && (x.d.bld === id || (b && String(x.d.bid || '') === b)); }).sort(function (a, c) { return String(c.d.date || '').localeCompare(String(a.d.date || '')); }); }
   function bldNext(id, lite) { var r = S.recs[id]; if (!r || r.del || !r.d || r.d.st === 'so' || r.d.st === 'rv') return []; var out = [], b = String(r.d.bid || '');
     if (pageOn('insp') && sees('insp')) { var ins = bldInsps(id), go = ins.filter(function (x) { return x.d.st === 'go'; })[0], i0 = ins[0];
-      if (go) { var P = go.d.parts || [], ps = go.d.ps || {}, n = P.filter(function (p) { return ps[p.c] && ps[p.c].st; }).length; out.push({ p: 3, c: 'soon', t: L('An inspection is in progress', 'En befaring er under arbeid') + (P.length ? ' – ' + L(n + ' of ' + P.length + ' parts checked', n + ' av ' + P.length + ' deler sjekket') : ''), href: '#in=' + go.id }); }
+      if (go) { var P = go.d.parts || [], ps = go.d.ps || {}, fc = {}; list('inf').forEach(function (x) { if (x.d && x.d.pi === go.id) fc[String(x.d.code || '')] = 1; }); var n = P.filter(function (p) { return (ps[p.c] && ps[p.c].st) || fc[p.c]; }).length;   /* a part with a finding is checked – as the befaring itself counts (live walk 2026-12-05) */ out.push({ p: 3, c: 'soon', t: L('An inspection is in progress', 'En befaring er under arbeid') + (P.length ? ' – ' + L(n + ' of ' + P.length + ' parts checked', n + ' av ' + P.length + ' deler sjekket') : ''), href: '#in=' + go.id }); }
       else if (!lite && !ins.length) out.push({ p: 9, c: '', t: L('No inspection of this building yet', 'Ingen befaring av dette bygget ennå'), act: canA('insp') ? 'bldnewi' : '' });
       else if (!lite && i0 && i0.d.date && +String(i0.d.date).slice(0, 4) <= new Date().getFullYear() - 5) out.push({ p: 8, c: '', t: L('The last inspection is from ', 'Siste befaring er fra ') + String(i0.d.date).slice(0, 4), act: canA('insp') ? 'bldnewi' : '' }); }
     if (planOn() && window.TeamVh && window.TeamVh.sumFor) { var s = window.TeamVh.sumFor(id); if (s && s.n0) out.push({ p: 2, c: 'bad', t: L(s.n0 + ' tiltak must be done now', s.n0 + ' tiltak må gjøres nå') + (s.now ? ' · ' + nf0(s.now) + ' kr' : ''), href: '#lcc=' + id }); }
@@ -2484,7 +2484,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   var impP = null;   /* the one import (imp.js), loaded the first time an import opens */
   function vhHost() { var h = lccHost(); return Object.assign(h, { tabs: function () { return vhTabs('lcc'); }, sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver, bTitle: bTitle, bCount: bCount,
     inspReady: function () { return inspReady() || Promise.resolve(); }, docsReady: function () { docsReady(); return docsP; }, bldProjects: function (b, id) { return b ? bldProjects(b) : []; }, rid: rid, btName: btName, changed: bldChanged, nb: nb, L: L, lccReady: function () { if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; }); return lccP || Promise.resolve(); },   /* the Excel writer lives in lcc.js – the list and the template of every import need it (the register's «Lista (Excel)» did nothing, 2026-12-05) */ bldImp: function (eid, what) { return impRun(bldImpSpec(eid), what, eid && eid !== '-' ? list('bld').filter(function (r) { return String(r.d.eid || '') === String(eid); }) : null); }, tid: function () { return S.tid; }, list: list, nameOf: nameOf, fullName: fullName, members: function () { return S.members || []; }, undo: undoToast,
-    putQ: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, imp: function () { var me = this; if (!impP) impP = loadJs('/imp.js?v=' + BUILD).then(function () { return 0; }, function () { impP = null; }); return (impP || Promise.resolve()).then(function () { if (window.TeamImp) window.TeamImp.host(me); return window.TeamImp; }); } }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
+    putQ: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, delQ: function (id) { return delRec(id, '', undefined, true); }, imp: function () { var me = this; if (!impP) impP = loadJs('/imp.js?v=' + BUILD).then(function () { return 0; }, function () { impP = null; }); return (impP || Promise.resolve()).then(function () { if (window.TeamImp) window.TeamImp.host(me); return window.TeamImp; }); } }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
   function lccMount(el) {
     if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
@@ -3023,6 +3023,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
 
   /* ---------- sheets ---------- */
+  /* a form that lacks something says what (live walk 2026-12-05: it only stayed open) – the first field that is wrong is named and marked */
+  var invT = 0, invN = null;
+  document.addEventListener('invalid', function (e) { var t = e.target; if (!t || !t.closest || !t.closest('.t-sheet, #app')) return;
+    if (invN === null) { var lb = t.closest('label'), nm = lb ? String((lb.firstChild && lb.firstChild.nodeType === 3 ? lb.firstChild.textContent : lb.textContent) || '').replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim().slice(0, 40) : (t.getAttribute('aria-label') || t.placeholder || ''); invN = nm;
+      clearTimeout(invT); invT = setTimeout(function () { toast(invN ? L('Fill in: ', 'Fyll ut: ') + invN : L('Fill in the marked field', 'Fyll ut det merkede feltet')); invN = null; }, 0); }
+    t.classList.add('t-inv'); var off = function () { t.classList.remove('t-inv'); t.removeEventListener('input', off); t.removeEventListener('change', off); }; t.addEventListener('input', off); t.addEventListener('change', off); }, true);
   function openSheet(html, cls) {
     var fromSet = cls !== 'set' && !!(S.sheet && (S.sheet.querySelector('.t-settabs') || S.sheet.__ret));   /* opened from Settings (a person, an invite): closing it goes back there */
     closeSheet(true);

@@ -71,6 +71,8 @@ const B1 = 'bdnext00aaaaaaa1', B2 = 'bdnext00aaaaaaa2', B3 = 'bdnext00aaaaaaa3';
   check(await until(own, B1 => location.hash === '#lcc=' + B1 && !!document.querySelector('.vh-trow'), 20000, B1), 'the tiltak line opens the building’s Vedlikeholdsplan');
   await own.evaluate(B2 => { location.hash = '#bg=' + B2; }, B2);
   check(await until(own, () => /En befaring er under arbeid – 1 av 2 deler sjekket/.test((document.querySelector('.t-next') || {}).textContent || '')), 'a befaring in progress says how far it is');
+  await own.evaluate(() => window.__teamPut('inf', 'ifnext0000000009', { pi: 'innext0000000002', code: '262', tg: 1, kg: 1, text: 'Liten sprekk' }));
+  check(await until(own, () => /En befaring er under arbeid – 2 av 2 deler sjekket/.test((document.querySelector('.t-next') || {}).textContent || '')), 'a part with a finding counts as checked – as the befaring itself counts it');
   check(await own.evaluate(() => /Ingen ettersyn er satt opp/.test(document.querySelector('.t-next').textContent)), 'and a building with no checks says so');
   await own.evaluate(B3 => { location.hash = '#bg=' + B3; }, B3);
   check(await until(own, () => /Ingenting venter på dette bygget/.test((document.querySelector('.t-next') || {}).textContent || '')), 'a building with nothing waiting says that');

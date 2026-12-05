@@ -200,7 +200,7 @@
       '<p class="t-small">' + L('An empty lifetime uses the team’s list (Settings → The team → Lifetimes).', 'Tom levetid bruker teamets liste (Innstillinger → Teamet → Levetider).') + '</p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button></div></form>', 'fd'); }
   async function anSave(f) { var id = f.dataset.id, a = id ? rec(id) : null, d = Object.assign({}, a ? a.d : { src: 'man', at: Date.now() });
     d.b = f.b.value; d.c = f.c.value.trim().slice(0, 10); d.n = f.n.value.trim().slice(0, 120); d.p = f.p.value.trim().slice(0, 160); d.y = /^\d{4}$/.test(f.y.value.trim()) ? +f.y.value.trim() : ''; d.life = +f.life.value || ''; d.note = f.note.value.trim().slice(0, 1000);
-    if (!d.n || !d.b) return; H.busy(f, true); var nid = id || uid('an'); if (await H.putQ('anl', nid, d)) { F.an = d.b; keepF(); H.closeSheet(); draw(); } else H.busy(f, false); }
+    if (!d.n || !d.b) return; H.busy(f, true); var nid = id || uid('an'); if (await H.putQ('anl', nid, d)) { F.an = d.b; keepF(); H.closeSheet(); H.toast(L('Saved', 'Lagret')); draw(); } else H.busy(f, false); }
   async function anDel(id) { var a = rec(id); if (!a) return; if (!(await H.sure(L('Delete the component «' + a.d.n + '»? Its checks stay, without the link.', 'Slette anlegget «' + a.d.n + '»? Ettersynene blir stående, uten koblingen.')))) return;
     var keep = a.d; if (await H.del(id)) { H.closeSheet(); draw(); H.undo(L('Component deleted', 'Anlegg slettet'), function () { H.putQ('anl', id, keep).then(draw); }); } }
 
@@ -229,7 +229,7 @@
     var ok = await H.putQ('ets', id || uid('et'), d), n = 1;
     if (ok && !e && f.all && f.all.checked && d.c) { var others = blds().filter(function (b) { return b.id !== d.b && anls(b.id).some(function (x) { return String(x.d.c).indexOf(String(d.c).slice(0, 2)) === 0; }); });
       for (var i = 0; i < others.length; i++) { var a2 = anls(others[i].id).filter(function (x) { return String(x.d.c).indexOf(String(d.c).slice(0, 2)) === 0; })[0]; if (await H.putQ('ets', uid('et'), Object.assign({}, d, { b: others[i].id, a: a2 ? a2.id : '' }))) n++; } }
-    if (ok) { H.closeSheet(); if (n > 1) H.toast(L(n + ' checks made', n + ' ettersyn laget')); draw(); } else H.busy(f, false); }
+    if (ok) { H.closeSheet(); H.toast(n > 1 ? L(n + ' checks made', n + ' ettersyn laget') : L('Saved', 'Lagret')); draw(); } else H.busy(f, false); }
   async function etDel(id) { var e = rec(id); if (!e) return; if (!(await H.sure(L('Delete the check «' + e.d.n + '»? Its history goes with it.', 'Slette ettersynet «' + e.d.n + '»? Historikken følger med.')))) return;
     var keep = e.d, U = etus(id).map(function (u) { return [u.id, u.d]; }); if (await H.del(id)) { for (var i = 0; i < U.length; i++) await H.del(U[i][0]); H.closeSheet(); draw();
       H.undo(L('Check deleted', 'Ettersyn slettet'), function () { H.putQ('ets', id, keep).then(function () { return Promise.all(U.map(function (u) { return H.putQ('etu', u[0], u[1]); })); }).then(draw); }); } }
@@ -244,7 +244,7 @@
   function doneForm(id) { var e = rec(id); if (!e) return; var d = e.d; DONE = { id: id, files: [] };
     H.sheet('<p class="t-kick">' + L('Mark done', 'Merk utført') + '</p><h2>' + esc(d.n) + '</h2><form class="t-form" data-fdform="done" data-id="' + id + '"><div class="fd-g2"><div>' +
       '<label class="t-lbl">' + L('Date done', 'Utført dato') + '<input name="dt" type="date" required value="' + today() + '"></label>' +
-      '<label class="t-lbl">' + L('Done by', 'Utført av') + '<input name="by" maxlength="80" value="' + esc(d.whoN || (d.who && /@/.test(d.who) ? H.nameOf(d.who) : '') || '') + '" placeholder="' + esc(whoN(e)) + '"></label>' +
+      '<label class="t-lbl">' + L('Done by', 'Utført av') + '<input name="by" maxlength="80" value="' + esc(d.whoN || (d.who && /@/.test(d.who) ? H.fullName(d.who) : '') || (H.myName && H.myName()) || '') + '" placeholder="' + esc(whoN(e)) + '"></label>' +
       '<p class="t-h">' + L('Result', 'Resultat') + '</p><div class="fd-chips">' + [['ok', 'OK'], ['merk', L('OK with a note', 'OK med merknad')], ['avv', L('Deviation', 'Avvik')]].map(function (r, i) { return '<label class="fd-chip fd-rad"><input type="radio" name="res" value="' + r[0] + '"' + (i === 0 ? ' checked' : '') + '>' + r[1] + '</label>'; }).join('') + '</div>' +
       '<label class="t-lbl">' + L('Note', 'Merknad') + '<textarea name="note" rows="2" maxlength="1500"></textarea></label></div><div>' +
       ((d.ck || []).length ? '<p class="t-h">' + L('Checklist', 'Sjekkliste') + '</p>' + d.ck.map(function (c, i) { return '<label class="fd-ckr"><input type="checkbox" name="ck' + i + '" checked> ' + esc(c) + '</label>'; }).join('') : '') +
@@ -287,7 +287,7 @@
   async function avSave(f) { var id = f.dataset.id, a = id ? rec(id) : null, d = Object.assign({ done: false, meeting: '', doc: '', insp: '' }, a ? a.d : {}), an = rec(f.a.value);
     d.text = f.text.value.trim().slice(0, 300); d.owner = f.owner.value; d.due = f.due.value; d.avv = Object.assign({}, d.avv || {}, { b: f.b.value, a: f.a.value, c: an ? an.d.c : (d.avv && d.avv.c) || '', sev: f.sev.value, where: f.where.value.trim().slice(0, 120) }); if (f.typ) d.avv.typ = f.typ.value.slice(0, 60);
     if (f.cost) d.avv.cost = +String(f.cost.value).replace(/[^\d]/g, '') || 0;
-    if (!d.text || !d.avv.b) return; H.busy(f, true); if (await H.putQ('action', id || 'a' + H.rid(), d)) { H.closeSheet(); draw(); } else H.busy(f, false); }
+    if (!d.text || !d.avv.b) return; H.busy(f, true); if (await H.putQ('action', id || 'a' + H.rid(), d)) { H.closeSheet(); H.toast(L('Saved', 'Lagret')); draw(); } else H.busy(f, false); }
   function costAsk(id) { var a = rec(id); if (!a || !a.d.avv) return;
     H.sheet('<h2>' + L('What did it cost?', 'Hva kostet det?') + '</h2><p class="t-small">' + esc(a.d.text) + ' · ' + esc(bName(a.d.avv.b)) + '</p><form class="t-form" data-fdform="cost" data-id="' + id + '"><label class="t-lbl">' + L('Actual cost (kr, excl. VAT)', 'Faktisk kostnad (kr, ekskl. mva)') + '<input name="cost" inputmode="numeric" autocomplete="off"></label><p class="t-small">' + L('Goes into the component’s history and its LCC. You can skip it.', 'Går inn i anleggets historikk og LCC-en. Du kan hoppe over.') + '</p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Skip', 'Hopp over') + '</button><button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button></div></form>', 'fd'); }
   async function costSave(f) { var a = rec(f.dataset.id); if (!a) return; var c = +String(f.cost.value).replace(/[^\d]/g, '') || 0; H.busy(f, true);
@@ -337,7 +337,7 @@
     if (!d.n) return; if (d.from && d.to && d.to < d.from) { err.textContent = L('The end date is before the start.', 'Sluttdatoen er før startdatoen.'); return; }
     H.busy(f, true); var file = f.file.files && f.file.files[0];
     if (file) { err.textContent = L('Sending the file …', 'Sender filen …'); try { var c = await H.send(file); d.f = { fid: c.fid, n: c.n, e: c.e, name: String(file.name).slice(0, 160), type: file.type || '', size: file.size }; } catch (ex) { H.busy(f, false); err.textContent = L('The file could not be sent – check the connection and try again.', 'Filen kunne ikke sendes – sjekk nettet og prøv igjen.'); return; } }
-    if (await H.putQ('avt', id || uid('av'), d)) { H.closeSheet(); draw(); } else H.busy(f, false); }
+    if (await H.putQ('avt', id || uid('av'), d)) { H.closeSheet(); H.toast(L('Saved', 'Lagret')); draw(); } else H.busy(f, false); }
   function avtDel(id) { var x = rec(id); if (!x) return; return H.sure(L('Delete this agreement? Checks that use it keep their own details.', 'Slette denne avtalen? Ettersyn som bruker den beholder sine egne opplysninger.')).then(function (y) { if (!y) return; var keep = x.d; H.del(id).then(function (ok) { if (!ok) return; H.closeSheet(); draw(); H.undo(L('Agreement deleted', 'Avtale slettet'), function () { H.putQ('avt', id, keep).then(draw); }); }); }); }
 
   /* ---------- reminders (2026-12-05): the server gets only an id and a time per reminder and sends «n påminnelser» on the day to those who

@@ -101,7 +101,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   check(await until(own, () => [...document.querySelectorAll('.t-bgrow')].some(r => /613 Barneskole/.test(r.textContent))), 'the list shows the code and name');
   /* Vedlikehold (JP 2026-12-03 22:23): the plan from the befaring, the portfolio ranks it, Vent 3 år, compare, and a file for a building with no befaring */
   await own.evaluate(async () => { const c = document.querySelector('[data-act=close]'); c && c.click();
-    await window.__teamPut('inf', 'iftest000000001', { pi: 'intest0000000001', code: '23', tg: 3, kg: 2, text: 'Råte i vinduer', tt: [{ typ: 'rep', a: 'Skifte vinduer', c: 200000, p: 'now' }] });
+    await window.__teamPut('inf', 'iftest000000001', { pi: 'intest0000000001', code: '23', tg: 2, kg: 3, text: 'Råte i vinduer', tt: [{ typ: 'rep', a: 'Skifte vinduer', c: 200000, p: 'now' }] });
     await window.__teamPut('inf', 'iftest000000002', { pi: 'intest0000000001', code: '26', tg: 2, kg: 2, text: 'Slitt tak', tt: [{ typ: 'rep', a: 'Nytt tak', c: 500000, p: 'y3' }] });
     location.hash = '#lcc'; });
   check(await until(own, () => { const r = document.querySelector('#vhRoot .vh-row[data-vhb]'); return r && r.dataset.vhb === 'bdt01aaaaaaaa' && /200[\s ]000 kr/.test(r.textContent); }, 20000), 'the portfolio ranks the building whose befaring says «now» first');
