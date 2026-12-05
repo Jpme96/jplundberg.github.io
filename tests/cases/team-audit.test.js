@@ -106,6 +106,11 @@ const BLD = 'bdaudit0aaaaaaa1', BLD2 = 'bdaudit0aaaaaaa2', BLD3 = 'bdaudit0aaaaa
   /* reminders: only ids and times leave the device */
   check(await (async () => { for (let i = 0; i < 60 && !reminds.some(x => /etaudit000000001/.test(x) && /avaudit000000001/.test(x)); i++) await sl(200); const last = reminds[reminds.length - 1] || ''; let o = null; try { o = JSON.parse(last); } catch (e) {} return !!o && Array.isArray(o.r) && o.r.length === 2 && o.r.every(x => Object.keys(x).sort().join() === 'id,t' && x.t > Date.now()) && !/vifte|Service|Madeup|Heis/i.test(last); })(), 'the reminders for the check and the agreement are sent as an id and a time – nothing else');
   check((await own.evaluate(async () => { const r = await fetch('/api/remind', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-team': '1' }, body: JSON.stringify({ r: [{ id: 'etaudit000000001', t: Date.now() + 5 * 864e5, n: 'secret name' }, { id: 'bad id!', t: Date.now() + 864e5 }, { id: 'etaudit000000009', t: 5 }] }) }); return r.status + ' ' + JSON.stringify(await r.json()); })).startsWith('200 {"ok":true,"n":1,"next":'), 'the server keeps only valid reminders ahead in time');
+  /* live check 15:45: no LCC label under 12 px, and the building page's LCC card has the whole row */
+  await own.evaluate(BLD => { location.hash = '#ut=' + BLD; }, BLD);
+  check(await until(own, () => { const t = [...document.querySelectorAll('#lccRoot .tile small, #lccRoot .pill, #lccRoot .src')].filter(e => e.offsetParent); return t.length > 3 && t.every(e => parseFloat(getComputedStyle(e).fontSize) >= 12); }, 25000), 'no label in the LCC is under 12 px');
+  await own.evaluate(BLD => { location.hash = '#bg=' + BLD; }, BLD);
+  check(await until(own, () => { const c = document.querySelector('.t-bggrid > .t-bglcc'), g = document.querySelector('.t-bggrid'); return c && g && c.getBoundingClientRect().width > g.getBoundingClientRect().width - 4; }), 'the building page’s LCC card has the whole row');
   /* the menu switches for the rest */
   await own.evaluate(() => { location.hash = '#overview'; }); await sl(400);
   await own.evaluate(() => document.querySelector('[data-act="settings"]').click()); await until(own, () => !!document.querySelector('.t-settabs'));

@@ -1919,3 +1919,6 @@ html .lcx td.note, html .lcx td.emp { display: table-cell; } html .lcx td.emp { 
 /* 26 – on a phone Vedlikehold's buttons come after the tabs, on one line */
 .vh-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 @media (max-width: 699px) { .vh-acts { margin: 0 0 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .vh-acts::-webkit-scrollbar { display: none; } .vh-acts .t-btn { flex: none; } }
+/* live check 2026-12-05 15:45: LCC's small labels were under Team's smallest size (a bare <small> is 11.67 px), and the building page's LCC card stood alone at half width */
+html .lcx .tile small, html .lcx .src, html .lcx .bf, html .lcx .pill { font-size: 12px; }
+.t-bggrid > .t-bglcc { grid-column: 1 / -1; }
