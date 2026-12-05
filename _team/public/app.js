@@ -444,7 +444,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   async function fromRaw(raw, seq) { await pull(true, { recs: raw, seq: seq, epoch: S.me.team.epoch, locks: {} }, true); }
   async function pull(all, given, quiet) {
     var j = given || await api('recs?since=' + (all ? 0 : S.seq)), keep = S.recs;
-    if (all) { S.recs = {}; S.raw = {}; if (!given) S.fullAt = Date.now(); }
+    LIX = null; if (all) { S.recs = {}; S.raw = {}; if (!given) S.fullAt = Date.now(); }
     /* a record this device is still sending keeps what was changed here – an answer to an earlier poll never puts the older copy back
        (2026-11-29: files added while a save was on its way vanished, and the next save sent the list without them) */
     var mine = function (id) { return S.pend && S.pend[id] > 0 && keep[id] && keep[id].d; };
@@ -452,10 +452,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var r = j.recs[i]; if (!all && keep[r.id] && keep[r.id].v > r.v) continue;   /* an answer to a poll asked before this device's own save came back: the older copy never goes over the newer one (2026-12-05 – a plan change showed, went away and the next save was turned down; the «Del i to» test failed now and then) */
       S.raw[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, seq: r.seq, g: r.g, cb: r.cb } : r;   /* a deleted one keeps only its mark, also on the device */
       if (DK[r.k]) { S.docsDirty = true; S.docGen++; }
-      if (mine(r.id)) { S.recs[r.id] = keep[r.id]; continue; }
-      if (r.del) { S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1 }; continue; }
+      if (mine(r.id)) { LIX = null; S.recs[r.id] = keep[r.id]; continue; }
+      if (r.del) { LIX = null; S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1 }; continue; }
       var d = await unseal(r, r.id + '|' + r.k + '|' + r.e, r.e);
-      S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, e: r.e, d: d, locked: !d, seq: r.seq };
+      LIX = null; S.recs[r.id] = { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, e: r.e, d: d, locked: !d, seq: r.seq };
       if (!all && r.by !== S.me.email && r.k === 'action' && d && d.owner === S.me.email && !d.done) notifyMe(L('New action for you', 'Ny oppgave til deg'), d.text);
     }
     if (window.TeamLcc && j.recs.some(function (r) { return /^(bld|lcc|lpf|insp|inf)$/.test(r.k); })) setTimeout(function () { window.TeamLcc.refresh(); }, 0);   /* LCC reads the register, the LCCs and the befaringer again */
@@ -600,7 +600,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var j = await api('members'); S.members = j.members || []; S.requests = j.requests || []; saveCache();
     if (rank() >= 3) { try { S.invites = (await api('invites')).invites || []; } catch (e) {} }
   }
-  function list(kind) { var out = []; for (var id in S.recs) { var r = S.recs[id]; if (r.k === kind && !r.del && r.d) out.push(r); } return out; }
+  /* the records of one kind. The store is walked once per task for all kinds (LIX) – a page asks for dozens of lists, and with a few thousand
+     Documentation lines each walk cost real time (live 2026-12-05: Vedlikehold and Oversikt hitched 60–150 ms). LIX is dropped at the end of the
+     task and at every place the store changes; the caller gets its own array. */
+  var LIX = null;
+  function list(kind) { if (!LIX) { LIX = {}; for (var id in S.recs) { var r = S.recs[id]; if (r && !r.del && r.d) (LIX[r.k] || (LIX[r.k] = [])).push(r); } Promise.resolve().then(function () { LIX = null; }); } return (LIX[kind] || []).slice(); }
   function meetings() { return list('meeting').sort(function (a, b) { return (b.d.date + (b.d.from || '')).localeCompare(a.d.date + (a.d.from || '')); }); }
   function actions() { return list('action'); }
   function lockOf(id) { var l = S.locks[id]; return l && l.until > Date.now() && l.by !== S.me.email ? l : null; }
@@ -643,12 +647,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     try {
       var body = { id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }; if (g) body.g = g; if (nq) body.nq = 1;
       var res = await api('rec', { method: 'PUT', body: body });
-      S.recs[id] = { id: id, k: kind, v: res.v, t: res.t, by: S.me.email, e: e, d: data };
+      LIX = null; S.recs[id] = { id: id, k: kind, v: res.v, t: res.t, by: S.me.email, e: e, d: data };
       S.raw[id] = { id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: res.v, t: res.t, by: S.me.email, seq: res.seq }; saveCache();
       S.seq = Math.max(S.seq, res.seq - 1);
       return true;
     } catch (err) {
-      if (err.offline) { enqueue(Object.assign({ id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }, g ? { g: g } : {}, nq ? { nq: 1 } : {})); S.recs[id] = Object.assign({}, cur || {}, { id: id, k: kind, by: S.me.email, e: e, d: data, del: 0, pending: 1 }); return true; }
+      if (err.offline) { enqueue(Object.assign({ id: id, k: kind, e: e, iv: s.iv, ct: s.ct, v: cur ? cur.v : 0, s: sm }, g ? { g: g } : {}, nq ? { nq: 1 } : {})); LIX = null; S.recs[id] = Object.assign({}, cur || {}, { id: id, k: kind, by: S.me.email, e: e, d: data, del: 0, pending: 1 }); return true; }
       if (err.status === 409) await pull(false).catch(function () {});
       if (quiet) { if (err.status === 409 && quiet !== 2) return putRec(kind, id, data, sum, g, 2); return false; }   /* a small record of your own (where you left off): no message, one more try after another device's copy */
       toast(failMsg(err)); return false;
@@ -658,8 +662,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var cur = S.recs[id]; if (!cur) return false; BIN.at = 0;   /* the papirkurv is read again next time it is shown */
     if (cur.reg) return regPut(id, null, true);
     var e = S.me.team.epoch, sm = undefined;   /* no change log (JP 2026-11-24 22:57) */
-    try { var res = await api('rec', { method: 'PUT', body: Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {}, nq ? { nq: 1 } : {}) }); cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
-    catch (err) { if (err.offline) { enqueue(Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {})); cur.del = 1; cur.dt = Date.now(); return true; } toast(failMsg(err)); return false; }
+    try { var res = await api('rec', { method: 'PUT', body: Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {}, nq ? { nq: 1 } : {}) }); LIX = null; cur.del = 1; cur.dt = Date.now(); cur.v = res.v; if (S.raw[id]) { S.raw[id] = Object.assign({}, S.raw[id], { del: 1, v: res.v }); saveCache(); } return true; }
+    catch (err) { if (err.offline) { enqueue(Object.assign({ id: id, k: cur.k, del: true, v: cur.v, s: sm }, bn ? { bn: bn } : {})); LIX = null; cur.del = 1; cur.dt = Date.now(); return true; } toast(failMsg(err)); return false; }
   }
 
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
@@ -705,7 +709,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'd10f3f54e3dd';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'dd4a902586b8';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -976,7 +980,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (f !== 'past') body += grp(L('This week', 'Denne uka'), up.filter(function (m) { return m.d.date <= we; })) + grp(L('Later', 'Senere'), up.filter(function (m) { return m.d.date > we; }));
     if (f !== 'up') body += grp(L('Earlier', 'Tidligere'), past);
     if (!body) body = '<div class="t-lnone">' + ic('cal') + '<span>' + (ms.length ? L('None here.', 'Ingen her.') : L('No meetings yet.', 'Ingen møter ennå.')) + '</span></div>';
-    out += '<section class="t-lcard"><div class="t-lbar">' + (ms.length ? pick : '') + '<span class="spacer"></span>' + '<span class="t-bkw t-ldl"><button class="t-btn ghost" type="button" data-bgdl>' + L('Download ▾', 'Last ned ▾') + '</button><div class="t-bkmenu t-bgmenu" hidden><button type="button" data-limp="meet" data-w="list">' + L('The list (Excel)', 'Lista (Excel)') + '</button><button type="button" data-limp="meet" data-w="tpl">' + L('Empty template (Excel)', 'Tom mal (Excel)') + '</button></div></span>' + (canA('meet') ? '<button class="t-btn ghost" type="button" data-limp="meet" data-w="open">' + L('Import', 'Importer') + '</button>' : '') + (canA('meet') ? '<button class="t-btn" type="button" data-act="newMeeting">' + ic('plus') + L('New meeting', 'Nytt møte') + '</button>' : '') + '</div>' + body + '</section>';
+    out += '<section class="t-lcard"><div class="t-lbar">' + (ms.length ? pick : '') + '<span class="spacer"></span>' + '<span class="t-bkw t-ldl"><button class="t-btn ghost sm" type="button" data-bgdl>' + L('Download ▾', 'Last ned ▾') + '</button><div class="t-bkmenu t-bgmenu" hidden><button type="button" data-limp="meet" data-w="list">' + L('The list (Excel)', 'Lista (Excel)') + '</button><button type="button" data-limp="meet" data-w="tpl">' + L('Empty template (Excel)', 'Tom mal (Excel)') + '</button></div></span>' + (canA('meet') ? '<button class="t-btn ghost sm" type="button" data-limp="meet" data-w="open">' + L('Import', 'Importer') + '</button>' : '') + (canA('meet') ? '<button class="t-btn sm" type="button" data-act="newMeeting">' + L('+ New meeting', '+ Nytt møte') + '</button>' : '') + '</div>' + body + '</section>';
     return out;
   }
 
@@ -1055,7 +1059,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     else body += grp(L('Overdue', 'Forfalt'), xs.filter(function (a) { return a.d.due && a.d.due < t; }), 'bad') + grp(L('This week', 'Denne uka'), xs.filter(function (a) { return a.d.due && a.d.due >= t && a.d.due <= we; })) +
       grp(L('Later', 'Senere'), xs.filter(function (a) { return a.d.due && a.d.due > we; })) + grp(L('No deadline', 'Uten frist'), xs.filter(function (a) { return !a.d.due; }));
     if (!xs.length) body += '<div class="t-lnone">' + ic('check') + '<span>' + L('Nothing here.', 'Ingenting her.') + '</span></div>';
-    out += '<section class="t-lcard"><div class="t-lbar">' + pick + '<span class="spacer"></span>' + '<span class="t-bkw t-ldl"><button class="t-btn ghost" type="button" data-bgdl>' + L('Download ▾', 'Last ned ▾') + '</button><div class="t-bkmenu t-bgmenu" hidden><button type="button" data-limp="act" data-w="list">' + L('The list (Excel)', 'Lista (Excel)') + '</button><button type="button" data-limp="act" data-w="tpl">' + L('Empty template (Excel)', 'Tom mal (Excel)') + '</button></div></span>' + (canA('act') ? '<button class="t-btn ghost" type="button" data-limp="act" data-w="open">' + L('Import', 'Importer') + '</button>' : '') + (canA('act') ? '<button class="t-btn" type="button" data-act="newAction">' + ic('plus') + L('New action', 'Ny oppgave') + '</button>' : '') + '</div>' + body + '</section>';
+    out += '<section class="t-lcard"><div class="t-lbar">' + pick + '<span class="spacer"></span>' + '<span class="t-bkw t-ldl"><button class="t-btn ghost sm" type="button" data-bgdl>' + L('Download ▾', 'Last ned ▾') + '</button><div class="t-bkmenu t-bgmenu" hidden><button type="button" data-limp="act" data-w="list">' + L('The list (Excel)', 'Lista (Excel)') + '</button><button type="button" data-limp="act" data-w="tpl">' + L('Empty template (Excel)', 'Tom mal (Excel)') + '</button></div></span>' + (canA('act') ? '<button class="t-btn ghost sm" type="button" data-limp="act" data-w="open">' + L('Import', 'Importer') + '</button>' : '') + (canA('act') ? '<button class="t-btn sm" type="button" data-act="newAction">' + L('+ New action', '+ Ny oppgave') + '</button>' : '') + '</div>' + body + '</section>';
     return out;
   }
   /* an action can point at a document line (JP 23:46): it closes by itself when that document is approved */
@@ -1830,7 +1834,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     /* show it at once; the server's answer follows */
     S.docGen++;
     S.pend = S.pend || {}; ops.forEach(function (o) { S.pend[o.id] = (S.pend[o.id] || 0) + 1; });
-    ops.forEach(function (o) { var cur = S.recs[o.id]; if (o.del) { if (cur) cur.del = 1; } else S.recs[o.id] = Object.assign({}, cur || { id: o.id, k: o.k, v: 0 }, { d: o.d, del: 0, locked: false });
+    LIX = null; ops.forEach(function (o) { var cur = S.recs[o.id]; if (o.del) { if (cur) cur.del = 1; } else S.recs[o.id] = Object.assign({}, cur || { id: o.id, k: o.k, v: 0 }, { d: o.d, del: 0, locked: false });
     setTimeout(function () { autoDone().catch(function () {}); }, 1500);   /* a document approved here closes the actions that wait for it */ });
     window.dispatchEvent(new Event('tools:change'));
     /* the page shows the change at once; the sending waits for the save before it (JP 2026-11-29 "look into it"): many files at once made saves
@@ -2117,16 +2121,16 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   async function regSeal(obj, id, R, k) { var iv = rnd(12); var ct = await C.encrypt({ name: 'AES-GCM', iv: iv, additionalData: TE.encode(id + '|' + (k || 'bld') + '|' + R.rid) }, R.key, TE.encode(JSON.stringify(obj))); return { iv: b64(iv), ct: b64(ct) }; }
   async function regOpen(r, R) { try { return JSON.parse(TD.decode(await C.decrypt({ name: 'AES-GCM', iv: ub64(r.iv), additionalData: TE.encode(r.id + '|' + (r.k || 'bld') + '|' + R.rid) }, R.key, ub64(r.ct)))); } catch (e) { return null; } }
   async function regPull(all) { var R = await regKey();
-    if (!R || !lccSees()) { Object.keys(S.recs).forEach(function (id) { if (S.recs[id] && S.recs[id].reg) delete S.recs[id]; }); return false; }
+    LIX = null; if (!R || !lccSees()) { Object.keys(S.recs).forEach(function (id) { if (S.recs[id] && S.recs[id].reg) delete S.recs[id]; }); return false; }
     var j = await api('reg/recs?since=' + (all ? 0 : R.seq)), ch = false;
     for (var i = 0; i < j.recs.length; i++) { var r = j.recs[i]; ch = true;
-      S.recs[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, reg: 1 } : { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, d: await regOpen(r, R), reg: 1 };
+      LIX = null; S.recs[r.id] = r.del ? { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, del: 1, reg: 1 } : { id: r.id, k: r.k, v: r.v, t: r.t, by: r.by, d: await regOpen(r, R), reg: 1 };
       if (!S.recs[r.id].del && !S.recs[r.id].d) S.recs[r.id].locked = true; }
     R.seq = j.seq || R.seq; if (ch && window.TeamLcc) setTimeout(function () { window.TeamLcc.refresh(); }, 0); return ch; }
   async function regPut(id, data, del, quiet, kind) { var R = S.reg, cur = S.recs[id], k = kind || (cur && cur.k) || 'bld', body = { id: id, k: k, v: cur && cur.reg ? cur.v : 0 };
     if (del) body.del = true; else Object.assign(body, await regSeal(data, id, R, k));
     try { var res = await api('reg/rec', { method: 'PUT', body: body });
-      S.recs[id] = del ? Object.assign({}, cur, { del: 1, v: res.v, reg: 1 }) : { id: id, k: k, v: res.v, t: res.t, by: S.me.email, d: data, reg: 1 };
+      LIX = null; S.recs[id] = del ? Object.assign({}, cur, { del: 1, v: res.v, reg: 1 }) : { id: id, k: k, v: res.v, t: res.t, by: S.me.email, d: data, reg: 1 };
       R.seq = Math.max(R.seq, res.seq - 1); if (window.TeamLcc) window.TeamLcc.refresh(); return true; }
     catch (err) { R.err = (err.status ? err.status + ' ' : '') + (err.message || ''); if (err.status === 409) await regPull(false).catch(function () {}); if (!quiet) toast(err.offline ? L('The shared building register needs a connection', 'Det felles byggregisteret trenger forbindelse') : failMsg(err)); return false; } }
   /* a team's own record, sent past the register (moving buildings in and out of it) */
@@ -2180,7 +2184,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     await regPull(true).catch(function () {}); return { made: made, moved: moved, notes: notes }; }
   async function regLeave() { var rs = Object.keys(S.recs).map(function (id) { return S.recs[id]; }).filter(function (r) { return r && r.reg && !r.del && r.d; }).sort(function (a, b) { return a.k === 'bld' ? -1 : b.k === 'bld' ? 1 : 0; });   /* buildings first, then their LCCs */
     await api('reg/unlink', { method: 'POST', body: {} });
-    rs.forEach(function (r) { var w = S.raw[r.id]; if (w) S.recs[r.id] = { id: r.id, k: 'bld', v: w.v, del: 1 }; else delete S.recs[r.id]; }); S.reg = null; var keep = S.recs.cfgregister;   /* a building this team once had keeps its old mark's version */
+    LIX = null; rs.forEach(function (r) { var w = S.raw[r.id]; if (w) S.recs[r.id] = { id: r.id, k: 'bld', v: w.v, del: 1 }; else delete S.recs[r.id]; }); S.reg = null; var keep = S.recs.cfgregister;   /* a building this team once had keeps its old mark's version */
     if (keep) await delRec('cfgregister'); S.reg = null;
     for (var i = 0; i < rs.length; i++) await putRec(rs[i].k, rs[i].id, rs[i].d, '', undefined, true, true);   /* the team keeps its own copy of every building and LCC */
     if (window.TeamLcc) window.TeamLcc.refresh(); }

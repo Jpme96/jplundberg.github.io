@@ -13,7 +13,7 @@
   const mill = v => ((+v || 0) / 1e6).toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const $ = s => R.querySelector(s), $$ = s => [...R.querySelectorAll(s)];
   const recs = () => H.recs();
-  const list = k => Object.values(recs()).filter(r => r && r.k === k && !r.del && r.d);
+  const list = k => H && H.list ? H.list(k) : Object.values(recs()).filter(r => r && r.k === k && !r.del && r.d);   /* Team's own list: one walk of the store per task for every kind */
   const lcId = id => 'lc' + String(id).slice(2);
   const gone = d => d.st === 'so' || d.st === 'rv';
   const BST = { ib: ['I bruk', 'ok'], ub: ['Under bygging', 'plan'], so: ['Solgt', 'na'], rv: ['Revet', 'na'], uv: ['Under vurdering', 'soon'] };

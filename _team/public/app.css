@@ -2003,3 +2003,8 @@ html.t-pdfing .lcx .a4 { box-shadow: none !important; border: 0 !important; }
 
 /* a field a form is waiting for */
 .t-inv { outline: 2px solid var(--bad, #a3262a); outline-offset: 1px; }
+
+/* one button size in every list head (JP 2026-12-05 22:16): 36 px like Drift, Forvaltning and Vedlikehold – Møter, Oppgaver and Befaringer had 44 */
+.pill-btn.sm { min-height: 36px; height: auto; padding: 6px 12px; font-size: 14px; border-radius: 10px; }   /* the list-head buttons carry `sm` (team-check knows three button kinds) */
+/* numbers on the type scale (18 px was between two steps) */
+.t-insp2 .kit-tile > b, .t-ipage .kit-tile > b, .t-mdate b { font-size: 20px; }

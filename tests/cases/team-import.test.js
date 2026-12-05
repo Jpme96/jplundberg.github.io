@@ -164,6 +164,11 @@ const BLD = 'bdimport0aaaaaa1', BLD2 = 'bdimport0aaaaaa2';
   /* ---- Møter and Oppgaver have Last ned and Importer too (JP 2026-12-05 18:46) ---- */
   await own.evaluate(() => { location.hash = '#actions'; });
   check(await until(own, () => { const b = [...document.querySelectorAll('.t-lbar button')].filter(x => !x.closest('.t-bgmenu')).map(x => x.textContent.trim()); const i = b.indexOf('Importer'); return i > 0 && /^Last ned/.test(b[i - 1]) && /Ny oppgave/.test(b[b.length - 1]); }), 'Oppgaver has Last ned, Importer and Ny oppgave in that order');
+  /* one button size in every list head (JP 2026-12-05 22:16): 36 px on Oppgaver as on Drift */
+  const hs = async sel => own.evaluate(sel => { const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; return [...document.querySelectorAll(sel)].filter(b => b.offsetParent && !b.closest('.t-bgmenu, .fd-dlpop')).map(b => Math.round(b.getBoundingClientRect().height / z)); }, sel);
+  const hA = await hs('.t-lbar .t-btn'); await own.evaluate(() => { location.hash = '#drift=an'; }); await until(own, () => !!document.querySelector('#fdRoot [data-fd="imp"]'));
+  const hD = await hs('#fdRoot [data-fd="imp"], #fdRoot [data-fd="dlm"]'); await own.evaluate(() => { location.hash = '#actions'; }); await until(own, () => !!document.querySelector('.t-lbar [data-limp="act"]'));
+  check(hA.length >= 3 && hD.length >= 1 && new Set(hA.concat(hD)).size === 1 && hA[0] === 36, 'list-head buttons are one size on Oppgaver and Drift – ' + JSON.stringify([hA, hD]));
   await own.evaluate(() => document.querySelector('.t-lbar [data-limp="act"][data-w="open"]').click()); await until(own, () => !!document.querySelector('.t-sheet.im-sh [data-imfile]'));
   await up(file('oppgaver.csv', ['Oppgave;Ansvarlig;Frist;Ferdig', 'Bestille filter;Owner;10.01.2027;', 'Sende tilbud;;15.01.2027;ja', ';Owner;;'].join('\n')));
   await until(own, () => /Kolonner/.test((document.querySelector('.im-sh .im-steps .on') || {}).textContent || '')); await click('next'); await until(own, () => !!document.querySelector('.im-sh .im-tiles'));
