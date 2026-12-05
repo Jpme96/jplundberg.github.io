@@ -24,8 +24,11 @@
 
   /* ---------- the buildings (the team's register) ---------- */
   function blds() { return list('bld').filter(function (r) { return r.d.st !== 'so' && r.d.st !== 'rv'; }).sort(function (a, b) { return bName(a.id).localeCompare(bName(b.id), 'nb'); }); }
-  function bName(id) { var r = rec(id); if (!r) return L('Building (not in your register)', 'Bygg (ikke i registeret ditt)'); return r.d.adr || r.d.bn || H.bLabel(r.d); }
+  function bName(id) { var r = rec(id); if (!r) return L('Building (not in your register)', 'Bygg (ikke i registeret ditt)'); return H.bTitle ? H.bTitle(r.d) : r.d.adr || r.d.bn || H.bLabel(r.d); }   /* the same name as on every other page (audit 2026-12-05) */
   function bSub(id) { var r = rec(id); if (!r) return ''; var d = r.d; return [d.eid ? L('Property ', 'Eiendom ') + d.eid : '', d.bid ? L('building ', 'bygg ') + d.bid : '', d.type || '', d.bta ? nf(d.bta) + ' m²' : ''].filter(Boolean).join(' · '); }
+  /* the person responsible for a building (bld.resp, an e-mail) – only shown when they are in this team (a shared register serves several) */
+  function respOf(b) { var r = rec(b), e = r && r.d.resp; return e && H.members().some(function (m) { return m.email === e; }) ? e : ''; }
+  function respN(d) { return d && d.resp && H.members().some(function (m) { return m.email === d.resp; }) ? H.nameOf(d.resp) : ''; }
   function bLink(id) { return '<a class="fd-blink" href="#bg=' + esc(id) + '" data-fdb="' + esc(id) + '">' + esc(bName(id)) + '</a>'; }
 
   /* ---------- the data ---------- */
@@ -44,7 +47,7 @@
   function sevN(s) { var x = SEV[s] || SEV.mid; return L(x[0][0], x[0][1]); }
   function tag(t, cls) { return '<span class="t-atag' + (cls ? ' ' + cls : '') + '">' + esc(t) + '</span>'; }
   function stTag(e) { var s = etState(e); return s === 'bad' ? tag(L('Overdue', 'Forfalt'), 'bad') : s === 'soon' ? tag(L('Soon', 'Snart'), 'soon') : s === 'ok' ? tag(L('In order', 'I orden'), 'ok') : tag(L('No date', 'Ingen dato')); }
-  function whoN(e) { var d = e.d; return d.whoN || ({ drift: L('Operations', 'Drift'), avtale: L('Service contract', 'Serviceavtale'), lev: L('Supplier', 'Leverandør') }[d.who]) || (d.who && /@/.test(d.who) ? H.nameOf(d.who) : '') || '–'; }
+  function whoN(e) { var d = e.d, av = d.av && rec(d.av); return d.whoN || (av && (av.d.firm || av.d.n)) || ({ drift: L('Operations', 'Drift'), avtale: L('Service contract', 'Serviceavtale'), lev: L('Supplier', 'Leverandør') }[d.who]) || (d.who && /@/.test(d.who) ? H.nameOf(d.who) : '') || '–'; }
 
   /* the team's lists (Settings → Teamet → Teamets lister; admins by default – the Roles card decides) */
   var TYP0 = [
@@ -74,9 +77,10 @@
   /* ---------- mount and route ---------- */
   function mount(el, host) { H = host; R = el; R.classList.add('fd-root'); R.addEventListener('click', onClick); R.addEventListener('change', onChange); R.addEventListener('input', onInput); }
   function route(tab, h) { CUR = { tab: tab, h: h || '' }; var m;
-    if (tab === 'dr') { m = /^drift=(et|av|an)/.exec(h); F.dt = m ? m[1] : 'et'; var mb = /[&=]b=([a-z0-9]+)/.exec(h); if (mb) { F.an = mb[1]; keepF(); } }
+    if (tab === 'dr') { m = /^drift=(et|avt|av|an)/.exec(h); F.dt = m ? m[1] : 'et'; var mb = /[&=]b=([a-z0-9]+)/.exec(h); if (mb) { F.an = mb[1]; keepF(); } }
     if (tab === 'fo') { m = /^fo=(reg|ks|rap)/.exec(h); F.ft = /^dd=/.test(h) ? 'ks' : m ? m[1] : 'reg'; }
-    draw(); }
+    draw();
+    var me = tab === 'dr' && /&e=([a-z0-9]+)/.exec(h); if (me && rec(me[1])) { history.replaceState(null, '', '#' + h.replace(/&e=[a-z0-9]+/, '')); CUR.h = h.replace(/&e=[a-z0-9]+/, ''); if (rec(me[1]).k === 'avt') avtSheet(me[1]); else etSheet(me[1]); } }
   function refresh() { if (R && R.isConnected && !busyNow()) draw(); }
   function busyNow() { var a = document.activeElement; return !!(a && R && R.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
   function draw() { if (!R) return; var h = CUR.tab === 'dr' ? viewDr() : CUR.tab === 'ut' ? viewUt() : /^dd=/.test(CUR.h) ? viewDd(CUR.h.slice(3)) : viewFo(); R.innerHTML = h; }
@@ -88,14 +92,15 @@
   function empty(t) { return '<p class="t-empty">' + t + '</p>'; }
 
   /* ---------- Drift ---------- */
-  function viewDr() { var on = function (k) { return H.pageOn('dr.' + k); }, T = [['et', L('Inspections and checks', 'Ettersyn og kontroller'), 'drift'], ['av', L('Deviations', 'Avvik'), 'drift=av'], ['an', L('Components', 'Anlegg'), 'drift=an']].filter(function (t) { return on(t[0]); });
+  function viewDr() { var on = function (k) { return H.pageOn('dr.' + k); }, T = [['et', L('Inspections and checks', 'Ettersyn og kontroller'), 'drift'], ['av', L('Deviations', 'Avvik'), 'drift=av'], ['an', L('Components', 'Anlegg'), 'drift=an'], ['avt', L('Agreements', 'Avtaler'), 'drift=avt']].filter(function (t) { return on(t[0]); });
     if (!T.length) return head('FDVU', L('Operation', 'Drift')) + empty(L('Every tab in Operation is switched off.', 'Alle fanene i Drift er slått av.'));
     if (!T.some(function (t) { return t[0] === F.dt; })) F.dt = T[0][0];
     var E = etss(), over = E.filter(function (e) { return etState(e) === 'bad'; }).length, av = openAvv().length;
     var live = [over ? '<b class="fd-neg">' + L(over + ' overdue', over + ' forfalt') + '</b>' : L('Nothing overdue', 'Ingenting forfalt'), L(av + ' open deviations', av + ' åpne avvik'), L(anls().length + ' components', anls().length + ' anlegg')].join(' · ');
     var h = head('FDVU', L('Operation', 'Drift'), live) + tabs(T, F.dt);
     if (!ed()) h += '<p class="fd-ro">' + L('You can read Operation. An admin can give your work role more in Settings → Roles.', 'Du kan lese Drift. En admin kan gi arbeidsrollen din mer i Innstillinger → Roller.') + '</p>';
-    return h + (F.dt === 'av' ? viewAv() : F.dt === 'an' ? viewAn() : viewEt()); }
+    remindSync();
+    return h + (F.dt === 'av' ? viewAv() : F.dt === 'an' ? viewAn() : F.dt === 'avt' ? viewAvt() : viewEt()); }
   function viewEt() { var E = etss(F.bf || ''), t = today(), soon = E.filter(function (e) { return e.d.next && e.d.next >= t && days(t, e.d.next) <= 30; }).length;
     var withE = {}; etss().forEach(function (e) { withE[e.d.b] = 1; }); var noE = blds().filter(function (b) { return !withE[b.id]; }).length;
     var h = tiles([[L('Overdue', 'Forfalt'), E.filter(function (e) { return etState(e) === 'bad'; }).length, 'neg'], [L('Next 30 days', 'Neste 30 dager'), soon, 'warn'], [L('Done without a report', 'Utført uten rapport'), E.filter(noRep).length], [L('Buildings with no checks', 'Bygg uten ettersyn'), noE]]);
@@ -115,11 +120,12 @@
     var t = today(), op = A.filter(function (a) { return !a.d.done; });
     var h = tiles([[L('Open', 'Åpne'), op.length], [L('Past the deadline', 'Over frist'), op.filter(function (a) { return a.d.due && a.d.due < t; }).length, 'neg'], [L('Orders from the authorities', 'Pålegg'), op.filter(function (a) { return a.d.avv.sev === 'pal'; }).length, 'neg'], [L('Closed this year', 'Lukket i år'), A.filter(function (a) { return a.d.done && new Date(a.d.doneAt || 0).getFullYear() === new Date().getFullYear(); }).length]]);
     h += '<section class="t-card fd-card"><div class="fd-ch"><h2>' + L('Deviations', 'Avvik') + '</h2><span class="fd-sp"></span>' + bSel(F.bf, 'data-fdbf', true) + '<span class="t-bkw">' + btn(L('Download ▾', 'Last ned ▾'), 'data-fd="dlm" data-to="av"') + '</span>' + (H.canA('act') ? btn(L('+ Report a deviation', '+ Meld avvik'), 'data-fd="avnew"', 'sm') : '') + '</div>' +
-      '<div class="fd-chips">' + [['open', L('Open', 'Åpne')], ['done', L('Closed', 'Lukket')], ['all', L('All', 'Alle')]].map(function (c) { return '<button type="button" class="fd-chip" data-fdaf="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>';
-    h += rows.length ? '<div class="fd-tbl fd-av">' + rows.map(avRow).join('') + '</div>' : empty(L('No deviations here.', 'Ingen avvik her.'));
+      '<div class="fd-chips">' + [['open', L('Open', 'Åpne')], ['done', L('Closed', 'Lukket')], ['all', L('All', 'Alle')]].map(function (c) { return '<button type="button" class="fd-chip" data-fdaf="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>'; }).join('') + (avTypes().length ? '<label class="fd-bsel fd-atysel"><span class="sr">' + L('Type', 'Type') + '</span><select data-fdaty><option value="">' + L('All types', 'Alle typer') + '</option>' + avTypes().map(function (n) { return '<option' + (F.aty === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') + '</div>';
+    if (F.aty) rows = rows.filter(function (a) { return (a.d.avv.typ || '') === F.aty; });
+    h += rows.length ? '<div class="fd-tbl fd-av"><div class="fd-tr fd-th"><span>' + L('Deviation', 'Avvik') + '</span><span class="fd-hm">' + L('Responsible', 'Ansvarlig') + '</span><span>' + L('Deadline', 'Frist') + '</span></div>' + rows.map(avRow).join('') + '</div>' : empty(L('No deviations here.', 'Ingen avvik her.'));
     return h + '<p class="t-small">' + L('Each deviation is also a task in Actions for whoever is responsible. Closing it asks what it cost – that goes into the component’s history and its LCC.', 'Hvert avvik er også en oppgave i Oppgaver for den som har ansvaret. Når det lukkes spør det hva det kostet – det går inn i anleggets historikk og LCC-en.') + '</p></section>'; }
   function avRow(a) { var v = a.d.avv, an = rec(v.a), late = !a.d.done && a.d.due && a.d.due < today();
-    return '<div class="fd-tr fd-click' + (a.d.done ? ' fd-done' : '') + '" data-fdav="' + a.id + '"><span><b>' + esc(a.d.text) + '</b> ' + tag(sevN(v.sev), (SEV[v.sev] || SEV.mid)[1]) + '<small>' + [bLink(v.b), esc(an ? (an.d.c ? an.d.c + ' ' : '') + an.d.n : v.c ? v.c + ' ' + nsN(v.c) : ''), esc(v.where || ''), v.src && rec(v.src) ? esc(L('from a check', 'fra ettersyn')) : ''].filter(Boolean).join(' · ') + '</small></span>' +
+    return '<div class="fd-tr fd-click' + (a.d.done ? ' fd-done' : '') + '" data-fdav="' + a.id + '"><span><b>' + esc(a.d.text) + '</b> ' + tag(sevN(v.sev), (SEV[v.sev] || SEV.mid)[1]) + (v.typ ? ' ' + tag(v.typ) : '') + '<small>' + [bLink(v.b), esc(an ? (an.d.c ? an.d.c + ' ' : '') + an.d.n : v.c ? v.c + ' ' + nsN(v.c) : ''), esc(v.where || ''), v.src && rec(v.src) ? esc(L('from a check', 'fra ettersyn')) : ''].filter(Boolean).join(' · ') + '</small></span>' +
       '<span class="fd-hm">' + esc(a.d.owner ? H.nameOf(a.d.owner) : '–') + '</span><span class="tnum">' + (a.d.done ? tag(L('Closed', 'Lukket') + (v.cost ? ' · ' + nf(v.cost) + ' kr' : ''), 'ok') : a.d.due ? (late ? tag(L('Overdue ', 'Over frist ') + fmt(a.d.due), 'bad') : esc(fmt(a.d.due))) : '–') + '</span></div>'; }
   function viewAn() { var b = F.an && rec(F.an) ? F.an : (blds()[0] && blds()[0].id) || '';
     if (!b) return '<section class="t-card fd-card">' + empty(L('No buildings in the register yet. Add them in Management → Properties and buildings.', 'Ingen bygg i registeret ennå. Legg dem til i Forvaltning → Eiendommer og bygg.')) + '</section>';
@@ -194,6 +200,7 @@
       '<div class="fd-r2">' + '<label class="t-lbl">' + L('Building', 'Bygg') + bSel(d.b, 'name="b" data-fdetb') + '</label>' + '<label class="t-lbl">' + L('Component (optional)', 'Anlegg (valgfritt)') + '<select name="a"><option value="">' + L('– none –', '– ingen –') + '</option>' + A.map(function (x) { return '<option value="' + x.id + '"' + (d.a === x.id ? ' selected' : '') + '>' + esc((x.d.c ? x.d.c + ' ' : '') + x.d.n) + '</option>'; }).join('') + '</select></label>' + '</div>' +
       '<div class="fd-r2"><label class="t-lbl">' + L('How often', 'Hvor ofte') + '<select name="iv">' + IV.map(function (i) { return '<option value="' + i[0] + '"' + (+d.iv === i[0] ? ' selected' : '') + '>' + L(i[1], i[2]) + '</option>'; }).join('') + '</select></label><label class="t-lbl">' + (e ? L('Next time', 'Neste gang') : L('First time', 'Første gang')) + '<input name="next" type="date" value="' + esc(d.next) + '"></label></div>' +
       '<div class="fd-r2"><label class="t-lbl">' + L('Done by', 'Utføres av') + '<select name="who"><option value="drift"' + (d.who === 'drift' ? ' selected' : '') + '>' + L('Operations', 'Drift') + '</option><option value="avtale"' + (d.who === 'avtale' ? ' selected' : '') + '>' + L('Service contract', 'Serviceavtale') + '</option><option value="lev"' + (d.who === 'lev' ? ' selected' : '') + '>' + L('Supplier', 'Leverandør') + '</option>' + H.members().map(function (m) { return '<option value="' + esc(m.email) + '"' + (d.who === m.email ? ' selected' : '') + '>' + esc(m.name || m.email) + '</option>'; }).join('') + '</select></label><label class="t-lbl">' + L('Company (optional)', 'Firma (valgfritt)') + '<input name="whoN" maxlength="80" value="' + esc(d.whoN || '') + '"></label></div>' +
+      (avts().length ? '<label class="t-lbl">' + L('Agreement (optional)', 'Avtale (valgfritt)') + '<select name="av"><option value="">' + L('– none –', '– ingen –') + '</option>' + avts().map(function (x) { return '<option value="' + x.id + '"' + (d.av === x.id ? ' selected' : '') + '>' + esc(x.d.n + (x.d.firm ? ' · ' + x.d.firm : '')) + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="fd-r2">' + '<label class="t-lbl">' + L('Reminder', 'Påminnelse') + '<select name="rem">' + [[0, L('None', 'Ingen')], [7, L('7 days before', '7 dager før')], [14, L('14 days before', '14 dager før')], [30, L('30 days before', '30 dager før')]].map(function (o) { return '<option value="' + o[0] + '"' + (+d.rem === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' + '<label class="t-lbl">' + L('Legal basis (optional)', 'Hjemmel (valgfritt)') + '<input name="hj" maxlength="160" value="' + esc(d.hj || '') + '"></label>' + '</div>' +
       '<label class="t-lbl">' + L('Checklist', 'Sjekkliste') + '<textarea name="ck" rows="3" maxlength="3000" placeholder="' + esc(L('One point per line', 'Ett punkt per linje')) + '">' + esc((d.ck || []).join('\n')) + '</textarea></label>' +
       '<div class="fd-sws">' + '<label class="t-switch"><span><b>' + L('Required by law', 'Lovpålagt') + '</b><small>' + L('Shown as «By law» – also in Buying and selling', 'Vises som «Lovpålagt» – også i Kjøp og salg') + '</small></span><input type="checkbox" name="law"' + (d.law ? ' checked' : '') + '></label>' + '<label class="t-switch"><span><b>' + L('Needs a report', 'Krever rapport') + '</b><small>' + L('Can only be marked done with a file attached', 'Kan bare merkes utført med en fil lagt ved') + '</small></span><input type="checkbox" name="rep"' + (d.rep ? ' checked' : '') + '></label>' + (e ? '' : '<label class="t-switch"><span><b>' + L('All buildings with this kind of component', 'Alle bygg med denne typen anlegg') + '</b><small data-fdallc>' + L('Makes one check per building that has a component with the same NS code', 'Lager ett ettersyn per bygg som har et anlegg med samme NS-kode') + '</small></span><input type="checkbox" name="all"></label>') + '</div>' +
@@ -201,7 +208,7 @@
   function typFill(f) { var t = types().filter(function (x) { return x.id === f.typ.value; })[0]; if (!t) return; f.n.value = t.n; f.iv.value = String(t.iv); f.law.checked = !!t.law; if (f.hj && t.hj) f.hj.value = t.hj; f.ck.value = (t.ck || []).join('\n');
     if (t.c && f.a && !f.a.value) { var m = [].filter.call(f.a.options, function (o) { return o.text.indexOf(t.c) === 0; })[0]; if (m) f.a.value = m.value; } }
   async function etSave(f) { var id = f.dataset.id, e = id ? rec(id) : null, d = Object.assign({}, e ? e.d : { at: Date.now() });
-    d.n = f.n.value.trim().slice(0, 140); d.b = f.b.value; d.a = f.a.value; d.iv = +f.iv.value; d.next = f.next.value || (e ? '' : today()); d.law = f.law.checked ? 1 : 0; d.hj = f.hj.value.trim().slice(0, 160); d.who = f.who.value; d.whoN = f.whoN.value.trim().slice(0, 80); d.rem = +f.rem.value; d.rep = f.rep.checked ? 1 : 0;
+    d.n = f.n.value.trim().slice(0, 140); d.b = f.b.value; d.a = f.a.value; d.iv = +f.iv.value; d.next = f.next.value || (e ? '' : today()); d.law = f.law.checked ? 1 : 0; d.hj = f.hj.value.trim().slice(0, 160); d.who = f.who.value; d.whoN = f.whoN.value.trim().slice(0, 80); d.rem = +f.rem.value; d.rep = f.rep.checked ? 1 : 0; if (f.av) d.av = f.av.value;
     d.ck = f.ck.value.split('\n').map(function (x) { return x.trim().slice(0, 200); }).filter(Boolean).slice(0, 40); if (!e) d.typ = f.typ.value;
     var an = rec(d.a); d.c = an ? an.d.c : d.c || (d.typ ? (types().filter(function (t) { return t.id === d.typ; })[0] || {}).c || '' : '');
     if (!d.n || !d.b) return; H.busy(f, true);
@@ -250,12 +257,13 @@
 
   /* ---------- avvik (an action with d.avv) ---------- */
   function avForm(id, pre) { var a = id ? rec(id) : null, d = a ? a.d : { text: '', owner: H.me().email, due: addM(today(), 1), avv: Object.assign({ b: F.bf || F.an || '', a: '', c: '', sev: 'mid', where: '' }, pre || {}) }, v = d.avv;
-    if (!a && v.a && rec(v.a)) v.b = rec(v.a).d.b; var A = v.b ? anls(v.b) : [];
+    if (!a && v.a && rec(v.a)) v.b = rec(v.a).d.b; if (!a && respOf(v.b)) d.owner = respOf(v.b); var A = v.b ? anls(v.b) : [];
     H.sheet('<p class="t-kick">' + L('Operation › Deviations', 'Drift › Avvik') + '</p><h2>' + (a ? L('Deviation', 'Avvik') : L('Report a deviation', 'Meld avvik')) + '</h2><form class="t-form" data-fdform="av" data-id="' + (id || '') + '"><div class="fd-g2"><div>' +
       '<label class="t-lbl">' + L('What is wrong', 'Hva er galt') + '<input name="text" required maxlength="300" value="' + esc(d.text) + '"></label>' +
       '<label class="t-lbl">' + L('Building', 'Bygg') + bSel(v.b, 'name="b" data-fdavb') + '</label>' +
       '<label class="t-lbl">' + L('Component / building part', 'Anlegg / bygningsdel') + '<select name="a"><option value="">' + L('– none –', '– ingen –') + '</option>' + A.map(function (x) { return '<option value="' + x.id + '"' + (v.a === x.id ? ' selected' : '') + '>' + esc((x.d.c ? x.d.c + ' ' : '') + x.d.n) + '</option>'; }).join('') + '</select></label>' +
       '<label class="t-lbl">' + L('Where', 'Hvor') + '<input name="where" maxlength="120" value="' + esc(v.where || '') + '" placeholder="' + esc(L('room / floor', 'rom / etasje')) + '"></label></div><div>' +
+      (avTypes().length || v.typ ? '<label class="t-lbl">' + L('Type', 'Type') + '<select name="typ"><option value="">' + L('– none –', '– ingen –') + '</option>' + avTypes().concat(v.typ && avTypes().indexOf(v.typ) < 0 ? [v.typ] : []).map(function (n) { return '<option' + (v.typ === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
       '<label class="t-lbl">' + L('How serious', 'Alvor') + '<select name="sev">' + Object.keys(SEV).map(function (k) { return '<option value="' + k + '"' + (v.sev === k ? ' selected' : '') + '>' + esc(sevN(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="t-lbl">' + L('Deadline', 'Frist') + '<input name="due" type="date" value="' + esc(d.due || '') + '"></label>' +
       '<label class="t-lbl">' + L('Responsible', 'Ansvarlig') + '<select name="owner"><option value="">—</option>' + H.members().map(function (m) { return '<option value="' + esc(m.email) + '"' + (d.owner === m.email ? ' selected' : '') + '>' + esc(H.nameOf(m.email)) + '</option>'; }).join('') + '</select></label>' +
@@ -263,7 +271,7 @@
       '<p class="t-small">' + L('Becomes a task in Actions. When it is closed it asks what it cost – that counts in the component’s history and its LCC.', 'Blir en oppgave i Oppgaver. Når det lukkes spør det hva det kostet – det teller i anleggets historikk og LCC-en.') + '</p>' +
       '<div class="t-btns">' + (a ? '<button class="t-btn ghost" type="button" data-fd="avtoggle" data-id="' + id + '">' + (a.d.done ? L('Open again', 'Åpne igjen') : L('Close it', 'Lukk det')) + '</button>' : '') + '<span class="fd-sp"></span><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button>' + (H.canA('act') ? '<button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button>' : '') + '</div></form>', 't-isheet fdw'); }
   async function avSave(f) { var id = f.dataset.id, a = id ? rec(id) : null, d = Object.assign({ done: false, meeting: '', doc: '', insp: '' }, a ? a.d : {}), an = rec(f.a.value);
-    d.text = f.text.value.trim().slice(0, 300); d.owner = f.owner.value; d.due = f.due.value; d.avv = Object.assign({}, d.avv || {}, { b: f.b.value, a: f.a.value, c: an ? an.d.c : (d.avv && d.avv.c) || '', sev: f.sev.value, where: f.where.value.trim().slice(0, 120) });
+    d.text = f.text.value.trim().slice(0, 300); d.owner = f.owner.value; d.due = f.due.value; d.avv = Object.assign({}, d.avv || {}, { b: f.b.value, a: f.a.value, c: an ? an.d.c : (d.avv && d.avv.c) || '', sev: f.sev.value, where: f.where.value.trim().slice(0, 120) }); if (f.typ) d.avv.typ = f.typ.value.slice(0, 60);
     if (f.cost) d.avv.cost = +String(f.cost.value).replace(/[^\d]/g, '') || 0;
     if (!d.text || !d.avv.b) return; H.busy(f, true); if (await H.putQ('action', id || 'a' + H.rid(), d)) { H.closeSheet(); draw(); } else H.busy(f, false); }
   function costAsk(id) { var a = rec(id); if (!a || !a.d.avv) return;
@@ -272,8 +280,62 @@
     if (await H.putQ('action', a.id, Object.assign({}, a.d, { avv: Object.assign({}, a.d.avv, { cost: c, costAt: Date.now() }) }))) { H.closeSheet(); draw(); } else H.busy(f, false); }
 
   /* ---------- the team's lists ---------- */
+  /* ---------- the team's own avvik types (cfgavtyp {r: [names]}, written with fdlist) ---------- */
+  function avTypes() { var c = H.cfg('cfgavtyp'); return c && Array.isArray(c.r) ? c.r.filter(function (x) { return typeof x === 'string' && x; }) : []; }
+  function avTypSheet() { var adm = can('fdlist');
+    H.sheet('<h2>' + L('Deviation types', 'Avvikstyper') + '</h2><p class="t-small">' + L('Your own kinds of deviations – for example Fire, HSE, Tenant, Outdoors. A deviation can get one, and the list can be filtered on it. Removing a type here never changes the deviations that have it.', 'Deres egne typer avvik – for eksempel Brann, HMS, Leietaker, Utomhus. Et avvik kan få én, og lista kan filtreres på den. Å ta bort en type her endrer aldri avvikene som har den.') + '</p><form class="t-form" data-fdform="avtyp"><label class="t-lbl">' + L('One type per line', 'Én type per linje') + '<textarea name="r" rows="8" maxlength="2000"' + (adm ? '' : ' disabled') + '>' + esc(avTypes().join('\n')) + '</textarea></label>' +
+      '<div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Close', 'Lukk') + '</button>' + (adm ? '<button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button>' : '') + '</div></form>', 'fd'); }
+  async function avTypSave(f) { var seen = {}, r = f.r.value.split('\n').map(function (x) { return x.trim().slice(0, 60); }).filter(function (x) { var k = x.toLowerCase(); if (!x || seen[k]) return false; seen[k] = 1; return true; }).slice(0, 40);
+    H.busy(f, true); if (await H.putQ('cfg', 'cfgavtyp', { r: r })) { H.closeSheet(); H.toast(L('Saved', 'Lagret')); draw(); } else H.busy(f, false); }
+
+  /* ---------- Avtaler: service agreements (avt {n, firm, what, b ('' = all buildings), from, to, opp months, kr a year, kont, note, f a file piece}) ---------- */
+  function avts(b) { return list('avt').filter(function (r) { return !b || !r.d.b || r.d.b === b; }).sort(function (a, c) { return String(a.d.to || '9999').localeCompare(String(c.d.to || '9999')); }); }
+  /* runs · ends within 90 days (or the last day to give notice is that close) · ended */
+  function avtState(x) { var t = today(), d = x.d; if (d.to && d.to < t) return 'bad'; var lim = d.to ? addM(d.to, -(+d.opp || 0)) : ''; if (lim && days(t, lim) <= 90) return 'soon'; return 'ok'; }
+  function avtTag(x) { var s = avtState(x); return s === 'bad' ? tag(L('Ended', 'Utløpt'), 'bad') : s === 'soon' ? tag(+x.d.opp ? L('Notice by ', 'Si opp innen ') + fmt(addM(x.d.to, -(+x.d.opp))) : L('Ends soon', 'Går ut snart'), 'soon') : tag(x.d.to ? L('Running', 'Løper') : L('Running – no end date', 'Løper – uten sluttdato'), 'ok'); }
+  function viewAvt() { var A = avts(F.bf || ''), run = A.filter(function (x) { return avtState(x) !== 'bad'; }), kr = run.reduce(function (s, x) { return s + (+x.d.kr || 0); }, 0);
+    var h = tiles([[L('Running', 'Løper'), run.length], [L('Ends or needs notice within 90 days', 'Går ut eller må sies opp innen 90 dager'), A.filter(function (x) { return avtState(x) === 'soon'; }).length, 'warn'], [L('Ended', 'Utløpt'), A.filter(function (x) { return avtState(x) === 'bad'; }).length, 'neg'], [L('A year, excl. VAT', 'Per år, ekskl. mva'), nf(kr) + ' kr']]);
+    h += '<section class="t-card fd-card"><div class="fd-ch"><h2>' + L('Agreements', 'Avtaler') + '</h2><span class="fd-sp"></span>' + bSel(F.bf, 'data-fdbf', true) + (ed() ? btn(L('+ New agreement', '+ Ny avtale'), 'data-fd="avtnew"', 'sm') : '') + '</div>';
+    if (!A.length) return h + empty(L('No agreements yet. Put in the service and maintenance agreements – who, for what, until when and what it costs a year.', 'Ingen avtaler ennå. Legg inn service- og vedlikeholdsavtalene – hvem, for hva, til når og hva det koster i året.')) + '</section>';
+    h += '<div class="fd-tbl fd-avt"><div class="fd-tr fd-th"><span>' + L('Agreement', 'Avtale') + '</span><span class="fd-hm">' + L('Building', 'Bygg') + '</span><span class="fd-hm tnum">' + L('A year', 'Per år') + '</span><span>' + L('Until', 'Til') + '</span></div>' +
+      A.map(function (x) { var d = x.d, ne = list('ets').filter(function (e) { return !e.d.off && e.d.av === x.id; }).length;
+        return '<div class="fd-tr fd-click" data-fdavt="' + x.id + '"><span><b>' + esc(d.n) + '</b><small>' + esc([d.firm, d.what, ne ? L(ne + (ne === 1 ? ' check' : ' checks'), ne + ' ettersyn') : ''].filter(Boolean).join(' · ')) + '</small></span><span class="fd-hm">' + (d.b ? bLink(d.b) : esc(L('All buildings', 'Alle bygg'))) + '</span><span class="fd-hm tnum">' + (+d.kr ? nf(d.kr) + ' kr' : '–') + '</span><span class="tnum">' + (d.to ? esc(fmt(d.to)) + ' ' : '') + avtTag(x) + '</span></div>'; }).join('') + '</div>';
+    return h + '<p class="t-small">' + L('A check can be done under an agreement – choose it in the check. You are reminded 90 days before an agreement ends or must be given notice.', 'Et ettersyn kan utføres under en avtale – velg den i ettersynet. Dere får påminnelse 90 dager før en avtale går ut eller må sies opp.') + '</p></section>'; }
+  function avtSheet(id) { var x = rec(id); if (!x) return; var d = x.d, E = list('ets').filter(function (e) { return !e.d.off && e.d.av === id; });
+    H.sheet('<p class="t-kick">' + esc(L('Operation › Agreements', 'Drift › Avtaler')) + '</p><h2>' + esc(d.n) + '</h2><dl class="fd-kv">' +
+      [[L('Company', 'Firma'), esc(d.firm || '–')], [L('Covers', 'Gjelder'), esc(d.what || '–')], [L('Building', 'Bygg'), d.b ? bLink(d.b) : esc(L('All buildings', 'Alle bygg'))], [L('From – until', 'Fra – til'), esc((d.from ? fmt(d.from) : '–') + ' – ' + (d.to ? fmt(d.to) : L('no end date', 'uten sluttdato'))) + ' ' + avtTag(x)], [L('Notice', 'Oppsigelse'), +d.opp ? esc(L(d.opp + ' months', d.opp + ' måneder')) : '–'], [L('A year, excl. VAT', 'Per år, ekskl. mva'), +d.kr ? nf(d.kr) + ' kr' : '–'], [L('Contact', 'Kontakt'), esc(d.kont || '–')], [L('The agreement', 'Avtalen'), d.f ? '<button type="button" class="t-inlink" data-fd="avtfopen" data-id="' + id + '">📄 ' + esc(d.f.name) + '</button>' : '–']].map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' +
+      (d.note ? '<p class="t-small">' + esc(d.note) + '</p>' : '') +
+      '<p class="t-h">' + L('Checks under this agreement', 'Ettersyn under denne avtalen') + '</p>' + (E.length ? '<div class="fd-tbl">' + E.map(function (e) { return '<div class="fd-tr"><span><b>' + esc(e.d.n) + '</b><small>' + esc(bName(e.d.b)) + '</small></span><span class="tnum">' + (e.d.next ? fmt(e.d.next) + ' ' : '') + stTag(e) + '</span></div>'; }).join('') + '</div>' : '<p class="t-small">' + L('None yet – choose the agreement in a check.', 'Ingen ennå – velg avtalen i et ettersyn.') + '</p>') +
+      '<div class="t-btns">' + (can('deldrift', [id]) ? '<button class="t-btn danger" type="button" data-fd="avtdel" data-id="' + id + '">' + L('Delete', 'Slett') + '</button>' : '') + '<span class="fd-sp"></span><button class="t-btn ghost" type="button" data-act="close">' + L('Close', 'Lukk') + '</button>' + (ed() ? '<button class="t-btn" type="button" data-fd="avtedit" data-id="' + id + '">' + L('Edit', 'Endre') + '</button>' : '') + '</div>', 't-isheet fdw'); }
+  function avtForm(id) { var x = id ? rec(id) : null, d = x ? x.d : { n: '', firm: '', what: '', b: F.bf || '', from: '', to: '', opp: 3, kr: '', kont: '', note: '' };
+    H.sheet('<h2>' + (x ? L('Edit the agreement', 'Endre avtalen') : L('New agreement', 'Ny avtale')) + '</h2><form class="t-form" data-fdform="avt" data-id="' + (id || '') + '">' +
+      '<label class="t-lbl">' + L('Name', 'Navn') + '<input name="n" required maxlength="140" value="' + esc(d.n) + '" placeholder="' + esc(L('e.g. Service agreement ventilation', 'f.eks. Serviceavtale ventilasjon')) + '"></label>' +
+      '<div class="fd-r2"><label class="t-lbl">' + L('Company', 'Firma') + '<input name="firm" maxlength="80" value="' + esc(d.firm || '') + '"></label><label class="t-lbl">' + L('Covers', 'Gjelder') + '<input name="what" maxlength="140" value="' + esc(d.what || '') + '" placeholder="' + esc(L('what the agreement covers', 'hva avtalen dekker')) + '"></label></div>' +
+      '<label class="t-lbl">' + L('Building', 'Bygg') + bSel(d.b, 'name="b"', true) + '</label>' +
+      '<div class="fd-r2"><label class="t-lbl">' + L('From', 'Fra') + '<input name="from" type="date" value="' + esc(d.from || '') + '"></label><label class="t-lbl">' + L('Until', 'Til') + '<input name="to" type="date" value="' + esc(d.to || '') + '"></label></div>' +
+      '<div class="fd-r2"><label class="t-lbl">' + L('Notice (months)', 'Oppsigelse (måneder)') + '<input name="opp" inputmode="numeric" maxlength="2" value="' + esc(d.opp == null ? '' : d.opp) + '"></label><label class="t-lbl">' + L('A year, kr excl. VAT', 'Per år, kr ekskl. mva') + '<input name="kr" inputmode="numeric" maxlength="12" value="' + esc(d.kr || '') + '"></label></div>' +
+      '<label class="t-lbl">' + L('Contact', 'Kontakt') + '<input name="kont" maxlength="120" value="' + esc(d.kont || '') + '" placeholder="' + esc(L('name, phone', 'navn, telefon')) + '"></label>' +
+      '<label class="t-lbl">' + L('Note', 'Notat') + '<textarea name="note" rows="2" maxlength="1500">' + esc(d.note || '') + '</textarea></label>' +
+      '<label class="t-lbl">' + L('The agreement as a file (optional)', 'Avtalen som fil (valgfritt)') + '<input name="file" type="file" accept=".pdf,image/*,.docx,.xlsx">' + (d.f ? '<small>' + L('Now: ', 'Nå: ') + esc(d.f.name) + L(' – a new file replaces it', ' – en ny fil erstatter den') + '</small>' : '') + '</label>' +
+      '<p class="t-err" role="alert"></p><div class="t-btns"><button class="t-btn ghost" type="button" data-act="close">' + L('Cancel', 'Avbryt') + '</button><button class="t-btn" type="submit">' + L('Save', 'Lagre') + '</button></div></form>', 't-isheet fdw'); }
+  async function avtSave(f) { var id = f.dataset.id, x = id ? rec(id) : null, d = Object.assign({}, x ? x.d : {}), err = f.querySelector('.t-err');
+    d.n = f.n.value.trim().slice(0, 140); d.firm = f.firm.value.trim().slice(0, 80); d.what = f.what.value.trim().slice(0, 140); d.b = f.b.value; d.from = f.from.value; d.to = f.to.value; d.opp = Math.min(60, +String(f.opp.value).replace(/[^\d]/g, '') || 0); d.kr = +String(f.kr.value).replace(/[^\d]/g, '') || 0; d.kont = f.kont.value.trim().slice(0, 120); d.note = f.note.value.trim().slice(0, 1500);
+    if (!d.n) return; if (d.from && d.to && d.to < d.from) { err.textContent = L('The end date is before the start.', 'Sluttdatoen er før startdatoen.'); return; }
+    H.busy(f, true); var file = f.file.files && f.file.files[0];
+    if (file) { err.textContent = L('Sending the file …', 'Sender filen …'); try { var c = await H.send(file); d.f = { fid: c.fid, n: c.n, e: c.e, name: String(file.name).slice(0, 160), type: file.type || '', size: file.size }; } catch (ex) { H.busy(f, false); err.textContent = L('The file could not be sent – check the connection and try again.', 'Filen kunne ikke sendes – sjekk nettet og prøv igjen.'); return; } }
+    if (await H.putQ('avt', id || uid('av'), d)) { H.closeSheet(); draw(); } else H.busy(f, false); }
+  function avtDel(id) { var x = rec(id); if (!x) return; return H.sure(L('Delete this agreement? Checks that use it keep their own details.', 'Slette denne avtalen? Ettersyn som bruker den beholder sine egne opplysninger.')).then(function (y) { if (!y) return; var keep = x.d; H.del(id).then(function (ok) { if (!ok) return; H.closeSheet(); draw(); H.undo(L('Agreement deleted', 'Avtale slettet'), function () { H.putQ('avt', id, keep).then(draw); }); }); }); }
+
+  /* ---------- reminders (2026-12-05): the server gets only an id and a time per reminder and sends «n påminnelser» on the day to those who
+     see Drift and have pushes on – a check `rem` days before it is due, an agreement 90 days before it ends or must be given notice ---------- */
+  var RMT = 0;
+  function remindSync() { if (!H || !H.remind || !ed()) return; clearTimeout(RMT); RMT = setTimeout(function () { var at = function (day) { return new Date(day + 'T07:00:00').getTime(); }, now = Date.now(), r = [];
+    etss().forEach(function (e) { if (e.d.next && +e.d.rem > 0) { var t = at(addM(e.d.next, 0)) - (+e.d.rem) * 864e5; if (t > now) r.push({ id: e.id, t: t }); } });
+    list('avt').forEach(function (x) { if (x.d.to) { var t = at(addM(x.d.to, -(+x.d.opp || 0))) - 90 * 864e5; if (t > now) r.push({ id: x.id, t: t }); } });
+    r.sort(function (a, b) { return a.id < b.id ? -1 : 1; }); H.remind(r.slice(0, 600)); }, 1500); }
+
   function typesSheet() { var T = types(), adm = can('fdlist');
-    H.sheet('<h2>' + L('The team’s check types', 'Teamets ettersynstyper') + '</h2><p class="t-small">' + L('They become suggestions when you make a check – you can always write your own. The ready-made ones can be changed or hidden.', 'De blir forslag når du lager et ettersyn – du kan alltid skrive ditt eget. De ferdige kan endres eller skjules.') + '</p><div class="fd-tbl">' +
+    H.sheet('<h2>' + L('The team’s check types', 'Teamets ettersynstyper') + '</h2><p class="t-small">' + L('They become suggestions when you make a check – you can always write your own. The ready-made ones can be changed or hidden.', 'De blir forslag når du lager et ettersyn – du kan alltid skrive ditt eget. De ferdige kan endres eller skjules.') + '</p><div class="fd-tbl fd-typ">' +
       T.map(function (t) { return '<div class="fd-tr"><span><b>' + esc(t.n) + '</b>' + (t.law ? ' ' + tag(L('By law', 'Lovpålagt'), 'acc') : '') + '<small>' + esc([ivName(t.iv), t.c ? 'NS ' + t.c : '', (t.ck || []).length ? L((t.ck || []).length + ' points', (t.ck || []).length + ' punkter') : ''].filter(Boolean).join(' · ')) + '</small></span><span>' + (t.std ? tag(L('Ready-made', 'Ferdig')) : tag(L('Own', 'Egen'))) + '</span><span class="fd-rb">' + (adm ? btn(L('Edit', 'Endre'), 'data-fd="typed" data-t="' + esc(t.id) + '"') + btn(t.std ? L('Hide', 'Skjul') : L('Delete', 'Slett'), 'data-fd="typdel" data-t="' + esc(t.id) + '"') : '') + '</span></div>'; }).join('') + '</div>' +
       '<div class="t-btns">' + (adm ? btn(L('+ Own type', '+ Egen type'), 'data-fd="typed" data-t=""', '') + (H.cfg('cfgettyp') && (H.cfg('cfgettyp').x || []).length ? btn(L('Show hidden', 'Vis skjulte'), 'data-fd="typshow"') : '') : '<p class="t-small">' + L('An admin changes the list.', 'En admin endrer listen.') + '</p>') + '<span class="fd-sp"></span><button class="t-btn ghost" type="button" data-act="close">' + L('Done', 'Ferdig') + '</button></div>', 't-isheet fdw'); }
   function typForm(tid) { var t = types().filter(function (x) { return x.id === tid; })[0] || { id: '', n: '', iv: 12, law: 0, c: '', hj: '', ck: [] };
@@ -300,8 +362,8 @@
   function viewFo() { var on = function (k) { return H.pageOn('fo.' + k); }, T = [['reg', L('Properties and buildings', 'Eiendommer og bygg'), 'fo'], ['ks', L('Buying and selling', 'Kjøp og salg'), 'fo=ks'], ['rap', L('Reports', 'Rapporter'), 'fo=rap']].filter(function (t) { return on(t[0]); });
     if (!T.length) return head('FDVU', L('Management', 'Forvaltning')) + empty(L('Every tab in Management is switched off.', 'Alle fanene i Forvaltning er slått av.'));
     if (!T.some(function (t) { return t[0] === F.ft; })) F.ft = T[0][0];
-    var B = blds(), np = {}; B.forEach(function (b) { if (b.d.eid) np[b.d.eid] = 1; });
-    var h = head('FDVU', L('Management', 'Forvaltning'), L(B.length + ' buildings on ' + Object.keys(np).length + ' properties', B.length + ' bygg på ' + Object.keys(np).length + ' eiendommer') + ' · ' + L(list('dds').filter(function (x) { return x.d.st !== 'done'; }).length + ' buying/selling in progress', list('dds').filter(function (x) { return x.d.st !== 'done'; }).length + ' kjøp/salg pågår')) + tabs(T, F.ft);
+    var B = blds();
+    var h = head('FDVU', L('Management', 'Forvaltning'), esc(H.bCount(B)) + ' · ' + L(list('dds').filter(function (x) { return x.d.st !== 'done'; }).length + ' buying/selling in progress', list('dds').filter(function (x) { return x.d.st !== 'done'; }).length + ' kjøp/salg pågår')) + tabs(T, F.ft);
     return h + (F.ft === 'ks' ? viewKs() : F.ft === 'rap' ? viewRap() : viewReg()); }
   function viewReg() { var B = blds();
     var h = '<section class="t-card fd-card"><div class="fd-ch"><h2>' + L(B.length + ' buildings', B.length + ' bygg') + '</h2><span class="fd-sp"></span>' + btn(L('Manage the register', 'Administrer registeret'), 'data-fd="regset"') + (can('bld') ? btn(L('+ New building', '+ Nytt bygg'), 'data-fd="bnew"', 'sm') : '') + '</div>';
@@ -309,7 +371,7 @@
     var lc = H.sees('lcc') !== false;
     h += '<div class="fd-tbl fd-reg"><div class="fd-tr fd-th"><span>' + L('Building', 'Bygg') + '</span><span class="fd-hm">' + L('Used as', 'Brukes som') + '</span><span>' + L('Operation', 'Drift') + '</span><span class="fd-hm">' + L('Maintenance', 'Vedlikehold') + '</span><span class="fd-hm">' + L('Buying / selling', 'Kjøp / salg') + '</span></div>' +
       B.map(function (b) { var E = etss(b.id), over = E.filter(function (e) { return etState(e) === 'bad'; }).length, av = openAvv(b.id).length, ins = lastInsp(b.id), dd = list('dds').filter(function (x) { return x.d.b === b.id && x.d.st !== 'done'; })[0];
-        return '<div class="fd-tr fd-click" data-fdbg="' + b.id + '"><span><b>' + esc(bName(b.id)) + '</b><small>' + esc(bSub(b.id)) + '</small></span><span class="fd-hm">' + esc(b.d.type || '–') + '</span><span>' + (over ? tag(L(over + ' overdue', over + ' forfalt'), 'bad') + ' ' : '') + (av ? tag(L(av + ' deviations', av + ' avvik'), 'soon') : '') + (!over && !av ? (E.length ? tag(L('In order', 'I orden'), 'ok') : tag(L('No checks', 'Ingen ettersyn'))) : '') + '</span>' +
+        return '<div class="fd-tr fd-click" data-fdbg="' + b.id + '"><span><b>' + esc(bName(b.id)) + '</b><small>' + esc([bSub(b.id), respN(b.d) ? L('responsible: ', 'ansvarlig: ') + respN(b.d) : ''].filter(Boolean).join(' · ')) + '</small></span><span class="fd-hm">' + esc(b.d.type || '–') + '</span><span>' + (over ? tag(L(over + ' overdue', over + ' forfalt'), 'bad') + ' ' : '') + (av ? tag(L(av + ' deviations', av + ' avvik'), 'soon') : '') + (!over && !av ? (E.length ? tag(L('In order', 'I orden'), 'ok') : tag(L('No checks', 'Ingen ettersyn'))) : '') + '</span>' +
           '<span class="fd-hm">' + (ins ? esc((ins.d.date ? fmt(ins.d.date) : '') + ' · ' + (ins.d.name || '')) : L('No inspection', 'Ingen befaring')) + '</span><span class="fd-hm">' + (dd ? tag(dd.d.typ === 'salg' ? L('Selling', 'Salg pågår') : L('Buying', 'Kjøp pågår'), 'soon') : '–') + '</span></div>'; }).join('') + '</div>';
     return h + '<p class="t-small">' + L('The same register as Settings → Buildings – a change shows everywhere.', 'Samme register som Innstillinger → Bygg – en endring vises overalt.') + '</p></section>'; }
   function viewKs() { var D = list('dds').sort(function (a, b) { return (a.d.st === 'done' ? 1 : 0) - (b.d.st === 'done' ? 1 : 0) || String(a.d.frist || '9').localeCompare(String(b.d.frist || '9')); }), y = new Date().getFullYear();
@@ -487,6 +549,8 @@
     if (k === 'avline') return avLine();
     if (k === 'avtoggle') { var a = rec(id); if (!a) return; var on = !a.d.done; return H.putQ('action', id, Object.assign({}, a.d, { done: on, doneAt: on ? Date.now() : 0 })).then(function (ok) { if (!ok) return; if (on) costAsk(id); else { H.closeSheet(); } draw(); }); }
     if (k === 'annew') return anForm('', t.dataset.b); if (k === 'anedit') return anForm(id); if (k === 'andel') return anDel(id); if (k === 'sug') return sugSheet(t.dataset.b);
+    if (k === 'avtnew') return avtForm(''); if (k === 'avtedit') return avtForm(id); if (k === 'avtdel') return avtDel(id);
+    if (k === 'avtfopen') { var xa = rec(id); if (xa && xa.d.f) H.fileView(xa.d.f, xa.d.n); return; }
     if (k === 'types') return typesSheet(); if (k === 'typed') return typForm(t.dataset.t); if (k === 'typdel') return typDel(t.dataset.t);
     if (k === 'typshow') { var c = H.cfg('cfgettyp') || {}; return H.putQ('cfg', 'cfgettyp', { r: c.r || [], x: [] }).then(typesSheet); }
     if (k === 'fdrop') { if (DONE) { DONE.files.splice(+t.dataset.i, 1); filesShow(); } return; }
@@ -511,10 +575,12 @@
     if (e.target.closest('a, button, input, select, label')) return;
     c = e.target.closest('[data-fdet]'); if (c) return etSheet(c.dataset.fdet);
     c = e.target.closest('[data-fdav]'); if (c) return avForm(c.dataset.fdav);
+    c = e.target.closest('[data-fdavt]'); if (c) return avtSheet(c.dataset.fdavt);
     c = e.target.closest('[data-fdan2]'); if (c) return anSheet(c.dataset.fdan2);
     c = e.target.closest('[data-fdbg]'); if (c) { location.hash = '#bg=' + c.dataset.fdbg; return; } }
   function onChange(e) { var t = e.target;
     if (t.matches('[data-fdbf]')) { F.bf = t.value; keepF(); draw(); return; }
+    if (t.matches('[data-fdaty]')) { F.aty = t.value; draw(); return; }
     if (t.matches('[data-fdan]')) { F.an = t.value; keepF(); history.replaceState(null, '', '#drift=an&b=' + t.value); draw(); return; }
     if (t.matches('[data-fdbgo]') && t.value) { location.hash = '#bg=' + t.value; return; }
     if (t.matches('[data-fdck]')) { var k = t.dataset.fdck, on = t.checked; ddPatch(t.dataset.id, function (d) { d.ck = d.ck || {}; if (on) d.ck[k] = 1; else delete d.ck[k]; }); return; }
@@ -523,7 +589,7 @@
   function onInput(e) { var t = e.target; if (t.matches('[data-fdsum]')) { clearTimeout(SUMT); var id = t.dataset.fdsum, v = t.value; SUMT = setTimeout(function () { ddPatch(id, function (d) { d.sum = v.slice(0, 6000); }); }, 800); } }
   /* forms and pickers in Team's sheets (they live on <body>, outside #fdRoot) */
   document.addEventListener('submit', function (e) { var f = e.target.closest && e.target.closest('form[data-fdform]'); if (!f || !H) return; e.preventDefault(); var k = f.dataset.fdform;
-    ({ et: etSave, done: doneSave, av: avSave, an: anSave, sug: sugSave, cost: costSave, typ: typSave, life: lifeSave, dd: ddSave,
+    ({ et: etSave, done: doneSave, av: avSave, an: anSave, avt: avtSave, avtyp: avTypSave, sug: sugSave, cost: costSave, typ: typSave, life: lifeSave, dd: ddSave,
       mal: function (f2) { H.busy(f2, true); H.putQ('cfg', 'cfgddmal', { lim: f2.lim.value.trim().slice(0, 4000) }).then(function (ok) { if (ok) { H.closeSheet(); H.toast(L('Saved', 'Lagret')); } else H.busy(f2, false); }); },
       ddown: function (f2) { var n = f2.n.value.trim().slice(0, 120); if (!n) return; ddPatch(f2.dataset.id, function (d) { d.own = (d.own || []).concat([{ n: n }]); }).then(function () { H.closeSheet(); draw(); }); } })[k](f); });
   document.addEventListener('change', function (e) { var t = e.target; if (!H || !t.closest) return; var f = t.closest('form[data-fdform]'); if (!f) return;
@@ -542,5 +608,5 @@
   window.addEventListener('hashchange', popClose);   /* the building's popup never stays over another page (live check 2026-12-04) */
 
   window.TeamFd = { mount: mount, route: route, refresh: refresh, bldCard: bldCard, bPop: bPop, regFor: regFor, regParts: regParts, costAsk: costAsk, avSheet: function (id) { avForm(id); }, sugN: function (b) { return suggest(b).n; },
-    lists: { types: typesSheet, life: lifeSheet, mal: malSheet }, host: function (h) { if (!H) H = h; } };
+    lists: { types: typesSheet, life: lifeSheet, mal: malSheet, avtyp: avTypSheet }, remindSync: function () { remindSync(); }, host: function (h) { if (!H) H = h; } };
 })();

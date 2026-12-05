@@ -1841,3 +1841,66 @@ html.tz-wide .t-tgrp { display: block; font-size: 12px; font-weight: 600; letter
 .fd-sws .t-switch b { font-size: 15px; font-weight: 600; }
 .t-sheet .t-form textarea { min-height: 0; }
 .t-sheet .t-form > .t-btns { margin-top: 4px; }
+
+/* ---------- the audit of 5 Dec 2026 (JP "FIX IT ALL", claude/audit-team-2026-12-05.md) ---------- */
+/* 1 – LCC on a phone: tiles two and two, the side-by-side cards under each other, and a table's note row is a real cell */
+html .lcx td.note, html .lcx td.emp { display: table-cell; } html .lcx td.emp { color: var(--muted); font-size: 14px; padding: 14px 8px; }
+@media (max-width: 699px) {
+  html .lcx .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html .lcx .g2, html .lcx .g3, html .lcx .gside, html .lcx .two { grid-template-columns: minmax(0, 1fr); }
+  html .lcx .card { overflow-x: auto; }
+  html .lcx .lcsteps small { white-space: normal; }
+  .t-bggrid { grid-template-columns: minmax(0, 1fr); }   /* 2 – a wide table inside never widens the page */
+}
+.t-bggrid > * { min-width: 0; }
+/* 7 + 15 – every sheet: a ✕, and the row with Save stays in view */
+.t-sheet { position: relative; }
+.t-sheet > h2:first-of-type, .t-sheet > .t-shx + .t-kick { padding-right: 44px; }
+.t-sheet .t-form > .t-btns:has([type="submit"]), .t-sheet .t-form > .t-sheetbtns, .t-sheet > .t-btns:last-child { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); z-index: 2; background: var(--bg); padding: 10px 0 calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -8px var(--bg); border-top: 1px solid var(--line); }
+.t-sheet .t-irow { bottom: calc(-18px - env(safe-area-inset-bottom)); padding-bottom: calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); left: 0; right: 0; width: 100%; z-index: 2; }
+.t-sheet.t-sheet-fd, .t-sheet.t-sheet-set { max-width: 560px; }
+/* 16 – Delete in a sheet is a quiet button on the left, never the loudest one */
+.t-sheet .t-btns > .t-btn.danger { flex: none; background: none; border: 1px solid transparent; margin-right: auto; }
+.t-sheet .t-btns > .t-btn.danger:hover { background: var(--bad-soft); }
+.t-sheet .t-btns > .t-btn.danger + .fd-sp { display: none; }
+/* 14 – Befaringer's head like the other FDVU pages */
+.t-titlek .t-kick { font-size: 12px; margin: 0 0 2px; color: var(--muted); }
+/* 21 – a row of tabs that goes on past the edge shows it (a soft shadow that is gone at the end) */
+@media (max-width: 899px) {
+  .t-ptabs, .fd-steps, .lcx .tabs { background: linear-gradient(to left, var(--bg) 40%, transparent) right center / 36px 100% no-repeat local, linear-gradient(to left, rgba(42, 40, 89, .1), transparent) right center / 18px 100% no-repeat scroll; }
+  .t-settabs { background: linear-gradient(to left, var(--card2) 40%, transparent) right center / 36px 100% no-repeat local, linear-gradient(to left, rgba(42, 40, 89, .14), transparent) right center / 18px 100% no-repeat scroll, var(--card2); }
+}
+/* 22 – an ettersyn on a phone: the name has the whole width, the date and «Merk utført» share the line under it */
+@media (max-width: 699px) {
+  .fd-et .fd-tr > span:first-child { grid-column: 1 / -1; }
+  .fd-et .fd-tr > .fd-rb { grid-column: auto; justify-content: flex-end; }
+  .fd-av .fd-tr > span:first-child, .fd-avt .fd-tr > span:first-child { grid-column: 1 / -1; }
+  .fd-av .fd-tr > span.tnum, .fd-avt .fd-tr > span.tnum { grid-column: 1 / -1; }
+  .t-iparts .kit-x > b { white-space: normal !important; overflow: visible !important; }   /* 24 – a part's whole name */
+  .vh-top .t-btn.sm { padding-left: 10px; padding-right: 10px; }
+}
+/* 23 – the types: the buttons on the row, no tag column on a phone */
+.fd-typ .fd-tr { grid-template-columns: minmax(0, 1fr) auto auto !important; }
+.fd-typ .fd-rb { flex-wrap: nowrap; }
+@media (max-width: 699px) { .fd-typ .fd-tr > span:nth-child(2) { display: none; } .fd-typ .fd-tr { grid-template-columns: minmax(0, 1fr) auto !important; } .fd-typ .fd-rb .t-btn { padding: 6px 10px; } }
+.fd-avt .fd-tr { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) 110px 230px; }
+.fd-atysel { margin-left: auto; }
+/* 25 – links you tap with a finger are tall enough to hit (the page does not move: the room is taken back) */
+@media (pointer: coarse) {
+  .fd-blink, .fd-back, .vh-back, .t-inlink, .vh-live a, .t-bglive a, .lcx .lnk, .fd-bgc .t-small a, .t-bglink { display: inline-block; padding-top: 9px; padding-bottom: 9px; margin-top: -9px; margin-bottom: -9px; }
+  .vh-seg button, .fd-chip { min-height: 36px; }
+}
+/* 28 – the photo-name choices show their whole word */
+.t-phnp select { min-width: 68px; width: auto; flex: none; padding-right: 30px; }
+.t-phnlist { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+/* 29 – Ettersyn og avvik on a building's page has the whole width */
+.t-bggrid > .fd-bgc, .t-bggrid > .fd-bgw { grid-column: 1 / -1; }
+@media (min-width: 900px) { .fd-bgc > .fd-tbl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } }
+/* 32 – «+ Avvik» in Merk utført is a button, not a bar */
+.t-sheet [data-fd="avline"] { align-self: flex-start; width: auto; }
+/* 36 – a befaring whose building is not in the register */
+.t-ireg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 12px; font-size: 14px; color: var(--muted); }
+.t-ireg > span { flex: 1; min-width: 220px; }
+.t-srfd .t-code svg { width: 16px; height: 16px; }
+@media (max-width: 699px) { html .lcx .pjq td.note { grid-column: 1 / -1; } }   /* the empty quantity table's note has the whole row on a phone (it stood in the 44 px code column) */
+.t-sheet [data-bgid] > .t-btns { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); z-index: 2; background: var(--bg); padding: 10px 0 calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -8px var(--bg); border-top: 1px solid var(--line); }   /* the building form too */

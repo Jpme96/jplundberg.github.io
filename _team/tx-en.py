@@ -8,6 +8,16 @@ import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PH = [
+  # the audit of 5 Dec 2026: what was still Norwegian on the English pages, and the new texts
+  ("1 tiltak må gjøres nå", "1 action must be done now"), ("1 bygg med anslag", "1 building with estimates"), ("1 tiltak", "1 action"),
+  ("Inn i LCC-en", "Into the LCC"), ("Ta med påslagene (konto 01, 08 og 09) i LCC-en", "Include the mark-ups (accounts 01, 08 and 09) in the LCC"),
+  ("Investeringen i hver del ganges da med felleskostnader og generelle kostnader, og konto 09 legges inn som 13 Hovedombygging i år 0. Det samme påslaget brukes på senere utskiftinger.", "The investment in each part is then multiplied by the common costs and the general costs, and account 09 goes in as 13 Major refurbishment in year 0. The same mark-up is used on later replacements."),
+  ("Investeringene i LCC-en ganges med", "The investments in the LCC are multiplied by"), ("(konto 01 og 08), og", "(accounts 01 and 08), and"), ("legges inn som 13 Hovedombygging.", "goes in as 13 Major refurbishment."),
+  ("Merverdiavgift, forventede tillegg, usikkerhetsavsetning og prisregulering er ikke med i LCC-en – LCC-en regner uten mva, og de andre er reserver, ikke forventet kostnad.", "VAT, expected additions, contingency and price adjustment are not in the LCC – the LCC counts without VAT, and the others are reserves, not expected cost."),
+  ("LCC-en bruker investeringene slik de står i Alternativer, uten påslag.", "The LCC uses the investments as they stand in Alternatives, with no mark-up."),
+  ("Entreprisekostnad (01–07)", "Contract cost (01–07)"), ("Entreprisekostnad", "Contract cost"), ("% lagt til", "% added"), ("Bygningsdelene følger befaringen", "The building parts follow the inspection"), ("tiltak med kostnad", "actions with a cost"), ("nye deler", "new parts"), ("ny del", "new part"), ("deler,", "parts,"), ("del,", "part,"), ("– hent dem under Alternativer", "– fetch them under Alternatives"),
+  ("fra fil, LCC eller befaring eldre enn 2 år", "from a file, the LCC or an inspection older than 2 years"), ("på 1 eiendom", "on 1 property"), ("– ingen tiltak med kostnad ennå", "– no actions with a cost yet"), ("Hele bygget", "The whole building"), (". utskifting –", ". replacement –"),
+  ("Ingen bygningsdeler ennå – tallene over er bare kostnadene for hele bygget (drift, energi, renhold). Legg til bygningsdeler under Kostnader → Alternativer.", "No building parts yet – the figures above are only the costs for the whole building (operation, energy, cleaning). Add building parts under Costs → Alternatives."), ("Ingen bygningsdeler ennå", "No building parts yet"),
 
   # what the dump of every LCC tab still showed (2026-12-04)
   ("1 Anskaffelses- og restkostnader", "1 Acquisition and residual costs"), ("Anskaffelses- og restkostnader", "Acquisition and residual costs"), ("Forvaltningskostnader", "Management costs"), ("Drifts- og vedlikeholdskostnader", "Operation and maintenance costs"), ("Utskiftings- og utviklingskostnader", "Replacement and development costs"),

@@ -286,7 +286,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => document.querySelector('.t-istnote [data-ist]').click());
   check(await until(pg, () => !document.querySelector('.t-istnote') && /Pågående/.test(document.querySelector('.t-insp2 .dc-verdict').textContent), 8000), '… which sets it, and the offer goes');
   await pg.evaluate(() => document.querySelector('[data-istep="b"]').click());
-  check(await until(pg, () => { const t = [...document.querySelectorAll('.t-insp2 .fdv-kv tr')].map(r => r.textContent); return t.some(x => /Bygningsnummer.*Ikke satt.*Legg til/.test(x)) && t.some(x => /Eiendomsnummer.*Ikke satt/.test(x)); }), 'empty building and property numbers are shown with “Legg til”');
+  check(await until(pg, () => { const t = [...document.querySelectorAll('.t-insp2 .fdv-kv tr')].map(r => r.textContent); return t.some(x => /Byggnummer.*Ikke satt.*Legg til/.test(x)) && t.some(x => /Eiendomsnummer.*Ikke satt/.test(x)); }), 'empty building and property numbers are shown with “Legg til”');
   await pg.evaluate(() => document.querySelector('[data-istep="p"]').click()); await sl(300);
   await pg.evaluate(() => { const b = [...document.querySelectorAll('[data-ipart]')].find(x => /Yttervegger|23/.test(x.textContent)); b.click(); }); await until(pg, () => !!document.querySelector('[data-ifind][data-fid]'));
   await pg.evaluate(() => document.querySelector('[data-ifind][data-fid]').click()); await until(pg, () => !!document.querySelector('.t-ifform input[name=cost]'));

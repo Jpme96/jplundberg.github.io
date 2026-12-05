@@ -36,13 +36,13 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.type('[data-bgq]', '5021');
   check(await until(own, () => [...document.querySelectorAll('[data-bgrow]')].filter(r => !r.hidden).length === 1 && !document.querySelector('[data-bgprop="91003"]').classList.contains('shut') && document.querySelector('[data-bgprop="91001"]').hidden), 'the search finds one building and opens its property');
   await own.evaluate(() => { const i = document.querySelector('[data-bgq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); const sel = document.querySelector('[data-bgstsel]'); sel.value = 'so'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
-  check(await until(own, () => /1 bygg på 1 eiendommer/.test(document.querySelector('[data-bgcount]').textContent)), 'the Sold filter shows the one sold building');
+  check(await until(own, () => /1 bygg på 1 eiendom$/.test(document.querySelector('[data-bgcount]').textContent)), 'the Sold filter shows the one sold building');
   await own.evaluate(() => { const sel = document.querySelector('[data-bgstsel]'); sel.value = 'all'; sel.dispatchEvent(new Event('change', { bubbles: true })); }); await shot(own, 'register');
   /* a befaring of building 5001 and a requirements project for 5000 + 5001 */
   await own.evaluate(() => window.__teamPut('insp', 'intest0000000001', { v: 2, name: 'Testveien 2', bid: '5001', date: '2026-11-20', st: 'done', by: 'owner@x.no', revs: [] }));
   /* the building's page */
   await own.evaluate(() => { document.querySelector('[data-act=close]') && document.querySelector('[data-act=close]').click(); location.hash = '#bg=bdt01aaaaaaaa'; });
-  check(await until(own, () => /Garasje · 5001/.test((document.querySelector('.t-bghead h1') || {}).textContent || '') && /1 befaring/.test(document.querySelector('.t-bglive').textContent) && !!document.querySelector('a[href="#in=intest0000000001"]')), 'the building’s page lists its inspection');
+  check(await until(own, () => /Garasje/.test((document.querySelector('.t-bghead h1') || {}).textContent || '') && /1 befaring/.test(document.querySelector('.t-bglive').textContent) && !!document.querySelector('a[href="#in=intest0000000001"]')), 'the building’s page lists its inspection');
   check(await own.evaluate(() => !/undefined|NaN|null/.test(document.querySelector('#app').innerText)), 'no undefined, NaN or null on the building’s page'); await shot(own, 'page');
   /* a new befaring: the Building field searches the register, a pick fills the fields and keeps the link */
   await own.evaluate(() => document.querySelector('[data-act=bldnewi]').click()); await until(own, () => !!document.querySelector('form[data-iform] input[data-ibk]'), 20000);
@@ -113,9 +113,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('[data-vh="cmp"]').click()); check(await until(own, () => document.querySelectorAll('.t-sheet .vh-cmpt th').length === 3 && !!document.querySelector('.t-sheet .vh-cmpt td.hi')), 'the comparison marks the highest and lowest'); await shot(own, 'vh-cmp');
   await own.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click());
   await own.evaluate(() => { location.hash = '#lcc=bdt01aaaaaaaa'; }); await until(own, () => !!document.querySelector('.vh-other')); await own.evaluate(() => (document.querySelector('[data-vhmode="vp"]') || { click() {} }).click());
-  check(await until(own, () => document.querySelectorAll('.vh-trow').length === 2 && /0,20/.test(document.querySelector('.vh-tile b').textContent) && /Testveien 2/.test(document.querySelector('.vh-src').textContent)), 'the plan has the befaring’s two tiltak, and says where the numbers come from'); await shot(own, 'vh-plan');
+  check(await until(own, () => document.querySelectorAll('.vh-trow').length === 2 && /200\s000\s*kr/.test(document.querySelector('.vh-tile b').textContent) && /Testveien 2/.test(document.querySelector('.vh-src').textContent)), 'the plan has the befaring’s two tiltak, and says where the numbers come from'); await shot(own, 'vh-plan');
   await own.evaluate(() => document.querySelector('[data-vhwait]').click());
-  check(await until(own, () => /0,00/.test(document.querySelector('.vh-tile b').textContent) && /utsatt 3 år/.test(document.querySelector('#vhRoot').textContent)), 'Vent 3 år moves it out of «now»');
+  check(await until(own, () => /^0\s*kr/.test(document.querySelector('.vh-tile b').textContent.trim()) && /utsatt 3 år/.test(document.querySelector('#vhRoot').textContent)), 'Vent 3 år moves it out of «now»');
   check(await until(own, () => Object.values(window.__team.recs).some(r => r && r.k === 'lcc' && !r.del && r.d && r.d.vp && r.d.vp.wait && Object.keys(r.d.vp.wait).length === 1)), 'and it is kept on the building’s LCC record');
   await own.evaluate(() => (document.querySelector('[data-vhmode="lcc"]') || { click() {} }).click()); await own.evaluate(() => (document.querySelector('[data-vhmode="vp"]') || { click() {} }).click()); await new Promise(r => setTimeout(r, 1500));
   check(await own.evaluate(() => Object.values(window.__team.recs).some(r => r && r.k === 'lcc' && r.d && r.d.vp && r.d.vp.wait && r.d.st)), 'the LCC analysis saving keeps the plan’s choices');
@@ -126,7 +126,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('[data-vhup="next"]').click()); check(await until(own, () => document.querySelector('[data-vhmap="kr"]').value === '4' && document.querySelector('[data-vhmap="c"]').value === '0'), 'the columns are guessed');
   await own.evaluate(() => document.querySelector('[data-vhup="next"]').click()); check(await until(own, () => /2 tiltak/.test(document.querySelector('.t-sheet').textContent)), 'the preview counts the tiltak');
   await own.evaluate(() => document.querySelector('[data-vhup="next"]').click());
-  check(await until(own, () => document.querySelectorAll('.vh-trow .vh-ff').length === 2 && /0,08/.test(document.querySelectorAll('.vh-tile b')[3].textContent)), 'the tiltak come in marked «fra fil», with the year that has passed as etterslep'); await shot(own, 'vh-file');
+  check(await until(own, () => document.querySelectorAll('.vh-trow .vh-ff').length === 2 && /80\s000\s*kr/.test(document.querySelectorAll('.vh-tile b')[3].textContent)), 'the tiltak come in marked «fra fil», with the year that has passed as etterslep'); await shot(own, 'vh-file');
   await own.setViewport({ width: 400, height: 860 }); await new Promise(r => setTimeout(r, 400));
   check(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'on a phone the plan fits the width'); await shot(own, 'vh-phone');
   await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('.vh-row[data-vhb]'));
@@ -168,7 +168,7 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.setViewport({ width: 1400, height: 900 });
   /* English (JP 2026-12-04): Vedlikehold and LCC are written in Norwegian; vh-en.js puts the English over them */
   await own.evaluate(() => { sessionStorage.setItem('keepLang', '1'); localStorage.setItem('team.lang', 'en'); location.hash = '#lcc'; }); await own.reload(); await until(own, () => !!document.querySelector('.t-tabs'), 20000);
-  check(await until(own, () => /Portfolio/.test((document.querySelector('#vhRoot .vh-h1') || {}).textContent || '') && /Where the money is needed most/.test(document.querySelector('#vhRoot').textContent), 20000), 'in English the portfolio is in English ' + await own.evaluate(() => JSON.stringify([!!window.VH_EN, typeof window.__vhTx, (document.querySelector('#vhRoot .vh-h1') || {}).textContent, localStorage.getItem('team.lang'), document.documentElement.lang])));
+  check(await until(own, () => /Maintenance/.test((document.querySelector('#vhRoot .vh-h1') || {}).textContent || '') && /Where the money is needed most/.test(document.querySelector('#vhRoot').textContent), 20000), 'in English the portfolio is in English ' + await own.evaluate(() => JSON.stringify([!!window.VH_EN, typeof window.__vhTx, (document.querySelector('#vhRoot .vh-h1') || {}).textContent, localStorage.getItem('team.lang'), document.documentElement.lang])));
   await own.evaluate(() => { location.hash = '#lcc=bdt01aaaaaaaa'; }); await until(own, () => !!document.querySelector('.vh-other'));
   check(await until(own, () => /Maintenance plan/.test(document.querySelector('.vhx .t-kick, #vhRoot .t-kick').textContent) && /The numbers come from the inspection/.test(document.querySelector('.vh-src').textContent) && !/Tallene|Vedlikeholdsplan|Når trengs/.test(document.querySelector('#vhRoot').innerText)), 'and so is a building’s maintenance plan');
   await own.evaluate(() => (document.querySelector('[data-vhmode="lcc"]') || { click() {} }).click());

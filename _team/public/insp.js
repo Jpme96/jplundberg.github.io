@@ -551,6 +551,10 @@
   function dkName(v) { var q = DK().filter(function (x) { return x[0] === v; })[0]; return q ? q[1] : ''; }
   function dkGuess(n) { n = String(n || '').toLowerCase(); return /tegn|plan|snitt|fasade|\.dwg|drawing/.test(n) ? 'dwg' : /fdv/.test(n) ? 'fdv' : /tilstand|analyse|rapport|report/.test(n) ? 'prev' : /brann|fire/.test(n) ? 'fire' : /elektr|\bel\b|samsvar/.test(n) ? 'el' : /vvs|ventil|r[øo]r|sanit/.test(n) ? 'vvs' : 'other'; }
   function docsOf(d) { return Array.isArray(d.dl) ? d.dl : []; }
+  /* a befaring whose building is not in the register (audit 2026-12-05: «Testveien 123» was on no building's page and got no components) – offered, never done by itself */
+  function regHint(r, ed) { var d = r.d, R = H.recs() || {}; if (!ed || !H.bldAdd || !H.canBld || !H.canBld() || (d.bld && R[d.bld] && !R[d.bld].del)) return '';
+    if (d.bid && bldRecs().some(function (x) { return String(x.d.bid) === String(d.bid); })) return '';
+    return '<p class="t-ireg"><span>' + esc(k('ui.ti-noreg', 'This building is not in the building register – so it has no page of its own, no components and no maintenance plan.')) + '</span><button type="button" class="t-btn ghost sm" data-iregadd="' + esc(r.id) + '">' + esc(k('ui.ti-noreg-add', 'Add it to the register')) + '</button></p>'; }
   function coverHtml(r, ed) {
     var cv = r.d.cv && r.d.cv.ph ? r.d.cv : null, y = cv && isFinite(+cv.y) ? +cv.y : 50;
     var pics = finds(r.id).filter(function (x) { return x.photo; });
@@ -585,7 +589,7 @@
       [k('ui.fdv-structure', 'Load-bearing structure'), tyv(d.structure)], [k('ui.fdv-found', 'Foundation'), tyv(d.found)], [k('ui.fdv-roofc', 'Roof covering'), tyv(d.roofc)], [k('ui.fdv-heat', 'Heating and ventilation'), tyv(d.heat)], [k('ui.fdv-owner', 'Owner'), d.owner]]);
     var il = kv([[k('ui.fdv-no', 'Report no.'), d.no], [k('ui.tb-pdate', 'Planned date'), fmt(d.date, { day: 'numeric', month: 'long', year: 'numeric' })], [k('ui.tb-done', 'Carried out'), doneTxt(d, finds(r.id))], [k('ui.survey-level', 'Survey level (NS 3424)'), levelName(d.level || 1)], [k('ui.tb-scope', 'Scope'), k('ui.tb-scope-v', 'The common areas')], [k('ui.client', 'Client'), d.client], [k('ui.fdv-present', 'Present'), d.present], [k('ui.fdv-weather', 'Weather'), wxName(d.weather)], [k('ui.ti-by', 'Done by'), d.by ? H.realName(d.by) : ''], [k('ui.tb-co', 'Company (carried out by)'), d.co || H.teamName()], [k('ui.ti-proj', 'Project (optional)').replace(/ \(.*\)$/, ''), pn]]);
     /* the building and the inspection side by side on a PC (live check 2026-12-01: one long column with the values in the middle of the screen) */
-    var out = coverHtml(r, ed) + '<div class="t-ib2"><div><h3 class="fdv-h">' + esc(k('ui.fdv-the-building', 'The building')) + '</h3>' + (bl || '<p class="muted dc-help">' + esc(k('ui.ti-nob', 'Nothing about the building yet.')) + '</p>') + '</div>' +
+    var out = regHint(r, ed) + coverHtml(r, ed) + '<div class="t-ib2"><div><h3 class="fdv-h">' + esc(k('ui.fdv-the-building', 'The building')) + '</h3>' + (bl || '<p class="muted dc-help">' + esc(k('ui.ti-nob', 'Nothing about the building yet.')) + '</p>') + '</div>' +
       '<div><h3 class="fdv-h">' + esc(k('ui.fdv-the-inspection', 'The inspection')) + '</h3>' + il + '</div></div>';
     [['ui.fdv-bnotes', 'About the building', d.bnotes], ['ui.fdv-purpose', 'Purpose and scope', d.purpose], ['ui.fdv-limits', 'Not examined', d.limits], ['ui.notes', 'Notes', d.notes]].forEach(function (q) { if (q[2]) out += '<h3 class="fdv-h">' + esc(k(q[0], q[1])) + '</h3><p class="t-ipre">' + esc(q[2]) + '</p>'; });
     if (ed) out += '<div class="fdv-acts"><button type="button" class="pill-btn ghost" data-iedit="' + esc(r.id) + '"><i class="bi bi-pencil"></i> ' + esc(k('ui.tb-edit-b', 'Edit the building and the inspection')) + '</button></div>';
@@ -1341,6 +1345,8 @@
     if ((b = t.closest('[data-iphoto]'))) { var x = (H.recs()[b.dataset.iphoto] || {}).d; if (x) photoBlob(x).then(function (bl) { if (bl) H.view(new File([bl], (x.code || 'photo') + '.jpg', { type: 'image/jpeg' }), partLabel(x)); }); return; }
     if ((b = t.closest('[data-ipdf]'))) { makePdf(b.dataset.ipdf).then(function (fl) { if (fl) window.PagedPdf.view(fl); }); return; }
     var dm = document.querySelector('.t-idlm .dc-addlist:not([hidden])'); if (dm && !t.closest('.t-idlm')) { IS.dlm = ''; dm.hidden = true; }
+    if ((b = t.closest('[data-iregadd]'))) { var rr = rec(b.dataset.iregadd); if (!rr) return; var dd = rr.d; b.disabled = true;
+      H.bldAdd({ bid: dd.bid, bn: dd.bname || dd.name, eid: dd.eid, en: dd.ename, adr: dd.address || dd.name, gb: dd.gnr, bta: dd.bta, bra: dd.area, ns: /^\d{3}$/.test(dd.btype || '') ? dd.btype : '', type: /^\d{3}$/.test(dd.btype || '') ? (H.btName ? H.btName(dd.btype) : '') : '', year: dd.built }).then(function (bid) { if (!bid) { b.disabled = false; return; } patch(rr.id, function (d) { d.bld = bid; }).then(function () { H.toast(k('ui.ti-noreg-ok', 'The building is in the register')); }); }); return; }
     if ((b = t.closest('[data-iownopen]'))) { ownSheet(b.dataset.iownopen); return; }
     if ((b = t.closest('[data-ipf]'))) { IS.pf = b.dataset.ipf; H.draw(); return; }
     if ((b = t.closest('[data-ipfold]'))) { var FO = IS.pfold || (IS.pfold = {}); FO[b.dataset.ipfold] = b.getAttribute('aria-expanded') === 'true'; H.draw(); return; }
