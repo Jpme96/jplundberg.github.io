@@ -1366,6 +1366,8 @@ select.st-wide { padding-right: 32px; }
 .kit-ic { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); font-size: 16px; }
 .kit-x { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .kit-x b { font-weight: 500; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-x b.kit-sh { display: flex; align-items: baseline; gap: 5px; min-width: 0; }   /* a long title is cut, the shared mark after it stays in view (2026-12-06, phone) */
+.kit-x b.kit-sh .kit-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .kit-x b.kit-sh .sh-ic { flex: none; }
 .kit-x small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kit-r { flex-shrink: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--text); }
 .kit-item.is-done .kit-x b { color: var(--muted); }

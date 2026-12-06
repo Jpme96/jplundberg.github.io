@@ -88,6 +88,26 @@ const B1 = 'bdnext00aaaaaaa1', B2 = 'bdnext00aaaaaaa2', B3 = 'bdnext00aaaaaaa3';
   await own.evaluate(async (B2) => { const r = window.__team.recs[B2]; await window.__teamPut('bld', B2, Object.assign({}, r.d, { resp: 'owner@x.no' })); location.hash = '#overview'; }, B2);
   check(await until(own, () => /Byggene dine som trenger noe/.test(document.querySelector('#app').textContent) && document.querySelectorAll('.t-need .t-nextr').length === 1 && /Hallen/.test(document.querySelector('.t-need').textContent)), 'when you are responsible for a building, Oversikt shows yours');
 
+  /* ---- «Vis alle …» is a button, never dead text (2026-12-06 test-data walk) ---- */
+  await own.evaluate(async (B1, B2) => { const P = window.__teamPut, d = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const r = window.__team.recs[B2]; await P('bld', B2, Object.assign({}, r.d, { resp: '' }));
+    for (let i = 4; i <= 9; i++) { const id = 'bdnext00aaaaaaa' + i; await P('bld', id, { eid: '96003', en: 'Mangeveien', bid: '84' + (10 + i), bn: 'Bygg ' + i, adr: 'Mangeveien ' + i, bta: 300, st: 'ib' });
+      await P('action', 'anext0000000001' + i, { text: 'Pålegg ' + i, owner: 'owner@x.no', due: d(20), done: false, meeting: '', doc: '', insp: '', avv: { b: id, a: '', c: '', sev: 'pal', where: '' } }); }
+    await P('action', 'anext00000000020', { text: 'Avvik over fristen', owner: 'owner@x.no', due: d(-4), done: false, meeting: '', doc: '', insp: '', avv: { b: B1, a: '', c: '', sev: 'mid', where: '' } });
+    await P('action', 'anext00000000021', { text: 'Avvik som kan vente', owner: 'owner@x.no', due: d(40), done: false, meeting: '', doc: '', insp: '', avv: { b: B1, a: '', c: '', sev: 'lav', where: '' } });
+    await P('avt', 'avnext0000000001', { n: 'Renhold', firm: 'Made-up AS', what: '', b: B1, from: d(-700), to: d(30), opp: 3, kr: 1000, kont: '', note: '' });
+    location.hash = '#overview'; }, B1, B2);
+  check(await until(own, () => document.querySelectorAll('.t-need .t-nextr').length === 6 && /Vis alle 8 bygg/.test((document.querySelector('.t-need [data-nxall]') || {}).textContent || ''), 20000), 'more than six buildings: six shown and a «Vis alle 8 bygg» button');
+  await own.evaluate(() => document.querySelector('.t-need [data-nxall]').click());
+  check(await until(own, () => document.querySelectorAll('.t-need .t-nextr').length === 8 && /Vis færre/.test(document.querySelector('.t-need [data-nxall]').textContent)), 'the button shows all eight, then offers «Vis færre»');
+  await own.evaluate(() => document.querySelector('.t-need [data-nxall]').click());
+  check(await until(own, () => document.querySelectorAll('.t-need .t-nextr').length === 6), '«Vis færre» goes back to six');
+  await own.evaluate(B1 => { location.hash = '#bg=' + B1; }, B1);
+  check(await until(own, () => document.querySelectorAll('.t-next .t-nextr').length === 6 && /^Vis alle \d+$/.test(((document.querySelector('.t-next [data-nxall]') || {}).textContent || '').trim()), 20000), 'a building with more than six lines shows six and «Vis alle n»');
+  const nAll = await own.evaluate(() => +document.querySelector('.t-next [data-nxall]').textContent.replace(/\D/g, ''));
+  await own.evaluate(() => document.querySelector('.t-next [data-nxall]').click());
+  check(await until(own, n => document.querySelectorAll('.t-next .t-nextr').length === n, 10000, nAll), '…and the button shows all ' + nAll);
+
   /* ---- a phone ---- */
   await own.setViewport({ width: 393, height: 800, isMobile: true, hasTouch: true }); await own.evaluate(B1 => { location.hash = '#bg=' + B1; }, B1); await until(own, () => document.querySelectorAll('.t-next .t-nextr').length >= 4 && /tiltak må gjøres nå/.test(document.querySelector('.t-next').textContent));
   check(await own.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('.t-next, .t-next .t-nextr')].every(e => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= w + 1; }) && document.documentElement.scrollWidth <= w + 1 && !/undefined|NaN|\bnull\b/.test(document.querySelector('#app').innerText); }), 'it fits a phone – no undefined, NaN or null');
