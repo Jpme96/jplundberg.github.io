@@ -276,7 +276,7 @@
       "house-move.page.js",
       "house-claims.page.js",
       "house-proj.page.js",
-      "house-docs.page.js",
+      "house-docs.page.js", "house-fdv.page.js",
       "house-energy.page.js",
       "chores.page.js"
     ],

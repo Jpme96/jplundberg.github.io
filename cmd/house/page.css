@@ -329,3 +329,38 @@
 .ch-inroom .bi { color: var(--accent); }
 .ch-pen { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted); font-size: 15px; }
 .ch-pen:hover, .ch-pen:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+/* FDV review (house-fdv.page.js, 2026-12-06) */
+.hf-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2, 8px); margin: 10px 0; }
+.hf-tiles > div { border: 1px solid var(--line); border-radius: var(--r-ctl, 12px); padding: 10px 12px; }
+.hf-tiles small { display: block; color: var(--muted); font-size: var(--fs-s, 12px); }
+.hf-tiles b { font-size: var(--fs-num, 20px); }
+.hf-tiles .bad b { color: var(--danger); }
+.hf-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+.hf-chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.hf-chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(var(--accent-rgb, 124, 92, 255), .16); }
+.hf-h { font-size: var(--fs-s, 12px); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 2px; }
+.hf-list { list-style: none; margin: 0; padding: 0; }
+.hf-li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.hf-list > .hf-li:first-child { border-top: 0; }
+.hf-li.off { opacity: .5; }
+.hf-main { min-width: 0; overflow-wrap: anywhere; }
+.hf-q { margin: 5px 0 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: 13px; }
+.hf-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.hf-howb { margin-top: 6px; padding-left: 0; }
+.hf-how { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl, 12px); }
+.hf-how ol { margin: 6px 0; padding-left: 20px; } .hf-how li { margin: 3px 0; } .hf-how p { margin: 4px 0; }
+.hf-warn { color: var(--warn); }
+.hf-ask { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; font-size: 14px; }
+.hf-uns { margin-top: 14px; font-size: 14px; } .hf-uns summary { cursor: pointer; color: var(--muted); } .hf-uns li { margin: 4px 0; }
+.hf-foot { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 16px; }
+.hf-menu { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.hf-menu button { min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card, transparent); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+@media (max-width: 640px) { .hf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hf-li { grid-template-columns: minmax(0, 1fr); } .hf-acts { justify-content: flex-start; } }
+/* the report is laid out off the page by paged-pdf.js (its box rules live in work/page.css – the same two here) */
+.rp-pdfbox { position: fixed; left: -12000px; top: 0; width: 700px; background: #fff; z-index: -1; }
+.rp-pdfbox .rp-doc { width: 700px; color: #1c1f26; font-size: 11.5px; line-height: 1.45; }
+.hfr h1 { font-size: 22px; margin: 2px 0; } .hfr h2 { font-size: 14px; margin: 18px 0 4px; padding-bottom: 4px; border-bottom: 1.5px solid #1c1f26; } .hfr h3 { font-size: 12px; margin: 12px 0 3px; } .hfr h3 span { font-weight: 400; color: #667085; }
+.hfr-k { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #4b36c9; margin: 0; } .hfr-m { color: #667085; margin: 2px 0 8px; }
+.hfr table { width: 100%; border-collapse: collapse; } .hfr th { text-align: left; font-size: 10px; color: #667085; font-weight: 600; padding: 4px 8px 4px 0; border-bottom: 1px solid #d5d9e2; } .hfr td { padding: 5px 8px 5px 0; border-bottom: 1px solid #eceff4; vertical-align: top; overflow-wrap: normal; }
+.hfr .hf-how { border-color: #d5d9e2; } .hfr .hf-warn { color: #7a5200; } .hfr .muted { color: #667085; }
+.hf-ask { white-space: nowrap; } .hf-ask input { width: auto; flex: none; margin: 0; }
