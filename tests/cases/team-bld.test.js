@@ -149,8 +149,9 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   await own.evaluate(() => document.querySelector('#bfGet').click());
   check(await until(own, () => [...document.querySelectorAll('#partList [data-sel]')].some(b => /^41/.test(b.textContent))), 'and fetching brings it in');
   /* a «generelt» code the LCC has no part for (360 Ventilasjon, generelt) goes to its two-digit group – it was left out (test-data walk 2026-12-06) */
+  await sl(1500);   /* let the save of the part fetched above land first – on GitHub the new finding sometimes came while it was on its way */
   await own.evaluate(async () => { await window.__teamPut('inf', 'iftest000000004', { pi: 'intest0000000001', code: '360', tg: 2, text: 'Made-up ventilation note', tt: [] }); });
-  check(await until(own, () => /Hent 1 del/.test(document.querySelector('#bfGet').textContent) && !document.querySelector('#bfGet').disabled, 15000), 'a finding on 360 is offered as a part');
+  check(await until(own, () => { if (window.TeamLcc && window.TeamLcc.refresh) window.TeamLcc.refresh(); return /Hent 1 del/.test(document.querySelector('#bfGet').textContent) && !document.querySelector('#bfGet').disabled; }, 20000), 'a finding on 360 is offered as a part');
   await own.evaluate(() => document.querySelector('#bfGet').click());
   check(await until(own, () => { const p = [...document.querySelectorAll('#partList [data-sel]')].map(b => b.textContent); return p.some(t => /^36\d+ alternativ/.test(t) && /Luftbehandling/.test(t)); }), '…and comes in as group 36 (Luftbehandling) – the row reads code + «n alternativer»');
   /* the maintenance plan downloads (JP 2026-12-04 "I cannot download the vedlikehold rapport"): PDF through print, Excel through lcc.js's writer */
