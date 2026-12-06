@@ -20,6 +20,8 @@ const fs = require('fs'), path = require('path');
   check(pr.ch && pr.ch.from === 500 && pr.ch.to === 600, 'a price change is noted ' + JSON.stringify(pr.ch));
   await sl(1500);   /* the encrypted save finishes before the page changes (CI was slower, 2026-11-20) */
   await go(p, '', 3000);
+  /* on a Sunday early in the month At a glance has more than five lines (check-ins, the week in health) and the rest sit behind «Show all» – open it (failed in CI on Sunday 6 Dec 2026) */
+  await until(p, () => /At a glance/.test(document.body.textContent), 10000); await p.evaluate(() => { const b = [...document.querySelectorAll('button, a')].find(x => /^\s*Show all \d+/.test(x.textContent)); if (b) b.click(); });
   check(await until(p, () => /Made-up power/.test(document.body.textContent) && /\+20 %/.test(document.body.textContent), 10000) !== null, 'At a glance says “Made-up power: 500 → 600 kr (+20 %)” ' + await p.evaluate(() => JSON.stringify({ brief: (document.querySelector('#brief, [data-brief], .brief') || document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ').slice(0, 500), pc: (Vault.get().priceChanges || []).length })));
   /* shortcuts */
   const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../../cmd/manifest.webmanifest'), 'utf8'));
