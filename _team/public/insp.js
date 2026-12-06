@@ -359,7 +359,10 @@
   /* places – the team's list (yours to set, JP 18:08) and the building's own; only the common areas (JP 18:07) */
   var PL0 = ['Trapperom', 'Oppgang', 'Kjeller', 'Loft', 'Tekniske rom', 'Vaskeri', 'Sykkelbod', 'Barnevognbod', 'Boder', 'Fasade', 'Tak', 'Utomhus'];
   function placesTeam() { var r = H.recs().cfginspplaces; return r && !r.del && r.d && Array.isArray(r.d.l) ? r.d.l : PL0; }
-  function placesOf(d) { var a = Array.isArray(d.pl) ? d.pl : [], out = a.slice(); placesTeam().forEach(function (p) { if (out.indexOf(p) < 0) out.push(p); }); return out; }
+  /* the building's rooms are places too (bld.fl, JP 2026-12-06): «U1-03 Fyrrom» – and a photo or finding there knows its floor */
+  function bldRooms(d) { var b = d && d.bld && H.recs()[d.bld], F = b && !b.del && b.d && Array.isArray(b.d.fl) ? b.d.fl : [], out = []; F.forEach(function (f) { (f.r || []).forEach(function (x) { var v = [x.n, x.t].filter(Boolean).join(' '); if (v) out.push({ v: v, f: f.n }); }); }); return out; }
+  function flOf(d, pl) { if (!pl) return ''; var m = bldRooms(d).filter(function (x) { return x.v === pl; })[0]; return m ? m.f : ''; }
+  function placesOf(d) { var a = Array.isArray(d.pl) ? d.pl : [], out = a.slice(); bldRooms(d).forEach(function (x) { if (out.indexOf(x.v) < 0) out.push(x.v); }); placesTeam().forEach(function (p) { if (out.indexOf(p) < 0) out.push(p); }); return out; }
   function photosOf(x) { var l = Array.isArray(x.photos) ? x.photos.filter(function (p) { return p && p.ph; }) : []; if (!l.length && x.photo) l = [{ ph: x.photo, pf: x.pf || null, pq: x.pq }]; return l; }
   function causeLine(x, d) { return x.cz ? k('ui.tb-sym', 'Caused by {c} – fixed after the cause', { c: x.cz + ' ' + partName(x.cz, d) }) : ''; }
   function drives(f, c) { return f.filter(function (g) { return g.cz && String(g.cz) === String(c); }); }
@@ -817,15 +820,16 @@
   /* the name a photo gets: the team's rule (Settings → The team → Photo names); empty pieces are skipped */
   /* the standard is the photo rule of the FDVU specification JP works to (4.5.3, table 3: forvaltningsenhetsnummer–etasje–leilighets-/romnummer–fritekst–dato, JP 2026-12-02 23:20):
      property number (forvaltningsenhetsnummer = eiendomsnummer, JP 23:38) – place – anlegg and its name (the free text) – date, joined with "–"; a running number only when two would get the same name */
-  var PHN = ['eno', 'bno', 'pl', 'an', 'pn', 'dt', 'n'], PHN0 = { eno: 1, bno: 0, pl: 2, an: 3, pn: 4, dt: 5, n: 0 };
-  function phRule() { var r = H.recs().cfginspphname, d = r && !r.del && r.d ? r.d : {}, p = d.p && typeof d.p === 'object' ? d.p : PHN0;
+  /* floor (etasje) comes before the room since the building has floors and rooms (JP 2026-12-06 22:40 – the spec's eiendom–etasje–rom–fritekst–dato); a rule saved before that gets it right before the place */
+  var PHN = ['eno', 'bno', 'fl', 'pl', 'an', 'pn', 'dt', 'n'], PHN0 = { eno: 1, bno: 0, fl: 2, pl: 3, an: 4, pn: 5, dt: 6, n: 0 };
+  function phRule() { var r = H.recs().cfginspphname, d = r && !r.del && r.d ? r.d : {}, p = d.p && typeof d.p === 'object' ? Object.assign({}, d.p) : PHN0; if (p.fl === undefined) p.fl = +p.pl > 0 ? +p.pl - 0.5 : 0;
     return { keys: PHN.filter(function (x) { return +p[x] > 0; }).sort(function (a, b) { return p[a] - p[b]; }), sep: d.sep === '-' || d.sep === '_' || d.sep === ' ' ? d.sep : '–' }; }
   function clean(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''); }   /* commas and semicolons out of file and folder names (JP 2026-12-02 22:22 – "Dører,-yttervegger") */
   function phNames(r, list) {
     var d = r.d, rule = phRule(), parts = d.parts || [], cnt = {}, out = {};
     list.forEach(function (p) { var key = p.to || '~'; cnt[key] = (cnt[key] || 0) + 1; var pt = parts.filter(function (x) { return x.c === p.to; })[0];
       var an = p.to === 'gen' ? k('ui.tb-ph-gen', 'General') : !p.to ? k('ui.tb-ph-pile', 'Unsorted') : pt && pt.src === 'x' ? anOf(pt) : p.to;
-      var v = { eno: d.eid || '', bno: d.bid || '', an: an, pn: p.to && p.to !== 'gen' ? partName(p.to, d) : '', pl: p.pl || '', dt: String(p.dt || '').slice(0, 10), n: ('00' + cnt[key]).slice(-3) };
+      var v = { eno: d.eid || '', bno: d.bid || '', fl: flOf(d, p.pl), an: an, pn: p.to && p.to !== 'gen' ? partName(p.to, d) : '', pl: p.pl || '', dt: String(p.dt || '').slice(0, 10), n: ('00' + cnt[key]).slice(-3) };
       var cl = function (x) { var t = clean(v[x]); return rule.sep === '–' ? t.replace(/-/g, x === 'dt' ? '-' : ' ').replace(/^ +| +$/g, '') : t; };   /* with "–" between the pieces, words inside a piece keep their spaces (the dates their hyphens) */
       out[p.id] = rule.keys.map(cl).filter(Boolean).join(rule.sep); });
     var used = {}; Object.keys(out).forEach(function (id) { var b = out[id], nm = b, i = 1; while (used[nm.toLowerCase()]) nm = b + rule.sep + (++i); used[nm.toLowerCase()] = 1; out[id] = nm + '.jpg'; });   /* never two with the same name */

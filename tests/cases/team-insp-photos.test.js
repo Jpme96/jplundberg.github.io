@@ -147,7 +147,9 @@ function withExif(jpg, when) {
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=vh]'), 8000); await pg.evaluate(() => document.querySelector('[data-settab=vh]').click());
   check(await until(pg, () => !!document.querySelector('select[data-phnp="pl"]') && /332|360\.000/.test(document.querySelector('.t-phnex').textContent)), 'Settings → Maintenance has “Photo names” with an example');
   const setSel = (sel, v) => pg.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
-  await setSel('select[data-phnp="pl"]', '0'); await until(pg, () => !/Teknisk/.test(document.querySelector('.t-phnex').textContent));
+  check(await pg.evaluate(() => /^4512–U1–U1-03 Fyrrom–/.test(document.querySelector('.t-phnex code').textContent)), 'the standard has the floor before the room (eiendom–etasje–rom, the FDVU spec)');
+  await setSel('select[data-phnp="pl"]', '0'); await until(pg, () => !/Fyrrom/.test(document.querySelector('.t-phnex').textContent));
+  await setSel('select[data-phnp="fl"]', '0'); await until(pg, () => !/U1/.test(document.querySelector('.t-phnex').textContent));
   check(/^4512–/.test(await pg.evaluate(() => document.querySelector('.t-phnex code').textContent)), 'the standard name starts with the property number (forvaltningsenhetsnummer = eiendomsnummer, JP 23:38)');
   await setSel('select[data-phnp="eno"]', '0'); await until(pg, () => !/^4512/.test(document.querySelector('.t-phnex code').textContent));
   await setSel('select[data-phnsep]', '-');

@@ -23,7 +23,7 @@ const { open, sl, until } = require('../lib/browser'); const { check, done } = r
   const waitFor = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await sl(100); } return false; };
   const nav = async path => { const n0 = await p.evaluate(() => SoftNav.count);
     await p.evaluate(h => { const a = document.createElement('a'); a.href = h; document.body.appendChild(a); a.click(); a.remove(); }, '/cmd/' + path);
-    return until(p, n => SoftNav.count > n, 15000, n0); };
+    return until(p, n => SoftNav.count > n, 25000, n0); };   /* GitHub's slower machines needed more than 15 s now and then (2026-12-06) */
 
   await p.evaluate(() => Diag.clear()); slow = true;
   p.errs.length = 0;

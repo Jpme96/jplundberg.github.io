@@ -710,7 +710,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '017cf184d328';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '57fa2dbe0e9e';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2505,6 +2505,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         if (j.rep) { try { rep = JSON.parse(TD.decode(await C.decrypt({ name: 'AES-GCM', iv: ub64(j.rep.iv), additionalData: TE.encode(lid + '|rep') }, k, ub64(j.rep.ct)))); } catch (x) { rep = null; } }
         return { files: files, rep: rep, exp: j.exp, off: j.off }; },
       aoUrl: function (lid, key, label) { return 'https://jplundberg.com/upload/#' + S.tid + '.' + lid + '.' + key + '.' + encodeURIComponent(label || ''); },
+      /* a work order's files into a Documentation project (JP 2026-12-06 22:40): the same as «Legg i prosjekt» for an upload link – a file record that points at the link's pieces, marked kept */
+      toProject: async function (lid, key, files, pid) { var g = gOfPid(pid), done = []; for (var i = 0; i < files.length; i++) { var x = files[i], d = { fid: x.fid, n: x.n, name: x.name, type: x.type || '', size: x.size || 0, lid: lid, k: key, pid: pid, from: lid, who: x.who || '', at: x.at || Date.now() };
+          if (await putRec('file', 'fl' + x.fid.slice(0, 20), d, L('File: ', 'Fil: ') + x.name, g)) done.push(x.fid); }
+        if (done.length) await api('upkept', { method: 'POST', body: { lid: lid, fids: done, g: g || undefined } }).catch(function () {}); return done; },
+      projectsOf: function (bid) { var r = S.recs[bid], b = r && r.d ? String(r.d.bid || '') : ''; return b ? bldProjects(b).filter(function (p) { return !p.req; }).map(function (p) { return { id: p.id, name: p.name }; }) : []; },
       aoOff: function (lid) { return api('uplink?lid=' + lid, { method: 'DELETE' }).catch(function () {}); },
       remind: function (r) { var k = 'team.rm.' + S.tid, sum = JSON.stringify(r); try { if (localStorage.getItem(k) === sum) return; } catch (e) {} if (!navigator.onLine) return; api('remind', { method: 'PUT', body: { r: r } }).then(function () { try { localStorage.setItem(k, sum); } catch (e) {} }, function () {}); }, today: today, cfg: function (id) { var r = S.recs[id]; return r && !r.del && r.d ? r.d : null; } }); }
   var impP = null;   /* the one import (imp.js), loaded the first time an import opens */
@@ -3042,8 +3047,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   setInterval(lockIdle, 30000);
   /* the names photos from a befaring's photo round get (JP 2026-12-02): pieces on or off, in the order you set – one rule for the team */
   /* the standard follows the FDVU specification's photo rule (JP 2026-12-02 23:20) – insp.js PHN0 */
-  var PHNP = [['eno', 'Property number', 'Eiendomsnummer', '4512'], ['bno', 'Building number', 'Byggnummer', '10027'], ['pl', 'Place', 'Sted', 'Teknisk rom'], ['an', 'Anlegg', 'Anlegg', '360.000'], ['pn', 'Building part', 'Bygningsdel', 'Luftbehandling'], ['dt', 'Date taken', 'Dato tatt', '2026-12-02'], ['n', 'Running number', 'Løpenummer', '001']];
-  function phnCfg() { var r = S.recs && S.recs.cfginspphname, d = r && !r.del && r.d ? r.d : {}; return { p: d.p && typeof d.p === 'object' ? d.p : { eno: 1, bno: 0, pl: 2, an: 3, pn: 4, dt: 5, n: 0 }, sep: d.sep === '-' || d.sep === '_' || d.sep === ' ' ? d.sep : '–' }; }
+  var PHNP = [['eno', 'Property number', 'Eiendomsnummer', '4512'], ['bno', 'Building number', 'Byggnummer', '10027'], ['fl', 'Floor', 'Etasje', 'U1'], ['pl', 'Place or room', 'Sted eller rom', 'U1-03 Fyrrom'], ['an', 'Anlegg', 'Anlegg', '360.000'], ['pn', 'Building part', 'Bygningsdel', 'Luftbehandling'], ['dt', 'Date taken', 'Dato tatt', '2026-12-02'], ['n', 'Running number', 'Løpenummer', '001']];
+  function phnCfg() { var r = S.recs && S.recs.cfginspphname, d = r && !r.del && r.d ? r.d : {}; var p = d.p && typeof d.p === 'object' ? Object.assign({}, d.p) : { eno: 1, bno: 0, fl: 2, pl: 3, an: 4, pn: 5, dt: 6, n: 0 }; if (p.fl === undefined) { p.fl = +p.pl > 0 ? +p.pl - 0.5 : 0; Object.keys(p).filter(function (x) { return +p[x] > 0; }).sort(function (a, b) { return p[a] - p[b]; }).forEach(function (x, i) { p[x] = i + 1; }); }   /* a rule saved before floors came gets the floor right before the place – as insp.js reads it */
+    return { p: p, sep: d.sep === '-' || d.sep === '_' || d.sep === ' ' ? d.sep : '–' }; }
   function phnEx(c) { return PHNP.filter(function (q) { return +c.p[q[0]] > 0; }).sort(function (a, b) { return c.p[a[0]] - c.p[b[0]]; }).map(function (q) { return c.sep === '–' || q[0] === 'dt' ? q[3] : q[3].replace(/ /g, '-'); }).join(c.sep) + '.jpg'; }
   function phnAdmin() {
     if (rank() < 3) return ''; var c = phnCfg(), n = PHNP.length;

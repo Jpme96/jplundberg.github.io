@@ -19,10 +19,13 @@ async function page(b, W, opts = {}) {
   p.on('request', r => { if (!r.url().startsWith('http://localhost')) return r.abort(); r.continue(); });
   return p;
 }
+/* a page load that the page itself interrupts (cmd reloads once when a new version or service worker takes over) is tried again –
+   "Navigating frame was detached" / ERR_ABORTED crashed tests on GitHub now and then (2026-12-06) */
+async function gotoSafe(p, url, opt) { for (let t = 0; ; t++) { try { return await p.goto(url, opt); } catch (e) { if (t >= 2 || !/detached|ERR_ABORTED|Execution context was destroyed|Navigation failed because browser has disconnected/i.test(String(e && e.message))) throw e; await sl(800); } } }
 /* the owner's cmd, unlocked (a new dashboard the first time, the synced one after) */
 async function open(W, opts = {}) {
   const b = await launch(), p = await page(b, W, opts);
-  await p.goto(U + (opts.path || '')); await sl(1500);
+  await gotoSafe(p, U + (opts.path || '')); await sl(1500);
   await unlock(p);
   return { b, p };
 }
@@ -42,7 +45,7 @@ async function unlock(p) {
 }
 /* go to a cmd page; if it came up locked (a slow machine missed the quick resume), unlock it */
 async function go(p, path, wait = 2500) {
-  await p.goto(U + (path || ''));
+  await gotoSafe(p, U + (path || ''));
   /* normally the page opens unlocked by itself; only when the lock screen is really showing, type the passcode */
   const shown = () => { const i = document.getElementById('lockPass'), bx = document.getElementById('lockBox'); return !!(i && i.offsetParent && bx && getComputedStyle(bx).visibility !== 'hidden' && !document.documentElement.classList.contains('resuming')); };
   const ok = await until(p, '(' + 'function () { return document.documentElement.classList.contains("unlocked") || (' + shown.toString() + ')(); }' + ')()', 15000);
@@ -64,7 +67,7 @@ async function shared(W2 = 393) {
   const b2 = await launch(), q = await page(b2, W2);
   await q.setCookie({ name: 'as', value: 'partner', domain: 'localhost', path: '/' });
   await q.evaluateOnNewDocument(k => { localStorage.setItem('home.key', JSON.stringify(k)); localStorage.setItem('home.lang', 'en'); localStorage.setItem('home.profiled', '1'); }, key);
-  await q.goto(U + 'home/'); await sl(4000);
+  await gotoSafe(q, U + 'home/'); await sl(4000);
   await q.evaluate(() => document.querySelectorAll('.h-sheetbg').forEach(x => x.remove()));
   return { b, p, b2, q, key };
 }
@@ -74,4 +77,4 @@ async function until(pg, fn, ms = 20000, arg) {
   while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return (Date.now() - t) || 1;   /* never 0: a wait that is met in the same millisecond is still met */ await sl(100); }
   return null;
 }
-module.exports = { launch, page, open, shared, until, sl, U, go, unlock };
+module.exports = { launch, page, open, shared, until, sl, U, go, unlock, gotoSafe };

@@ -348,7 +348,7 @@ export class TeamStore {
       if (p === 'uprm' && m === 'POST') return this.upRemove(email, b);
       /* the change log can be emptied by an admin (JP, while testing) – one line says who did it */
       if (p === 'log' && m === 'DELETE') { if (rank < 3) return json({ error: 'admins only' }, 403); return this.logReset(email); }
-      if (p === 'upkept' && m === 'POST') { const lid = String(b.lid || ''), fids = Array.isArray(b.fids) ? b.fids.slice(0, 300) : []; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); for (const fid of fids) { if (!FID.test(String(fid))) continue; const k = 'uf:' + lid + ':' + fid, f = await this.s.get(k); if (f && !f.kept) { f.kept = Date.now(); await this.s.put(k, f); if (b.__g && !(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, b.__g); } } return json({ ok: true }); }   /* a kept file belongs to the link's project at once (S6) */
+      if (p === 'upkept' && m === 'POST') { const lid = String(b.lid || ''), fids = Array.isArray(b.fids) ? b.fids.slice(0, 300) : []; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); for (const fid of fids) { if (!FID.test(String(fid))) continue; const k = 'uf:' + lid + ':' + fid, f = await this.s.get(k); if (f && !f.kept) { f.kept = Date.now(); await this.s.put(k, f); const gg = b.__g || (typeof b.g === 'string' && GID.test(b.g) && ROLES.indexOf(this.roleIn(me, acc, b.g)) >= 1 ? b.g : ''); if (gg && !(await this.s.get('fg:' + fid))) await this.s.put('fg:' + fid, gg); } } return json({ ok: true }); }   /* a work order's files kept in a project belong to that project (2026-12-06) */   /* a kept file belongs to the link's project at once (S6) */
       if (p === 'uplink' && m === 'POST') return this.upLink(email, b);
       /* the contractor's live list: the app sends the project's missing documents, already encrypted with the link's key */
       if (p === 'upneeds' && m === 'POST') {
@@ -775,7 +775,9 @@ export class TeamStore {
     /* a work order on the link (JP 2026-12-06): the contractor's answer – accepted, can't, done with cost and a note – sealed in their browser with the link's key */
     if (what === 'reply' && m === 'PUT') { let r = {}; try { r = JSON.parse((await request.text()) || '{}') || {}; } catch (e) { return json({ error: 'bad json' }, 400); }
       if (!l.ao || !blob(r) || r.ct.length > 40000) return json({ error: 'bad reply' }, 400);
-      l.rep = { iv: r.iv, ct: r.ct }; l.repAt = Date.now(); await this.s.put('u:' + lid, l); return json({ ok: true, at: l.repAt }); }
+      l.rep = { iv: r.iv, ct: r.ct }; l.repAt = Date.now(); const push = l.wo && (!l.pAt || Date.now() - l.pAt > 5 * 60000); if (push) l.pAt = Date.now(); await this.s.put('u:' + lid, l);
+      if (push) await this.woPush().catch(() => 0);   /* at most one push per order every five minutes */
+      return json({ ok: true, at: l.repAt }); }
     /* what's still missing on the link's project – encrypted by the team's app with the link's key (2026-11-21, JP) */
     if (what === 'needs' && m === 'GET') return json({ needs: l.needs || null, at: l.needsAt || 0 });
     /* what was sent on this link – for the sender's own log (the names are opened in their browser with the link's key) */
@@ -841,6 +843,13 @@ export class TeamStore {
   async alarm() { const rm = (await this.s.get('rm')) || { r: [], sent: {} }, now = Date.now(), due = rm.r.filter(x => x.t <= now && rm.sent[x.id] !== x.t);
     if (due.length) { due.forEach(x => { rm.sent[x.id] = x.t; }); await this.s.put('rm', rm); await this.remindSend(due.length).catch(() => {}); }
     await this.remindArm(rm); }
+  /* a contractor answered a work order (JP 2026-12-06 22:40): one push to those who see Drift – only that it happened, never which order or what */
+  async woPush() { const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return 0; const team = (await this.s.get('team')) || {}, v = await this.vapid(), acc = await this.access(), mem = {}, now = Date.now(); let n = 0;
+    for (const [, m] of await this.s.list({ prefix: 'm:' })) mem[m.email] = m;
+    for (const [k, x] of subs) { const m = mem[x.email]; if (!m) continue; if ((m.role !== 'admin' && m.until && now > m.until) || this.roleIn(m, acc, '', 'drift') === 'none') continue;
+      const r = await webPush(v, x.sub, { title: team.name || 'Team', body: 'Drift · en leverandør har svart på en arbeidsordre / a contractor answered a work order', tag: 'team-wo', url: '/#drift=ao' }).catch(() => null); n++;
+      if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
+    return n; }
   async remindSend(n) { const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return 0; const team = (await this.s.get('team')) || {}, v = await this.vapid(), acc = await this.access(), mem = {}, now = Date.now(); let sentN = 0;
     for (const [, m] of await this.s.list({ prefix: 'm:' })) mem[m.email] = m;
     for (const [k, x] of subs) { const m = mem[x.email]; if (!m) { await this.s.delete(k); continue; }

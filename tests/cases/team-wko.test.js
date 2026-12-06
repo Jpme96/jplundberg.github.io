@@ -119,8 +119,12 @@ const BLD = 'bdwko00aaaaaaaa1', Y0 = new Date().getFullYear(), tmp = fs.mkdtempS
   await own.evaluate(() => document.querySelector('.t-sheet [data-fd="aopoll"]').click());
   check(await until(own, () => { const s = document.querySelector('.t-sheet'); return s && /Utført – kontroller/.test(s.textContent) && /Testbilde etter\.png/.test(s.textContent) && /8 900 kr/.test(s.textContent.replace(/ /g, ' ')); }, 15000), 'Team sees it done, with the photo and the cost');
   await shot(own, 'aosheet');
+  await own.evaluate(async () => { await window.__teamDoc('dctl', { id: 'pjwko0001', name: 'Testprosjekt rør', bid: '7201', made: new Date().toISOString(), lines: [] }); });
   await own.evaluate(() => document.querySelector('.t-sheet [data-fd="aook"]').click());
-  check(await until(own, () => { const s = document.querySelector('.t-sheet'); return s && /Kontrollert/.test(s.querySelector('.fd-aoh').textContent) && /Tatt vare på/.test(s.textContent); }, 15000), 'approving closes it and keeps the photo as the team’s own file');
+  check(await until(own, () => { const f = document.querySelector('form[data-fdform="aook"]'); return f && [...f.pid.options].some(o => o.value === 'pjwko0001'); }, 15000), 'approving asks whether the files go into the building’s Documentation project');
+  await own.evaluate(() => { const f = document.querySelector('form[data-fdform="aook"]'); f.pid.value = 'pjwko0001'; f.querySelector('[type=submit]').click(); });
+  check(await until(own, () => { const s = document.querySelector('.t-sheet'); return s && /Kontrollert/.test(s.querySelector('.fd-aoh').textContent) && /I Dokumentasjon/.test(s.textContent); }, 15000), 'approving closes it and the photo is in Documentation');
+  check(await own.evaluate(() => Object.values(window.__team.recs).some(r => r.k === 'file' && r.d && r.d.pid === 'pjwko0001' && /Testbilde/.test(r.d.name))), 'the project has the photo as its own file');
   check(await own.evaluate(() => { const a = Object.values(window.__team.recs).find(r => r.k === 'action' && r.d && r.d.avv); return !!a && a.d.done && a.d.avv.cost === 8900; }), 'the deviation is closed with the actual cost');
   await own.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click());
   await con.reload(); check(await until(con, () => /Godkjent av teamet/.test((document.querySelector('.u-ao') || {}).textContent || ''), 10000), 'the contractor sees that it was approved');
