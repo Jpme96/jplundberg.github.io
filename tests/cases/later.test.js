@@ -20,7 +20,7 @@ const fs = require('fs'), path = require('path');
   check(pr.ch && pr.ch.from === 500 && pr.ch.to === 600, 'a price change is noted ' + JSON.stringify(pr.ch));
   await sl(1500);   /* the encrypted save finishes before the page changes (CI was slower, 2026-11-20) */
   await go(p, '', 3000);
-  check(await until(p, () => /Made-up power/.test(document.body.textContent) && /\+20 %/.test(document.body.textContent), 10000) !== null, 'At a glance says “Made-up power: 500 → 600 kr (+20 %)”');
+  check(await until(p, () => /Made-up power/.test(document.body.textContent) && /\+20 %/.test(document.body.textContent), 10000) !== null, 'At a glance says “Made-up power: 500 → 600 kr (+20 %)” ' + await p.evaluate(() => JSON.stringify({ brief: (document.querySelector('#brief, [data-brief], .brief') || document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ').slice(0, 500), pc: (Vault.get().priceChanges || []).length })));
   /* shortcuts */
   const man = JSON.parse(fs.readFileSync(path.join(__dirname, '../../cmd/manifest.webmanifest'), 'utf8'));
   check((man.shortcuts || []).some(s => /add=expense/.test(s.url)) && man.shortcuts.some(s => /add=event/.test(s.url)), 'home-screen shortcuts: add an expense, a new event');
