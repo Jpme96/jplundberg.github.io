@@ -254,11 +254,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tin-'));
   await pg.evaluate(() => { location.hash = '#insp'; });
   /* an admin can switch Inspections out of the menu for the whole team */
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
-  await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
+  await pg.evaluate(() => document.querySelector('[data-settab=menu]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
   await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click());
   await pg.evaluate(() => { location.hash = '#lcc'; }); check(await until(pg, () => !!document.querySelector('.t-tabs [data-go="lcc"]') && !document.querySelector('.t-ptabs a[href="#insp"]'), 8000), 'switched off: Befaringer is gone from Vedlikehold');
   await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'));
-  await pg.evaluate(() => document.querySelector('[data-settab=team]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
+  await pg.evaluate(() => document.querySelector('[data-settab=menu]').click()); await until(pg, () => !!document.querySelector('input[data-pgoff="insp"]'));
   await pg.evaluate(() => document.querySelector('input[data-pgoff="insp"]').click()); await pg.evaluate(() => { const c = document.querySelector('.t-sheet [data-act=close]'); if (c) c.click(); });
   await sl(800); await pg.evaluate(() => { location.hash = '#insp'; }); check(await until(pg, () => !!document.querySelector('.t-ipage') && !!document.querySelector('.t-ptabs a[href="#insp"]'), 8000), '… and back when switched on');
   /* befaringer moved from /cmd: the file "Send all to Team" makes is imported in Settings → The team, findings and photos included */

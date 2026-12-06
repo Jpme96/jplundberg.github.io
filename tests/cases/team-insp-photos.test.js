@@ -144,8 +144,8 @@ function withExif(jpg, when) {
   check(zn.length === 4 && zn.some(n => /^Unsorted\/Unsorted[^/]*\.jpg$/.test(n)) && zn.filter(n => /^332[^/]*\/Kjeller–332–[^/–]+–\d{4}-\d{2}-\d{2}\.jpg$/.test(n)).length === 1 && zn.filter(n => /^332[^/]*\/Kjeller–332–[^/–]+–\d{4}-\d{2}-\d{2}–2\.jpg$/.test(n)).length === 1 && zn.includes('General/General–2026-11-28.jpg'), 'all photos: a folder per anlegg, the unsorted in their own, names by the FDVU rule (place–anlegg–part–date, “–2” only when two would be the same) ' + JSON.stringify(zn));
   /* the team's rule changes the names */
   await pg.evaluate(() => { location.hash = '#overview'; }); await until(pg, () => !!document.querySelector('[data-act=settings]'), 15000);
-  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=team]'), 8000); await pg.evaluate(() => document.querySelector('[data-settab=team]').click());
-  check(await until(pg, () => !!document.querySelector('select[data-phnp="pl"]') && /332|360\.000/.test(document.querySelector('.t-phnex').textContent)), 'Settings → The team has “Photo names” with an example');
+  await pg.evaluate(() => document.querySelector('[data-act=settings]').click()); await until(pg, () => !!document.querySelector('[data-settab=vh]'), 8000); await pg.evaluate(() => document.querySelector('[data-settab=vh]').click());
+  check(await until(pg, () => !!document.querySelector('select[data-phnp="pl"]') && /332|360\.000/.test(document.querySelector('.t-phnex').textContent)), 'Settings → Maintenance has “Photo names” with an example');
   const setSel = (sel, v) => pg.evaluate((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
   await setSel('select[data-phnp="pl"]', '0'); await until(pg, () => !/Teknisk/.test(document.querySelector('.t-phnex').textContent));
   check(/^4512–/.test(await pg.evaluate(() => document.querySelector('.t-phnex code').textContent)), 'the standard name starts with the property number (forvaltningsenhetsnummer = eiendomsnummer, JP 23:38)');

@@ -8,7 +8,7 @@
    email), ORIGIN (https://work.jplundberg.com). */
 
 const ROLES = ['read', 'edit', 'approve', 'admin'];
-const KINDS = /^(meeting|action|note|dcp|dcl|dct|dcr|dcf|dce|insp|inf|iph|file|upl|clk|cfg|mine|lrn|here|bld|lcc|lpf|anl|ets|etu|dds|avt)$/;   /* avt = a service agreement in Drift (2026-12-05) */   /* FDVU (JP 2026-12-04 22:40): anl = a component (anlegg) in a building, ets = an ettersyn/kontroll on it, etu = one done (date, result, report pieces), dds = a Kjøp og salg case (teknisk DD) */   /* bld = one building in the team's register (Settings → Bygg), lcc = a building's LCC, lpf = an LCC portfolio (JP 2026-12-03 11:35) */   /* iph = one photo of a befaring's photo round (JP 2026-12-02), its own record so two people sort at once */   /* inf = one finding of a befaring (insp), its own record so two people can add findings at once (JP 2026-11-30) */   /* here = where someone left off in Documentation (JP 2026-11-29 15:46) – only theirs, like mine */   /* clk = one clock-in/out (Phase G, 2026-11-15: anyone in the team clocks themselves, only their own), cfg = team settings only admins write (cfgclock: clocking on/off for the team and per person) */   /* file = a shared file (its bytes are encrypted chunks f:<fid>:<n>), upl = an upload link for a contractor (its key stays in the record) */   /* insp = a building inspection shared from /cmd */   /* dc*: Document control and requirements (projects, lines, types, the checklist; dcf = a plan file, dce = Excel edits) */
+const KINDS = /^(meeting|action|note|dcp|dcl|dct|dcr|dcf|dce|insp|inf|iph|file|upl|clk|cfg|mine|lrn|here|bld|lcc|lpf|anl|ets|etu|dds|avt|wko|enm|kst)$/;   /* wko = a work order to a contractor, enm = a building's energy use for one year, kst = a cost entered by hand (JP 2026-12-06 19:36) */   /* avt = a service agreement in Drift (2026-12-05) */   /* FDVU (JP 2026-12-04 22:40): anl = a component (anlegg) in a building, ets = an ettersyn/kontroll on it, etu = one done (date, result, report pieces), dds = a Kjøp og salg case (teknisk DD) */   /* bld = one building in the team's register (Settings → Bygg), lcc = a building's LCC, lpf = an LCC portfolio (JP 2026-12-03 11:35) */   /* iph = one photo of a befaring's photo round (JP 2026-12-02), its own record so two people sort at once */   /* inf = one finding of a befaring (insp), its own record so two people can add findings at once (JP 2026-11-30) */   /* here = where someone left off in Documentation (JP 2026-11-29 15:46) – only theirs, like mine */   /* clk = one clock-in/out (Phase G, 2026-11-15: anyone in the team clocks themselves, only their own), cfg = team settings only admins write (cfgclock: clocking on/off for the team and per person) */   /* file = a shared file (its bytes are encrypted chunks f:<fid>:<n>), upl = an upload link for a contractor (its key stays in the record) */   /* insp = a building inspection shared from /cmd */   /* dc*: Document control and requirements (projects, lines, types, the checklist; dcf = a plan file, dce = Excel edits) */
 const ID = /^[a-z0-9]{8,40}$/, TID = /^(team|[a-z0-9]{12})$/, GID = /^[a-z0-9]{4,40}$/;
 /* Access (JP 2026-11-16, Documentation): who may do what. ACTS = the lowest role each action needs by default (today's rules);
    an admin can change them, and give a person another role – or none – on one project. A project is a group id (g) the app
@@ -23,12 +23,12 @@ const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
 const AREAS = ['docs', 'insp', 'meet', 'act', 'lcc', 'drift', 'fo'], WLVN = ['none'].concat(WLV);
 const FDA = /^(drift|fo)$/;
 const LCCK = /^(bld|lcc|lpf)$/;   /* LCC and the building register: admins only until an admin opens them (acc.lcc = 'open') – the server enforces it */
-const areaK = (k, id) => /^(anl|ets|etu|avt)$/.test(k) || (k === 'cfg' && /^cfg(ettyp|life|avtyp)$/.test(id || '')) ? 'drift' : k === 'dds' || (k === 'cfg' && id === 'cfgddmal') ? 'fo' : /^(lcc|lpf)$/.test(k) ? 'lcc' : k === 'bld' ? '-' : /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
+const areaK = (k, id) => /^(anl|ets|etu|avt|wko|enm)$/.test(k) || (k === 'cfg' && /^cfg(ettyp|life|avtyp|suppl|ennorm)$/.test(id || '')) ? 'drift' : k === 'dds' || k === 'kst' || (k === 'cfg' && id === 'cfgddmal') ? 'fo' : /^(lcc|lpf)$/.test(k) ? 'lcc' : k === 'bld' ? '-' : /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
 /* who made a record: kept as `cb` since 2026-12-02; an older record that was never changed since reads its only writer */
 function madeBy(r) { return r ? r.cb || (r.v === 1 ? r.by : '') : ''; }
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
 const MAXREC = 900000, MAXLOG = 2000, LOCKMS = 90000, MAXBATCH = 600;
-const BINTOP = /^(meeting|action|insp|dcp|bld|lcc)$/, BINSUB = /^(inf|iph|dcl|dcf|dce)$/, BINMAX = 35 * 864e5;   /* papirkurv (JP 2026-12-03 "yeah", built 2026-12-05): the last sealed copy of a deleted whole thing, and of what was deleted with it (bn = its id), is kept 30 days for admins to restore */
+const BINTOP = /^(meeting|action|insp|dcp|bld|lcc|wko)$/, BINSUB = /^(inf|iph|dcl|dcf|dce)$/, BINMAX = 35 * 864e5;   /* papirkurv (JP 2026-12-03 "yeah", built 2026-12-05): the last sealed copy of a deleted whole thing, and of what was deleted with it (bn = its id), is kept 30 days for admins to restore */
 const TOMB = 30 * 864e5, DAY = 864e5;   /* a deleted record's small mark is kept 30 days, so a device that was away catches the delete (JP 2026-11-29: no history) */
 const TTL = { '15m': 15 * 60e3, '1d': 864e5, '7d': 7 * 864e5 };
 const FID = /^[a-f0-9]{20,32}$/, LID = /^[a-f0-9]{16}$/, MAXCHUNK = 1500000, MAXCHUNKS = 60, TEAMBYTES = 10e9, LINKBYTES = 1e9, LINKFILES = 300;
@@ -83,7 +83,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('not found', { status: 404 });
     /* a contractor's upload link (jplundberg.com/upload/ → the /cmd Worker → here): no sign-in – the link itself is the permission,
        and what is uploaded is already encrypted with the link's key, which never reaches a server (it is in the #part of the link) */
-    const up = url.pathname.match(/^\/api\/up\/(team|[a-z0-9]{12})\/([a-f0-9]{16})\/(info|list|chunk|done|needs)$/);
+    const up = url.pathname.match(/^\/api\/up\/(team|[a-z0-9]{12})\/([a-f0-9]{16})\/(info|list|chunk|done|needs|reply)$/);
     if (up) {
       if (up[1] !== 'team') { const ok = await (await env.TEAM.get(env.TEAM.idFromName('dir')).fetch(new Request('https://team/dir/has?id=' + up[1]))).json(); if (!ok.has) return json({ error: 'this link does not work' }, 404); }
       const body = request.method === 'GET' ? undefined : await request.text();
@@ -334,10 +334,11 @@ export class TeamStore {
          an alarm sends "n checks due soon" on the day to those who see Drift and have pushes on */
       if (p === 'remind' && m === 'PUT') { if (ROLES.indexOf(this.roleIn(me, acc, '', 'drift')) < ROLES.indexOf(acc.m.drift || ACTS.drift)) return json({ error: 'your role does not allow this' }, 403); return this.remindSet(b); }
       /* upload links follow their project's access (audit 2026-11-29): someone with no access to the project never sees or changes its link */
-      if (/^(uploads|uprm|upkept|upneeds|uplink)$/.test(p)) {
+      if (/^(uploads|uprm|upkept|upneeds|uplink|upao)$/.test(p)) {
         const lid = String(m === 'GET' || m === 'DELETE' ? url.searchParams.get('lid') || '' : b.lid || '');
         const lg = p === 'uplink' && m === 'POST' ? (typeof b.g === 'string' && GID.test(b.g) ? b.g : '') : await this.linkG(lid);
-        const lr = this.roleIn(me, acc, lg);
+        let ar; if (p === 'uplink' && m === 'POST') ar = b.wo ? 'drift' : undefined; else if (LID.test(lid)) { const l0 = await this.s.get('u:' + lid); if (l0 && l0.wo) ar = 'drift'; }   /* a work order's link follows Drift, not Documentation (2026-12-06) */
+        const lr = this.roleIn(me, acc, lg, ar);
         if (lr === 'none') return json({ error: 'not found' }, 404);
         if (!(p === 'uploads' && m === 'GET') && ROLES.indexOf(lr) < 1) return json({ error: 'read only' }, 403);
         b.__g = lg;
@@ -355,6 +356,13 @@ export class TeamStore {
         const l = await this.s.get('u:' + lid); if (!l) return json({ error: 'no such link' }, 404);
         l.needs = { iv: b.iv, ct: b.ct }; l.needsAt = Date.now(); await this.s.put('u:' + lid, l);
         return json({ ok: true, at: l.needsAt });
+      }
+      /* a work order on a link (JP 2026-12-06): what the contractor sees, sealed by the app with the link's key */
+      if (p === 'upao' && m === 'POST') {
+        const lid = String(b.lid || ''); if (!LID.test(lid) || !blob(b) || b.ct.length > 60000) return json({ error: 'bad order' }, 400);
+        const l = await this.s.get('u:' + lid); if (!l) return json({ error: 'no such link' }, 404);
+        l.ao = { iv: b.iv, ct: b.ct }; l.aoAt = Date.now(); await this.s.put('u:' + lid, l);
+        return json({ ok: true, at: l.aoAt });
       }
       if (p === 'uplink' && m === 'DELETE') { const lid = url.searchParams.get('lid') || ''; if (!LID.test(lid)) return json({ error: 'bad link' }, 400); const l = await this.s.get('u:' + lid); if (l) { l.exp = Math.min(l.exp, Date.now()); l.off = 1; await this.s.put('u:' + lid, l); await this.log(email, 'uplink-off', {}); } return json({ ok: true }); }
       if (!isAdmin) return json({ error: 'admins only' }, 403);
@@ -679,7 +687,7 @@ export class TeamStore {
     const g = old && old.g ? old.g : b.g;
     if (acc) {   /* Documentation: the action this write is, against the role the person has where it lives (the access matrix) */
       if (LCCK.test(b.k) && !this.lccSees(me, acc)) return { error: 'admins only', status: 403 };
-      const act = b.k === 'bld' ? (del ? 'delbld' : 'bld') : b.k === 'lcc' || b.k === 'lpf' ? (del ? 'dellcc' : 'lcc') : b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' || b.k === 'iph' ? 'insp' : /^(anl|ets|etu|avt)$/.test(b.k) ? (del ? 'deldrift' : 'drift') : b.k === 'dds' ? (del ? 'deldd' : 'dd') : '';
+      const act = b.k === 'bld' ? (del ? 'delbld' : 'bld') : b.k === 'lcc' || b.k === 'lpf' ? (del ? 'dellcc' : 'lcc') : b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' || b.k === 'iph' ? 'insp' : /^(anl|ets|etu|avt|wko|enm)$/.test(b.k) ? (del ? 'deldrift' : 'drift') : b.k === 'dds' ? (del ? 'deldd' : 'dd') : b.k === 'kst' ? (del ? 'deldd' : 'dd') : '';
       const ak = areaK(b.k, b.id), role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf|iph)$/.test(b.k) ? g : '', ak === '-' ? (/^(dct|dcr)$/.test(b.k) || (b.k === 'cfg' && /^cfg(ncodes|learn)$/.test(b.id)) ? 'docs' : '-') : ak);   /* clocking in and other team things follow the team role, not an area */   /* a befaring linked to a project follows that project's access */
       if (role === 'none' && !/^(mine|lrn|here)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
       const mine0 = /^(delp|delinsp|deldrift|deldd)$/.test(act) && old && madeBy(old) === email && ROLES.indexOf(role) >= 1;   /* what you started yourself you may delete (JP 2026-12-02 22:22) – Kan redigere and up */
@@ -687,7 +695,7 @@ export class TeamStore {
       if (!act && b.k !== 'clk' && b.k !== 'mine' && b.k !== 'lrn' && b.k !== 'here' && ROLES.indexOf(role) < 1) return { error: 'read only', status: 403 };
     }
     /* the naming code template (cfgncodes) follows the access matrix's "codes" (admin by default); other settings: admins */
-    if (b.k === 'cfg' && rk < 3 && !((b.id === 'cfgncodes' || b.id === 'cfglearn') && acc && ROLES.indexOf(this.roleIn(me, acc, '')) >= ROLES.indexOf(acc.m.codes || ACTS.codes)) && !(/^cfg(ettyp|life|ddmal|avtyp)$/.test(b.id) && acc && ROLES.indexOf(this.roleIn(me, acc, '', b.id === 'cfgddmal' ? 'fo' : 'drift')) >= ROLES.indexOf(acc.m.fdlist || ACTS.fdlist)) && !((b.id === 'cfginspns' || b.id === 'cfginspplaces' || b.id === 'cfginspphname') && acc && ROLES.indexOf(this.roleIn(me, acc, '', 'insp')) >= ROLES.indexOf(acc.m.inspns || ACTS.inspns))) return { error: 'admins only', status: 403 };   /* the befaring lists (own building parts, places) follow "inspns" */
+    if (b.k === 'cfg' && rk < 3 && !((b.id === 'cfgncodes' || b.id === 'cfglearn') && acc && ROLES.indexOf(this.roleIn(me, acc, '')) >= ROLES.indexOf(acc.m.codes || ACTS.codes)) && !(/^cfg(ettyp|life|ddmal|avtyp|suppl|ennorm)$/.test(b.id) && acc && ROLES.indexOf(this.roleIn(me, acc, '', b.id === 'cfgddmal' ? 'fo' : 'drift')) >= ROLES.indexOf(acc.m.fdlist || ACTS.fdlist)) && !((b.id === 'cfginspns' || b.id === 'cfginspplaces' || b.id === 'cfginspphname') && acc && ROLES.indexOf(this.roleIn(me, acc, '', 'insp')) >= ROLES.indexOf(acc.m.inspns || ACTS.inspns))) return { error: 'admins only', status: 403 };   /* the befaring lists (own building parts, places) follow "inspns" */
     if ((b.k === 'mine' || b.k === 'lrn' || b.k === 'here') && ((old && old.by !== email) || b.id !== ownId(b.k, email))) return { error: 'not yours', status: 403 };   /* the id comes from the owner's e-mail (audit 2026-11-29: nobody can take another's first) */   /* lrn: someone's own votes for the file suggestions (JP 2026-11-25) */   /* a person's own code list: only they write it (JP 2026-11-25) */                         /* team settings: admins */
     if (b.k === 'clk' && old && old.by !== email && rk < 3) return { error: 'not yours', status: 403 };  /* your own clock entries: only you (and admins, to fix a forgotten one) */
     if ((old ? old.v : 0) !== (b.v | 0)) return { error: 'changed meanwhile', rec: old, status: 409 };
@@ -744,7 +752,7 @@ export class TeamStore {
     const lid = String(b.lid || ''), days = Math.min(60, Math.max(1, +b.days || 14));
     if (!LID.test(lid)) return json({ error: 'bad link' }, 400);
     if (await this.s.get('u:' + lid)) return json({ error: 'exists' }, 409);
-    await this.s.put('u:' + lid, { by: email, at: Date.now(), exp: Date.now() + days * 864e5, n: 0, bytes: 0, files: [], g: b.__g || undefined });
+    await this.s.put('u:' + lid, { by: email, at: Date.now(), exp: Date.now() + days * 864e5, n: 0, bytes: 0, files: [], g: b.__g || undefined, wo: b.wo ? 1 : undefined });
     await this.log(email, 'uplink', { days });
     return json({ ok: true, exp: Date.now() + days * 864e5 });
   }
@@ -758,12 +766,16 @@ export class TeamStore {
     const l = await this.s.get('u:' + lid); if (!l) return json({ files: [], exp: 0 });
     const out = [];
     for (const fid of l.files) { const f = await this.s.get('uf:' + lid + ':' + fid); if (f && f.done) out.push({ fid, name: f.name, size: f.size, n: f.n, t: f.t, kept: f.kept || 0 }); }
-    return json({ files: out, exp: l.exp, off: !!l.off });
+    return json({ files: out, exp: l.exp, off: !!l.off, rep: l.rep || null, repAt: l.repAt || 0 });
   }
   async upPublic(rest, m, request, url) {
     const [lid, what] = rest.split('/'), l = LID.test(lid || '') ? await this.s.get('u:' + lid) : null, team = await this.s.get('team');
     if (!l || !team || l.exp < Date.now()) return json({ error: 'this link has run out or was switched off' }, 410);
-    if (what === 'info' && m === 'GET') return json({ ok: true, exp: l.exp, n: l.n, left: Math.max(0, LINKFILES - l.n) });
+    if (what === 'info' && m === 'GET') return json({ ok: true, exp: l.exp, n: l.n, left: Math.max(0, LINKFILES - l.n), ao: l.ao || null, rep: l.rep || null });
+    /* a work order on the link (JP 2026-12-06): the contractor's answer – accepted, can't, done with cost and a note – sealed in their browser with the link's key */
+    if (what === 'reply' && m === 'PUT') { let r = {}; try { r = JSON.parse((await request.text()) || '{}') || {}; } catch (e) { return json({ error: 'bad json' }, 400); }
+      if (!l.ao || !blob(r) || r.ct.length > 40000) return json({ error: 'bad reply' }, 400);
+      l.rep = { iv: r.iv, ct: r.ct }; l.repAt = Date.now(); await this.s.put('u:' + lid, l); return json({ ok: true, at: l.repAt }); }
     /* what's still missing on the link's project – encrypted by the team's app with the link's key (2026-11-21, JP) */
     if (what === 'needs' && m === 'GET') return json({ needs: l.needs || null, at: l.needsAt || 0 });
     /* what was sent on this link – for the sender's own log (the names are opened in their browser with the link's key) */
@@ -872,7 +884,7 @@ export class TeamStore {
     return n;
   }
   async nudge(by, me, team, kinds, gs) {
-    kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn' && k !== 'here' && !LCCK.test(k) && !/^(anl|ets|etu|dds|avt)$/.test(k));   /* LCC and the building register are no news for the others (2026-12-03) */ if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
+    kinds = (kinds || []).filter(k => k !== 'clk' && k !== 'cfg' && k !== 'mine' && k !== 'lrn' && k !== 'here' && !LCCK.test(k) && !/^(anl|ets|etu|dds|avt|wko|enm|kst)$/.test(k));   /* LCC and the building register are no news for the others (2026-12-03) */ if (!kinds.length) return;   /* clocking in, settings and someone's own lists or learning are no news for the others */
     const subs = await this.s.list({ prefix: 'p:' }); if (!subs.size) return;
     const v = await this.vapid(), what = Array.from(new Set((kinds || []).map(k => ({ meeting: 'meeting', action: 'action', note: 'note', insp: 'inspection', inf: 'inspection', iph: 'inspection', file: 'file', upl: 'upload' })[k] || (/^dc/.test(k || '') ? 'document' : '')).filter(Boolean)));
     const body = (me && me.name ? me.name : 'Someone') + ' · ' + (what.length ? what.join(', ') : 'a change');

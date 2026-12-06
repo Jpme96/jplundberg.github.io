@@ -72,7 +72,7 @@ const BLD = 'bdaudit0aaaaaaa1', BLD2 = 'bdaudit0aaaaaaa2', BLD3 = 'bdaudit0aaaaa
   /* avvik: heads, own types, the building's responsible person */
   await own.evaluate(() => { location.hash = '#overview'; }); await sl(500);
   await own.evaluate(() => document.querySelector('[data-act="settings"]').click()); await until(own, () => !!document.querySelector('.t-settabs'));
-  await own.evaluate(() => [...document.querySelectorAll('.t-settabs button')].find(x => /Teamet/.test(x.textContent)).click());
+  await own.evaluate(() => document.querySelector('.t-settabs [data-settab="drift"]').click());
   await until(own, () => !!document.querySelector('.t-sheet [data-act="fdlist"][data-k="avtyp"]'));
   await own.evaluate(() => document.querySelector('.t-sheet [data-act="fdlist"][data-k="avtyp"]').click());
   await until(own, () => !!document.querySelector('form[data-fdform="avtyp"]'));
@@ -114,7 +114,7 @@ const BLD = 'bdaudit0aaaaaaa1', BLD2 = 'bdaudit0aaaaaaa2', BLD3 = 'bdaudit0aaaaa
   /* the menu switches for the rest */
   await own.evaluate(() => { location.hash = '#overview'; }); await sl(400);
   await own.evaluate(() => document.querySelector('[data-act="settings"]').click()); await until(own, () => !!document.querySelector('.t-settabs'));
-  await own.evaluate(() => [...document.querySelectorAll('.t-settabs button')].find(x => /Teamet/.test(x.textContent)).click());
+  await own.evaluate(() => document.querySelector('.t-settabs [data-settab="menu"]').click());
   await until(own, () => !!document.querySelector('.t-sheet [data-pgoff="ut"]'));
   await own.evaluate(() => document.querySelector('.t-sheet [data-pgoff="ut"]').click());
   check(await until(own, () => ![...document.querySelectorAll('.t-tabs > button span')].some(s => s.textContent === 'Utvikling')), 'switching Utvikling off takes it out of the menu');

@@ -44,3 +44,9 @@ h2 { font-size: 18px; margin: 26px 0 6px; }
 .u-needs li { align-items: flex-start; }
 .u-code { flex: none; font: 600 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); min-width: 3.2em; }
 .u-tag.late { color: var(--danger, #e66767); border-color: rgba(230,103,103,.45); }
+
+/* a work order on the link (2026-12-06) */
+.u-ao .u-aot { margin: 2px 0 10px; font-size: 20px; }
+.u-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 10px; font-size: 15px; }
+.u-kv dt { color: var(--muted); }
+.u-kv dd { margin: 0; }

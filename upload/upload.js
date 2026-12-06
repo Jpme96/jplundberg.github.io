@@ -125,11 +125,42 @@
     } catch (e) { box.innerHTML = '<p class="u-muted">' + esc(e.status === 410 ? L('The link has run out.', 'Lenken har gått ut.') : L('Could not get the list right now.', 'Fikk ikke hentet listen nå.')) + '</p>'; }
   }
 
-  C.importKey('raw', ub64(keyB), 'AES-GCM', false, ['encrypt', 'decrypt']).then(function (k) { key = k; return call('info'); }).then(function (j) {
+  /* ---------- a work order on this link (JP 2026-12-06): what to do, where and by when – sealed by the team with this link's key.
+     The contractor accepts it (or says they can't), then reports it done with the cost and a note; photos and FDV go with the files below. ---------- */
+  var AO = null, REP = null;
+  function d8(s) { return s ? new Date(String(s).slice(0, 10) + 'T12:00').toLocaleDateString(nb ? 'nb-NO' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+  function kr(n) { return Math.round(+n || 0).toLocaleString(nb ? 'nb-NO' : 'en-GB') + ' kr'; }
+  async function aoOpen(j) { AO = null; REP = null; try { if (j.ao) AO = JSON.parse(TD.decode(await open(j.ao, lid + '|ao'))); } catch (e) { AO = null; } try { if (AO && j.rep) REP = JSON.parse(TD.decode(await open(j.rep, lid + '|rep'))); } catch (e) { REP = null; } }
+  function aoHtml() { if (!AO) return ''; var o = AO, st = o.ok ? 'ok' : o.back && (!REP || (REP.t || 0) < (o.backAt || 0)) ? 'back' : REP ? REP.st : '';
+    var where = [o.b, [o.fl, o.rm].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+    var h = '<div class="u-card u-ao"><p class="u-muted">' + esc(L('Work order', 'Arbeidsordre') + (o.no ? ' ' + o.no : '') + (o.from ? ' · ' + L('from ', 'fra ') + o.from : '')) + '</p><h2 class="u-aot">' + esc(o.t) + '</h2>' +
+      '<dl class="u-kv">' + (where ? '<dt>' + esc(L('Where', 'Hvor')) + '</dt><dd>' + esc(where).replace(/\n/g, '<br>') + '</dd>' : '') + (o.code ? '<dt>' + esc(L('Building part', 'Bygningsdel')) + '</dt><dd>' + esc(o.code) + '</dd>' : '') + (o.due ? '<dt>' + esc(L('Deadline', 'Frist')) + '</dt><dd>' + esc(d8(o.due)) + '</dd>' : '') + (+o.est ? '<dt>' + esc(L('Agreed price', 'Avtalt pris')) + '</dt><dd>' + esc(kr(o.est) + L(' excl. VAT', ' ekskl. mva')) + '</dd>' : '') + (o.kont ? '<dt>' + esc(L('Contact', 'Kontakt')) + '</dt><dd>' + esc(o.kont) + '</dd>' : '') + '</dl>' +
+      (o.note ? '<p class="u-msg">' + esc(o.note) + '</p>' : '') + (o.req ? '<p class="u-small"><b>' + esc(L('Documentation asked for: ', 'Dokumentasjon som kreves: ')) + '</b>' + esc(o.req) + '</p>' : '');
+    if (st === 'ok') h += '<p class="u-ok">✓ ' + esc(L('Approved by the team – the order is closed. Thank you!', 'Godkjent av teamet – ordren er lukket. Takk!')) + '</p>';
+    else if (st === 'no') h += '<p class="u-muted">' + esc(L('You said you can’t take it. The team has been told.', 'Du har sagt at du ikke kan ta det. Teamet har fått beskjed.')) + '</p><button class="u-btn ghost" type="button" data-ao="acc">' + esc(L('I can take it after all', 'Jeg kan ta det likevel')) + '</button>';
+    else if (st === 'done') h += '<p class="u-ok">✓ ' + esc(L('Reported done ', 'Meldt utført ') + d8(new Date(REP.t).toISOString()) + (+REP.cost ? ' · ' + kr(REP.cost) : '')) + '</p><p class="u-muted">' + esc(L('The team checks it and closes the order. You can still send more files below.', 'Teamet kontrollerer og lukker ordren. Du kan fortsatt sende flere filer under.')) + '</p>';
+    else if (st === 'acc' || st === 'back') h += (st === 'back' ? '<p class="u-bad"><b>' + esc(L('Sent back by the team: ', 'Sendt tilbake av teamet: ')) + '</b>' + esc(o.back) + '</p>' : '<p class="u-ok">✓ ' + esc(L('Accepted – the deadline is confirmed.', 'Akseptert – fristen er bekreftet.')) + '</p>') +
+      '<p class="u-bh"><b>' + esc(L('Report it done', 'Meld utført')) + '</b></p><p class="u-muted">' + esc(L('Send photos and documents with the files below first, then this.', 'Send bilder og dokumenter med filene under først, så dette.')) + '</p>' +
+      '<label class="u-lbl">' + esc(L('Cost excl. VAT (kr)', 'Kostnad ekskl. mva (kr)')) + '<input id="aoCost" inputmode="numeric" maxlength="12" value="' + esc(+o.est ? Math.round(o.est) : '') + '"></label>' +
+      '<label class="u-lbl">' + esc(L('What was done', 'Hva som ble gjort')) + '<textarea id="aoNote" rows="3" maxlength="1500"></textarea></label><button class="u-btn" type="button" data-ao="done">' + esc(L('Send – the job is done', 'Send – jobben er utført')) + '</button>';
+    else h += '<div class="u-two"><button class="u-btn" type="button" data-ao="acc">' + esc(L('Accept the order', 'Aksepter oppdraget')) + '</button><button class="u-btn ghost" type="button" data-ao="why">' + esc(L('I can’t take it', 'Kan ikke ta det')) + '</button></div>' +
+      '<div id="aoWhy" hidden><label class="u-lbl">' + esc(L('Why not? (optional)', 'Hvorfor ikke? (valgfritt)')) + '<textarea id="aoWhyT" rows="2" maxlength="500"></textarea></label><button class="u-btn ghost" type="button" data-ao="no">' + esc(L('Tell the team I can’t take it', 'Si fra at jeg ikke kan ta det')) + '</button></div>';
+    return h + '<p class="u-bad" id="aoErr" hidden></p></div>'; }
+  async function aoReply(st) { var who = (document.getElementById('who') || {}).value || ''; who = who.trim().slice(0, 120);
+    var r = { st: st, who: who, t: Date.now() }; if (st === 'done') { r.cost = +String((document.getElementById('aoCost') || {}).value || '').replace(/[^\d]/g, '') || 0; r.note = String((document.getElementById('aoNote') || {}).value || '').trim().slice(0, 1500); }
+    if (st === 'why') { var w = document.getElementById('aoWhy'); if (w) { w.hidden = false; var t = document.getElementById('aoWhyT'); if (t) t.focus(); } return; }
+    if (st === 'no') r.note = String((document.getElementById('aoWhyT') || {}).value || '').trim().slice(0, 500);
+    var err = document.getElementById('aoErr');
+    try { var c = await seal(TE.encode(JSON.stringify(r)), lid + '|rep'); await again(function () { return call('reply', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c) }); }); REP = r; var box = document.querySelector('.u-ao'); if (box) box.outerHTML = aoHtml(); }
+    catch (e) { if (err) { err.hidden = false; err.textContent = e.status === 410 ? L('The link has run out.', 'Lenken har gått ut.') : L('Not sent – check the connection and try again.', 'Ikke sendt – sjekk nettet og prøv igjen.'); } } }
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-ao]'); if (b) aoReply(b.dataset.ao); });
+
+  C.importKey('raw', ub64(keyB), 'AES-GCM', false, ['encrypt', 'decrypt']).then(function (k) { key = k; return call('info'); }).then(async function (j) {
     exp = j.exp; var who = ''; try { who = localStorage.getItem(ME) || ''; } catch (e) {}
-    $app.innerHTML = '<h1>' + esc(L('Send files', 'Send filer')) + '</h1><p class="u-muted">' + esc(label ? L('To the project ', 'Til prosjektet ') + label : L('To the project team', 'Til prosjektteamet')) + '</p>' +
+    await aoOpen(j); if (AO) document.title = L('Work order', 'Arbeidsordre');
+    $app.innerHTML = (AO ? '<h1>' + esc(L('Work order', 'Arbeidsordre')) + '</h1>' + aoHtml() + '<h2>' + esc(L('Photos and documents', 'Bilder og dokumenter')) + '</h2>' : '<h1>' + esc(L('Send files', 'Send filer')) + '</h1><p class="u-muted">' + esc(label ? L('To the project ', 'Til prosjektet ') + label : L('To the project team', 'Til prosjektteamet')) + '</p>') +
       /* how it works, in three lines (2026-11-20, the welcome guide for contractors) */
-      '<ol class="u-how"><li>' + esc(L('Write who you are.', 'Skriv hvem du er.')) + '</li><li>' + esc(L('Pick the files, or take a photo – they are encrypted here in your browser before they leave.', 'Velg filene, eller ta et bilde – de krypteres her i nettleseren før de sendes.')) + '</li><li>' + esc(L('You see each file arrive; the team is told when they come in. No account needed.', 'Du ser hver fil komme fram; teamet får beskjed når de kommer. Du trenger ingen konto.')) + '</li></ol>' +
+      (AO ? '' : '<ol class="u-how"><li>' + esc(L('Write who you are.', 'Skriv hvem du er.')) + '</li><li>' + esc(L('Pick the files, or take a photo – they are encrypted here in your browser before they leave.', 'Velg filene, eller ta et bilde – de krypteres her i nettleseren før de sendes.')) + '</li><li>' + esc(L('You see each file arrive; the team is told when they come in. No account needed.', 'Du ser hver fil komme fram; teamet får beskjed når de kommer. Du trenger ingen konto.')) + '</li></ol>') +
       '<div class="u-card">' +
         '<label class="u-lbl">' + esc(L('Your name and company', 'Navn og firma')) + '<input id="who" autocomplete="organization" maxlength="120" value="' + esc(who) + '" placeholder="' + esc(L('e.g. Kari Nordmann, Bygg AS', 'f.eks. Kari Nordmann, Bygg AS')) + '"></label>' +
         '<p class="u-bad" id="needWho" hidden>' + esc(L('Write who you are, so the team knows who sent it.', 'Skriv hvem du er, så teamet vet hvem som sendte det.')) + '</p>' +
