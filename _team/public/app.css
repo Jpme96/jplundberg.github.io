@@ -2102,5 +2102,5 @@ span.fd-lc { cursor: default; min-width: 24px; height: 22px; font-size: 12px; }
 @media (max-width: 699px) {
   .fd-ao .fd-tr { grid-template-columns: minmax(0, 1fr) auto !important; } .fd-ao .fd-tr > span:first-child { display: none; }
   .fd-kost .fd-tr { grid-template-columns: minmax(0, 1fr) auto !important; } .fd-kost .fd-tr > span:nth-child(2), .fd-kost .fd-tr > span:nth-child(3) { display: none; }
-  .fd-enc { height: 130px; gap: 3px; } .fd-enm small { font-size: 11px; }
+  .fd-enc { height: 130px; gap: 3px; } .fd-enm small { font-size: 12px; letter-spacing: -.02em; }
 }
