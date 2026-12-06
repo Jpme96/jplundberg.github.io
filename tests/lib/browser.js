@@ -71,7 +71,7 @@ async function shared(W2 = 393) {
 /* wait until fn() in the page is true; returns ms taken, or null */
 async function until(pg, fn, ms = 20000, arg) {
   const t = Date.now();
-  while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return Date.now() - t; await sl(100); }
+  while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return (Date.now() - t) || 1;   /* never 0: a wait that is met in the same millisecond is still met */ await sl(100); }
   return null;
 }
 module.exports = { launch, page, open, shared, until, sl, U, go, unlock };
