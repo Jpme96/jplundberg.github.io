@@ -22,8 +22,9 @@ const { open, go, sl, until } = require('../lib/browser'); const { check, done }
   check(first.tiles === '3,0,0,1' && first.up === 0, 'nothing counts yet: 3 to go through, 0 approved, nothing in Upkeep (' + first.tiles + ')');
   check(/The board/.test(first.tags) && /My home/.test(first.tags), 'each line carries its tag – My home or The board');
   check(!first.html && first.w, 'text from the file is shown as text, and the card fits a phone');
+  await sl(400); await until(p, () => !!document.querySelector('[data-hfhow="a1"]'), 15000);   /* the list is drawn once more 60 ms after the save – press when it has settled */
   await p.evaluate(() => document.querySelector('[data-hfhow="a1"]').click());
-  check(await until(p, () => /Lift the grate/.test((document.querySelector('.hf-how') || {}).textContent || '') && /board under the ladder/.test(document.querySelector('.hf-warn').textContent)), '«How to do it» opens the steps and the warning');
+  check(await until(p, () => /Lift the grate/.test((document.querySelector('.hf-how') || {}).textContent || '') && /board under the ladder/.test((document.querySelector('.hf-warn') || {}).textContent || ''), 15000), '«How to do it» opens the steps and the warning');
   await p.evaluate(() => document.querySelector('[data-hfst="a1|y"]').click());
   check(await until(p, () => { const m = (Features.tools().hmaint || []); return m.length === 1 && m[0].every === 6 && /made-up roof drains/i.test(m[0].title) && /Made-up roof\.pdf/.test(m[0].notes); }), 'approving a line with an interval makes an Upkeep task with the interval and the source');
   await p.evaluate(() => document.querySelector('[data-hfshow="all"]').click()); await sl(200);
