@@ -11,11 +11,11 @@
 /* Calendar heatmap: one column per week, Monday on top */
 .hp-heat { overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
 .hp-heat-inner { display: grid; grid-template-columns: 26px 1fr; gap: 4px; min-width: 440px; max-width: 680px; }
-.hp-days { display: grid; grid-template-rows: 14px repeat(7, 1fr); gap: 3px; font-size: 10px; color: var(--muted); }
+.hp-days { display: grid; grid-template-rows: 14px repeat(7, 1fr); gap: 3px; font-size: 11px; color: var(--muted); }
 .hp-days span { display: flex; align-items: center; }
 .hp-weeks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
 .hp-week { display: grid; grid-template-rows: 14px repeat(7, 1fr); gap: 3px; }
-.hp-month { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: visible; }
+.hp-month { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: visible; }
 .hp-cell {
   aspect-ratio: 1; min-width: 10px; border-radius: 3px; border: 0; padding: 0;
   background: rgba(var(--ink-rgb), .08); cursor: pointer;
@@ -46,7 +46,7 @@
   display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; cursor: pointer; font: inherit;
   transition: background .2s, border-color .2s, transform .15s var(--ease-ios);
 }
-.hp-day small { font-size: 10.5px; color: var(--muted); line-height: 1; }
+.hp-day small { font-size: 11px; color: var(--muted); line-height: 1; }
 .hp-day b { font-size: 15px; font-weight: 600; line-height: 1.1; }
 .hp-day i { position: absolute; right: 4px; top: 3px; font-size: 11px; opacity: 0; }
 .hp-day.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }

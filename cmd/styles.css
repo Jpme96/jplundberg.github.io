@@ -4375,9 +4375,9 @@ html.fv-on, html.fv-on body { overflow: hidden; }@media (max-width: 600px) {
 .lp-mdstrip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; margin: 4px 0; }
 .lp-mdstrip span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .lp-mdstrip i { width: 100%; max-width: 18px; aspect-ratio: 1; border-radius: 5px; }
-.lp-mdstrip small { font-size: 10px; color: var(--muted); min-height: 12px; }
+.lp-mdstrip small { font-size: 11px; color: var(--muted); min-height: 12px; }
 .lp-wheel { display: block; width: 100%; max-width: 320px; margin: 0 auto; }
-.lp-wheel text { font-size: 10px; fill: var(--muted); }
+.lp-wheel text { font-size: 11px; fill: var(--muted); }
 .lp-wform label { display: grid; grid-template-columns: 8.5em 1fr 2em; align-items: center; gap: 8px; min-height: 40px; }
 .lp-wform input { width: 100%; accent-color: var(--accent); }
 .lp-wform b { text-align: right; font-variant-numeric: tabular-nums; }

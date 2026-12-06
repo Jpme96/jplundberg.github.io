@@ -143,11 +143,37 @@
      DIRECT[key] = { on(), view(vaultCopy) → list/map or null, save(asRead, now) }. The vault keeps a copy
      (with extras that only cmd uses), so turning it off again loses nothing. */
   var DIRECT = {}, readAs = typeof WeakMap === 'function' ? new WeakMap() : null;
-  function raw() {
-    var t = readJSON('dash.tools');
-    if (!t || typeof t !== 'object' || Array.isArray(t)) return {};
+  /* The tool lists are one big text in the browser's storage (127 kB on JP's Mac, 2026-12-06), and every reader used to
+     parse all of it: one page change read it 2,600 times – 335 MB of parsing, the half-second hitch on every page.
+     Now it is parsed once per change of that text (RAWO, never handed out), and a reader gets an object that copies a
+     list out of it only when that list is touched. To the caller it is the same as before: its own fresh copy, to
+     change and save or to throw away. */
+  var RAWS = null, RAWO = null;
+  function snap() {
+    var s2 = null; try { s2 = localStorage.getItem('dash.tools'); } catch (e) {}
+    if (s2 === RAWS && RAWO) return RAWO;
+    var t = null; try { t = JSON.parse(s2); } catch (e) { t = null; }
+    if (!t || typeof t !== 'object' || Array.isArray(t)) t = {};
     Object.keys(t).forEach(function (k) { if (Array.isArray(t[k]) && t[k].some(function (x) { return x == null; })) t[k] = t[k].filter(function (x) { return x != null; }); });
-    return t;
+    RAWS = s2; RAWO = t; return t;
+  }
+  var own = Object.prototype.hasOwnProperty;
+  function raw() {
+    var src = snap();
+    if (typeof Proxy !== 'function') return copy(src);
+    var left = null;   /* the lists not copied out yet (made at the first touch – most readers want one) */
+    var need = function (k) { return typeof k === 'string' && own.call(src, k) && (!left || left[k] !== 0); };
+    var take = function (tg, k) { (left = left || {})[k] = 0; var v = src[k]; tg[k] = v && typeof v === 'object' ? copy(v) : v; };
+    var all = function (tg) { Object.keys(src).forEach(function (k) { if (need(k)) take(tg, k); }); };
+    return new Proxy({}, {
+      get: function (tg, k) { if (need(k) && !own.call(tg, k)) take(tg, k); return tg[k]; },
+      set: function (tg, k, v) { if (typeof k === 'string') (left = left || {})[k] = 0; tg[k] = v; return true; },
+      has: function (tg, k) { return need(k) || k in tg; },
+      deleteProperty: function (tg, k) { if (typeof k === 'string') (left = left || {})[k] = 0; return delete tg[k]; },
+      defineProperty: function (tg, k, d) { if (typeof k === 'string') (left = left || {})[k] = 0; return Reflect.defineProperty(tg, k, d); },
+      ownKeys: function (tg) { all(tg); return Reflect.ownKeys(tg); },
+      getOwnPropertyDescriptor: function (tg, k) { if (need(k) && !own.call(tg, k)) take(tg, k); return Reflect.getOwnPropertyDescriptor(tg, k); }
+    });
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
   function tools() {
