@@ -59,6 +59,11 @@ const live = el => el && !el.closest('.ov-ghost');
   check(await until(own, () => /Lagret|Saved/.test(document.getElementById('toast').textContent), 8000), 'saving says «Lagret»');
   check(await until(own, () => /Aggregat 1/.test(document.querySelector('#fdRoot .fd-an').textContent) && /over levetiden|år igjen/.test(document.querySelector('#fdRoot .fd-an').textContent)), 'the component keeps its product and year, and says the lifetime left');
   await shot(own, 'anlegg');
+  /* live audit 2026-12-06: with no building chosen, Anlegg opens on one that has components (Bakkegata 14 comes first and has none) */
+  await own.evaluate(() => { location.hash = '#drift=an&b=bdnone00000000'; });
+  check(await until(own, () => { const s = document.querySelector('#fdRoot [data-fdan]'); return s && /Planveien/.test(s.options[s.selectedIndex].text) && document.querySelectorAll('#fdRoot [data-fdan2]').length === 2; }), 'Anlegg without a chosen building opens on one that has components');
+  await own.evaluate(BLD => { location.hash = '#drift=an&b=' + BLD; }, BLD);
+  await until(own, () => document.querySelectorAll('#fdRoot [data-fdan2]').length === 2);
   /* Ettersyn: from the team's list, mark done with a report and an avvik */
   await own.evaluate(() => { location.hash = '#drift'; });
   if (!(await until(own, () => !!document.querySelector('#fdRoot [data-fd="etnew"]')))) console.log('DBG', await own.evaluate(() => (document.querySelector('#fdRoot') || {}).innerHTML || 'no fdRoot ' + location.hash + ' ' + document.querySelector('#app').innerHTML.slice(0, 300)), errs);

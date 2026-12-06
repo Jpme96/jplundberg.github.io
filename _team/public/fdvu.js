@@ -146,7 +146,8 @@
   function avRow(a) { var v = a.d.avv, an = rec(v.a), late = !a.d.done && a.d.due && a.d.due < today();
     return '<div class="fd-tr fd-click' + (a.d.done ? ' fd-done' : '') + '" data-fdav="' + a.id + '"><span><b>' + esc(a.d.text) + '</b> ' + tag(sevN(v.sev), (SEV[v.sev] || SEV.mid)[1]) + (v.typ ? ' ' + tag(v.typ) : '') + '<small>' + [bLink(v.b), esc(an ? (an.d.c ? an.d.c + ' ' : '') + an.d.n : v.c ? v.c + ' ' + nsN(v.c) : ''), esc([placeTxt(v.fl, v.rm), v.where].filter(Boolean).join(' · ')), v.src && rec(v.src) ? esc(L('from a check', 'fra ettersyn')) : ''].filter(Boolean).join(' · ') + '</small></span>' +
       '<span class="fd-hm">' + esc(a.d.owner ? H.nameOf(a.d.owner) : '–') + '</span><span class="tnum">' + (a.d.done ? tag(L('Closed', 'Lukket') + (v.cost ? ' · ' + nf(v.cost) + ' kr' : ''), 'ok') : a.d.due ? (late ? tag(L('Overdue ', 'Over frist ') + fmt(a.d.due), 'bad') : esc(fmt(a.d.due))) : '–') + '</span></div>'; }
-  function viewAn() { var b = F.an && rec(F.an) ? F.an : (blds()[0] && blds()[0].id) || '';
+  function firstWith(has) { var B = blds(); for (var i = 0; i < B.length; i++) if (has(B[i].id)) return B[i].id; return (B[0] && B[0].id) || ''; }
+  function viewAn() { var b = F.an && rec(F.an) ? F.an : firstWith(function (x) { return anls(x).length; });   /* opens on a building that has components, never an empty first one (live audit 2026-12-06) */
     if (!b) return '<section class="t-card fd-card">' + empty(L('No buildings in the register yet. Add them in Management → Properties and buildings.', 'Ingen bygg i registeret ennå. Legg dem til i Forvaltning → Eiendommer og bygg.')) + '</section>';
     var A = anls(b), sug = suggest(b);
     var h = '<section class="t-card fd-card"><div class="fd-ch"><h2>' + L('Components · ', 'Anlegg · ') + bLink(b) + '</h2><span class="fd-sp"></span>' + bSel(b, 'data-fdan') + '<span class="t-bkw">' + btn(L('Download ▾', 'Last ned ▾'), 'data-fd="dlm" data-to="an"') + '</span>' + (ed() ? btn(L('Import', 'Importer'), 'data-fd="imp" data-to="an"') : '') + '' + (ed() ? btn(L('+ Component', '+ Anlegg'), 'data-fd="annew" data-b="' + b + '"', 'sm') : '') + '</div>';
@@ -890,7 +891,7 @@
   function enLab(b) { var best = null; list('enm').filter(function (r) { return r.d.b === b && r.d.lab; }).forEach(function (r) { if (!best || r.d.y > best.d.y) best = r; }); return best ? { k: best.d.lab, to: best.d.labTo || '' } : null; }
   function enSum(m) { return (m || []).reduce(function (s, v) { return s + (+v || 0); }, 0); }
   function enLast12(b) { var now = new Date(), y = now.getFullYear(), mo = now.getMonth(), a = enYear(b, y) || [], p = enYear(b, y - 1) || [], out = []; for (var i = 11; i >= 0; i--) { var k = mo - i; out.push(k >= 0 ? +a[k] || 0 : +p[12 + k] || 0); } return out; }
-  function viewEn() { var B = blds(), b = F.eb && rec(F.eb) ? F.eb : (B[0] && B[0].id) || '';
+  function viewEn() { var B = blds(), b = F.eb && rec(F.eb) ? F.eb : firstWith(function (x) { return list('enm').some(function (r) { return r.d && r.d.b === x; }); });
     if (!b) return '<section class="t-card fd-card">' + empty(L('No buildings in the register yet.', 'Ingen bygg i registeret ennå.')) + '</section>';
     var br = rec(b), y = F.ey || new Date().getFullYear(), cur = enYear(b, y), prev = enYear(b, y - 1), l12 = enLast12(b), s12 = enSum(l12), area = +br.d.bra || +br.d.bta || 0, per = area ? Math.round(s12 / area) : 0, norm = enNorm(br.d), lab = enLab(b);
     var ly12 = (function () { var now = new Date(), yy = now.getFullYear(), mo = now.getMonth(), a = enYear(b, yy - 1) || [], p = enYear(b, yy - 2) || [], s = 0; for (var i = 11; i >= 0; i--) { var k = mo - i; s += k >= 0 ? +a[k] || 0 : +p[12 + k] || 0; } return s; })();
