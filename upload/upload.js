@@ -5,7 +5,7 @@
    "Sent on this link" lists what has been sent, opened here with the link's key, and whether the team has taken it in. */
 (function () {
   'use strict';
-  var nb = /^(nb|no|nn)/i.test(navigator.language || '');
+  var nb = (function () { try { var v = localStorage.getItem('up.lang'); if (v) return v === 'nb'; } catch (e) {} return true; })();   /* Norwegian, like Team – English only when the sender picks it (JP 2026-12-06 22:07) */
   function L(en, no) { return nb ? no : en; }
   document.documentElement.lang = nb ? 'nb' : 'en';
   var $app = document.getElementById('app'), C = crypto.subtle, TE = new TextEncoder(), TD = new TextDecoder(), CH = 1000000, MAX = 55e6;
@@ -155,6 +155,7 @@
     catch (e) { if (err) { err.hidden = false; err.textContent = e.status === 410 ? L('The link has run out.', 'Lenken har gått ut.') : L('Not sent – check the connection and try again.', 'Ikke sendt – sjekk nettet og prøv igjen.'); } } }
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-ao]'); if (b) aoReply(b.dataset.ao); });
 
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-uplang]'); if (!b) return; try { localStorage.setItem('up.lang', b.dataset.uplang); } catch (x) {} location.reload(); });
   C.importKey('raw', ub64(keyB), 'AES-GCM', false, ['encrypt', 'decrypt']).then(function (k) { key = k; return call('info'); }).then(async function (j) {
     exp = j.exp; var who = ''; try { who = localStorage.getItem(ME) || ''; } catch (e) {}
     await aoOpen(j); if (AO) document.title = L('Work order', 'Arbeidsordre');
@@ -175,7 +176,7 @@
         '<p class="u-small">' + esc(L('Encrypted in your browser before it is sent – only the team can open it.', 'Krypteres i nettleseren din før det sendes – bare teamet kan åpne det.')) + '</p></div>' +
       '<h2 id="needsH" hidden>' + esc(L('What the team still needs', 'Hva teamet fortsatt trenger')) + '</h2><div class="u-card" id="needs" hidden></div>' +
       '<h2>' + esc(L('Sent on this link', 'Sendt med denne lenken')) + '</h2><div class="u-card" id="log"><p class="u-muted">…</p></div>' +
-      '<p class="u-muted">' + esc(L('The link works until ', 'Lenken virker til ') + new Date(exp).toLocaleDateString(nb ? 'nb-NO' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.') + '</p>';
+      '<p class="u-muted">' + esc(L('The link works until ', 'Lenken virker til ') + new Date(exp).toLocaleDateString(nb ? 'nb-NO' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.') + ' <button type="button" class="u-lang" data-uplang="' + (nb ? 'en' : 'nb') + '">' + (nb ? 'In English' : 'På norsk') + '</button></p>';
     ['pick', 'cam'].forEach(function (id) { document.getElementById(id).addEventListener('change', function (e) { var f = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (f.length) add(f); }); });
     document.getElementById('send').addEventListener('click', send);
     document.getElementById('who').addEventListener('input', function (e) { e.target.classList.remove('u-need'); document.getElementById('needWho').hidden = true; });

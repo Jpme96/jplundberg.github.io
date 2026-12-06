@@ -106,6 +106,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   const con = await (await b.createBrowserContext()).newPage(); await con.setRequestInterception(true);
   con.on('request', async r => { const u = r.url(); if (u.includes('/upload/api/')) { const res = await new Promise(ok => { const q = http.request(T.replace(/\/$/, '') + '/api/up/' + u.split('/upload/api/')[1], { method: r.method(), headers: { 'content-type': 'application/json', cookie: 'noauth=1' } }, rs => { let d = ''; rs.on('data', c => d += c); rs.on('end', () => ok({ status: rs.statusCode, body: d })); }); q.on('error', () => ok({ status: 0, body: '' })); if (r.postData()) q.write(r.postData()); q.end(); }); return r.respond({ status: res.status, contentType: 'application/json', body: res.body }); } r.continue(); });
   con.on('pageerror', e => errs.push('upload page: ' + e.message));
+  await con.evaluateOnNewDocument(() => { try { if (location.pathname.indexOf('/upload/') === 0) localStorage.setItem('up.lang', 'en'); } catch (e) {} });   /* the link page is Norwegian by default (JP 2026-12-06) – this test reads its English */
   await con.goto(SITE + 'upload/' + link.slice(link.indexOf('#'))); await until(con, () => !!document.getElementById('pick'), 10000); await con.evaluate(MK);
   const dfile = path.join(tmp, 'R77-222_E0404.pdf'); const bytes = await con.evaluate(async () => Array.from(new Uint8Array(await window.__mkpdf(window.__A3, window.__plan('E0404', 4)).arrayBuffer())));
   fs.writeFileSync(dfile, Buffer.from(bytes));

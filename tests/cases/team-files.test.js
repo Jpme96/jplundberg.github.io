@@ -89,6 +89,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
     r.continue();
   });
   con.on('pageerror', e => errs.push('upload page: ' + e.message));
+  await con.evaluateOnNewDocument(() => { try { if (location.pathname.indexOf('/upload/') === 0) localStorage.setItem('up.lang', 'en'); } catch (e) {} });   /* the link page is Norwegian by default (JP 2026-12-06) – this test reads its English */
   await con.goto(SITE + 'upload/' + link.slice(link.indexOf('#')));
   check(await until(con, () => /Testveien 9/.test(document.body.innerText) && !!document.getElementById('pick'), 10000), 'the contractor sees the upload page for the project');
   await own.evaluate(() => window.__pushNeeds());
@@ -160,6 +161,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const con2 = await (await b.createBrowserContext()).newPage();
   await con2.setRequestInterception(true);
   con2.on('request', async r => { const u = r.url(); if (u.includes('/upload/api/')) { const res = await raw('/api/up/' + u.split('/upload/api/')[1], { method: r.method(), body: r.postData(), headers: { 'content-type': 'application/json', cookie: 'noauth=1' } }); return r.respond({ status: res.status, contentType: 'application/json', body: res.body }); } r.continue(); });
+  await con2.evaluateOnNewDocument(() => { try { if (location.pathname.indexOf('/upload/') === 0) localStorage.setItem('up.lang', 'en'); } catch (e) {} });   /* the link page is Norwegian by default (JP 2026-12-06) – this test reads its English */
   const send2 = async (name, body) => { await con2.goto(SITE + 'upload/' + link2.slice(link2.indexOf('#'))); await con2.waitForSelector('#pick'); const fp = path.join(tmp, name); fs.writeFileSync(fp, body); await (await con2.$('#pick')).uploadFile(fp); await sl(300); await con2.click('#send'); await sl(300); if (await con2.evaluate(() => !document.getElementById('needWho').hidden)) { await con2.type('#who', 'Made-up Rør AS'); await con2.click('#send'); } return until(con2, () => /was sent|ble sendt/.test(document.body.innerText), 15000); };
   check(await send2('332 DV Ror madeup.pdf', '%PDF-1.4 made-up pipes ' + 'y'.repeat(800)), 'a file is sent on the link without a project');
   await own.goto(T + '#overview'); await own.goto(T + '#files');

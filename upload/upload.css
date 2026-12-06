@@ -50,3 +50,5 @@ h2 { font-size: 18px; margin: 26px 0 6px; }
 .u-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 10px; font-size: 15px; }
 .u-kv dt { color: var(--muted); }
 .u-kv dd { margin: 0; }
+
+.u-lang { border: 0; background: none; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 0; margin-left: 6px; }

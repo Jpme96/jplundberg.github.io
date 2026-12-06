@@ -42,6 +42,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tup-'));
     const res = await new Promise(ok => { const q = http.request(T.replace(/\/$/, '') + '/api/up/' + u.split('/upload/api/')[1], { method: r.method(), headers: { 'content-type': 'application/json', cookie: 'noauth=1' } }, rs => { let dd = ''; rs.on('data', x => dd += x); rs.on('end', () => ok({ status: rs.statusCode, body: dd })); }); q.on('error', () => ok({ status: 0, body: '' })); if (r.postData()) q.write(r.postData()); q.end(); });
     return r.respond({ status: res.status, contentType: 'application/json', body: res.body }); });
   con.on('pageerror', e => errs.push('upload page: ' + e.message));
+  await con.evaluateOnNewDocument(() => { try { if (location.pathname.indexOf('/upload/') === 0) localStorage.setItem('up.lang', 'en'); } catch (e) {} });   /* the link page is Norwegian by default (JP 2026-12-06) – this test reads its English */
   await con.goto(SITE + 'upload/' + link.slice(link.indexOf('#'))); await until(con, () => !!document.getElementById('pick'), 10000);
   const big = path.join(tmp, 'Madeup stor tegningspakke.pdf'); const buf = Buffer.alloc(2500000); for (let i = 0; i < buf.length; i++) buf[i] = (i * 7919 + 13) & 255; Buffer.from('%PDF-1.4\n').copy(buf); fs.writeFileSync(big, buf);
   /* 1. a busy server twice and a lost "done" answer: the file still goes, in three pieces */
