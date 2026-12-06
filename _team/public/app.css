@@ -2104,3 +2104,6 @@ span.fd-lc { cursor: default; min-width: 24px; height: 22px; font-size: 12px; }
   .fd-kost .fd-tr { grid-template-columns: minmax(0, 1fr) auto !important; } .fd-kost .fd-tr > span:nth-child(2), .fd-kost .fd-tr > span:nth-child(3) { display: none; }
   .fd-enc { height: 130px; gap: 3px; } .fd-enm small { font-size: 12px; letter-spacing: -.02em; }
 }
+
+@media (min-width: 1000px) { .t-sheet.t-sheet-set { max-width: 900px; } }
+html.tz-wide .t-sheet.t-sheet-set { max-width: 900px; }

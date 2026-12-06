@@ -31,6 +31,7 @@ const BLD = 'bdwko00aaaaaaaa1', Y0 = new Date().getFullYear(), tmp = fs.mkdtempS
     await window.__teamPut('bld', BLD, { eid: '94001', en: 'Testveien 4', bid: '7201', bn: 'Testskole', adr: 'Testveien 4', bta: 2400, bra: 2000, year: 1990, st: 'ib', ns: '613', type: 'Barneskole' });
     await window.__teamPut('anl', 'anwko000000000001', { b: BLD, c: '362', n: 'Testaggregat 1', p: '', y: 2005, src: 'man' });
     await window.__teamPut('ets', 'etwko000000000001', { b: BLD, a: '', n: 'Slokkeutstyr – kontroll', typ: 'slukk', iv: 12, next: past, law: 1, who: 'drift', rem: 14, rep: 0, ck: [], c: '33' });
+    await window.__teamPut('ets', 'etwko000000000002', { b: BLD, a: '', n: 'El-kontroll (internkontroll)', typ: '', iv: 12, next: '2099-01-01', law: 1, who: 'drift', rem: 14, rep: 0, ck: [], c: '' });
     await window.__teamPut('insp', 'inwko00000000001', { v: 2, name: 'Testveien 4 – ' + (Y0 - 3), bld: BLD, bid: '7201', date: (Y0 - 3) + '-05-10', st: 'done', by: 'owner@x.no', revs: [], parts: [{ c: '362' }] });
     await window.__teamPut('inf', 'ifwko00000000001', { pi: 'inwko00000000001', code: '362', tg: 1, kg: 1, text: 'Grei stand' });
     await window.__teamPut('insp', 'inwko00000000002', { v: 2, name: 'Testveien 4 – ' + Y0, bld: BLD, bid: '7201', date: Y0 + '-03-10', st: 'done', by: 'owner@x.no', revs: [], parts: [{ c: '362' }] });
@@ -129,6 +130,7 @@ const BLD = 'bdwko00aaaaaaaa1', Y0 = new Date().getFullYear(), tmp = fs.mkdtempS
   check(await until(own, () => !!document.querySelector('#fdRoot .fd-lov'), 15000), 'Forvaltning › Lovpålagt shows every building against the checks');
   await shot(own, 'lov');
   check(await own.evaluate(() => { const c = document.querySelector('#fdRoot .fd-lov [data-t="slukk"]'), m = document.querySelector('#fdRoot .fd-lov [data-t="brann"]'), l = document.querySelector('#fdRoot .fd-lov [data-t="lek"]'), h = document.querySelector('#fdRoot .fd-lov [data-t="heis"]'); return c && c.classList.contains('bad') && m && /\?/.test(m.textContent) && l && /\?/.test(l.textContent) && h && /–/.test(h.textContent); }), 'an overdue check is red, what the law asks but is not set up asks (a school needs a playground check), a lift check is not needed without a lift');
+  check(await own.evaluate(() => document.querySelector('#fdRoot .fd-lov [data-t="el"]').classList.contains('ok')), 'a check without a type counts for the law type its name says («El-kontroll» → Elektrisk anlegg)');
   await own.evaluate(() => document.querySelector('#fdRoot .fd-lov [data-t="brann"]').click());
   check(await until(own, () => { const f = document.querySelector('form[data-fdform="et"]'); return f && /Brannalarm/.test(f.n.value); }), 'a missing square sets the check up, already filled from the type');
   await own.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click());
