@@ -894,8 +894,8 @@ button.t-appbtn { justify-self: end; white-space: nowrap; font: inherit; font-si
   .t-aown { grid-template-columns: repeat(3, minmax(0, 1fr)); } .t-aown input { grid-column: 1 / -1; }
   .t-aown, .t-appanel { grid-column: 1 / -1; }
 }
-@container (max-width: 600px) {   /* in the Settings sheet four levels side by side cut "Kan godkjenne" – two by two (live check 2026-12-01) */
-  .t-arow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 980px) {   /* in the Settings sheet seven areas side by side cut "Kan godkjenne" – each level under its own area name, as many across as fit (JP 2026-12-06 21:37 "a little compressed") */
+  .t-arow { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
   /* two by two, every level says which area it is – a header row above two columns read as nonsense (JP 2026-12-04 13:49 "I struggle to see what is what") */
   .t-arhead { display: none; }
   .t-arname { grid-column: 1 / -1; } .t-arname small { display: block; }
@@ -2105,5 +2105,7 @@ span.fd-lc { cursor: default; min-width: 24px; height: 22px; font-size: 12px; }
   .fd-enc { height: 130px; gap: 3px; } .fd-enm small { font-size: 12px; letter-spacing: -.02em; }
 }
 
-@media (min-width: 1000px) { .t-sheet.t-sheet-set { max-width: 900px; } }
-html.tz-wide .t-sheet.t-sheet-set { max-width: 900px; }
+/* Settings with room (JP 2026-12-06 21:37 "a little compressed"): a wide sheet on a PC, a slimmer column for the parts, so Roles and the lists keep their rows */
+@media (min-width: 1000px) { .t-sheet.t-sheet-set { max-width: min(1180px, 94vw); width: min(1180px, 94vw); } .t-setw { grid-template-columns: 196px minmax(0, 1fr); gap: 28px; } .t-setnav .t-settab { min-height: 38px; } }
+html.tz-wide .t-sheet.t-sheet-set { max-width: min(1180px, 94vw); width: min(1180px, 94vw); }
+html.tz-wide .t-setw { grid-template-columns: 196px minmax(0, 1fr); gap: 28px; }
