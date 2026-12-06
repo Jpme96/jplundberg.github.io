@@ -93,7 +93,7 @@
     var st = (r.st || {})[x.id], open = OPEN === x.id;
     return '<li class="hf-li' + (st === 'n' ? ' off' : '') + '"><div class="hf-main"><b>' + esc(x.what) + '</b> ' + tag(x.who) + ' <span class="stt stt-na">' + esc(x.often) + '</span>' +
       '<p class="hf-q">«' + esc(x.quote) + '» – ' + esc(x.file) + (x.page ? ', ' + esc(K('ui.hf-p', 'p. {n}', { n: x.page })) : '') + '</p>' +
-      (x.how ? '<button type="button" class="text-btn hf-howb" data-hfhow="' + x.id + '" aria-expanded="' + open + '">' + esc(open ? K('ui.hf-hide', 'Hide the instruction') : K('ui.hf-show', 'How to do it')) + ' <i class="bi bi-chevron-' + (open ? 'up' : 'down') + '"></i></button>' + (open ? howHtml(x.how) : '') : '') + '</div>' +
+      (x.how ? '<button type="button" class="text-btn hf-howb" data-hfhow="' + x.id + '" aria-expanded="' + open + '">' + esc(open ? K('ui.hf-hide', 'Hide the instruction') : K('ui.hf-show', 'How to do it')) + ' <i class="bi bi-chevron-' + (open ? 'up' : 'down') + '"></i></button><button type="button" class="text-btn hf-oneb" data-hfone="' + x.id + '"><i class="bi bi-file-earmark-pdf"></i> ' + esc(K('ui.hf-one', 'Download (PDF)')) + '</button>' + (open ? howHtml(x.how) : '') : '') + '</div>' +
       '<div class="hf-acts">' + (st === 'y' ? '<span class="stt stt-ok">' + esc((r.mid || {})[x.id] ? K('ui.hf-in-up', 'In Upkeep') : K('ui.hf-appr', 'Approved')) + '</span><button type="button" class="text-btn" data-hfst="' + x.id + '|">' + esc(K('ui.undo', 'Undo')) + '</button>' :
         st === 'n' ? '<span class="stt stt-na">' + esc(K('ui.hf-not', 'Not for us')) + '</span><button type="button" class="text-btn" data-hfst="' + x.id + '|">' + esc(K('ui.undo', 'Undo')) + '</button>' :
         '<button type="button" class="pill-btn sm" data-hfst="' + x.id + '|y">' + esc(K('ui.hf-approve', 'Approve')) + '</button><button type="button" class="pill-btn ghost sm" data-hfst="' + x.id + '|n">' + esc(K('ui.hf-not', 'Not for us')) + '</button>') + '</div></li>';
@@ -134,10 +134,14 @@
   }
   function report(who) {
     var r = cur(); if (!r) return '';
+    var only = who === 'how'; if (only) who = '';   /* every instruction in one PDF, nothing else (JP 2026-12-06 14:35) */
     var st = r.st || {}, L = r.items.filter(function (x) { return st[x.id] !== 'n' && (!who || x.who === who); }), parts = [];
     L.forEach(function (x) { if (parts.indexOf(x.part) < 0) parts.push(x.part); });
     var hn = window.Homes && window.Homes.get && window.Homes.get(home()), title = (hn && (hn.name || hn.addr)) || r.name || K('ui.hf-title', 'FDV review');
     var wn = function (w) { return (WHO[w] || WHO.board)[1]; };
+    if (only) return '<div class="hfr"><p class="hfr-k">' + esc(K('ui.hf-r2', 'Instructions')) + '</p><h1>' + esc(title) + '</h1>' +
+      parts.map(function (p) { var I = L.filter(function (x) { return x.part === p && x.how; }); return I.length ? '<h2>' + esc(p) + '</h2>' + I.map(function (x) { return '<div class="hfr-in"><h3>' + esc(x.what) + ' <span>· ' + esc(wn(x.who)) + ' · ' + esc(x.often) + '</span></h3>' + howHtml(x.how) + '</div>'; }).join('') : ''; }).join('') +
+      '<p class="hfr-m">' + esc(K('ui.hf-r-note', 'Made from the FDV documentation as it was delivered. The intervals are the suppliers’ own. It does not replace the documents – if in doubt, the original applies.')) + '</p></div>';
     return '<div class="hfr"><p class="hfr-k">' + esc(K('ui.hf-title', 'FDV review')) + (who ? ' · ' + esc(wn(who)) : '') + '</p><h1>' + esc(title) + '</h1><p class="hfr-m">' + esc(K('ui.hf-stat', '{f} files and {p} pages read · {d} documents', { f: r.stats.files, p: r.stats.pages, d: r.stats.docs })) + (r.made ? ' · ' + esc(r.made) : '') + '</p>' +
       '<h2>1 ' + esc(K('ui.hf-r1', 'To follow up')) + '</h2>' + parts.map(function (p) { return '<h3>' + esc(p) + '</h3><table><tr><th>' + esc(K('ui.hf-what', 'What')) + '</th><th>' + esc(K('ui.hf-often', 'How often')) + '</th>' + (who ? '' : '<th>' + esc(K('ui.hf-who', 'Who')) + '</th>') + '<th>' + esc(K('ui.hf-src', 'Source')) + '</th></tr>' +
         L.filter(function (x) { return x.part === p; }).map(function (x) { return '<tr><td><b>' + esc(x.what) + '</b>' + (st[x.id] === 'y' ? '' : ' <i>(' + esc(K('ui.hf-notyet', 'not approved yet')) + ')</i>') + '</td><td>' + esc(x.often) + '</td>' + (who ? '' : '<td>' + esc(wn(x.who)) + '</td>') + '<td>' + esc(x.file) + (x.page ? ', ' + esc(K('ui.hf-p', 'p. {n}', { n: x.page })) : '') + '</td></tr>'; }).join('') + '</table>'; }).join('') +
@@ -145,10 +149,19 @@
       (!who || who === 'board' ? (r.gaps.length ? '<h2>3 ' + esc(K('ui.hf-t-gap', 'Missing from the delivery')) + '</h2><table>' + r.gaps.map(function (g) { return '<tr><td><b>' + esc(g.t) + '</b></td><td>' + esc(g.d) + '</td><td>' + ((r.gs || {})[g.id] ? esc(K('ui.hf-asked', 'Asked for')) : '') + '</td></tr>'; }).join('') + '</table>' : '') : '') +
       '<p class="hfr-m">' + esc(K('ui.hf-r-note', 'Made from the FDV documentation as it was delivered. The intervals are the suppliers’ own. It does not replace the documents – if in doubt, the original applies.')) + '</p></div>';
   }
-  function pdf(who) {
-    var html = report(who); if (!html) return;
+  /* one instruction as its own PDF (JP 2026-12-06 14:33) */
+  function oneRep(id) {
+    var r = cur(), x = r && r.items.filter(function (y) { return y.id === id; })[0]; if (!x || !x.how) return null;
+    var hn = window.Homes && window.Homes.get && window.Homes.get(home()), title = (hn && (hn.name || hn.addr)) || r.name || '';
+    return { name: (x.what.replace(/[^0-9A-Za-zÀ-ɏ .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Instruks') + '.pdf',
+      html: '<div class="hfr"><p class="hfr-k">' + esc(K('ui.hf-r-one', 'Instruction')) + (title ? ' · ' + esc(title) : '') + '</p><h1>' + esc(x.what) + '</h1><p class="hfr-m">' + esc(x.part) + ' · ' + esc((WHO[x.who] || WHO.board)[1]) + ' · ' + esc(x.often) + '</p>' +
+        '<div class="hfr-in">' + howHtml(x.how) + '</div><p class="hfr-m">«' + esc(x.quote) + '» – ' + esc(x.file) + (x.page ? ', ' + esc(K('ui.hf-p', 'p. {n}', { n: x.page })) : '') + '</p>' +
+        '<p class="hfr-m">' + esc(K('ui.hf-r-note', 'Made from the FDV documentation as it was delivered. The intervals are the suppliers’ own. It does not replace the documents – if in doubt, the original applies.')) + '</p></div>' };
+  }
+  function pdf(who, one) {
+    var o = one ? oneRep(one) : null, html = one ? o && o.html : report(who); if (!html) return;
     toast('<i class="bi bi-hourglass-split"></i> ' + esc(K('ui.hf-making', 'Making the PDF …')));
-    pdfLib().then(function () { return window.PagedPdf.html(html, K('ui.hf-title', 'FDV review'), 'FDV ' + (who === 'me' ? 'min bolig' : who === 'board' ? 'styret' : 'oversikt') + '.pdf'); })
+    pdfLib().then(function () { return window.PagedPdf.html(html, K('ui.hf-title', 'FDV review'), o ? o.name : 'FDV ' + (who === 'how' ? 'instrukser' : who === 'me' ? 'min bolig' : who === 'board' ? 'styret' : 'oversikt') + '.pdf'); })
       .then(function (f) { if (f && window.PagedPdf.view) window.PagedPdf.view(f); }, function () { toast('<i class="bi bi-exclamation-triangle"></i> ' + esc(K('ui.hf-pdf-no', 'The PDF could not be made – try again.'))); });
   }
 
@@ -157,10 +170,11 @@
     var b, el = $t(); if (!el) return;
     if ((b = e.target.closest('[data-hfst]'))) { var p = b.dataset.hfst.split('|'); setSt(p[0], p[1]); }
     else if ((b = e.target.closest('[data-hfhow]'))) { OPEN = OPEN === b.dataset.hfhow ? '' : b.dataset.hfhow; draw(); }
+    else if ((b = e.target.closest('[data-hfone]'))) pdf('', b.dataset.hfone);
     else if ((b = e.target.closest('[data-hfshow]'))) { SHOW = b.dataset.hfshow; draw(); }
     else if ((b = e.target.closest('[data-hfpdf]'))) {
       var m = b.parentNode.querySelector('.hf-menu'); if (m) { m.remove(); return; }
-      b.insertAdjacentHTML('afterend', '<span class="hf-menu"><button type="button" data-hfpdfgo="">' + esc(K('ui.hf-r-all', 'The whole building')) + '</button><button type="button" data-hfpdfgo="me">' + esc(K('ui.hf-r-me', 'Only my home')) + '</button><button type="button" data-hfpdfgo="board">' + esc(K('ui.hf-r-board', 'Only the board')) + '</button></span>');
+      b.insertAdjacentHTML('afterend', '<span class="hf-menu"><button type="button" data-hfpdfgo="">' + esc(K('ui.hf-r-all', 'The whole building')) + '</button><button type="button" data-hfpdfgo="me">' + esc(K('ui.hf-r-me', 'Only my home')) + '</button><button type="button" data-hfpdfgo="board">' + esc(K('ui.hf-r-board', 'Only the board')) + '</button>' + (cur() && cur().items.some(function (x) { return x.how; }) ? '<button type="button" data-hfpdfgo="how">' + esc(K('ui.hf-r-how', 'Only the instructions')) + '</button>' : '') + '</span>');
     }
     else if ((b = e.target.closest('[data-hfpdfgo]'))) { var w = b.dataset.hfpdfgo; b.parentNode.remove(); pdf(w); }
     else if (e.target.closest('[data-hfdel]')) {

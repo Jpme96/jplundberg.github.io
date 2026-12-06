@@ -40,10 +40,22 @@ const { open, go, sl, until } = require('../lib/browser'); const { check, done }
   await drop(REV2);
   check(await until(p, () => { const r = Features.tools().hfdv; return r.length === 1 && r[0].items.length === 3 && r[0].st.a2 === 'y' && !r[0].st.a3 && r[0].gs.g0 === 1 && (Features.tools().hmaint || []).length === 1; }), 'a newer file replaces the review for the home and keeps the approvals and the Upkeep task');
   await p.evaluate(() => document.querySelector('[data-hfpdf]').click()); await sl(200);
-  check(await p.evaluate(() => document.querySelectorAll('.hf-menu [data-hfpdfgo]').length === 3), 'the report asks: the whole building, only my home, only the board');
+  check(await p.evaluate(() => document.querySelectorAll('.hf-menu [data-hfpdfgo]').length === 4 && !!document.querySelector('.hf-menu [data-hfpdfgo="how"]')), 'the report asks: the whole building, only my home, only the board, only the instructions');
   await p.evaluate(() => document.querySelector('[data-hfpdfgo="board"]').click());
   check(await until(p, () => !!document.querySelector('#ppView'), 40000), 'the report is made as a PDF and opens in the viewer');
   if (process.env.HFSHOT) await p.screenshot({ path: '/tmp/hf-pdf.png' });
+  await p.evaluate(() => { const x = document.querySelector('#ppView [data-ppclose]'); if (x) x.click(); }); await sl(300);
+  /* every instruction in one PDF, and one instruction as its own (JP 2026-12-06) */
+  await p.evaluate(() => { window.__hfn = []; const o = PagedPdf.html; PagedPdf.html = function (h, f, n) { window.__hfn.push({ n, h }); return o.apply(this, arguments); }; });
+  await p.evaluate(() => { document.querySelector('[data-hfpdf]').click(); }); await sl(200);
+  await p.evaluate(() => document.querySelector('[data-hfpdfgo="how"]').click());
+  check(await until(p, () => !!document.querySelector('#ppView'), 40000), 'only the instructions: a PDF opens');
+  check(await p.evaluate(() => { const x = window.__hfn[0]; const n = Features.tools().hfdv[0].items.filter(i => i.how).length; return x && /instrukser/.test(x.n) && (x.h.match(/hfr-in/g) || []).length === n && n > 0 && !/<table/.test(x.h); }), 'it holds every instruction and no tables');
+  await p.evaluate(() => { const x = document.querySelector('#ppView [data-ppclose]'); if (x) x.click(); }); await sl(300);
+  check(await p.evaluate(() => { const n = Features.tools().hfdv[0].items.filter(i => i.how).length; return document.querySelectorAll('[data-hfone]').length === n; }), 'each line with an instruction has its own Download (PDF)');
+  await p.evaluate(() => document.querySelector('[data-hfone]').click());
+  check(await until(p, () => !!document.querySelector('#ppView') && window.__hfn.length === 2, 40000), 'one instruction: its own PDF opens');
+  check(await p.evaluate(() => { const x = window.__hfn[1], id = document.querySelector('[data-hfone]').dataset.hfone, it = Features.tools().hfdv[0].items.find(i => i.id === id); return /\.pdf$/.test(x.n) && x.n.indexOf(it.what.slice(0, 8)) === 0 && (x.h.match(/hfr-in/g) || []).length === 1; }), 'named after the line, with only that instruction');
   await p.evaluate(() => { const x = document.querySelector('#ppView [data-ppclose]'); if (x) x.click(); }); await sl(300);
   if (process.env.HFSHOT) { await p.evaluate(() => { const t = [...document.querySelectorAll('button, a')].find(x => /^\s*Docs\s*$/.test(x.textContent)); if (t) t.click(); document.querySelector('[data-hfhow]').click(); }); await sl(700); const el = await p.$('[data-tool="hfdvrev"]'); await el.screenshot({ path: '/tmp/hf-card.png' }); }
   const rep = await p.evaluate(() => { const t = Features.tools(), piece = JSON.stringify(t.hfdv).length; return { piece }; });
