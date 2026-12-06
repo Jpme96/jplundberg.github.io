@@ -3281,6 +3281,7 @@ I18N.add({
   "ui.move-in-n": ["Moving in {n} days", "Flytter om {n} dager"],
   "ui.sort-them": ["Sort them", "Sorter dem"],
   "ui.pp-pages": ["{n} pages", "{n} sider"],
+  "ui.pp-page1": ["1 page", "1 side"],
   "ui.wish-no-prices": ["no prices yet", "ingen priser ennå"],
   "ui.ah-best": ["best {v} ({d})", "best {v} ({d})"],
   "ui.ah-lowest": ["lowest {v} ({d})", "lavest {v} ({d})"],

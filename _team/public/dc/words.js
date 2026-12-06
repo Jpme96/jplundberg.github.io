@@ -1103,6 +1103,7 @@ window.DC_NB = {
 "ui.open-team": "Åpne Team",
 "ui.photo": "Bilde",
 "ui.pp-no-preview": "Ingen forhåndsvisning – lagre eller del PDF-en for å se den.",
+"ui.pp-page1": "1 side",
 "ui.pp-pages": "{n} sider",
 "ui.prio-0": "Ingen prioritet",
 "ui.prio-1": "Lav prioritet",

@@ -75,6 +75,7 @@
   window.addEventListener('unhandledrejection', function (e) {
     var r = e.reason; if (!r) return;
     if (r && r.name === 'AbortError') return;
+    if (/^Transition was (aborted|skipped)/.test(r.message || '')) return;   /* a page fade the browser dropped – nothing went wrong */
     log('promise', r.message || String(r), where(r.stack));
   });
   /* the bundles wrap each file in try/catch (cmd/build.py) and report here */

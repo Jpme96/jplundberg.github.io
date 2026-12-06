@@ -162,7 +162,7 @@
     var o = one ? oneRep(one) : null, html = one ? o && o.html : report(who); if (!html) return;
     toast('<i class="bi bi-hourglass-split"></i> ' + esc(K('ui.hf-making', 'Making the PDF …')));
     pdfLib().then(function () { return window.PagedPdf.html(html, K('ui.hf-title', 'FDV review'), o ? o.name : 'FDV ' + (who === 'how' ? 'instrukser' : who === 'me' ? 'min bolig' : who === 'board' ? 'styret' : 'oversikt') + '.pdf'); })
-      .then(function (f) { if (f && window.PagedPdf.view) window.PagedPdf.view(f); }, function () { toast('<i class="bi bi-exclamation-triangle"></i> ' + esc(K('ui.hf-pdf-no', 'The PDF could not be made – try again.'))); });
+      .then(function (f) { var q = document.getElementById('qaToast'); if (q) q.classList.remove('show'); if (f && window.PagedPdf.view) window.PagedPdf.view(f); }, function () { toast('<i class="bi bi-exclamation-triangle"></i> ' + esc(K('ui.hf-pdf-no', 'The PDF could not be made – try again.'))); });
   }
 
   /* delegation on document: softnav takes these away when you leave the page */

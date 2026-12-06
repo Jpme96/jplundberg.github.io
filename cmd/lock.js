@@ -288,7 +288,7 @@
   function toServer(local, k) {
     return open(local, k).then(function (obj) {
       var wNow = weight(obj);
-      if (srvW >= 40 && wNow < srvW * .5 && !readJSON(REPLACE_KEY)) { var e0 = new Error('shrink'); e0.shrink = true; e0.w = wNow; e0.s = srvW; throw e0; }
+      if (srvW >= 40 && wNow < srvW * .5 && !readJSON(REPLACE_KEY)) { var e0 = new Error('shrink'); e0.shrink = true; e0.w = wNow; e0.s = srvW; e0.what = shrunk(weightMap(obj)); throw e0; }
       local.__w = wNow;
       var sp = split(obj), map = {}, jobs = []; pcFor(k);
       Object.keys(sp.parts).forEach(function (n) {
@@ -320,15 +320,24 @@
   }
   /* how much is in a dashboard: list items everywhere (finances, widgets, every tool list) and Apple Health days.
      An upload that would lose most of it is refused (16 Nov 2026: a phone saved an almost empty copy over the real one). */
-  function weight(o) {
-    var n = 0, cnt = function (v) { if (Array.isArray(v)) n += v.length; };
-    if (!isObj(o)) return 0;
+  function weightMap(o) {
+    var m = {}, cnt = function (name, v) { if (Array.isArray(v) && v.length) m[name] = v.length; };
+    if (!isObj(o)) return m;
     Object.keys(o).forEach(function (k2) {
-      if (k2 === '_w' && isObj(o._w)) Object.keys(o._w).forEach(function (x) { if (x === 'dash.tools' && isObj(o._w[x])) Object.keys(o._w[x]).forEach(function (t) { cnt(o._w[x][t]); }); else cnt(o._w[x]); });
-      else cnt(o[k2]);
+      if (k2 === '_w' && isObj(o._w)) Object.keys(o._w).forEach(function (x) { if (x === 'dash.tools' && isObj(o._w[x])) Object.keys(o._w[x]).forEach(function (t) { cnt('tools/' + t, o._w[x][t]); }); else cnt(x, o._w[x]); });
+      else cnt(k2, o[k2]);
     });
-    if (isObj(o.health) && isObj(o.health.days)) n += Object.keys(o.health.days).length;
-    return n;
+    if (isObj(o.health) && isObj(o.health.days)) { var hd = Object.keys(o.health.days).length; if (hd) m['health.days'] = hd; }
+    return m;
+  }
+  function weight(o) { var m = weightMap(o), n = 0; Object.keys(m).forEach(function (k2) { n += m[k2]; }); return n; }
+  /* which parts a shrunken copy lacks – names only, for the error report (2026-12-06: it came back on four devices and the log could not say what was missing) */
+  var srvM = null;
+  function shrunk(now) {
+    if (!srvM) return '';
+    var lost = Object.keys(srvM).filter(function (k2) { return (now[k2] || 0) < srvM[k2] * .5; }).sort(function (a, b) { return (srvM[b] - (now[b] || 0)) - (srvM[a] - (now[a] || 0)); });
+    var all = Object.keys(srvM).length, tools = lost.filter(function (k2) { return k2.indexOf('tools/') === 0; }).length, dash = lost.filter(function (k2) { return k2.indexOf('dash.') === 0; }).length;
+    return (lost.length === all ? 'every part' : lost.length + ' parts') + ' (tools ' + tools + ', widgets ' + dash + ', vault ' + (lost.length - tools - dash) + '): ' + lost.slice(0, 6).map(function (k2) { return k2.replace(/[0-9]/g, 'n') + (now[k2] ? ' less' : ' gone'); }).join(', ');
   }
   var srvW = -1;   /* the weight of the newest copy this device has seen from the server (or put there) */
   window.__pieces = { weight: weight, split: split, join: join, count: function () { return Object.keys(pcMine).length; } };   /* for the tests */
@@ -500,7 +509,7 @@
       .then(function (obj) {
         key = k; salt = s;
         if (fromRemote) { memVault = null; writeJSON(VAULT_KEY, vault); writeJSON(SYNC_KEY, vault.rev || 0); remote = null; removeKey(HEAL_KEY); }
-        srvW = weight(obj);
+        srvW = weight(obj); srvM = weightMap(obj);
         data = unpackKeep(obj, !fromRemote);
         busy(false);
         finishUnlock();
@@ -879,7 +888,7 @@
     var again = function () { setTimeout(function () { if (key && !pushing) sync(); }, 900); };
     return open(v, k).then(function (obj) {
       if (key !== k) return;
-      srvW = Math.max(srvW, weight(obj));   /* what the server holds: a merge that would lose most of it isn't uploaded */
+      if (weight(obj) >= srvW) srvM = weightMap(obj); srvW = Math.max(srvW, weight(obj));   /* what the server holds: a merge that would lose most of it isn't uploaded */
       if (editSeq !== seq0 && !failNote) { again(); return; }
       return localChanges().catch(function () { return []; }).then(function (changed) {
         if (key !== k) return;
@@ -995,7 +1004,7 @@
       /* in pieces when unlocked (the key is needed to cut it up); a whole copy otherwise – the server takes both */
       return (pk ? toServer(v, pk).catch(function (e) {
         if (e && e.shrink) {   /* most of the dashboard would go: nothing is uploaded – the server's copy stays as it is */
-          if (window.Diag && window.Diag.log) window.Diag.log('sync', 'refused: an upload with most of the data gone (' + e.w + ' of ' + e.s + ')', 'lock.js');
+          if (window.Diag && window.Diag.log) window.Diag.log('sync', 'refused: an upload with most of the data gone (' + e.w + ' of ' + e.s + ')' + (e.what ? ' – ' + e.what : '') + ' – ' + (document.visibilityState || '') + ', saved key ' + (savedAt ? 'yes' : 'no'), 'lock.js');
           setSync('off', I18N.k('ui.sync-shrink', 'Not saved to your other devices: most of your data is missing on this device. Your synced copy is kept – lock and unlock to get it back.'));
           healLock();
           return null;
@@ -1181,7 +1190,7 @@
       throw new Error('locked');
     }
     return open(vault, rec.key).then(function (obj) {
-      key = rec.key; salt = unb64(vault.salt); srvW = weight(obj);
+      key = rec.key; salt = unb64(vault.salt); srvW = weight(obj); srvM = weightMap(obj);
       data = unpackKeep(obj, true);
       finishUnlock();
     });

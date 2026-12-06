@@ -363,5 +363,6 @@
 .hfr h1 { font-size: 22px; margin: 2px 0; } .hfr h2 { font-size: 14px; margin: 18px 0 4px; padding-bottom: 4px; border-bottom: 1.5px solid #1c1f26; } .hfr h3 { font-size: 12px; margin: 12px 0 3px; } .hfr h3 span { font-weight: 400; color: #667085; }
 .hfr-k { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #4b36c9; margin: 0; } .hfr-m { color: #667085; margin: 2px 0 8px; }
 .hfr table { width: 100%; border-collapse: collapse; } .hfr th { text-align: left; font-size: 10px; color: #667085; font-weight: 600; padding: 4px 8px 4px 0; border-bottom: 1px solid #d5d9e2; } .hfr td { padding: 5px 8px 5px 0; border-bottom: 1px solid #eceff4; vertical-align: top; overflow-wrap: normal; }
+.hfr .hf-warn i { display: none; } .hfr .hf-warn::before { content: '! '; font-weight: 700; }
 .hfr .hf-how { border-color: #d5d9e2; } .hfr .hf-warn { color: #7a5200; } .hfr .muted { color: #667085; }
 .hf-ask { white-space: nowrap; } .hf-ask input { width: auto; flex: none; margin: 0; }

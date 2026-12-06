@@ -59,6 +59,8 @@ const U = 'http://localhost:' + (process.env.PORT || 8770) + '/cmd/';
   await sl(4000);
   const r1 = await p.evaluate(() => fetch('/cmd/api/vault', { cache: 'no-store' }).then(r => r.json()).then(v => v.rev));
   check(r1 === r0, 'an upload with most of the data gone is refused (server rev ' + r0 + ' → ' + r1 + ')');
+  const why = await q.evaluate(() => JSON.stringify((Diag.list() || []).filter(x => /most of the data gone/.test(JSON.stringify(x)))));
+  check(/expenses gone/.test(why) && /saved key/.test(why), 'the error report names the part that was missing (' + why.slice(0, 260) + ')');
   await p.reload(); await sl(3000);
   const n2 = await p.evaluate(() => ((window.Vault && Vault.get() && Vault.get().expenses) || []).length);
   check(n2 === 60, 'the first device still has everything after a reload (' + n2 + ')');
