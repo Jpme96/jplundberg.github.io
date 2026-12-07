@@ -73,11 +73,15 @@ const B1 = 'bdmotion0000aaa1';
   check(await until(own, () => [...document.querySelectorAll('.t-alist .t-actr')].some(r => r.getAnimations().length), 1500), 'and the rows under it glide up');
 
   /* ---- a page opened from a row: the row grows into the page (view transition) ---- */
-  await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('[data-vhb]'), 20000);
-  await sl(700);   /* the portfolio arrives in a short cascade and may be drawn again – click a row that stays */
-  await until(own, () => !window.__teamMO.busy(), 8000);   /* a busy Team skips the animation on purpose – tap when it is idle (CI is slower) */
-  for (let i = 0; i < 4; i++) { try { await own.click('[data-vhb]'); break; } catch (e) { await sl(300); } }
-  check(await until(own, () => /^#lcc=/.test(location.hash), 4000) && await own.evaluate(() => window.__seen.vt > 0 || !document.startViewTransition), 'opening a building from the list grows the row into its page');
+  /* a busy Team skips the animation on purpose (CI is slower): up to three taps, each from the list when Team is idle */
+  let vtOk = false;
+  for (let k = 0; k < 3 && !vtOk; k++) {
+    await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('[data-vhb]'), 20000);
+    await sl(700); await until(own, () => !window.__teamMO.busy(), 8000);
+    for (let i = 0; i < 4; i++) { try { await own.click('[data-vhb]'); break; } catch (e) { await sl(300); } }
+    vtOk = await until(own, () => /^#lcc=/.test(location.hash), 4000) && await own.evaluate(() => window.__seen.vt > 0 || !document.startViewTransition);
+  }
+  check(vtOk, 'opening a building from the list grows the row into its page');
   check(await until(own, () => !document.documentElement.classList.contains('mo-vt'), 3000), 'and it is over within a moment');
 
   /* ---- the watchdog: a device that drops frames gets plain fades ---- */
