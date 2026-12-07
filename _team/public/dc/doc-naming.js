@@ -164,13 +164,16 @@
   /* guesses that save typing (JP 2026-11-24): the free text starts as the old file name, a photo's floor as the last one you picked */
   function lc1(t) { t = String(t || ''); return /^[A-ZÆØÅ0-9]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }   /* a field name inside a sentence: floor, property ID – NS 3451 and ID keep their capitals (JP 2026-11-24) */
   /* the old name as a description, cleaned (2026-11-29): copy marks ("(1)", "- Kopi", "Copy of"), dates, version marks, underscores and double spaces go */
+  /* a name that is only an id (a UUID, a long hex or number string from a system export) says nothing about the file (JP 2026-12-07) */
+  function idName(n) { var t = String(n || '').replace(/\.[a-z0-9]{2,5}$/i, '').trim(); if (/^[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}$/i.test(t)) return true; t = t.replace(/[\s_\-.()]+/g, ''); return /^\d{5,}$/.test(t) || (/^[0-9a-f]{12,}$/i.test(t) && /\d/.test(t) && /[a-f]/i.test(t)); }
   function descClean(t) {
+    if (idName(t)) return '';
     if (/^(?:scan(?:ned)?|skann(?:et)?|dok|doc|dokument|document|img|image|file|fil|untitled|uten navn)[\s_-]*\d*$/i.test(String(t || '').trim())) return '';   /* a scanner's or camera's own name says nothing – the PDF's headline is offered instead */
     return String(t || '').replace(/[_]+/g, ' ').replace(/^(?:copy of|kopi av|kopia av)\s+/i, '').replace(/\s*[-–]\s*(?:kopi|copy|kopia)(?:\s*\(\d+\))?\s*$/i, '').replace(/\s*\(\d{1,2}\)\s*$/, '')
       .replace(/\b(?:19|20)\d{2}[-.]\d{1,2}[-.]\d{1,2}\b|\b\d{1,2}[.]\d{1,2}[.](?:19|20)?\d{2}\b|\b(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\b/g, '')
       .replace(/\b(?:ver|versjon|version|v)\s*\.?\s*\d{1,3}\b|\b(?:final|endelig|ferdig)\b/gi, '').replace(/\s*[-–]\s*$/, '').replace(/^\s*[-–]\s*/, '').replace(/\s+/g, ' ').trim();
   }
-  function freeGuess(f) { var n = String(f.orig || f.name).replace(/\.[a-z0-9]{2,5}$/i, ''); return /^(img|dsc|pxl|photo|image|bilde|untitled|uten navn)[\s_-]*\d*$/i.test(n) ? '' : n.replace(/[_]+/g, ' ').trim().slice(0, 60); }
+  function freeGuess(f) { var n = String(f.orig || f.name).replace(/\.[a-z0-9]{2,5}$/i, ''); return idName(n) ? '' : /^(img|dsc|pxl|photo|image|bilde|untitled|uten navn)[\s_-]*\d*$/i.test(n) ? '' : n.replace(/[_]+/g, ' ').trim().slice(0, 60); }
   function lastFloor() { try { return localStorage.getItem('dcn.floor') || ''; } catch (e) { return ''; } }
   /* the day a photo was taken: the earliest EXIF date in its first 256 kB (DateTimeOriginal is never later than an edit date), else the file's own date */
   function photoDate(blob) { return blob.slice(0, 262144).arrayBuffer().then(function (ab) { var t = new TextDecoder('latin1').decode(new Uint8Array(ab)), rx = /(19|20)(\d{2}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}/g, m, best = ''; while ((m = rx.exec(t))) { var d = m[1] + m[2] + '-' + m[3] + '-' + m[4]; if (+m[3] >= 1 && +m[3] <= 12 && +m[4] >= 1 && +m[4] <= 31 && (!best || d < best)) best = d; } return best; }).catch(function () { return ''; }); }
@@ -329,7 +332,7 @@
     /* a document word (FDV, datablad, monteringsanvisning, samsvarserklæring …) in the name says what kind of document it is, not what it is
        about – it comes in once as its own clue (#fdv …) that only helps with the type (2026-11-29: "FDV" had voted 364 for almost everything) */
     var docW = function (w) { return SYN.some(function (x) { return x[1].test(w); }) || /^(?:produktdatablad|datablad|dataark|monteringsanvisning|monteringsveiledning|samsvarserklaering|ytelseserklaering|brukerveiledning|bruksanvisning|vedlikeholdsinstruk|driftsinstruks|dokumentasjon|fdvu?)/.test(w); };
-    lwords(nm).forEach(function (w) { if (!docW(w)) add(w, 'n'); });
+    if (!idName(nm)) lwords(nm).forEach(function (w) { if (!docW(w)) add(w, 'n'); });
     if (f.cc && f.cc.d) lwords(f.cc.d).forEach(function (w) { if (!docW(w)) add(w, 'd'); });
     if (f.cc && f.cc.h) lwords(f.cc.h).forEach(function (w) { if (!docW(w)) add(w, 'd'); });   /* the headline's words (2026-11-29) */
     if (f.cc && f.cc.pw) f.cc.pw.forEach(function (w) { add('p:' + fold(w), 'p'); });   /* product words from the list the PDF has */
@@ -385,18 +388,20 @@
   /* a finished file (its final name, or "Looks right"): a lesson; a suggestion kept or changed is counted for the self-check */
   function teach(f, w) {
     if (!f || !f.p || fkind(f) === 'photo') return; var L = lrnGet();
-    if (f.sgc) { if (f.sgc === f.p.code) { L.k++; trust(f.sgk, 1); } else { L.x++; trust(f.sgk, -1); } delete f.sgc; delete f.sgk; }
+    if (f.sgc) { if (f.sgc === f.p.code) { L.k++; trust(f.sgk, 1); ring(L, 1); } else { L.x++; trust(f.sgk, -1); ring(L, 0); } delete f.sgc; delete f.sgk; }
     L.n = (L.n || 0) + 1; vote(f, f.p.code, f.p.abbr, w || 1);
   }
+  /* the last 300 suggestions, kept (1) or changed (0) – only the outcome, nothing about the file; shows if it gets better (JP 2026-12-07) */
+  function ring(L, ok) { L.r = (String(L.r || '') + (ok ? '1' : '0')).slice(-300); }
   function trust(kd, d) { if (!kd) return; var L = lrnGet(), t = L.tr[kd] = L.tr[kd] || [0, 0]; t[d > 0 ? 0 : 1]++; }
   function trustOf(kd) { var t = lrnGet().tr[kd]; return t ? 0.5 + (t[0] + 1) / (t[0] + t[1] + 2) : 1; }
   /* a code you changed: the old answer weakens and the pair is remembered (mix-ups become a choice next time) */
   function learn(f, code) {
     if (!f || !/^\d{3}/.test(code || '')) return; var L = lrnGet();
-    if (f.sgc && f.sgc !== code) { var pr = [f.sgc, code].sort().join('|'); L.cf[pr] = (L.cf[pr] || 0) + 1; vote(f, f.sgc, '', -1); L.x++; trust(f.sgk, -1); delete f.sgc; delete f.sgk; }
-    vote(f, code, '', 1);
+    if (f.sgc && f.sgc !== code) { var pr = [f.sgc, code].sort().join('|'); L.cf[pr] = (L.cf[pr] || 0) + 1; vote(f, f.sgc, '', -1); L.x++; ring(L, 0); trust(f.sgk, -1); delete f.sgc; delete f.sgk; }
+    vote(f, code, '', 2);   /* picked by hand: clear enough to be the suggestion next time (JP 2026-12-07 "I teach it every time") */
   }
-  function learnT(f, abbr) { if (f && abbr) vote(f, '', abbr, 1); }
+  function learnT(f, abbr) { if (f && abbr) vote(f, '', abbr, 2); }
   /* what it has learned for a file: {k, s, w, hint, why} – own votes first (with their weight), then the team's rules */
   function lScore(f, q) {
     var L = lrnGet(), d = LDAY(), sc = {}, hit = {};
@@ -411,7 +416,7 @@
   function learnedType(f) { return lScore(f, 't'); }
   /* the reason shown: JP sees why (the clue and how often), everyone else a neutral line (JP 16:34, 16:56) */
   function seeWhy() { return lrnWhere() !== 'team' || canT(); }
-  function whyL(x) { if (!seeWhy()) return k('ui.dcn-why-team', 'Suggested from the team’s template'); if (/^k:/.test(x.w || '')) return k('ui.dcn-why-link', 'usual for files on this upload link'); var w = String(x.w || '').replace(/^#|^p:/, ''); return x.n > 1 ? k('ui.dcn-why-learned-n', 'chosen {n}× for “{w}”', { n: x.n, w: w }) : k('ui.dcn-why-learned', 'learned from earlier choices (“{w}”)', { w: w }); }
+  function whyL(x) { if (!seeWhy()) return k('ui.dcn-why-team', 'Suggested from the team’s template'); if (/^k:/.test(x.w || '')) return k('ui.dcn-why-link', 'usual for files on this upload link'); var w = String(x.w || '').replace(/^#|^p:/, ''); return x.n > 3 ? k('ui.dcn-why-learned-n', 'chosen {n}× for “{w}”', { n: Math.round(x.n / 2), w: w }) : k('ui.dcn-why-learned', 'learned from earlier choices (“{w}”)', { w: w }); }
   function whyHint(x) { return seeWhy() ? (/^k:/.test(x.w || '') ? k('ui.dcn-why-link', 'usual for files on this upload link') : k('ui.dcn-why-last', 'chosen last time for “{w}”', { w: String(x.w).replace(/^#|^p:/, '') })) : k('ui.dcn-why-team', 'Suggested from the team’s template'); }
   /* mix-ups: a code often swapped with another is offered side by side */
   function mixFor(code) { var L = lrnGet(), out = ''; Object.keys(L.cf).forEach(function (pr) { var q = pr.split('|'); if (L.cf[pr] >= 2 && q.indexOf(code) >= 0) out = q[0] === code ? q[1] : q[0]; }); return out; }
@@ -457,6 +462,21 @@
     if (lc.hint || mx) { f.sg = Object.assign({}, f.sg, { alt: [[lc.k, lc.hint ? whyHint(lc) : whyL(lc)]].concat(mx ? [[mx, k('ui.dcn-why-mix', 'often chosen instead')]] : []) }); return false; }
     f.p.code = lc.k; f.sgc = lc.k; f.sgk = 'n'; f.sg = Object.assign({}, f.sg, { c: whyL(lc) }); if (f.sg.alt) delete f.sg.alt; return true;
   }
+  /* a correction helps the rest of the batch at once (JP 2026-12-07: 1000 files a day): every file not finished whose code is only a
+     suggestion (or none) is asked again – what it has just learned may now give it a code. A code you set yourself is never touched. */
+  function spread(p, src) {
+    var n = 0; (p.files || []).forEach(function (f) {
+      if (f === src || f.nf || fkind(f) === 'photo' || !f.p || fstate(p, f) === 'done') return;
+      if (f.p.code && !f.sgc && !(f.sg && f.sg.c)) return;   /* yours */
+      var keep = JSON.stringify({ c: f.p.code || '', a: f.p.abbr || '', sgc: f.sgc, sgk: f.sgk, sg: f.sg }), was = f.p.code || '', wasT = f.p.abbr || '';
+      f.p.code = ''; delete f.sgc; delete f.sgk; if (f.sg) { delete f.sg.c; delete f.sg.alt; }
+      if (suggestLearned(p, f) && f.p.code !== was) { if (!wasT && fkind(f) === 'doc') suggestType(f); relink(p, f); n++; return; }
+      var o = JSON.parse(keep); f.p.code = o.c; f.p.abbr = o.a; if (o.sgc) f.sgc = o.sgc; if (o.sgk) f.sgk = o.sgk; if (o.sg) f.sg = o.sg; else delete f.sg;
+    });
+    return n;
+  }
+  var SPN = 0;
+  function spreadNote() { if (!SPN) return; var n = SPN; SPN = 0; toast('<i class="bi bi-magic"></i> ' + esc(n === 1 ? k('ui.dcn-spread1', '1 more file got a new suggestion from this') : k('ui.dcn-spreadn', '{n} more files got a new suggestion from this', { n: n }))); }
   function suggestType(f) { if (f.p.abbr || fkind(f) !== 'doc') return false; var lt = learnedType(f); if (!lt || lt.hint) return false; f.p.abbr = lt.k; f.sg = Object.assign({}, f.sg, { t: whyL(lt) }); return true; }
   function strong(l) { return l[0] && l[0].s >= 5 && (!l[1] || l[0].s >= l[1].s * 1.5) ? l[0] : null; }
   function why(x, src) { var h = x.h[0]; return (src === 'n' ? k('ui.dcn-why-name', 'the file name has “{w}”', { w: h[0] }) : k('ui.dcn-why-text', 'found “{w}” {n}× in the text', { w: h[0], n: h[1] })) + (h[2] ? ' · ' + k('ui.dcn-why-p1', 'also on page 1') : ''); }
@@ -763,12 +783,12 @@
           if (suggestLearned(p, f) || (f.sg && f.sg.alt && f.sg.alt.length && !cc.c)) {}
           else if (cc.c) { f.p.code = cc.c[0]; f.sgc = cc.c[0]; f.sgk = 'd'; f.sg = Object.assign({}, f.sg, { c: cc.c[1] }); }
           else if (cc.ca) f.sg = Object.assign({}, f.sg, { alt: cc.ca });
-          else if (cc.cs.length) { f.p.code = cc.cs[0]; f.sg = Object.assign({}, f.sg, { c: weak }); }
+          else if (cc.cs.length) f.sg = Object.assign({}, f.sg, { alt: cc.cs.slice(0, 2).map(function (c) { return [c, weak]; }) });   /* unsure: choices, never a filled-in guess (JP 2026-12-07 "very inaccurate") */
           if (f.p.code && f.sg && f.sg.alt) delete f.sg.alt; }
         if (f.p.abbr && cc.t && f.sg && f.sg.t && f.p.abbr !== cc.t[0] && fkind(f) === 'doc') { f.p.abbr = cc.t[0]; f.sg = Object.assign({}, f.sg, { t: cc.t[1] }); }   /* the PDF says clearly what it is (2026-11-29: a declaration of conformity got DV from what "vindu" had been given before) */
         else if (!f.p.abbr && fkind(f) === 'doc' && cc.t) { f.p.abbr = cc.t[0]; f.sg = Object.assign({}, f.sg, { t: cc.t[1] }); }   /* the PDF's clear wording first – what other files were given comes after it */
         else if (!f.p.abbr && fkind(f) === 'doc' && suggestType(f)) {}
-        else if (!f.p.abbr && fkind(f) === 'doc' && (cc.t || cc.tt.length)) { f.p.abbr = cc.t ? cc.t[0] : cc.tt[0]; f.sg = Object.assign({}, f.sg, { t: cc.t ? cc.t[1] : weak }); }
+        else if (!f.p.abbr && fkind(f) === 'doc' && cc.tt.length) f.sg = Object.assign({}, f.sg, { ta: cc.tt.slice(0, 2) });   /* unsure about the type: offered, not filled in */
         /* the text's words are no longer put into the description by themselves – the headline is offered on the card (JP 2026-11-29 15:06) */
         relink(p, f);
       });
@@ -1030,7 +1050,8 @@
       '<label class="dcn-c"><span>' + esc(kd === 'photo' ? k('ui.dcn-code-opt', 'NS 3451 code (optional)') : k('ui.dcn-code', 'NS 3451 code')) + '</span><select data-dcncode="' + esc(f.id) + '" title="' + esc(code.trim()) + '" class="dcn-hsel" tabindex="-1" aria-hidden="true">' + codeOpts(p, f) + '</select>' +
         '<button type="button" class="dcn-cbtn" data-dcncpick="' + esc(f.id) + '"><span>' + esc(f.p.code ? f.p.code + (codeName(f.p.code) ? ' ' + codeName(f.p.code) : '') : k('ui.dcn-choose-code', 'Choose a code')) + '</span><i class="bi bi-search"></i></button></label>' + (nown === f.id + ':code' ? ownForm(f.id, 'code') : '') +
       (!f.p.code && f.sg && f.sg.alt ? '<div class="dcn-alt"><span>' + esc(k('ui.dcn-alt', 'Not sure – choose one:')) + '</span>' + f.sg.alt.map(function (a) { return '<button type="button" class="pill-btn sm ghost dcn-altb" data-dcnalt="' + esc(f.id + '|' + a[0]) + '"><b data-noi18n>' + esc(a[0] + (codeName(a[0]) ? ' ' + codeName(a[0]) : '')) + '</b><small>' + esc(a[1]) + '</small></button>'; }).join('') + '</div>' : '') +
-      (kd === 'doc' ? '<label class="dcn-c"><span>' + esc(k('ui.dcn-type', 'Document type')) + '</span><select data-dcntype="' + esc(f.id) + '">' + typeOpts(p, f) + '</select></label>' + (nown === f.id + ':type' ? ownForm(f.id, 'type') : '') : '') +
+      (kd === 'doc' ? '<label class="dcn-c"><span>' + esc(k('ui.dcn-type', 'Document type')) + '</span><select data-dcntype="' + esc(f.id) + '">' + typeOpts(p, f) + '</select></label>' + (nown === f.id + ':type' ? ownForm(f.id, 'type') : '') +
+        (!f.p.abbr && f.sg && f.sg.ta && f.sg.ta.length ? '<div class="dcn-alt"><span>' + esc(k('ui.dcn-alt-t', 'Not sure of the type – choose one:')) + '</span>' + f.sg.ta.map(function (a) { return '<button type="button" class="pill-btn sm ghost dcn-altb" data-dcntalt="' + esc(f.id + '|' + a) + '"><b data-noi18n>' + esc(a + (catName(a) ? ' · ' + catName(a) : '')) + '</b></button>'; }).join('') + '</div>' : '') : '') +
       (tags.length || (f.sg && (f.sg.c || f.sg.t)) ? '<div class="dcn-t">' + tags.join('') + (f.sg && (f.sg.c || f.sg.t) ? '<button type="button" class="text-btn" data-dcnok="' + esc(f.id) + '">' + esc(k('ui.dcn-looks-right', 'Looks right')) + '</button>' : '') + '</div>' : '') + '</div></div>';   /* closes the grid and the Code and type part */
     if (f.sg && (f.sg.c || (f.sg.t && kd === 'doc'))) h += '<p class="dcn-why"><i class="bi bi-lightbulb"></i> ' + esc([f.sg.c ? k('ui.dcn-code', 'NS 3451 code') + ': ' + f.sg.c : '', f.sg.t && kd === 'doc' ? k('ui.dcn-type', 'Document type') + ': ' + f.sg.t : ''].filter(Boolean).join(' · ')) + '</p>';
     var hs = '';
@@ -1170,13 +1191,13 @@
   /* "Learned from corrections" – only for JP (whoever keeps the code template); the others never see what it learned (JP 16:34, 16:56) */
   function lrnBox() {
     if (!seeWhy()) return '';
-    var L = lrnGet(), d = LDAY(), all = Object.keys(L.w || {}), pct = L.k + L.x ? Math.round(100 * L.k / (L.k + L.x)) : null;
+    var L = lrnGet(), d = LDAY(), all = Object.keys(L.w || {}), pct = L.k + L.x ? Math.round(100 * L.k / (L.k + L.x)) : null, rr = String(L.r || ''), rp = rr.length >= 20 ? Math.round(100 * rr.replace(/0/g, '').length / rr.length) : null;
     var bestOf = function (m) { var o = Object.keys(m || {}).sort(function (a, b) { return m[b] - m[a]; }); return o[0] ? [o[0], Math.round(m[o[0]])] : null; };
     var W = all.map(function (x) { var e = L.w[x]; return { x: x, c: bestOf(e.c), t: bestOf(e.t), a: e.a || d }; }).filter(function (r) { return (r.c && r.c[1] >= 1) || (r.t && r.t[1] >= 1); })
       .sort(function (a, b) { return ((b.c ? b.c[1] : 0) + (b.t ? b.t[1] : 0)) - ((a.c ? a.c[1] : 0) + (a.t ? a.t[1] : 0)); });
     var nm = function (x) { return x.charAt(0) === '#' ? x.slice(1) : x.charAt(0) === '.' ? k('ui.dcn-lrn-ext', '{e} files', { e: x }) : /^k:/.test(x) ? k('ui.dcn-lrn-link', 'An upload link') : /^p:/.test(x) ? x.slice(2) : x; };
-    return '<details class="dcn-bbl dcn-lrn"><summary>' + esc(k('ui.dcn-lrn-t2', 'Learned from corrections')) + ' <span class="muted">' + esc(k('ui.dcn-lrn-sum', 'from {n} files', { n: L.n || 0 }) + (pct != null ? ' · ' + k('ui.dcn-lrn-pct', '{p} % of the suggestions kept', { p: pct }) : '') + (L.sc ? ' · ' + k('ui.dcn-lrn-sc', '{n} scanned files read', { n: L.sc }) : '')) + '</span></summary>' +
-      '<p class="muted dc-help">' + esc(k('ui.dcn-lrn-help2', 'Every file that gets its final name teaches the suggestions: its words, its maker and the kind of document → the code and type it ended with. One choice is only a hint; a few make it the suggestion, and the newest wins. Only you see this list – remove anything learned wrong.')) + '</p>' +
+    return '<details class="dcn-bbl dcn-lrn"><summary>' + esc(k('ui.dcn-lrn-t2', 'Learned from corrections')) + ' <span class="muted">' + esc(k('ui.dcn-lrn-sum', 'from {n} files', { n: L.n || 0 }) + (rp != null ? ' · ' + k('ui.dcn-lrn-pctr', 'the last {n} suggestions: {p} % kept', { n: rr.length, p: rp }) : pct != null ? ' · ' + k('ui.dcn-lrn-pct', '{p} % of the suggestions kept', { p: pct }) : '') + (L.sc ? ' · ' + k('ui.dcn-lrn-sc', '{n} scanned files read', { n: L.sc }) : '')) + '</span></summary>' +
+      '<p class="muted dc-help">' + esc(k('ui.dcn-lrn-help2', 'Every file that gets its final name teaches the suggestions: its words, its maker and the kind of document → the code and type it ended with. A code or type you pick yourself is the suggestion next time, and the other files still to be named are asked again at once; a name you only accept counts less. Only you see this list – remove anything learned wrong.')) + '</p>' +
       (W.length ? '<ul class="dcn-lrnl">' + W.slice(0, 300).map(function (r) { return '<li><span><b data-noi18n>' + esc(nm(r.x)) + '</b> → <span data-noi18n>' + esc([r.c ? r.c[0] + (codeName(r.c[0]) ? ' ' + codeName(r.c[0]) : '') + ' (' + r.c[1] + '×)' : '', r.t ? r.t[0] + ' (' + r.t[1] + '×)' : ''].filter(Boolean).join(' · ')) + '</span></span><button type="button" class="icon-btn sm" data-dcnlrx="' + esc(r.x) + '" aria-label="' + esc(k('ui.dcn-lrn-x', 'Forget this')) + '" title="' + esc(k('ui.dcn-lrn-x', 'Forget this')) + '"><i class="bi bi-trash3"></i></button></li>'; }).join('') + '</ul>' : '<p class="muted dc-help">' + esc(k('ui.dcn-lrn-none', 'Nothing learned yet.')) + '</p>') + '</details>';
   }
   function ownCodes(p) {
@@ -1300,7 +1321,9 @@
           else if (kind === 'type') { f.p.abbr = val; if (f.sg) delete f.sg.t; learnT(f, val); relink(p2, f); }
           else if (kind === 'name') { var b = nbuild(p2, f); rename(p2, f, b.plain + ext(f.orig || f.name)); teach(f); }
           n++; });
+        if (kind === 'code') SPN += spread(p2, null);
       });
+      spreadNote();
       if (kind === 'rm') { pkSet(ids, false); if (I.removed) I.removed(ids); }
       close(); draw();
       var undo = function () { saveP(cur(), function (p3) { if (before.__files) { p3.files = before.__files; return; } (p3.files || []).forEach(function (f) { if (!before[f.id]) return; var o = JSON.parse(before[f.id]); f.p = o.p; if (o.sg) f.sg = o.sg; else delete f.sg; f.name = o.name; if (o.orig) f.orig = o.orig; else delete f.orig; f.iss = o.iss; relink(p3, f); }); }); draw(); };
@@ -1410,7 +1433,7 @@
     SUG[pid] = 1; delete SUGM[pid]; draw();
     suggestAll(pid, ids, 1).then(function () {
       var miss = [];
-      saveP(pid, function (p) { (p.files || []).forEach(function (f) { if (ids.indexOf(f.id) < 0) return; f.tried = 1; if (needsHelp(f) && !(f.sg && f.sg.alt)) miss.push([f.id, f.name, !f.p.code ? 'c' : 't']); }); });
+      saveP(pid, function (p) { (p.files || []).forEach(function (f) { if (ids.indexOf(f.id) < 0) return; f.tried = 1; if (needsHelp(f) && !(f.sg && (f.sg.alt || f.sg.ta))) miss.push([f.id, f.name, !f.p.code ? 'c' : 't']); }); });
       SUGM[pid] = { n: ids.length, miss: miss }; delete SUG[pid]; draw();
     }).catch(function () { delete SUG[pid]; draw(); });
   }
@@ -1451,11 +1474,11 @@
       if (v === '__own' && t.dataset.dcncode) { nown = t.dataset.dcncode + ':code'; draw(); setTimeout(function () { var i = document.querySelector('[data-dcnownf] [data-dcnoc]'); if (i) i.focus(); }, 30); return; }
       if (t.matches && t.matches('[data-dcnpk]')) { pkSet([t.dataset.dcnpk], t.checked); draw(); return; }
       if (t.matches && t.matches('[data-dcnpkall]')) { var pq = proj(cur()) || {}, FQ = (pq.files || []).filter(function (f) { return !f.nf && (!nflt || fstate(pq, f) === nflt); }); pkSet(FQ.map(function (f) { return f.id; }), t.checked); draw(); return; }
-      if ((fid = t.dataset.dcncode)) { var m = /^\s*(\d{3,4}(?:\.\d+)?)\b/.exec(v) || (v.trim() ? [0, v.trim()] : null); if (!m) return; saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.p.code = m[1]; if (f.sg) { delete f.sg.c; delete f.sg.alt; } learn(f, m[1]); relink(p, f); }); draw(); return; }
+      if ((fid = t.dataset.dcncode)) { var m = /^\s*(\d{3,4}(?:\.\d+)?)\b/.exec(v) || (v.trim() ? [0, v.trim()] : null); if (!m) return; saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.p.code = m[1]; if (f.sg) { delete f.sg.c; delete f.sg.alt; } learn(f, m[1]); relink(p, f); SPN += spread(p, f); }); spreadNote(); draw(); return; }
       if (v === '__own' && (t.dataset.dcntype || t.dataset.dcnv)) { nown = t.dataset.dcntype ? t.dataset.dcntype + ':type' : t.dataset.dcnv; draw(); setTimeout(function () { var i = document.querySelector('[data-dcnownf] [data-dcnoc]'); if (i) i.focus(); }, 30); return; }
       if (t.hasAttribute('data-dcnoa')) return;
       if (t.hasAttribute('data-dcnnsf') && t.files && t.files[0]) { var rd = new FileReader(); rd.onload = function () { nsSave(parseNS(String(rd.result || ''))); }; rd.readAsText(t.files[0]); t.value = ''; return; }
-      if ((fid = t.dataset.dcntype)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.p.abbr = v; if (f.sg) delete f.sg.t; learnT(f, v); relink(p, f); }); draw(); return; }
+      if ((fid = t.dataset.dcntype)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.p.abbr = v; if (f.sg) { delete f.sg.t; delete f.sg.ta; } learnT(f, v); relink(p, f); }); draw(); return; }
       if ((fid = t.dataset.dcnk)) { saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (f) f.nk = v; }); draw(); return; }
       if (t.dataset.dcnv) { var a = t.dataset.dcnv.split(':'); if (a[1] === 'floor' && v) try { localStorage.setItem('dcn.floor', v); } catch (e) {} saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === a[0]; })[0]; if (f) { f.nv = f.nv || {}; if (a[1] === 'run') { var rn = String(v).replace(/\D/g, '').slice(0, 4); if (rn) f.nv.run = rn; else delete f.nv.run; } else f.nv[a[1]] = v.slice(0, 80); } }); draw(); return; }
       if (t.dataset.dcnpvf) { var pq = t.dataset.dcnpvf.split(':'); saveP(cur(), function (p) { var f = (p.files || []).filter(function (x) { return x.id === pq[0]; })[0]; if (!f) return; f.nv = f.nv || {}; var nv = v.trim().slice(0, 60); if (!nv || nv === (p[PV[pq[1]][0]] || '')) delete f.nv[pq[1]]; else f.nv[pq[1]] = nv; if (!nv && !p[PV[pq[1]][0]]) delete f.nv[pq[1]]; }); draw(); return; }
@@ -1493,7 +1516,8 @@
       if ((b = t.closest('[data-dcnfill]'))) { var card = b.closest('.dcn-row'), nd = card && (card.querySelector('.dcn-s .dcn-need, .dcn-s input:not([value]), .dcn-s input[value=""]') || card.querySelector('[data-dcncpick]')); if (nd) { nd.scrollIntoView({ block: 'center', behavior: 'smooth' }); nd.focus(); if (nd.matches('[data-dcncpick]')) nd.click(); } return; }
       if ((b = t.closest('[data-dcnpvo]'))) { pvOpen = !pvOpen; draw(); if (pvOpen) setTimeout(function () { var i = document.querySelector('.dcn-pvbox input'); if (i) i.focus(); }, 30); return; }
       if ((b = t.closest('[data-dcnorig]'))) { var id2 = b.dataset.dcnorig; saveP(cur(), function (p) { var f = fileOf(p, id2); if (f && f.orig) { rename(p, f, f.orig); delete f.orig; } }); draw(); return; }
-      if ((b = t.closest('[data-dcnalt]'))) { var pa = b.dataset.dcnalt.split('|'); saveP(cur(), function (p) { var f = fileOf(p, pa[0]); if (!f) return; f.p.code = pa[1]; if (f.sg) { delete f.sg.alt; delete f.sg.c; } learn(f, pa[1]); relink(p, f); }); draw(); return; }
+      if ((b = t.closest('[data-dcntalt]'))) { var ta = b.dataset.dcntalt.split('|'); saveP(cur(), function (p) { var f = fileOf(p, ta[0]); if (!f) return; f.p.abbr = ta[1]; if (f.sg) { delete f.sg.ta; delete f.sg.t; } learnT(f, ta[1]); relink(p, f); }); draw(); return; }
+      if ((b = t.closest('[data-dcnalt]'))) { var pa = b.dataset.dcnalt.split('|'); saveP(cur(), function (p) { var f = fileOf(p, pa[0]); if (!f) return; f.p.code = pa[1]; if (f.sg) { delete f.sg.alt; delete f.sg.c; } learn(f, pa[1]); relink(p, f); SPN += spread(p, f); }); spreadNote(); draw(); return; }
       if ((b = t.closest('[data-dcnlrx]'))) { var L0 = lrnGet(), x0 = b.dataset.dcnlrx, e0 = L0.w[x0]; delete L0.w[x0]; lrnSave(); draw(); if (e0) toast('<i class="bi bi-trash3"></i> ' + esc(k('ui.dcn-lrn-gone', 'Forgotten')), function () { lrnGet().w[x0] = e0; lrnSave(); draw(); }); return; }
       if ((b = t.closest('[data-dcnok]'))) { var id3 = b.dataset.dcnok; saveP(cur(), function (p) { var f = fileOf(p, id3); if (f) { teach(f); delete f.sg; } }); draw(); return; }
       if ((b = t.closest('[data-dcncc]'))) { ccRun(cur(), b.dataset.dcncc); return; }

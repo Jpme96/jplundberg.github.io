@@ -70,15 +70,27 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
   await row(/Zorblat irisspjeld A/); await setCode(/Zorblat irisspjeld A/, '364'); await closeRow();
   await up([mk('Zorblat irisspjeld B.pdf', ['Made-up', 'Product sheet'])]);
   const h1 = await row(/Zorblat irisspjeld B/); await closeRow();
-  check(h1 && !h1.code && /364/.test(h1.alt) && /chosen last time/.test(h1.text), 'one choice is only a hint: the next file offers 364 as a choice, not as its code ' + JSON.stringify(h1 && { code: h1.code, alt: h1.alt, t: h1.text.slice(0, 400) }));
-  await row(/Zorblat irisspjeld B/); await setCode(/Zorblat irisspjeld B/, '364'); await closeRow();
-  await up([mk('Zorblat irisspjeld C.pdf', ['Made-up', 'Product sheet'])]);
-  await row(/Zorblat irisspjeld C/); await setCode(/Zorblat irisspjeld C/, '364'); await closeRow();
-  await up([mk('Zorblat irisspjeld D.pdf', ['Made-up', 'Product sheet'])]);
-  const h3 = await row(/Zorblat irisspjeld D/); await closeRow();
-  check(h3 && h3.code === '364' && /chosen \d× for/.test(h3.text), 'after a few choices it is the suggestion, with the reason shown to you ' + JSON.stringify(h3 && { code: h3.code, alt: h3.alt }));
+  check(h1 && h1.code === '364' && /learned from earlier choices/.test(h1.text), 'a code picked by hand once is the suggestion next time, with the reason (JP 2026-12-07 "I teach it every time") ' + JSON.stringify(h1 && { code: h1.code, alt: h1.alt, t: h1.text.slice(0, 300) }));
+  for (const x of ['C', 'D']) { await up([mk('Zorblat irisspjeld ' + x + '.pdf', ['Made-up', 'Product sheet'])]); await row(new RegExp('Zorblat irisspjeld ' + x)); await setCode(new RegExp('Zorblat irisspjeld ' + x), '364'); await closeRow(); }
+  await up([mk('Zorblat irisspjeld E.pdf', ['Made-up', 'Product sheet'])]);
+  const h3 = await row(/Zorblat irisspjeld E/); await closeRow();
+  check(h3 && h3.code === '364' && /chosen \d× for/.test(h3.text), 'after a few choices it says how often, with the reason shown to you ' + JSON.stringify(h3 && { code: h3.code, alt: h3.alt }));
+  /* a correction helps the rest of the batch at once: two unknown files read together, one corrected → the other gets it too, with a note */
+  await up([mk('Quorvex dyse 1.pdf', ['Made-up', 'Sheet']), mk('Quorvex dyse 2.pdf', ['Made-up', 'Sheet'])]);
+  const q0 = await row(/Quorvex dyse 2/); await closeRow();
+  await row(/Quorvex dyse 1/); await setCode(/Quorvex dyse 1/, '367');
+  const toastQ = await p.evaluate(async () => { for (let i = 0; i < 20; i++) { const t = document.body.innerText; if (/more file/.test(t)) return t; await new Promise(r => setTimeout(r, 100)); } return ''; });
+  await closeRow();
+  const q2 = await row(/Quorvex dyse 2/); await closeRow();
+  check(q0 && q0.code !== '367' && q2 && q2.code === '367' && /1 more file got a new suggestion/.test(toastQ), 'one correction gives the other unfinished file of the batch the same code at once, and says so ' + JSON.stringify({ before: q0 && q0.code, after: q2 && q2.code, toastQ: (toastQ.match(/\d+ more files? got[^\n]*/) || [''])[0] }));
+  /* a name that is only an id (a system export) gives no description and nothing to learn from */
+  await up([mk('4ce2d0fd-1a2b-4c3d-9e8f-0123456789ab.pdf', ['Made-up', 'Sheet'])]);
+  await row(/4ce2d0fd/);
+  const idv = await p.evaluate(() => { const i = document.querySelector('.dcn-ov input[data-dcnv$=":desc"]'); return { has: !!i, v: i ? i.value : null, L: Object.keys(DocNaming.learnState().w).filter(w => /^[a-f]{4,}$/.test(w)) }; });
+  await closeRow();
+  check(idv.has && idv.v === '' && !idv.L.length, 'an id-only file name (a UUID) is no description and no clue ' + JSON.stringify(idv));
   const st = await p.evaluate(() => { const L = DocNaming.learnState(); return { zorb: !!L.w.zorblat, code: L.w.zorblat && L.w.zorblat.c['364'], names: JSON.stringify(L).indexOf('irisspjeld A') >= 0 }; });
-  check(st.zorb && st.code >= 3 && !st.names, 'what it keeps is clues → code with votes, never the file names ' + JSON.stringify(st));
+  check(st.zorb && st.code >= 6 && !st.names, 'what it keeps is clues → code with votes, never the file names ' + JSON.stringify(st));
 
   /* 3. word variants: a type learned on Norwegian names counts for the Swedish/English words for the same document */
   for (const n of ['332 Ytelseserklaering Quxa.pdf', '332 Ytelseserklaering Quxb.pdf', '332 Ytelseserklaering Quxc.pdf']) {

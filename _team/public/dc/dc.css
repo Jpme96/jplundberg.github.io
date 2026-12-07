@@ -257,6 +257,9 @@ a.text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .spacer { flex: 1; }
 .empty { color: var(--muted); font-size: 14px; margin: 12px 2px 2px; }
+.ring { width: 56px; height: 56px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 6; }
+.ring .val { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .8s var(--ease-out); }
 .check {
   flex-shrink: 0;
   width: 24px;
