@@ -785,8 +785,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return /^(overview|meetings|actions|docs|lcc)$/.test(h) ? h : 'overview'; };
   /* a page opened from a row (2026-12-07): the browser's view transition – the row grows into the new page while the old page fades (snapshots, moved by the
      screen's graphics part). Only right after a tap on a row, never while Team is busy; a tap during it finishes it at once */
-  function navDraw() { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); }
+  function navDraw() { var e0 = S.entered; if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0);
+    var dj = MO.dir(); if (dj && S.entered === e0) setTimeout(function () { var rt = ['fdRoot', 'vhRoot'].map(function (id) { return document.getElementById(id); }).filter(function (x) { return x && x.offsetHeight > 40; })[0]; if (rt) MO.enter(rt, dj); }, 0); }   /* Drift/Vedlikehold route inside their own frame */
   window.addEventListener('hashchange', function () {
+    MO.nav();
     var r = LASTROW.el, de = document.documentElement;
     if (!document.startViewTransition || !r || !r.isConnected || Date.now() - LASTROW.t > 900 || MO.off() || MO.busy() || MO.lite() || S.edit) return navDraw();
     LASTROW = { el: null, t: 0 }; r.style.viewTransitionName = 'mo-row'; MO.vt = true; de.classList.add('mo-vt'); MO.sample(460);
@@ -836,7 +838,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'e4d91a953a04';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'f95f1bf908a0';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -889,9 +891,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var now = snap(root); if (!now) return; var moved = [], gone = [], born = [];
       Object.keys(now).forEach(function (k) { var o = was[k], n = now[k]; if (!o) born.push(n.el); else { var dy = o.b.top - n.b.top; if (Math.abs(dy) > 1) moved.push([n.el, dy]); } });
       Object.keys(was).forEach(function (k) { if (!now[k]) gone.push(was[k]); });
-      if (moved.length > 40 || gone.length > 3 || born.length > 5) return;   /* a filter, a sort of a long list or a new page – no motion */
+      if (moved.length > 40 || gone.length > 3 || born.length > 5) {   /* a filter or a sort of a long list: the rows now on screen come in once, in a short cascade (2026-12-07 «more animation») */
+        if (born.length > 5 && Date.now() - lastTap < 1500) cascade(born.slice(0, 8).map(function (x) { return x; }), { y: 6, d: 320 }); return; }
       var z = zoom();
-      moved.forEach(function (m) { run(m[0], [{ transform: 'translateY(' + (m[1] / z) + 'px)' }, { transform: 'none' }], { d: 420 }); });
+      moved.forEach(function (m) { var far = Math.abs(m[1]) > 60;   /* a row that changes group (done, moved to another day) lifts a little on its way */
+        run(m[0], far ? [{ transform: 'translateY(' + (m[1] / z) + 'px) scale(1.02)' }, { transform: 'translateY(' + (m[1] / z * .3) + 'px) scale(1.02)', offset: .55 }, { transform: 'none' }] : [{ transform: 'translateY(' + (m[1] / z) + 'px)' }, { transform: 'none' }], { d: far ? 520 : 420 }); });
       /* a removed row: a copy inside a copy of its list (so the list's own styles still fit it), where it was, sliding out */
       gone.forEach(function (g) { var b = g.b, par = g.el.parentNode, w = par && par.cloneNode ? par.cloneNode(false) : document.createElement('div'), c = g.el.cloneNode(true);
         [w, c].forEach(function (x) { x.removeAttribute && x.removeAttribute('id'); }); [].forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
@@ -918,7 +922,91 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       return '<div class="mo-skel" role="status" aria-label="' + esc(L('Loading …', 'Laster …')) + '">' + b(14, '22%') + b(30, '46%') + '<div class="mo-skt">' + b(76) + b(76) + b(76) + b(76) + '</div>' + b(44) + b(44) + b(44) + (kind === 'long' ? b(44) + b(44) : '') + '</div>'; }
     /* the content arrives over the placeholders: its first blocks in a short cascade */
     function arrive(el) { if (!el) return; var kids = [].filter.call(el.querySelectorAll(':scope > *, :scope > * > *'), function (x) { return x.offsetHeight > 20; }).slice(0, 8); cascade(kids, { y: 8 }); }
-    return { SPR: SPR, OUT: OUT, off: off, busy: busy, run: run, cascade: cascade, keep: keep, reorder: reorder, tabs: tabs, skel: skel, arrive: arrive, zoom: zoom, lite: function () { return lite; }, sample: sample };
+    /* ---- more motion (JP 2026-12-07 23:56 «you can just build it») ----
+       lastTap: the time of the person's last tap or key – numbers count and lists cascade only right after one (or a page change), never on a poll */
+    var lastTap = 0, NAV = 0;
+    document.addEventListener('pointerdown', function () { lastTap = Date.now(); }, true);
+    document.addEventListener('keydown', function () { lastTap = Date.now(); }, true);
+    /* 1. the chosen thing glides: in the menu, a segmented choice or a row of filter chips, a soft pill flies from the old choice to the new one.
+       It works whatever draws the new choice (Team, a module, a sheet): the old place is measured on the press, the new one found after the redraw. */
+    /* mode 'u': the pill slides under the items (their own background is see-through: the menu, a segmented switch); 'r': a ring glides over
+       chips that have a background of their own, and the chosen chip's fill shows at once */
+    var PILL = [['.t-tabs', 'button', '[aria-current="true"]', 'u'], ['.vh-seg', 'button', '.on', 'u'], ['.t-gseg', 'button', '[aria-pressed="true"]', 'r'], ['.fd-chips', '.fd-chip', '[aria-pressed="true"]', 'r'],
+      ['.t-pick', 'label', ':has(> input:checked)', 'r'], ['.t-gpl', 'button', '[aria-pressed="true"]', 'r']];
+    var sigOf = function (g, p) { return g.className.replace(/\bmo-pg\w*\b/g, '').trim() + '|' + itemsOf(g, p).map(function (c) { var a = []; for (var i = 0; i < c.attributes.length; i++) { var n = c.attributes[i].name; if ((/^data-/.test(n) && n !== 'data-cur') || n === 'aria-label' || n === 'for') a.push(n + '=' + c.attributes[i].value); } return a.join(','); }).join(';'); };
+    var itemsOf = function (g, p) { return [].filter.call(g.querySelectorAll(p[1]), function (x) { return x.closest(p[0]) === g; }); };
+    document.addEventListener('pointerdown', function (e) { if (off() || lite || e.button) return; var t = e.target; if (!t || !t.closest) return;
+      PILL.some(function (p) { var it = t.closest(p[1]), g = it && it.closest(p[0]); if (!g) return false; var its = itemsOf(g, p), cur = its.filter(function (x) { return x.matches(p[2]); })[0];
+        if (!cur || cur === it || its.indexOf(it) < 0) return true; var all = [].slice.call(document.querySelectorAll(p[0]));
+        var go = { p: p, sig: sigOf(g, p), idx: all.indexOf(g), b: cur.getBoundingClientRect(), who: its.indexOf(it) };
+        var tries = [0, 40, 120, 260, 420], look = function (n) { if (n >= tries.length) return; setTimeout(function () { if (!flyPill(go)) look(n + 1); }, tries[n]); };
+        requestAnimationFrame(function () { look(0); }); return true; }); }, true);
+    function flyPill(go) { var p = go.p, gs = [].filter.call(document.querySelectorAll(p[0]), function (g) { return sigOf(g, p) === go.sig; }); if (!gs.length) return false;
+      var g = gs.length === 1 ? gs[0] : gs[Math.min(go.idx, gs.length - 1)], items = itemsOf(g, p), cur = items.filter(function (x) { return x.matches(p[2]); })[0];
+      if (!cur || cur !== items[go.who]) return false;   /* the new choice isn't drawn yet */
+      if (g.querySelector(':scope > .mo-pill')) return true;
+      var nb = cur.getBoundingClientRect(), gb = g.getBoundingClientRect(), z = zoom(); if (!nb.width || (Math.abs(nb.left - go.b.left) < 2 && Math.abs(nb.top - go.b.top) < 2)) return true;
+      if (Math.abs(nb.top - go.b.top) > 500) return true;   /* not held back by busy(): the page change itself was the long task, and the pill moves on the graphics part only */
+      var ring = p[3] === 'r', cs = getComputedStyle(cur), pill = document.createElement('i'); pill.className = 'mo-pill' + (ring ? ' r' : ''); pill.setAttribute('aria-hidden', 'true');
+      var x = (nb.left - gb.left) / z - g.clientLeft + g.scrollLeft, y = (nb.top - gb.top) / z - g.clientTop + g.scrollTop;
+      pill.style.cssText = 'width:' + nb.width / z + 'px;height:' + nb.height / z + 'px;transform:translate(' + x + 'px,' + y + 'px);border-radius:' + cs.borderRadius + (ring ? '' : ';background:' + cs.backgroundColor + ';box-shadow:' + cs.boxShadow);
+      var stat = getComputedStyle(g).position === 'static';
+      g.classList.add('mo-pg'); if (stat) g.classList.add('mo-pgr'); cur.classList.add(ring ? 'mo-ptr' : 'mo-pto'); g.insertBefore(pill, g.firstChild);
+      var ox = (go.b.left - gb.left) / z - g.clientLeft + g.scrollLeft, oy = (go.b.top - gb.top) / z - g.clientTop + g.scrollTop;
+      run(pill, [{ transform: 'translate(' + ox + 'px,' + oy + 'px) scale(' + go.b.width / nb.width + ',' + go.b.height / nb.height + ')' }, { transform: 'translate(' + x + 'px,' + y + 'px)' }], { d: 380, force: true })
+        .then(function () { pill.remove(); cur.classList.remove('mo-pto', 'mo-ptr'); g.classList.remove('mo-pg', 'mo-pgr'); });
+      return true; }
+    /* 2. numbers and charts: a tile's number counts up when its page opens, a number that changes rolls to the new one; bars grow from nothing and
+       a bar that changes grows or shrinks to its new length. Found on the page after each draw (one look per frame), so every page and module has it.
+       The one thing here that is not transform/opacity is the count's text – at most 8 numbers, 650 ms, only in view. Polls never start a count or a growth. */
+    var NUMS = {}, BARS = {}, NSEL = '.vh-tile > b, .fd-tile > b, .t-bgtile > b, .kit-tile > b, .t-mtiles > div > b, .lcx .tile b';
+    var BSEL = '.vh-chart i[style*="height"], .fd-enc i[style*="height"], .vh-bar > i, .vh-row i[style*="width"], .vh-cmpbar i[style*="width"], .t-pbar, .dc-bar, .fd-bar > i, .fd-mbar > i, .rp-bt > i';
+    var SKIP = '.vh-rep, .rp-os, .mo-ghost, .ov-ghost, .mo-sk, .t-ia4';
+    var ink = function (el) { return el.closest('.t-sheet') ? 's' : el.closest('#fdRoot') ? 'f' : el.closest('#vhRoot') ? 'v' : el.closest('#lccRoot') ? 'l' : el.closest('#wkDocCtl, #wkDocReq') ? 'd' : 'a'; };
+    var fresh = function () { return Date.now() - NAV < 2500 || Date.now() - lastTap < 1500; };
+    var NUMRX = /^\d{1,3}(?:[ \u00a0\u202f]\d{3})*(?:,\d+)?(?:\s|$)/;
+    function scan() { scanT = 0; if (off() || lite || document.hidden) return; var vh = innerHeight, n = 0, cnt = {};
+      [].forEach.call(document.querySelectorAll(NSEL), function (b) { if (b.closest(SKIP)) return; var lab = b.parentNode.querySelector('small'), k0 = ink(b) + '|' + (lab ? lab.textContent.trim() : ''), k = k0 + '|' + (cnt[k0] = (cnt[k0] || 0) + 1);
+        var tx = b.textContent.trim(), was = NUMS[k]; NUMS[k] = tx; if (was === tx || b.__mo || !NUMRX.test(tx) || /^\d{1,2}\.\s/.test(tx)) return;
+        var r = b.getBoundingClientRect(); if (!r.height || r.bottom < 0 || r.top > vh || n >= 8 || busy()) return;
+        if (was === undefined) { if (fresh()) { n++; count(b); } }
+        else if (getComputedStyle(b).display !== 'inline') { n++; run(b, [{ opacity: 0, transform: 'translateY(.45em)' }, { opacity: 1, transform: 'none' }], { d: 360, dir: 'in' }); } });
+      var nb = 0, PM = new Map(), pc = {}; [].forEach.call(document.querySelectorAll(BSEL), function (el) { if (el.closest(SKIP)) return; var par = el.parentNode, pk = ink(el) + '|' + (par.className || par.tagName);
+        if (!PM.has(par)) PM.set(par, pc[pk] = (pc[pk] || 0) + 1); var k = pk + '|' + PM.get(par) + '|' + [].indexOf.call(par.children, el);
+        var v = el.getBoundingClientRect(), st = el.getAttribute('style') || '', vert = /height/.test(st) && !/width/.test(st), len = vert ? v.height : v.width, was = BARS[k]; BARS[k] = len;
+        if (!len || nb > 80 || (was !== undefined && Math.abs(was - len) < 1) || v.bottom < 0 || v.top > vh || busy()) return;
+        if (was === undefined && !fresh()) return; nb++;
+        var from = was === undefined ? 0 : Math.max(0, was / len), s = function (x) { return vert ? 'scaleY(' + x + ')' : 'scaleX(' + x + ')'; };
+        el.style.transformOrigin = vert ? '50% 100%' : '0 50%'; run(el, [{ transform: s(from) }, { transform: 'none' }], { d: was === undefined ? 620 : 420, delay: was === undefined ? Math.min(nb * 14, 260) : 0 }); }); }
+    var scanT = 0; function later() { if (!scanT) scanT = requestAnimationFrame(scan); }
+    var IGN = '.t-upt, .t-toast, .ov-ghost, .mo-ghost, .mo-pill, .dcn-ov, .t-tabs';   /* the upload tray, messages, closing copies and the naming card change often and hold no tiles or bars */
+    try { new MutationObserver(function (ms) { if (scanT) return; for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (t.nodeType === 1 && !(t.closest && t.closest(IGN)) && t !== document.body) return later();
+      if (t === document.body) for (var j = 0; j < ms[i].addedNodes.length; j++) { var a = ms[i].addedNodes[j]; if (a.nodeType === 1 && !a.matches(IGN)) return later(); } } }).observe(document.body, { childList: true, subtree: true }); } catch (x) {}
+    function count(b) { var tn = null, w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (/\d/.test(w.currentNode.nodeValue)) { tn = w.currentNode; break; } if (!tn) return;
+      var m = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:(,)(\d+))?/.exec(tn.nodeValue); if (!m) return; var sep = (/[ \u00a0\u202f]/.exec(m[1]) || [''])[0], tgt = +(m[1].replace(/\D/g, '') + (m[3] ? '.' + m[3] : '')), dec = m[3] ? m[3].length : 0; if (tgt < 2) return;
+      var pre = tn.nodeValue.slice(0, m.index), post = tn.nodeValue.slice(m.index + m[0].length), full = tn.nodeValue, fmt = function (v) { var s = v.toFixed(dec).split('.'), i = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, sep); return i + (dec ? ',' + s[1] : ''); };
+      b.__mo = 1; var inl = getComputedStyle(b).display === 'inline'; b.style.minWidth = b.getBoundingClientRect().width / zoom() + 'px'; if (inl) b.style.display = 'inline-block';
+      sample(650); var t0 = performance.now(), step = function (t) { if (!tn.isConnected || tn.nodeValue === full && t > t0 + 700) return; var p = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - p, 3); tn.nodeValue = p < 1 ? pre + fmt(tgt * e) + post : full;
+        if (p < 1) requestAnimationFrame(step); else { b.style.minWidth = ''; if (inl) b.style.display = ''; b.__mo = 0; } }; requestAnimationFrame(step); }
+    /* 3. something opened (a fold, «Per fane», a year in the plan): what came out arrives row by row */
+    var OPEN = ['[data-gx]', '[data-ipfold]', 'summary'];
+    document.addEventListener('click', function (e) { if (off() || lite) return; var t = e.target && e.target.closest && e.target.closest(OPEN.join(', ')); if (!t) return;
+      if (t.tagName === 'SUMMARY') { var d = t.parentNode; setTimeout(function () { if (d.open && d.isConnected) cascade([].filter.call(d.children, function (c) { return c !== t; }).concat([].slice.call(d.querySelectorAll(':scope > * > .vh-it, :scope > * > li, :scope > * > .fd-tr'))).slice(0, 8), { y: 6, d: 320 }); }, 0); return; }
+      var attr = t.hasAttribute('data-gx') ? 'data-gx' : 'data-ipfold', val = t.getAttribute(attr), box = t.hasAttribute('data-gx') ? '.t-gar' : '.t-igrp, .t-ipgrp, section';
+      [40, 140, 300].forEach(function (ms, i) { setTimeout(function () { var nb = [].filter.call(document.querySelectorAll('[' + attr + '="' + val + '"]'), function (x) { return x.getAttribute('aria-expanded') !== 'false'; })[0], bx = nb && nb.closest(box);
+        if (!bx || bx.__moOpen > Date.now() - 600) return; var rows = bx.querySelectorAll('.t-gtr, .t-ipart, .t-ip, li'); if (!rows.length) return; bx.__moOpen = Date.now(); cascade([].slice.call(rows, 0, 8), { y: 6, d: 320 }); }, ms); }); });
+    /* a tick that is set pops */
+    document.addEventListener('change', function (e) { var t = e.target; if (!t || t.type !== 'checkbox' || !t.checked || off() || lite) return; var f = function (el) { if (el && el.isConnected) run(el, [{ transform: 'scale(.6)' }, { transform: 'scale(1.15)', offset: .5 }, { transform: 'none' }], { d: 300 }); };
+      f(t); }, true);
+    /* 4. pages have a direction: going in (a building, a project, a meeting) comes from the right, ‹ back from the left */
+    var depth = function (h) { if (/^search=/.test(h)) return 0; return (/&[ak](&|$)/.test(h) ? 1 : 0) + (/&e=|^(m|in|bg|dd|dc|dr|ut|lcc)=/.test(h) ? 1 : 0); };
+    var lastH = location.hash.slice(1), dirN = { d: '', t: 0 };
+    function nav() { var h = location.hash.slice(1); if (h === lastH) return; var a = depth(lastH), b = depth(h); dirN = { d: b > a ? 'f' : b < a ? 'b' : '', t: Date.now() }; lastH = h; NUMS = {}; BARS = {}; NAV = Date.now(); }   /* called first thing on every hash change */
+    function dir() { return Date.now() - dirN.t < 600 ? dirN.d : ''; }
+    /* a module that routes inside its own frame (Drift, Vedlikehold) slides the same way */
+    function enter(el, d) { if (!el || !d) return; run(el, [{ opacity: 0, transform: 'translateX(' + (d === 'f' ? 24 : -24) + 'px)' }, { opacity: 1, transform: 'none' }], { d: 340, dir: 'in' }); }
+    NAV = Date.now();
+    return { SPR: SPR, OUT: OUT, off: off, busy: busy, run: run, cascade: cascade, keep: keep, reorder: reorder, tabs: tabs, skel: skel, arrive: arrive, zoom: zoom, lite: function () { return lite; }, sample: sample, dir: dir, enter: enter, scan: scan, nav: nav, fly: flyPill };
   })();
   window.__teamMO = MO;   /* fdvu.js / vh.js / insp.js reach it through their hosts (H.mo); tests read it */
   var VT = 0;
@@ -978,7 +1066,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     keepSc.forEach(function (k) { k[0].scrollLeft = k[1]; k[0].scrollTop = k[2]; });
     { var lr = document.getElementById('lccRoot'); if (lr && !lr.childElementCount) lccMount(lr); var vr = document.getElementById('vhRoot'); if (vr && !vr.childElementCount) vhMount(vr); var fr = document.getElementById('fdRoot'); if (fr) fdMount(fr, tab, h); }
     /* a new page or tab fades in (short and calm; off with reduced motion) */
-    if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit && !MO.vt) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }
+    if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit && !MO.vt) { var dj = MO.lite() ? '' : MO.dir(); $app.classList.remove('t-enter', 't-dir-f', 't-dir-b'); void $app.offsetWidth; $app.classList.add('t-enter'); if (dj) $app.classList.add('t-dir-' + dj); S.entered = Date.now(); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter', 't-dir-f', 't-dir-b'); }, 460); }   /* going in comes from the right, back from the left (2026-12-07) */
     S.vkey = vkey; S.wasEdit = !!S.edit; try { if (S.me && S.me.team && S.me.team.name) localStorage.setItem('team.lastName', S.me.team.name); } catch (e) {} if (window.__teamSwitchDone) setTimeout(window.__teamSwitchDone, 350);
     document.documentElement.classList.toggle('t-modal', !!S.edit);
     if (S.edit && S.edit.snap == null) S.edit.snap = edSnap();

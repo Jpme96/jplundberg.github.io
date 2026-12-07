@@ -50,6 +50,30 @@ const B1 = 'bdmotion0000aaa1';
   await sl(600);
   check(await own.evaluate(x0 => { const i = document.querySelector('#fdRoot .t-ptabs > .mo-ind'), cur = document.querySelector('#fdRoot .t-ptabs > [aria-selected=true]'), a = i.getBoundingClientRect(), c = cur.getBoundingClientRect(); return Math.abs(a.left - c.left) < 2 && Math.abs(a.left - x0) > 20; }, x0), 'and it ends under the new tab');
 
+  /* ---- more motion (JP 2026-12-07 23:56): the chosen chip and menu item glide, numbers count up, bars grow, pages have a direction ---- */
+  await own.evaluate(() => { location.hash = '#drift=et'; }); await until(own, () => document.querySelectorAll('#fdRoot .fd-tr.fd-click').length >= 30); await sl(500);
+  await own.click('#fdRoot .fd-chips .fd-chip[aria-pressed=false]');
+  check(await until(own, () => !!document.querySelector('#fdRoot .fd-chips > .mo-pill'), 2000), 'choosing another filter chip lets a ring glide from the old chip to the new one');
+  check(await until(own, () => !document.querySelector('.mo-pill') && !document.querySelector('.mo-pg'), 2000), 'and the ring is gone when it has arrived');
+  await own.click('#fdRoot .fd-chips .fd-chip[data-fdef=all]'); await sl(500);
+  await own.click('.t-tabs button[data-go=actions]');
+  check(await until(own, () => !!document.querySelector('.t-tabs > .mo-pill'), 2000), 'choosing another page in the menu lets the soft marker glide there');
+  check(await until(own, () => !document.querySelector('.t-tabs > .mo-pill'), 2000) && await own.evaluate(() => !!document.querySelector('.t-tabs button[data-go=actions][aria-current=true]')), 'and it ends on the new page’s item');
+  await own.evaluate(() => { location.hash = '#drift=et'; });
+  check(await until(own, () => [...document.querySelectorAll('#fdRoot .fd-tile > b')].some(b => b.__mo === 1), 3000), 'a tile’s number counts up when its page opens');
+  check(await until(own, () => [...document.querySelectorAll('#fdRoot .fd-tile > b')].every(b => !b.__mo && !b.style.minWidth), 3000), 'and ends on the real number with nothing left behind');
+  check(await own.evaluate(() => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); const w = document.createElement('div'); w.className = 'vh-yr'; w.innerHTML = '<span class="vh-bar"><i style="width:60%;display:block;height:6px;background:red"></i></span>'; document.getElementById('fdRoot').prepend(w); scrollTo(0, 0); window.__barW = w; return true; })
+    && await until(own, () => window.__barW.querySelector('i').getAnimations().length > 0, 1500), 'a bar that comes after a tap grows from nothing');
+  await own.evaluate(() => window.__barW.remove());
+  await own.evaluate(B1 => { location.hash = '#bg=' + B1; }, B1);
+  check(await until(own, () => document.getElementById('app').classList.contains('t-dir-f'), 2000), 'going into a building slides the page in from the right');
+  await sl(500); await own.evaluate(() => { location.hash = '#overview'; });
+  check(await until(own, () => document.getElementById('app').classList.contains('t-dir-b'), 2000), 'going back slides it in from the left');
+  await own.evaluate(() => { location.hash = '#actions'; }); await until(own, () => document.querySelectorAll('.t-alist .t-actr').length >= 8); await sl(600);
+  const pickL = async rx => { const i = await own.evaluate(rx => [...document.querySelectorAll('.t-pick label')].findIndex(x => new RegExp(rx).test(x.textContent.trim())), rx); const ls = await own.$$('.t-pick label'); await ls[i].click(); };
+  await pickL('^(Forfalt|Overdue)'); await sl(500); await pickL('^(Alle|All)');
+  check(await until(own, () => [...document.querySelectorAll('.t-alist .t-actr')].some(r => r.getAnimations().length), 2000), 'changing a filter lets the rows come in one after another');
+
   /* ---- sorting: rows glide to their new place ---- */
   await own.evaluate(() => { location.hash = '#drift=et'; }); await until(own, () => document.querySelectorAll('#fdRoot .fd-tr.fd-click').length >= 30);
   await own.evaluate(() => { [...document.querySelectorAll('#fdRoot [data-fdsort]')].find(h => /Navn|Ettersyn|Kontroll/.test(h.textContent)).click(); });
@@ -106,6 +130,9 @@ const B1 = 'bdmotion0000aaa1';
   R.push(await lag('sort', () => own.evaluate(() => { [...document.querySelectorAll('#fdRoot [data-fdsort]')][1].click(); }), 900));
   R.push(await lag('upload', () => own.evaluate(() => { const big = new Uint8Array(3100000); window.__up2 = window.__teamSendFile(new File([big], 'Tegning A-10.pdf', { type: 'application/pdf' }), ''); }), 2500));
   await own.evaluate(() => window.__up2); await sl(4000);
+  await own.evaluate(() => { location.hash = '#actions'; }); await sl(1500);
+  R.push(await lag('menu', () => own.click('.t-tabs button[data-go=overview]'), 900)); await sl(600);
+  R.push(await lag('page in', () => own.evaluate(B1 => { location.hash = '#bg=' + B1; }, B1), 1000)); await sl(600);
   await own.evaluate(() => { location.hash = '#actions'; }); await sl(1500);
   R.push(await lag('remove', () => own.evaluate(() => document.querySelector('[data-tick=acmotion00000005]').click()), 1200));
   R.push(await lag('sheet', () => own.evaluate(() => document.querySelector('.t-alist [data-act=editAction]').click()), 900));

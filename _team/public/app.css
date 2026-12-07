@@ -2282,3 +2282,25 @@ html.t-still .t-upt { pointer-events: none; }   /* tests click straight through 
 .t-gmenu-row .t-gmi { margin: 0; }
 .t-gmenu-row .t-gmi.off { display: none; }
 @container (max-width: 680px) { .t-gtwo, .t-garh, .t-gtr { grid-template-columns: minmax(0, 1fr); } .t-gsty { margin-left: 0; } .t-gseg button { padding: 0 9px; font-size: 13px; } }
+
+/* ---------- more motion (JP 2026-12-07 23:56 «you can just build it») ----------
+   1 every tap is felt: buttons, chips and rows give a small press; the chosen thing in the menu, a switch or a row of chips glides (MO's pill).
+   2 numbers count up and roll, bars grow (app.js MO.scan). 3 lists cascade on a filter, folds open row by row. 4 going in comes from the right, back from the left. */
+html:not(.t-still):not(.mo-off):not(.mo-lite) :is(.t-btn, .pill-btn, .t-pick label, .fd-chip, .t-gseg button, .t-gchip, .vh-seg button, .t-tabs button, .t-ptabs > a, .t-ptabs > button, .dc-chip, .t-gex, .t-tmore) { transition: transform .22s var(--spr); }
+html:not(.t-still):not(.mo-off):not(.mo-lite) :is(.t-btn, .pill-btn, .t-pick label, .fd-chip, .t-gseg button, .t-gchip, .vh-seg button, .t-tabs button, .t-ptabs > a, .t-ptabs > button, .dc-chip, .t-gex, .t-tmore):active:not(:disabled) { transform: scale(.96); transition-duration: .08s; }
+html:not(.t-still):not(.mo-off):not(.mo-lite) :is(.fd-tr.fd-click, button.vh-row, .vh-row[data-vhb], .t-frow, a.t-row, button.t-row) { transition: transform .22s var(--spr); }
+html:not(.t-still):not(.mo-off):not(.mo-lite) :is(.fd-tr.fd-click, button.vh-row, .vh-row[data-vhb], .t-frow, a.t-row, button.t-row):active { transform: scale(.985); transition-duration: .08s; }
+/* the gliding pill: under see-through items (u), or a ring over chips with a fill of their own (r) */
+.mo-pg.mo-pgr { position: relative; }
+.mo-pg { isolation: isolate; }
+.mo-pill { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; transform-origin: 0 0; box-sizing: border-box; }
+.mo-pill.r { z-index: 2; border: 1.5px solid var(--acc); background: transparent; }
+.mo-pto { background: transparent !important; box-shadow: none !important; }
+.mo-ptr { border-color: transparent !important; }
+/* going in / back */
+@keyframes t-view-f { from { opacity: 0; transform: translateX(28px); } }
+@keyframes t-view-b { from { opacity: 0; transform: translateX(-28px); } }
+#app.t-enter.t-dir-f, #app.t-enter.t-dir-b { overflow-x: clip; }
+#app.t-enter.t-dir-f > :not(.t-tabs):not(.t-top):not(.t-xbar) { animation: t-view-f .38s var(--spr) both; }
+#app.t-enter.t-dir-b > :not(.t-tabs):not(.t-top):not(.t-xbar) { animation: t-view-b .38s var(--spr) both; }
+@media (prefers-reduced-motion: reduce) { #app.t-enter.t-dir-f > *, #app.t-enter.t-dir-b > *, html :is(.t-btn, .pill-btn, .fd-chip, .t-tabs button):active { animation: none !important; transform: none !important; } }
