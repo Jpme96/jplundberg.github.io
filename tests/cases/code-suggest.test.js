@@ -32,7 +32,7 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   await add(['MADEUP Zetabeis fasade.docx']);
   await pop(/Zetabeis fasade/); await sl(200);
   const d = await inPop();
-  check(d && !/^\d/.test(d.code) && d.alt.some(x => /^235/.test(x)), 'a code you chose once is learned from the file name and offered as a choice next time (twice makes it the code – doc-learn) ' + JSON.stringify(d));
+  check(d && /^235/.test(d.code) && /learned from earlier choices/.test(d.why), 'a code you chose once by hand is learned from the file name and is the suggestion next time (JP 2026-12-07) ' + JSON.stringify(d));
   check(await p.evaluate(() => !!(Features.tools().fdvlearn || {}).w && !!Features.tools().fdvlearn.w.zetabei), 'learned codes are kept with your codes (synced, encrypted)');
 
   await p.evaluate(() => document.querySelectorAll('[data-dcnfx]').forEach(x => x.click())); await sl(150);
