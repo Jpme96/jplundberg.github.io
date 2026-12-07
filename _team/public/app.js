@@ -710,7 +710,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'a8053b0ecea8';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'e35a19b9ba47';   /* stamped by _team/build.py – the same as /version.txt for this release */
   var VT = 0;
   function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
@@ -2461,28 +2461,14 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* ---------- LCC (JP 2026-12-03): its own module (lcc.js), loaded the first time; the page keeps its own DOM across Team's redraws ---------- */
   var lccP = null;
   function viewLcc() { return topBar() + '<div id="vhRoot"></div><div id="lccRoot" class="lcx-vh" hidden></div>'; }   /* Vedlikehold (JP 2026-12-03 22:23): vh.js draws the portfolio and the building page; lcc.js is the LCC analysis under it */
-  /* English for Vedlikehold and LCC (JP 2026-12-04): the two modules write Norwegian; with English chosen, vh-en.js (made by _team/tx-en.py) puts the words over what they draw – phrases matched longest first on whole words */
-  var txP = null, TXR = null, TXM = null;
-  function txOn() { if (nb || txP) return txP; txP = loadJs('/vh-en.js?v=' + BUILD).then(function () {
-      var P = window.VH_EN || []; if (!P.length) return; TXM = {}; P.forEach(function (x) { TXM[x[0]] = x[1]; });
-      TXR = new RegExp('(?<![\\p{L}\\p{N}])(' + P.map(function (x) { return x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
-      var tx = function (t) { return t && /[A-Za-zÆØÅæøå]/.test(t) ? t.replace(TXR, function (m) { return TXM[m] || m; }) : t; };
-      var walk = function (root) { if (!root) return; if (root.nodeType === 3) { var v = tx(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; } if (root.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(root.tagName)) return;
-        ['placeholder', 'title', 'aria-label'].forEach(function (a) { var v = root.getAttribute(a); if (v) { var w = tx(v); if (w !== v) root.setAttribute(a, w); } });
-        for (var c = root.firstChild; c; c = c.nextSibling) walk(c); };
-      var inMine = function (n) { var e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest && e.closest('.vhx, .lcx, .vhs'); };
-      document.querySelectorAll('.vhx, .lcx, .vhs').forEach(walk);
-      new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'characterData') { if (inMine(m.target)) walk(m.target); } else if (m.type === 'attributes') { if (inMine(m.target)) walk(m.target); } else m.addedNodes.forEach(function (n) { if (inMine(n)) walk(n); else if (n.nodeType === 1 && n.querySelectorAll) n.querySelectorAll('.vhx, .lcx, .vhs').forEach(walk); }); }); })
-        .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
-      window.__vhTx = tx;
-    }, function () { txP = null; }); return txP; }
+  /* English for Vedlikehold and LCC: vh.js, lcc.js and lcc-shell.js carry both languages themselves (tl(en, nb), JP 2026-12-07 «Do item 4») – the overlay that put English over their Norwegian is gone */
   var vhP = null;
-  function vhMount(el) { txOn(); if (!vhP) vhP = loadJs('/vh.js?v=' + BUILD).then(function () { return 0; }, function () { vhP = null; });
+  function vhMount(el) { if (!vhP) vhP = loadJs('/vh.js?v=' + BUILD).then(function () { return 0; }, function () { vhP = null; });
     el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
     vhP && vhP.then(function () { if (window.TeamVh && el.isConnected) { el.innerHTML = ''; window.TeamVh.mount(el, vhHost()); } }); }
   /* FDVU (JP 2026-12-04 22:40): fdvu.js draws Forvaltning, Drift and Utvikling in #fdRoot (kept across Team's redraws); it is told the route each draw */
   var fdP = null;
-  function fdMount(el, tab, h) { if (!nb) txOn();
+  function fdMount(el, tab, h) {
     if (window.TeamFd && el.__fd) { window.TeamFd.route(tab, h); return; }
     if (!fdP) fdP = loadJs('/fdvu.js?v=' + BUILD).then(function () { return 0; }, function () { fdP = null; });
     if (!el.childElementCount) el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
