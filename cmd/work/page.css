@@ -1281,6 +1281,7 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .dcn-simw { position: relative; }
 .dcn-simm { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; min-width: 230px; }
 .dcn-ov .dcn-shead .dc-chip.dcn-skip { margin-left: 8px; white-space: nowrap; height: 36px; min-height: 0; padding: 0 12px; font-size: 13px; border-radius: 999px; }
+.dcn-ov .dcn-shead .dc-chip.dcn-skip[aria-pressed="true"] { background: var(--acc-soft, rgba(var(--accent-rgb, 124, 92, 255), .14)); color: var(--ink, var(--text)); border-color: var(--acc, var(--accent)); }   /* readable in Team (its --bg-solid is the fill colour) – live test 2026-12-07 */
 .dcn-row.dcn-sx { opacity: .62; }
 .dcn-sxt { margin-left: 6px; }
 @media (max-width: 699px) { .dcn-pg { height: 160px; } }
