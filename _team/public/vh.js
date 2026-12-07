@@ -10,6 +10,9 @@
   const PY = { now: 0, y1: 1, y3: 3, y5: 5, y10: 10, watch: 10 };
   const WH = [[0, tl("Now", 'Nå'), 'bad'], [1, tl("Within 1 year", 'Innen 1 år'), 'soon'], [3, tl("Within 3 years", 'Innen 3 år'), 'soon'], [5, tl("Within 5 years", 'Innen 5 år'), 'plan'], [10, tl("Within 10 years", 'Innen 10 år'), 'na'], [999, tl("Later", 'Senere'), 'na']];
   const Y0 = new Date().getFullYear();
+  /* the page is drawn again: rows keep their place when it is the same page, the tab line slides (motion 2026-12-07) */
+  let LASTV = '';
+  const moSet = (h, vk) => { const mo = H && H.mo; if (mo) mo.keep(R, () => { R.innerHTML = h; }, vk === LASTV); else R.innerHTML = h; LASTV = vk; if (mo) mo.tabs(R); };
   const esc = s => String(s == null ? '' : trD(s)).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = v => Math.round(+v || 0).toLocaleString('nb-NO');
   const mill = v => ((+v || 0) / 1e6).toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -109,7 +112,7 @@
         h += Object.keys(g).sort((a, b) => g[b].reduce((s, x) => s + v(x), 0) - g[a].reduce((s, x) => s + v(x), 0)).map(e => { const sum = g[e].reduce((s, x) => s + (V.k === 'm2' ? x[1].now : v(x)), 0);
           return `<button type="button" class="vh-pg" data-vhprop="${esc(e)}"><span><b>${esc(P[e] ? P[e].en : e)}</b> <small>· ${e === '-' ? tl("no property number", 'uten eiendomsnummer') : tl("property ", 'eiendom ') + esc(e)} · ${g[e].length} ${g[e].length === 1 ? tl("building", "bygg") : tl("buildings", "bygg")}${g[e].some(x => est(x[0])) ? tl(" · some estimates", ' · noen anslag') : ''}</small></span><span class="vh-kr">${nf(sum)} kr</span><span class="vh-car">›</span></button>`; }).join(''); }
       h += `</div><div class="vh-cmpbar" hidden></div><p class="t-small">${tl("Tick 2–4 buildings to compare them. Click a building to open its maintenance plan. “Estimate” = the numbers come from a file, an inspection older than 2 years, or there is none.", "Kryss av 2–4 bygg for å sammenligne dem. Klikk et bygg for å åpne vedlikeholdsplanen. «Anslag» = tallene kommer fra en fil, en befaring eldre enn 2 år, eller det finnes ingen.")}</p></section>`; }
-    R.innerHTML = h; const f = $('[data-vhf]'); if (f) f.value = V.f; cmpBar(); }
+    moSet(h, 'p'); const f = $('[data-vhf]'); if (f) f.value = V.f; cmpBar(); }
   /* the portfolio per year (JP 2026-12-04 16:06): what every building needs year by year, against the sum of the buildings' budgets – the list a budget meeting uses */
   function yearView(rows) { const Y = [...Array(10)].map((_, i) => i), bud = rows.reduce((a, x) => a + (x[1].bud || 0), 0), nb = rows.filter(x => x[1].bud).length;
     const per = Y.map(i => { const L = rows.map(x => [x[0], x[1].it.filter(t => t.yy === i)]).filter(x => x[1].length).map(x => [x[0], x[1], x[1].reduce((a, t) => a + t.kr, 0)]).sort((a, b) => b[2] - a[2]); return { i, L, sum: L.reduce((a, x) => a + x[2], 0) }; }), mx = Math.max(1, bud, ...per.map(p => p.sum));
@@ -146,7 +149,7 @@
       <p class="vh-live">${esc([typeOf(d), d.bta ? nf(d.bta) + ' m² BTA' : '', d.year ? tl("in use since ", 'tatt i bruk ') + d.year : ''].filter(Boolean).join(' · '))}${s.n0 ? ` · <b>${s.n0} ${tl("actions must be done now", "tiltak må gjøres nå")}</b>` : ''}${s.it.length ? ` ${tl("· average", "· snitt")} <b>${nf(s.avg)} ${tl("kr a year", "kr i året")}</b> ${tl("the next 10 years", "de neste 10 årene")}` : ''} · <a href="#bg=${b.id}">${ps.length} ${ps.length === 1 ? tl("project", 'prosjekt') : tl("projects", 'prosjekter')}</a> · <a href="#bg=${b.id}">${ins.length} ${ins.length === 1 ? tl("inspection", 'befaring') : tl("inspections", 'befaringer')}</a></p>
       <p class="vh-other">${mode === 'lcc' ? `<button type="button" class="t-inlink" data-vhmode="vp">${tl("The building’s maintenance plan (Maintenance) ›", "Byggets vedlikeholdsplan (Vedlikehold) ›")}</button>` : `<button type="button" class="t-inlink" data-vhmode="lcc">${tl("The building’s LCC analysis (Development) ›", "Byggets LCC-analyse (Utvikling) ›")}</button>`}</p>`;
     if (mode === 'vp') h += plan(b, s, bf, vp);
-    R.innerHTML = h;
+    moSet(h, 'b' + b.id);
     if (lr) { lr.hidden = mode !== 'lcc'; lr.classList.add('lcx-vh'); if (TL && TL.open && (!TL.cur || TL.cur() !== b.id)) TL.open(b.id); }
     if (mode === 'vp') { chart(s); what(s); } }
   function plan(b, s, bf, vp) { const alts = window.TeamLcc && window.TeamLcc.alts ? window.TeamLcc.alts(b.id) : {}, d = b.d, a = typeAvg(d.ns), dv = a && a.am2 ? Math.round((s.am2 / a.am2 - 1) * 100) : null, canL = H.can('lcc');

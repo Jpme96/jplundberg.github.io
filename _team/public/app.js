@@ -670,7 +670,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* where you are: #overview, #meetings, #m=<id>, #actions (#team and #req open Settings → The team / Requests) */
   S.tab = function () { var h = location.hash.slice(1); if (/^(docs|files|d[cr]=)/.test(h) && (!dtabsOn().length || !sees('docs'))) return 'overview'; if (/^(insp$|in=)/.test(h)) return pageOn('insp') && sees('insp') ? 'insp' : 'overview'; if (h === 'lcc' || /^lcc=/.test(h)) return planOn() ? 'lcc' : pageOn('insp') && sees('insp') && lccSees() ? 'insp' : 'overview'; if (h === 'ut') return lccSees() && pageOn('ut') ? 'ut' : 'overview'; if (/^ut=/.test(h)) return lccSees() && pageOn('ut') ? 'utb' : 'overview';   /* a building's LCC analysis, under Utvikling (2026-12-05) */ if (/^(fo|dd=)/.test(h)) return pageOn('fo') && sees('fo') ? 'fo' : 'overview'; if (/^drift(=|$)/.test(h)) return pageOn('dr') && sees('drift') ? 'dr' : 'overview';   /* FDVU (JP 2026-12-04): Forvaltning (#fo, #fo=ks, #dd=<case>), Drift (#drift, #drift=av|an – #dr= is a Documentation requirements project), Utvikling (#ut) */ if (/^bg=/.test(h)) return 'bld'; if ((/^(meetings$|m=)/.test(h) && !(sees('meet') && pageOn('meet'))) || (h === 'actions' && !(sees('act') && pageOn('act')))) return 'overview';   /* an area their work role has no access to (JP 2026-12-01) */   /* Befaringer is its own page (JP 2026-11-30 17:34) */ if (/^m=/.test(h)) return 'meetings'; if (/^d[cr]=/.test(h) || h === 'files') return 'docs'; if (/^search=/.test(h)) return 'search';   /* no menu item lit while you search (live review 2026-11-25) */
     return /^(overview|meetings|actions|docs|lcc)$/.test(h) ? h : 'overview'; };
-  window.addEventListener('hashchange', function () { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); });
+  /* a page opened from a row (2026-12-07): the browser's view transition – the row grows into the new page while the old page fades (snapshots, moved by the
+     screen's graphics part). Only right after a tap on a row, never while Team is busy; a tap during it finishes it at once */
+  function navDraw() { if (S.edit) endEdit(true); closeSheet(true); draw(); window.scrollTo(0, 0); }
+  window.addEventListener('hashchange', function () {
+    var r = LASTROW.el, de = document.documentElement;
+    if (!document.startViewTransition || !r || !r.isConnected || Date.now() - LASTROW.t > 900 || MO.off() || MO.busy() || MO.lite() || S.edit) return navDraw();
+    LASTROW = { el: null, t: 0 }; r.style.viewTransitionName = 'mo-row'; MO.vt = true; de.classList.add('mo-vt'); MO.sample(460);
+    var vt; try { vt = document.startViewTransition(function () { r.style.viewTransitionName = ''; navDraw();
+      var to = [].filter.call($app.querySelectorAll(':scope > :not(nav):not(.t-xbar), #fdRoot, #vhRoot'), function (x) { return x.offsetHeight > 40; }).pop(); if (to) { to.style.viewTransitionName = 'mo-row'; MO.vtTo = to; } }); }
+    catch (x) { r.style.viewTransitionName = ''; MO.vt = false; de.classList.remove('mo-vt'); return navDraw(); }
+    var skip = function () { try { vt.skipTransition(); } catch (x) {} };
+    de.addEventListener('pointerdown', skip, { once: true, capture: true });
+    vt.finished.finally(function () { de.removeEventListener('pointerdown', skip, true); MO.vt = false; de.classList.remove('mo-vt'); if (MO.vtTo) { MO.vtTo.style.viewTransitionName = ''; MO.vtTo = null; } });
+  });
 
   function palCfg() { var r = S.recs.cfgpalette; return r && !r.del && r.d && window.__teamPals && window.__teamPals[r.d.p] ? r.d.p : 'std'; }
   function palSync() { var id = palCfg(), cur = document.documentElement.getAttribute('data-pal') || 'std'; if (id !== cur) window.__teamPal(id === 'std' ? '' : id); try { localStorage.setItem('team.pal.' + S.tid, id === 'std' ? '' : id); } catch (e) {} }
@@ -710,9 +723,93 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'e35a19b9ba47';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '307314e7173d';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
+     One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
+     picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
+     motion, under tests (unless __moTest), in a hidden tab, or while Team is busy (a long task in the last 250 ms) – then the content just appears.
+     A watchdog measures the frames of every animation; a device that drops frames twice gets plain fades only (html.mo-lite) until the next release. */
+  var MO = (function () {
+    var de = document.documentElement, mm = function (q) { return !!(window.matchMedia && matchMedia(q).matches); };
+    var SPR = (function () { var z = .8, w = 2 * Math.PI / .45, wd = w * Math.sqrt(1 - z * z), p = []; for (var i = 0; i <= 40; i++) { var t = i / 40; p.push(+(1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t))).toFixed(4)); } p[40] = 1;
+      return window.CSS && CSS.supports && CSS.supports('transition-timing-function', 'linear(0, 1)') ? 'linear(' + p.join(', ') + ')' : 'cubic-bezier(.2, .9, .3, 1)'; })();
+    var OUT = 'cubic-bezier(.4, 0, 1, 1)';
+    try { de.style.setProperty('--spr', SPR); } catch (x) {}
+    var LK = 'team.molite', lite = false;
+    try { var lv = JSON.parse(localStorage.getItem(LK) || 'null'); lite = !!(lv && lv.b === BUILD && lv.n >= 2); } catch (x) {}
+    if (lite) de.classList.add('mo-lite');
+    var lastLong = 0;
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration > 80) lastLong = performance.now(); }); }).observe({ entryTypes: ['longtask'] }); } catch (x) {}
+    function off() { return (navigator.webdriver && !window.__moTest) || document.hidden || de.classList.contains('t-still') || de.classList.contains('mo-off') || mm('(prefers-reduced-motion: reduce)'); }
+    function busy() { return performance.now() - lastLong < 250 || (window.__moBusy && window.__moBusy()); }
+    /* the watchdog: one sampler for every animation running; ≥3 frames over 50 ms and a fifth of them slow is one strike, two strikes in three days = fades only */
+    var watch = { on: false, until: 0, f: 0, slow: 0, last: 0 };
+    function sample(ms) { watch.until = Math.max(watch.until, performance.now() + ms + 80); if (watch.on || window.__moNoWatch) return; watch.on = true; watch.f = watch.slow = 0; watch.last = 0;
+      var loop = function (t) { if (watch.last) { watch.f++; if (t - watch.last > 50) watch.slow++; } watch.last = t;
+        if (t < watch.until && !document.hidden) return requestAnimationFrame(loop);
+        watch.on = false; if (watch.slow >= 3 && watch.slow / Math.max(1, watch.f) > .2) strike(); };
+      requestAnimationFrame(loop); }
+    function strike() { try { var v = JSON.parse(localStorage.getItem(LK) || 'null'); if (!v || v.b !== BUILD || Date.now() - v.t > 3 * 864e5) v = { b: BUILD, n: 0, t: Date.now() }; v.n++; localStorage.setItem(LK, JSON.stringify(v)); if (v.n >= 2) { lite = true; de.classList.add('mo-lite'); } } catch (x) {} }
+    var OK = { transform: 1, opacity: 1, offset: 1, easing: 1 };
+    /* run one animation. kf = keyframes with transform/opacity only (anything else is dropped – rule 1); o.d ms, o.delay, o.e easing, o.dir 'in'|'out' for the fades-only fallback */
+    function run(el, kf, o) { o = o || {};
+      if (!el || !el.animate || off() || (!o.force && busy())) return Promise.resolve(false);
+      kf = kf.map(function (k) { var c = {}; for (var p in k) if (OK[p]) c[p] = k[p]; return c; });
+      var d = o.d || 300, e = o.e || SPR;
+      if (lite) { if (!o.dir) return Promise.resolve(false); kf = o.dir === 'out' ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }]; d = Math.min(d, 160); e = 'ease'; }
+      sample(d + (o.delay || 0));
+      try { var a = el.animate(kf, { duration: d, delay: o.delay || 0, easing: e, fill: o.keep ? 'forwards' : 'backwards' }); return a.finished.then(function () { return true; }, function () { return false; }); } catch (x) { return Promise.resolve(false); }
+    }
+    /* a short cascade: at most 8 things, 35 ms apart – the rest are simply there */
+    function cascade(els, o) { o = o || {}; var n = 0; [].forEach.call(els || [], function (el) { if (!el || n >= 8) return; if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return;
+      run(el, [{ opacity: 0, transform: 'translateY(' + (o.y || 8) + 'px) scale(.99)' }, { opacity: 1, transform: 'none' }], { d: o.d || 380, delay: (o.delay || 0) + n * 35, dir: 'in' }); n++; }); }
+    /* the page's zoom (Team scales the whole page on a PC) – lengths from getBoundingClientRect are divided by it */
+    function zoom() { var z = parseFloat(getComputedStyle(de).zoom); return z > 0 ? z : 1; }
+    /* rows keep their place on screen when a list is drawn again: moved rows glide to their new place, a removed row slides out, a few new ones come in.
+       keyOf(row) = the row's own id; only the same view (sameView) and only when a handful changed – a filter or a new page just shows */
+    var ROWS = 'li, .fd-tr, .vh-row, .t-frow';
+    function rowKey(el) { var d = el.dataset || {}; if (d.id) return 'i' + d.id; for (var k in d) { var v = d[k]; if (k !== 'tick' && /^[a-z0-9]{8,40}$/i.test(v || '')) return k + v; } var c = el.querySelector && el.querySelector('[data-id]'); return c ? 'i' + c.dataset.id : ''; }
+    function snap(root) { var m = {}; if (!root) return m; var rs = root.querySelectorAll(ROWS), vh = innerHeight; if (rs.length > 400) return null;
+      [].forEach.call(rs, function (r) { var k = rowKey(r); if (!k || m[k]) return; var b = r.getBoundingClientRect(); if (b.bottom < -40 || b.top > vh + 40 || !b.height) return; m[k] = { el: r, b: b }; }); return m; }
+    function keep(root, mutate, sameView) {
+      var was = sameView && !off() && !busy() && !lite ? snap(root) : null; mutate(); if (!was) return;
+      var now = snap(root); if (!now) return; var moved = [], gone = [], born = [];
+      Object.keys(now).forEach(function (k) { var o = was[k], n = now[k]; if (!o) born.push(n.el); else { var dy = o.b.top - n.b.top; if (Math.abs(dy) > 1) moved.push([n.el, dy]); } });
+      Object.keys(was).forEach(function (k) { if (!now[k]) gone.push(was[k]); });
+      if (moved.length > 40 || gone.length > 3 || born.length > 5) return;   /* a filter, a sort of a long list or a new page – no motion */
+      var z = zoom();
+      moved.forEach(function (m) { run(m[0], [{ transform: 'translateY(' + (m[1] / z) + 'px)' }, { transform: 'none' }], { d: 420 }); });
+      /* a removed row: a copy inside a copy of its list (so the list's own styles still fit it), where it was, sliding out */
+      gone.forEach(function (g) { var b = g.b, par = g.el.parentNode, w = par && par.cloneNode ? par.cloneNode(false) : document.createElement('div'), c = g.el.cloneNode(true);
+        [w, c].forEach(function (x) { x.removeAttribute && x.removeAttribute('id'); }); [].forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+        w.inert = true; w.setAttribute('aria-hidden', 'true'); w.classList.add('mo-ghost'); c.style.margin = '0'; w.appendChild(c);
+        w.style.cssText = 'position:fixed;margin:0;padding:0;border:0;z-index:5;pointer-events:none;list-style:none;overflow:hidden;background:var(--card);left:' + b.left / z + 'px;top:' + b.top / z + 'px;width:' + b.width / z + 'px;height:' + b.height / z + 'px';
+        document.body.appendChild(w); run(w, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-28px)' }], { d: 170, e: OUT, force: true }).then(function () { w.remove(); }); });
+      if (gone.length || moved.length) born.forEach(function (el, i) { run(el, [{ opacity: 0, transform: 'translateX(-20px)' }, { opacity: 1, transform: 'none' }], { d: 380, delay: 60 + i * 35, dir: 'in' }); });
+    }
+    /* reorder rows already on the page (sorting by a column): measure, move, glide */
+    function reorder(root, mutate) { var was = !off() && !lite && root ? [].map.call(root.children, function (r) { return [r, r.getBoundingClientRect().top]; }) : null; mutate(); if (!was || was.length > 60) return; var z = zoom();
+      was.forEach(function (w) { var dy = w[1] - w[0].getBoundingClientRect().top; if (Math.abs(dy) > 1) run(w[0], [{ transform: 'translateY(' + dy / z + 'px)' }, { transform: 'none' }], { d: 460 }); }); }
+    /* the sliding line under page tabs (.t-ptabs): Team draws the tabs again on each change, so the line remembers where it was per row of tabs */
+    var TABS = {};
+    function tabs(root) { [].forEach.call((root || document).querySelectorAll('.t-ptabs'), function (bar) {
+      var items = [].filter.call(bar.children, function (x) { return /^(A|BUTTON)$/.test(x.tagName); }), cur = items.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
+      if (!cur) return; var key = items.map(function (x) { return x.textContent.trim(); }).join('|'), ind = bar.querySelector(':scope > .mo-ind');
+      if (!ind) { ind = document.createElement('i'); ind.className = 'mo-ind'; ind.setAttribute('aria-hidden', 'true'); bar.appendChild(ind); }
+      var L = cur.offsetLeft, W = cur.offsetWidth, was = TABS[key];
+      ind.style.width = W + 'px'; ind.style.transform = 'translateX(' + L + 'px)'; bar.classList.add('mo-i');
+      if (was && (was.L !== L || was.W !== W) && was.t > Date.now() - 4000) run(ind, [{ transform: 'translateX(' + was.L + 'px) scaleX(' + (was.W / W) + ')' }, { transform: 'translateX(' + L + 'px)' }], { d: 420 });
+      TABS[key] = { L: L, W: W, t: Date.now() }; }); }
+    /* calm placeholders in the shape of the page that is coming (the first time LCC, Vedlikehold, Drift … load) */
+    function skel(kind) { var b = function (h, w) { return '<i class="mo-sk" style="height:' + h + 'px' + (w ? ';width:' + w : '') + '"></i>'; };
+      return '<div class="mo-skel" role="status" aria-label="' + esc(L('Loading …', 'Laster …')) + '">' + b(14, '22%') + b(30, '46%') + '<div class="mo-skt">' + b(76) + b(76) + b(76) + b(76) + '</div>' + b(44) + b(44) + b(44) + (kind === 'long' ? b(44) + b(44) : '') + '</div>'; }
+    /* the content arrives over the placeholders: its first blocks in a short cascade */
+    function arrive(el) { if (!el) return; var kids = [].filter.call(el.querySelectorAll(':scope > *, :scope > * > *'), function (x) { return x.offsetHeight > 20; }).slice(0, 8); cascade(kids, { y: 8 }); }
+    return { SPR: SPR, OUT: OUT, off: off, busy: busy, run: run, cascade: cascade, keep: keep, reorder: reorder, tabs: tabs, skel: skel, arrive: arrive, zoom: zoom, lite: function () { return lite; }, sample: sample };
+  })();
+  window.__teamMO = MO;   /* fdvu.js / vh.js / insp.js reach it through their hosts (H.mo); tests read it */
   var VT = 0;
-  function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
+  function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing, .t-upt.go') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
     fetch('/version.txt', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { v = String(v || '').trim(); if (!/^[0-9a-f]{12}$/.test(v) || v === BUILD) return;
       var tried = ''; try { tried = sessionStorage.getItem('team.upd') || ''; } catch (e) {}
@@ -761,20 +858,21 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (keepC && !keepC.childElementCount) keepC = null; if (keepR && !keepR.childElementCount) keepR = null;
     var keepSc = [];   /* moving a kept page out and back loses the scroll of its rows (LCC's alternatives on a phone, JP 2026-12-04) – put it back */
     [keepL, keepC].forEach(function (k) { if (k) [].forEach.call(k.querySelectorAll('.opts, .tabs'), function (e) { if (e.scrollLeft || e.scrollTop) keepSc.push([e, e.scrollLeft, e.scrollTop]); }); });
-    S.lastHtml = html; $app.innerHTML = html; rqBadge();
+    S.lastHtml = html; MO.keep($app, function () { $app.innerHTML = html; }, S.vkey === vkey && !S.edit); rqBadge();
     if (/^search=/.test(h) && !S.sheet && !S.edit) { var qi = $app.querySelector('.t-srch input[name=q]'); if (qi) { qi.focus(); var qn = qi.value.length; try { qi.setSelectionRange(qn, qn); } catch (x) {} } }   /* ready to type at once, and still there after each live result (live review 2026-11-25) */
     /* Documentation keeps its own page (and an open popup or dropdown in it) when Team redraws around it – it was rebuilt from "Loading …" each time */
     [[keepC, 'wkDocCtl'], [keepR, 'wkDocReq'], [keepL, 'lccRoot'], [keepV, 'vhRoot'], [keepF, 'fdRoot']].forEach(function (x) { var nu = x[0] && document.getElementById(x[1]); if (nu && nu !== x[0]) { if (x[1] !== 'lccRoot') x[0].hidden = nu.hidden; nu.replaceWith(x[0]); } });   /* lccRoot: vh.js decides whether it shows – the new page's static hidden flashed it off and on */
     keepSc.forEach(function (k) { k[0].scrollLeft = k[1]; k[0].scrollTop = k[2]; });
     { var lr = document.getElementById('lccRoot'); if (lr && !lr.childElementCount) lccMount(lr); var vr = document.getElementById('vhRoot'); if (vr && !vr.childElementCount) vhMount(vr); var fr = document.getElementById('fdRoot'); if (fr) fdMount(fr, tab, h); }
     /* a new page or tab fades in (short and calm; off with reduced motion) */
-    if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }
+    if (S.vkey && S.vkey !== vkey && !S.edit && !S.wasEdit && !MO.vt) { $app.classList.remove('t-enter'); void $app.offsetWidth; $app.classList.add('t-enter'); holdAnim($app); clearTimeout(S.enterT); S.enterT = setTimeout(function () { $app.classList.remove('t-enter'); }, 400); }
     S.vkey = vkey; S.wasEdit = !!S.edit; try { if (S.me && S.me.team && S.me.team.name) localStorage.setItem('team.lastName', S.me.team.name); } catch (e) {} if (window.__teamSwitchDone) setTimeout(window.__teamSwitchDone, 350);
     document.documentElement.classList.toggle('t-modal', !!S.edit);
     if (S.edit && S.edit.snap == null) S.edit.snap = edSnap();
 
     [].forEach.call($app.querySelectorAll('details'), function (d) { var w = dWas[dKey(d)]; if (w !== undefined && d.open !== w) d.open = w; if (d.hasAttribute('data-accd')) S.accOpen = d.open; });
     if (window.TeamInsp) window.TeamInsp.after($app);
+    MO.tabs($app);
     if (tab === 'docs' && !S.edit) { docsReady(); if (S.dtab === 'files') loadUploads(); }
   }
   /* the menu (FDVU, JP 2026-12-04 22:40): Oversikt, Møter, Oppgaver – then Forvaltning, Drift, Vedlikehold (Befaringer + plan) and Utvikling (LCC) – then Dokumentasjon on its own.
@@ -2464,15 +2562,15 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* English for Vedlikehold and LCC: vh.js, lcc.js and lcc-shell.js carry both languages themselves (tl(en, nb), JP 2026-12-07 «Do item 4») – the overlay that put English over their Norwegian is gone */
   var vhP = null;
   function vhMount(el) { if (!vhP) vhP = loadJs('/vh.js?v=' + BUILD).then(function () { return 0; }, function () { vhP = null; });
-    el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
-    vhP && vhP.then(function () { if (window.TeamVh && el.isConnected) { el.innerHTML = ''; window.TeamVh.mount(el, vhHost()); } }); }
+    var ready = window.TeamVh; el.innerHTML = ready ? '' : MO.skel('long');
+    vhP && vhP.then(function () { if (window.TeamVh && el.isConnected) { el.innerHTML = ''; window.TeamVh.mount(el, vhHost()); if (!ready) MO.arrive(el); } }); }
   /* FDVU (JP 2026-12-04 22:40): fdvu.js draws Forvaltning, Drift and Utvikling in #fdRoot (kept across Team's redraws); it is told the route each draw */
   var fdP = null;
   function fdMount(el, tab, h) {
     if (window.TeamFd && el.__fd) { window.TeamFd.route(tab, h); return; }
     if (!fdP) fdP = loadJs('/fdvu.js?v=' + BUILD).then(function () { return 0; }, function () { fdP = null; });
-    if (!el.childElementCount) el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
-    fdP && fdP.then(function () { if (window.TeamFd && el.isConnected && !el.__fd) { el.__fd = 1; el.innerHTML = ''; window.TeamFd.mount(el, fdHost()); window.TeamFd.route(S.tab(), location.hash.slice(1)); } }); }
+    var ready = window.TeamFd; if (!el.childElementCount) el.innerHTML = MO.skel('long');
+    fdP && fdP.then(function () { if (window.TeamFd && el.isConnected && !el.__fd) { el.__fd = 1; el.innerHTML = ''; window.TeamFd.mount(el, fdHost()); window.TeamFd.route(S.tab(), location.hash.slice(1)); if (!ready) MO.arrive(el); } }); }
   function fdHost() { var h = vhHost(); return Object.assign(h, { list: list, nameOf: nameOf, fullName: fullName, members: function () { return S.members || []; }, me: function () { return S.me; }, ic: ic, L: L, nb: nb,
       canDo: function (a, own) { return canDo(a, null, own); }, admin: function () { return rank() >= 3; }, madeBy: madeBy, pageOn: pageOn, sees: sees, canA: canA, putQ: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); },
       send: function (b) { if (!navigator.onLine) return Promise.reject(new Error('offline')); return sendChunks(b, ''); }, getFile: getFile, fileView: function (f, sub) { return fileView(f, f.name, sub); }, fdel: function (tf) { return api('fdel', { method: 'POST', body: { fid: tf.fid, n: tf.n } }).catch(function () {}); },
@@ -2499,13 +2597,13 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       aoOff: function (lid) { return api('uplink?lid=' + lid, { method: 'DELETE' }).catch(function () {}); },
       remind: function (r) { var k = 'team.rm.' + S.tid, sum = JSON.stringify(r); try { if (localStorage.getItem(k) === sum) return; } catch (e) {} if (!navigator.onLine) return; api('remind', { method: 'PUT', body: { r: r } }).then(function () { try { localStorage.setItem(k, sum); } catch (e) {} }, function () {}); }, today: today, cfg: function (id) { var r = S.recs[id]; return r && !r.del && r.d ? r.d : null; } }); }
   var impP = null;   /* the one import (imp.js), loaded the first time an import opens */
-  function vhHost() { var h = lccHost(); return Object.assign(h, { tabs: function () { return vhTabs('lcc'); }, aoCan: function () { return sees('drift') && pageOn('dr') && canDo('drift'); }, aoNew: function (pre) { if (!(sees('drift') && canDo('drift'))) return; fdLoad().then(function (T) { if (T && T.aoNew) T.aoNew(pre); }); }, sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver, bTitle: bTitle, bCount: bCount,
+  function vhHost() { var h = lccHost(); return Object.assign(h, { mo: MO, tabs: function () { return vhTabs('lcc'); }, aoCan: function () { return sees('drift') && pageOn('dr') && canDo('drift'); }, aoNew: function (pre) { if (!(sees('drift') && canDo('drift'))) return; fdLoad().then(function (T) { if (T && T.aoNew) T.aoNew(pre); }); }, sheet: function (html, cls) { openSheet(html, cls); }, closeSheet: function () { closeSheet(); }, fmtDate: fmtDate, bldOver: bldOver, bTitle: bTitle, bCount: bCount,
     inspReady: function () { return inspReady() || Promise.resolve(); }, docsReady: function () { docsReady(); return docsP; }, bldProjects: function (b, id) { return b ? bldProjects(b) : []; }, rid: rid, btName: btName, changed: bldChanged, nb: nb, L: L, lccReady: function () { if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; }); return lccP || Promise.resolve(); },   /* the Excel writer lives in lcc.js – the list and the template of every import need it (the register's «Lista (Excel)» did nothing, 2026-12-05) */ bldImp: function (eid, what) { return impRun(bldImpSpec(eid), what, eid && eid !== '-' ? list('bld').filter(function (r) { return String(r.d.eid || '') === String(eid); }) : null); }, tid: function () { return S.tid; }, list: list, nameOf: nameOf, fullName: fullName, members: function () { return S.members || []; }, undo: undoToast,
     putQ: function (k, id, d) { return putRec(k, id, d, '', undefined, false, true); }, delQ: function (id) { return delRec(id, '', undefined, true); }, imp: function () { var me = this; if (!impP) impP = loadJs('/imp.js?v=' + BUILD).then(function () { return 0; }, function () { impP = null; }); return (impP || Promise.resolve()).then(function () { if (window.TeamImp) window.TeamImp.host(me); return window.TeamImp; }); } }); }   /* the top bar (search, teams, settings) like every page – live check 2026-12-03 */
   function lccMount(el) {
     if (!lccP) lccP = loadJs('/lcc-shell.js?v=' + BUILD).then(function () { return loadJs('/lcc.js?v=' + BUILD); }).then(function () { return 0; }, function () { lccP = null; });
-    el.innerHTML = '<p class="t-empty">' + L('Loading …', 'Laster …') + '</p>';
-    lccP && lccP.then(function () { if (window.TeamLcc && el.isConnected) { el.innerHTML = ''; window.TeamLcc.mount(el, lccHost()); } });
+    var ready = window.TeamLcc; el.innerHTML = ready ? '' : MO.skel();
+    lccP && lccP.then(function () { if (window.TeamLcc && el.isConnected) { el.innerHTML = ''; window.TeamLcc.mount(el, lccHost()); if (!ready) MO.arrive(el); } });
   }
   /* PDFs as files, like the befaring's (JP 2026-12-05 18:13 "just go with the pdf"): Vedlikehold's, Drift's and Kjøp og salg's reports go through the same
      maker as the befaring (FdvPdf.html: pages cut between rows, the team's colour band, the page number at the foot); LCC's report is already laid out
@@ -2636,12 +2734,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function gOfPid(pid) { if (!pid) return ''; var raw = ''; Object.keys(S.recs).some(function (id) { var r = S.recs[id]; if (!r || r.del || r.k !== 'dcp' || !r.d || !r.d.p || r.d.p.id !== pid) return false; raw = r.d.key === 'dctl' && r.d.p.krav ? r.d.p.krav : r.d.p.id; return true; }); return gOfRaw(raw); }
   /* a file's pieces are read, locked and sent by a worker, off the page's thread (JP 2026-11-27 "runs in the background first, then just
      shows up"); if the worker can't start or can't take the key, the page does it itself as before */
-  var UPW = null, UPWN = 0, UPWQ = {};
-  function upWorker() { if (UPW === false) return null; if (UPW) return UPW; try { UPW = new Worker('/up-worker.js?v=' + BUILD); UPW.onmessage = function (ev) { var m = ev.data || {}, q = UPWQ[m.id]; if (!q) return; delete UPWQ[m.id]; q(m); }; UPW.onerror = function () { var all = UPWQ; UPWQ = {}; UPW = false; Object.keys(all).forEach(function (k) { all[k]({ fail: 'worker' }); }); }; } catch (x) { UPW = false; } return UPW || null; }
-  function sendChunksW(file, g, e, fid) {
+  var UPW = null, UPWN = 0, UPWQ = {}, UPWP = {};
+  function upWorker() { if (UPW === false) return null; if (UPW) return UPW; try { UPW = new Worker('/up-worker.js?v=' + BUILD); UPW.onmessage = function (ev) { var m = ev.data || {}; if (m.prog) { var pf = UPWP[m.id]; if (pf) pf(m.prog, m.n); return; } var q = UPWQ[m.id]; if (!q) return; delete UPWP[m.id]; delete UPWQ[m.id]; q(m); }; UPW.onerror = function () { var all = UPWQ; UPWQ = {}; UPW = false; Object.keys(all).forEach(function (k) { all[k]({ fail: 'worker' }); }); }; } catch (x) { UPW = false; } return UPW || null; }
+  function sendChunksW(file, g, e, fid, onProg) {
     var w = upWorker(); if (!w) return Promise.resolve(null);
     return new Promise(function (res, rej) {
-      var id = ++UPWN; UPWQ[id] = function (m) {
+      var id = ++UPWN; if (onProg) UPWP[id] = onProg; UPWQ[id] = function (m) {
         if (m.ok) return res({ fid: fid, n: m.n, e: e });
         if (m.fail) return res(null);   /* the worker couldn't: the page does it */
         if (m.offline) { var eo = new Error('offline'); eo.offline = true; authProbe(); return rej(eo); }
@@ -2651,15 +2749,63 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     });
   }
   async function sendChunks(file, g) {
+    var it = upItem(file);
+    try { var r = await sendChunks0(file, g, function (i, n) { upProg(it, i, n); }); upEnd(it, true); return r; }
+    catch (x) { upEnd(it, false); throw x; }
+  }
+  async function sendChunks0(file, g, onProg) {
     var e = S.me.team.epoch, fid = hexId(16), n = Math.max(1, Math.ceil(file.size / CHUNK));
-    var wr = await sendChunksW(file, g, e, fid); if (wr) return wr;
+    var wr = await sendChunksW(file, g, e, fid, onProg); if (wr) return wr;
     for (var i = 0; i < n; i++) {
       var part = new Uint8Array(await file.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer()), iv = rnd(12);
       var ct = await C.encrypt({ name: 'AES-GCM', iv: iv, additionalData: TE.encode(fid + '|' + i + '|' + e) }, S.keys[e], part);
       await api('fchunk', { method: 'PUT', body: g ? { fid: fid, n: i, iv: b64(iv), ct: b64(ct), g: g } : { fid: fid, n: i, iv: b64(iv), ct: b64(ct) } });
+      if (n > 1 && onProg) onProg(i + 1, n);
     }
     return { fid: fid, n: n, e: e };
   }
+  /* ---------- the upload tray (JP 2026-12-07 – the part of the motion preview he liked): every file Team sends, from any page, shows in one small
+     panel – a ring per file that fills from the pieces actually sent (a one-piece file creeps on by its size and closes when the server has it),
+     a tick when it is there, and one line for the whole that fills smoothly. It shows only what has happened; nothing waits for it. ---------- */
+  var UPT = { list: [], el: null, hideT: 0, n: 0, hide: false };
+  var RINGC = 62.83;
+  function upKind(f) { var n = String(f.name || ''), x = (n.match(/\.([a-z0-9]{2,4})$/i) || [])[1]; return x ? x.toUpperCase().slice(0, 4) : /^image\//.test(f.type || '') ? 'JPG' : /pdf/.test(f.type || '') ? 'PDF' : L('FILE', 'FIL'); }
+  function upItem(f) { var it = { id: ++UPT.n, name: String(f.name || (/^image\//.test(f.type || '') ? L('Photo', 'Bilde') : L('File', 'Fil'))), kind: upKind(f), size: f.size || 0, p: 0, st: 'go' };
+    UPT.list = UPT.list.filter(function (x) { return x.st === 'go' || UPT.el; }); UPT.list.push(it); clearTimeout(UPT.hideT); UPT.hide = false; upDraw(); return it; }
+  function upRow(it) { var est = Math.min(8, Math.max(.6, it.size / 7e5)).toFixed(2);
+    return '<li data-up="' + it.id + '"><span class="t-uptk">' + esc(it.kind) + '</span><span class="t-uptn">' + esc(it.name) + '</span><span class="t-uptr">' + (it.st === 'ok' ? upTick() : it.st === 'bad' ? '<span class="t-uptbad" title="' + esc(L('Not sent', 'Ikke sendt')) + '">!</span>' :
+      '<svg class="t-ring' + (Math.ceil(it.size / CHUNK) <= 1 ? ' creep' : '') + '" viewBox="0 0 24 24" style="--est:' + est + 's"><circle class="bg" cx="12" cy="12" r="10"/><circle class="fg" cx="12" cy="12" r="10" style="stroke-dashoffset:' + (RINGC * (1 - it.p)).toFixed(1) + '"/></svg>') + '</span></li>'; }
+  function upTick() { return '<span class="t-upttick"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>'; }
+  function upHead() { var L0 = UPT.list, go = L0.filter(function (x) { return x.st === 'go'; }).length, bad = L0.filter(function (x) { return x.st === 'bad'; }).length, n = L0.length;
+    var sz = L0.reduce(function (a, x) { return a + Math.max(1, x.size); }, 0), dn = L0.reduce(function (a, x) { return a + Math.max(1, x.size) * (x.st === 'go' ? x.p : 1); }, 0), p = sz ? dn / sz : 0;
+    var t = go ? L('Uploading {a} of {n}', 'Laster opp {a} av {n}').replace('{a}', n - go + 1 > n ? n : n - go + 1).replace('{n}', n) : bad ? (bad === 1 ? L('1 file was not sent', '1 fil ble ikke sendt') : L('{n} files were not sent', '{n} filer ble ikke sendt').replace('{n}', bad)) : (n === 1 ? L('1 file uploaded', '1 fil lastet opp') : L('{n} files uploaded', '{n} filer lastet opp').replace('{n}', n));
+    return { t: t, p: go ? p : 1, go: go, bad: bad }; }
+  function upDraw() {
+    if (!UPT.el) { var el = document.createElement('div'); el.className = 't-upt'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="t-upth"><b class="t-uptt"></b><span class="t-uptp tnum"></span><button type="button" class="t-uptx" aria-label="' + esc(L('Hide', 'Skjul')) + '">' + ic('x') + '</button></div><div class="t-uptbar"><i></i></div><ul class="t-uptl"></ul><p class="t-uptmore"></p>';
+      el.querySelector('.t-uptx').addEventListener('click', function () { upHide(true); });
+      document.body.appendChild(el); UPT.el = el; MO.run(el, [{ opacity: 0, transform: 'translateY(16px) scale(.98)' }, { opacity: 1, transform: 'none' }], { d: 420, dir: 'in', force: true }); }
+    var show = UPT.list.slice(-5), ul = UPT.el.querySelector('.t-uptl'), have = {};
+    [].forEach.call(ul.children, function (li) { have[li.dataset.up] = li; });
+    show.forEach(function (it) { if (!have[it.id]) { ul.insertAdjacentHTML('beforeend', upRow(it)); var li = ul.lastElementChild; MO.run(li, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { d: 320, dir: 'in' });
+      var cr = li.querySelector('.t-ring.creep .fg'); if (cr) requestAnimationFrame(function () { requestAnimationFrame(function () { if (it.st === 'go' && it.p === 0) cr.style.strokeDashoffset = (RINGC * .28).toFixed(1); }); }); } });   /* a one-piece file creeps towards 72 % by its size, then closes when the server has it */
+    [].forEach.call(ul.children, function (li) { if (!show.some(function (it) { return String(it.id) === li.dataset.up; })) li.remove(); });
+    var more = UPT.list.length - show.length; UPT.el.querySelector('.t-uptmore').textContent = more > 0 ? L('and {n} more', 'og {n} til').replace('{n}', more) : '';
+    upTotal(); }
+  function upPaint(it) { var li = UPT.el && UPT.el.querySelector('[data-up="' + it.id + '"]'); if (!li) return; var fg = li.querySelector('.fg'); if (fg && it.st === 'go') { var r = li.querySelector('.t-ring'); if (r && it.p > 0) r.classList.remove('creep'); fg.style.strokeDashoffset = (RINGC * (1 - it.p)).toFixed(1); } }
+  function upTotal() { if (!UPT.el) return; var h = upHead(); UPT.el.querySelector('.t-uptt').textContent = h.t; UPT.el.querySelector('.t-uptp').textContent = h.go ? Math.round(h.p * 100) + ' %' : '';
+    UPT.el.querySelector('.t-uptbar i').style.transform = 'scaleX(' + h.p.toFixed(3) + ')'; UPT.el.classList.toggle('go', !!h.go); UPT.el.classList.toggle('bad', !h.go && !!h.bad);
+    clearTimeout(UPT.hideT); if (!h.go) UPT.hideT = setTimeout(function () { if (UPT.el && !UPT.el.matches(':hover')) upHide(); }, h.bad ? 9000 : 2600); }
+  function upProg(it, i, n) { it.p = n ? Math.min(.98, i / n) : 0; upPaint(it); upTotal(); }
+  function upEnd(it, ok) { it.st = ok ? 'ok' : 'bad'; it.p = ok ? 1 : it.p; var li = UPT.el && UPT.el.querySelector('[data-up="' + it.id + '"]');
+    if (li) { var fg = li.querySelector('.fg'), r = li.querySelector('.t-uptr'), swap = function () { if (!li.isConnected) return; r.innerHTML = ok ? upTick() : '<span class="t-uptbad" title="' + esc(L('Not sent', 'Ikke sendt')) + '">!</span>';
+        var tk = r.firstElementChild; MO.run(tk, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], { d: 380, dir: 'in' }); };
+      if (ok && fg && !MO.off()) { var ring = li.querySelector('.t-ring'); if (ring) ring.classList.remove('creep'); fg.style.strokeDashoffset = '0'; setTimeout(swap, 220); } else swap(); }
+    upTotal(); }
+  function upHide(now) { var el = UPT.el; if (!el) return; UPT.el = null; UPT.list = UPT.list.filter(function (x) { return x.st === 'go'; }); clearTimeout(UPT.hideT);
+    MO.run(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { d: 220, e: MO.OUT, dir: 'out', force: true }).then(function () { el.remove(); });
+    if (UPT.list.length) upDraw(); }
+  window.__teamUpTray = function () { return UPT; };   /* tests */
   async function sendFile(file, pid) {
     if (file.size > FMAX) { toast(L('Too big (over 55 MB): ', 'For stor (over 55 MB): ') + file.name); return false; }
     var g = gOfPid(pid), c = await sendChunks(file, g), fid = c.fid, n = c.n, e = c.e;
@@ -3085,12 +3231,35 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     if (invN === null) { var lb = t.closest('label'), nm = lb ? String((lb.firstChild && lb.firstChild.nodeType === 3 ? lb.firstChild.textContent : lb.textContent) || '').replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim().slice(0, 40) : (t.getAttribute('aria-label') || t.placeholder || ''); invN = nm;
       clearTimeout(invT); invT = setTimeout(function () { toast(invN ? L('Fill in: ', 'Fyll ut: ') + invN : L('Fill in the marked field', 'Fyll ut det merkede feltet')); invN = null; }, 0); }
     t.classList.add('t-inv'); var off = function () { t.classList.remove('t-inv'); t.removeEventListener('input', off); t.removeEventListener('change', off); }; t.addEventListener('input', off); t.addEventListener('change', off); }, true);
+  /* motion for sheets (2026-12-07): on a phone the page behind steps back a little (each part of the page scales towards the top of the screen –
+     the bottom menu stays put) and the sheet is dragged down from its handle to close; on a PC a sheet opened from a row grows out of that row */
+  var PHONE = function () { return innerWidth < 700; };
+  function stepBack(on) { var de = document.documentElement; if (!on) { de.classList.remove('mo-back'); return; }
+    if (!PHONE() || MO.off() || MO.lite()) return;
+    [].forEach.call($app.children, function (c) { if (c.matches('nav.t-tabs') || getComputedStyle(c).position === 'fixed') return; var b = c.getBoundingClientRect(); c.classList.add('mo-bk'); c.style.transformOrigin = (innerWidth / 2 - b.left) + 'px ' + (60 - b.top) + 'px'; });
+    requestAnimationFrame(function () { de.classList.add('mo-back'); MO.sample(460); }); }
+  var LASTROW = { el: null, t: 0 };
+  document.addEventListener('pointerdown', function (e) { var r = e.target.closest && e.target.closest('li, .fd-tr, .vh-row, .t-row, .t-card, .t-frow'); if (r && !r.closest('.t-sheetbg, nav')) LASTROW = { el: r, t: Date.now() }; }, true);
+  function sheetMotion(bg) { var sh = bg.firstElementChild; if (!sh) return;
+    if (PHONE()) { stepBack(true); dragClose(bg, sh); return; }
+    var r = LASTROW.el; if (!r || Date.now() - LASTROW.t > 900 || !r.isConnected || MO.off() || MO.busy() || MO.lite()) return;
+    /* the sheet starts a little towards the row, a little smaller, and settles in the middle */
+    requestAnimationFrame(function () { var a = r.getBoundingClientRect(), b = sh.getBoundingClientRect(), z = MO.zoom(); if (!a.height || !b.height) return;
+      var dx = ((a.left + a.width / 2) - (b.left + b.width / 2)) / z * .35, dy = ((a.top + a.height / 2) - (b.top + b.height / 2)) / z * .35;
+      sh.style.animation = 'none'; MO.run(sh, [{ opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 420, dir: 'in' }).then(function () { sh.style.animation = ''; }); }); }
+  function dragClose(bg, sh) { var g = sh.querySelector('.t-grab'); if (!g) return; var y0 = null, dy = 0, t0 = 0;
+    var move = function (e) { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sh.style.animation = 'none'; sh.style.transform = 'translateY(' + dy + 'px)'; bg.style.background = 'rgba(10, 10, 30, ' + (.42 * Math.max(0, 1 - dy / sh.offsetHeight)).toFixed(3) + ')'; };
+    var up = function () { if (y0 == null) return; y0 = null; var fast = dy > 40 && Date.now() - t0 < 250;
+      if (dy > sh.offsetHeight * .3 || fast) { if (S.sheet === bg) closeSheet(); else bg.remove(); return; }
+      var from = dy; dy = 0; sh.style.transform = ''; bg.style.background = ''; MO.run(sh, [{ transform: 'translateY(' + from + 'px)' }, { transform: 'none' }], { d: 380, force: true }); };
+    g.addEventListener('pointerdown', function (e) { y0 = e.clientY; dy = 0; t0 = Date.now(); try { g.setPointerCapture(e.pointerId); } catch (x) {} });
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); }
   function openSheet(html, cls) {
     var fromSet = cls !== 'set' && !!(S.sheet && (S.sheet.querySelector('.t-settabs') || S.sheet.__ret));   /* opened from Settings (a person, an invite): closing it goes back there */
     closeSheet(true);
     if (cls !== 'set' && html.indexOf('t-shx') < 0) html = '<button type="button" class="t-shx" data-act="close" aria-label="' + L('Close', 'Lukk') + '">' + ic('x') + '</button>' + html;   /* the Befaring forms get a ✕ (live check 2026-12-01: only Esc closed them) */
-    var bg = document.createElement('div'); bg.className = 't-sheetbg'; bg.innerHTML = '<div class="t-sheet' + (cls ? ' t-sheet-' + cls : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
-    document.body.appendChild(bg); S.sheet = bg; bg.__ret = fromSet;
+    var bg = document.createElement('div'); bg.className = 't-sheetbg'; bg.innerHTML = '<div class="t-sheet' + (cls ? ' t-sheet-' + cls : '') + '" role="dialog" aria-modal="true"><div class="t-grab" aria-hidden="true"></div>' + html + '</div>';
+    document.body.appendChild(bg); S.sheet = bg; bg.__ret = fromSet; sheetMotion(bg);
     var f = bg.querySelector('input:not([readonly]), select'); if (f && cls !== 'set' && !/Mobi/.test(navigator.userAgent)) f.focus();   /* Settings never puts the cursor in a field by itself (live check 2026-12-01: Roller opened in a role's name) */
   }
   /* your teams: each one is separate – switching opens it (unlocked once per device, like the first) */
@@ -3102,7 +3271,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }).join('') + '</ul>' + (S.me.isOwner ? '<button class="t-btn wide" type="button" data-act="newTeam">' + ic('plus') + ' ' + L('New team', 'Nytt team') + '</button>' : '') +
       '<button class="t-btn ghost wide" type="button" data-act="close">' + L('Close', 'Lukk') + '</button>');
   }
-  function closeSheet(keep) { if (S.sheet) { var ret = S.sheet.__ret; S.sheet.remove(); S.sheet = null; if (!keep && ret) return settingsSheet(); if (!keep && S.stale) draw(); } }
+  function closeSheet(keep) { if (S.sheet) { var ret = S.sheet.__ret; S.sheet.remove(); S.sheet = null; stepBack(false); if (!keep && ret) return settingsSheet(); if (!keep && S.stale) draw(); } }
 
   /* ---------- one place for clicks and forms ---------- */
   document.addEventListener('click', async function (e) {

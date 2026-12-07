@@ -336,7 +336,7 @@ select[multiple] { background-image: none; padding-right: 14px; }
 @keyframes t-view-in { from { opacity: 0; } }
 /* smoother (JP 2026-11-27 12:43): the same timing as Documentation's popups */
 .t-sheetbg, .t-edov { animation: t-ov-in .24s cubic-bezier(.2, .6, .3, 1) both; }
-.t-sheetbg > .t-sheet, .t-edov > .t-edsheet { animation: t-sh-in .34s cubic-bezier(.16, 1, .3, 1) both; }
+.t-sheetbg > .t-sheet, .t-edov > .t-edsheet { animation: t-sh-in .38s var(--spr, cubic-bezier(.16, 1, .3, 1)) both; }   /* the one spring (motion, 2026-12-07) */
 #app.t-enter > :not(.t-tabs) { animation: t-view-in .26s cubic-bezier(.2, .6, .3, 1) both; }
 .ov-still, .ov-still > * { animation: none !important; }
 .ov-wait, .ov-wait > * { animation-play-state: paused !important; }
@@ -686,7 +686,7 @@ html .dc-pvtabs [aria-selected="true"] { border-color: var(--acc); }   /* tabs t
 .t-ienter-f { animation: t-ienter-f .22s ease-out; }
 .t-ienter-b { animation: t-ienter-b .22s ease-out; }
 @keyframes t-imenu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
-.t-insp2 .dc-addlist:not([hidden]) { animation: t-imenu-in .16s ease-out; transform-origin: top right; }
+.t-insp2 .dc-addlist:not([hidden]) { animation: t-imenu-in .24s var(--spr, ease-out); transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) { .t-ienter-f, .t-ienter-b, .t-insp2 .dc-addlist:not([hidden]) { animation: none; } }
 html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-addlist { animation: none !important; }
 .t-inspc .t-inspcc { margin-top: 8px; }
@@ -835,7 +835,7 @@ html.t-still .t-ienter-f, html.t-still .t-ienter-b, html.t-still .t-insp2 .dc-ad
 .t-ipanel .t-ipdone { flex: none; width: 100%; }
 @media (max-width: 699px) { .t-ipanel { inset: auto 0 0 0; margin: 0; width: 100%; height: calc(var(--tvh, 1vh) * 94); border-radius: 20px 20px 0 0; padding: 16px 14px calc(env(safe-area-inset-bottom) + 14px); } }
 .t-ipanbg.t-ipanin { animation: t-ov-in .24s cubic-bezier(.2, .6, .3, 1) both; }
-.t-ipanel.t-ipanin { animation: t-sh-in .34s cubic-bezier(.16, 1, .3, 1) both; }
+.t-ipanel.t-ipanin { animation: t-sh-in .38s var(--spr, cubic-bezier(.16, 1, .3, 1)) both; }
 @media (prefers-reduced-motion: reduce) { .t-ipanbg.t-ipanin, .t-ipanel.t-ipanin { animation: none; } }
 html.t-still .t-ipanbg, html.t-still .t-ipanel { animation: none !important; }
 
@@ -1154,7 +1154,8 @@ html.tz-wide .t-sheet.t-phsh { max-width: min(1100px, 92vw); } html.tz-wide .t-p
 .t-bkpop, .t-bkmenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 12; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(42, 40, 89, .18); animation: tbkin .14s ease; text-align: left; }
 .t-bkpop { width: 380px; max-width: calc(100vw - 32px); padding: 10px; }
 .t-bkmenu { left: auto; right: 0; min-width: 240px; padding: 6px; }
-@keyframes tbkin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes tbkin { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+.t-bkpop, .t-bkmenu, .fd-pop { animation-duration: .24s !important; animation-timing-function: var(--spr, ease) !important; }
 html.t-still .t-bkpop, html.t-still .t-bkmenu { animation: none; }
 @media (prefers-reduced-motion: reduce) { .t-bkpop, .t-bkmenu { animation: none; } }
 .t-bkq, .t-bgsrch { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--card); }
@@ -2109,3 +2110,80 @@ span.fd-lc { cursor: default; min-width: 24px; height: 22px; font-size: 12px; }
 @media (min-width: 1000px) { .t-sheet.t-sheet-set { max-width: min(1180px, 94vw); width: min(1180px, 94vw); } .t-setw { grid-template-columns: 196px minmax(0, 1fr); gap: 28px; } .t-setnav .t-settab { min-height: 38px; } }
 html.tz-wide .t-sheet.t-sheet-set { max-width: min(1180px, 94vw); width: min(1180px, 94vw); }
 html.tz-wide .t-setw { grid-template-columns: 196px minmax(0, 1fr); gap: 28px; }
+
+/* ---------- motion (JP 2026-12-07, preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
+   One spring (--spr, set by app.js from a real spring curve), only transform and opacity, short distances. app.js's MO runs the rest:
+   it skips motion when Team is busy, and a device that drops frames gets plain fades (html.mo-lite). */
+:root { --spr: cubic-bezier(.2, .9, .3, 1); }
+/* the line under page tabs slides to the chosen tab (it is the tab's own underline until MO has placed it) */
+.t-ptabs { position: relative; }
+.t-ptabs > .mo-ind { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--acc-fill, var(--acc)); transform-origin: 0 0; pointer-events: none; border-radius: 2px 2px 0 0; }
+.t-ptabs.mo-i > [aria-selected="true"] { border-bottom-color: transparent; }
+/* calm placeholders in the page's shape while a part of Team loads the first time */
+.mo-skel { display: grid; gap: 12px; padding: 4px 0 16px; }
+.mo-sk { display: block; border-radius: 12px; background: var(--line); animation: mo-pulse 1.4s ease-in-out infinite alternate; }
+.mo-sk:nth-child(even) { animation-delay: .18s; }
+.mo-skt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 699px) { .mo-skt { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@keyframes mo-pulse { from { opacity: .45; } to { opacity: .9; } }
+/* a removed row slides out (a copy made by MO.keep) */
+.mo-ghost > * { pointer-events: none; }
+/* the phone's sheets: up from the bottom on the spring, down when closed or dragged; the page behind steps back a little */
+.t-grab { display: none; }
+@media (max-width: 699px) {
+  .t-sheetbg > .t-sheet { animation: mo-sh-up .46s var(--spr) both; touch-action: pan-y; }
+  .t-sheetbg.ov-ghost > .t-sheet { animation: mo-sh-down .24s cubic-bezier(.4, 0, 1, 1) both !important; }
+  .t-sheetbg { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 10, 30, .42); }   /* no blur under a moving sheet – it would be redrawn every frame */
+  .t-grab { display: block; flex: none; width: 100%; height: 22px; margin: -14px 0 -6px; touch-action: none; cursor: grab; position: relative; }
+  .t-grab::before { content: ""; position: absolute; left: 50%; top: 8px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
+  html.mo-back #app > .mo-bk { transform: translateY(8px) scale(.95); }
+  #app > .mo-bk { transition: transform .46s var(--spr); }
+}
+@keyframes mo-sh-up { from { transform: translateY(100%); } }
+@keyframes mo-sh-down { to { transform: translateY(100%); } }
+/* fades only on a device that dropped frames; nothing at all with reduced motion or under tests */
+html.mo-lite .t-sheetbg > .t-sheet, html.mo-lite .t-edov > .t-edsheet, html.mo-lite .t-ipanel.t-ipanin { animation-name: t-ov-in !important; animation-duration: .16s !important; }
+html.mo-lite #app > .mo-bk { transform: none !important; }
+html.t-still .mo-sk, html.t-still #app > .mo-bk { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .mo-sk, .t-sheetbg > .t-sheet, #app > .mo-bk { animation: none !important; transition: none !important; } html.mo-back #app > .mo-bk { transform: none; } }
+/* a page opened from a row: the row grows into the page (view transition; app.js names the row and the page 'mo-row') */
+::view-transition-group(mo-row) { animation-duration: .42s; animation-timing-function: var(--spr); }
+::view-transition-old(mo-row), ::view-transition-new(mo-row) { animation-duration: .26s; height: 100%; object-fit: cover; object-position: top; }
+::view-transition-old(root) { animation: mo-vt-out .2s ease both; }
+::view-transition-new(root) { animation: mo-vt-in .36s var(--spr) both; }
+@keyframes mo-vt-out { to { opacity: 0; } }
+@keyframes mo-vt-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* the upload tray (2026-12-07): every file Team sends, one small panel – a ring per file, a tick when it is there, one line for the whole */
+.t-upt { position: fixed; right: 16px; bottom: 16px; z-index: 9; width: 340px; max-width: calc(100vw - 24px); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(42, 40, 89, .18); padding: 12px 14px 10px; }
+.t-upth { display: flex; align-items: center; gap: 8px; }
+.t-uptt { flex: 1; font-size: 14px; }
+.t-uptp { font-size: 13px; color: var(--muted); }
+.t-uptx { border: 0; background: none; color: var(--muted); width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; cursor: pointer; margin: -6px -8px -6px 0; }
+.t-uptx:hover { background: var(--card2); color: var(--ink); }
+.t-uptx svg { width: 16px; height: 16px; }
+.t-uptbar { height: 4px; border-radius: 2px; background: var(--line); margin: 8px 0 6px; overflow: hidden; }
+.t-uptbar i { display: block; height: 100%; background: var(--acc-fill, var(--acc)); border-radius: 2px; transform-origin: 0 50%; transform: scaleX(0); transition: transform .45s var(--spr); }
+.t-upt.bad .t-uptbar i { background: var(--bad); }
+.t-uptl { list-style: none; margin: 0; padding: 0; }
+.t-uptl li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+.t-uptl li + li { border-top: 1px solid var(--line); }
+.t-uptk { flex: none; width: 34px; height: 24px; border-radius: 6px; background: var(--card2); color: var(--acc); font-size: 12px; font-weight: 700; display: grid; place-items: center; letter-spacing: -.02em; }
+.t-uptn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-uptr { flex: none; width: 24px; height: 24px; display: grid; place-items: center; }
+.t-ring { width: 24px; height: 24px; transform: rotate(-90deg); }
+.t-ring circle { fill: none; stroke-width: 2.5; }
+.t-ring .bg { stroke: var(--line); }
+.t-ring .fg { stroke: var(--acc-fill, var(--acc)); stroke-linecap: round; stroke-dasharray: 62.83; transition: stroke-dashoffset .3s ease; }
+.t-ring.creep .fg { transition: stroke-dashoffset var(--est, 2s) cubic-bezier(.1, .6, .3, 1); }
+.t-upttick { width: 22px; height: 22px; border-radius: 50%; background: var(--ok-soft, rgba(47, 138, 87, .16)); display: grid; place-items: center; }
+.t-upttick svg { width: 14px; height: 14px; fill: none; stroke: var(--ok, #2f8a57); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.t-uptbad { width: 22px; height: 22px; border-radius: 50%; background: var(--bad-soft); color: var(--bad); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+.t-uptmore { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.t-uptmore:empty { display: none; }
+@media (max-width: 699px) { .t-upt { left: 12px; right: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); } }
+body:has(.t-cam) .t-upt { display: none; }
+html.t-still .t-upt { pointer-events: none; }   /* tests click straight through it */   /* the befaring's camera bar counts its own photos */
+/* Documentation's own line «Sharing n files with the team …» stays for screen readers – the tray shows it */
+.dc-sharing { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .t-uptbar i, .t-ring .fg { transition: none !important; } }

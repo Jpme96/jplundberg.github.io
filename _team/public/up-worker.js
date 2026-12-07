@@ -16,6 +16,7 @@ self.onmessage = async function (e) {
       try { r = await fetch('/api/fchunk', { method: 'PUT', headers: { 'x-team': '1', 'x-tid': m.tid, 'content-type': 'application/json' }, credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(body) }); }
       catch (x) { self.postMessage({ id: id, offline: true }); return; }
       if (!r.ok) { var j = {}; try { j = await r.json(); } catch (x) {} self.postMessage({ id: id, status: r.status, error: j.error || ('HTTP ' + r.status), data: j }); return; }
+      if (n > 1) self.postMessage({ id: id, prog: i + 1, n: n });   /* the upload tray fills each file's ring from these (2026-12-07) */
     }
     self.postMessage({ id: id, ok: true, n: n });
   } catch (x) { self.postMessage({ id: id, fail: String((x && x.message) || x) }); }
