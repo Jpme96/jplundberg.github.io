@@ -152,19 +152,26 @@ const shot = async (pg, n) => { if (process.env.SHOT) await pg.screenshot({ path
   /* LCC in the work roles (JP 2026-12-03 12:29): Can read on LCC = look only; your roles from your other teams are offered */
   check((await api(own, 'myroles', 'PUT', { r: [{ n: 'Fra et annet team', lv: { lcc: 'read', docs: 'none' } }] })).s === 200, 'the owner keeps a role from another team in his own list');
   await own.evaluate(() => document.querySelector('[data-settab="roles"]').click());
-  check(await until(own, () => /Vedlikehold \(med LCC\) er åpent for teamet/.test((document.querySelector('.t-awrlcc') || {}).textContent || '')), 'the Roles card says who LCC is for');
-  check(await own.evaluate(() => [...document.querySelectorAll('.t-mx td')].some(td => /Lage og endre LCC/.test(td.textContent)) && [...document.querySelectorAll('.t-mx td')].some(td => /Slette bygg fra registeret/.test(td.textContent))), 'what each access role can do lists LCC and the buildings');
-  check(await until(own, () => [...document.querySelectorAll('[data-act=wrmine]')].some(b => /Fra et annet team/.test(b.textContent))), 'a role from his other teams is offered'); await shot(own, 'roles');
-  await own.evaluate(() => [...document.querySelectorAll('[data-act=wrmine]')].find(b => /Fra et annet team/.test(b.textContent)).click());
-  check(await until(own, () => [...document.querySelectorAll('[data-wrn]')].some(i => i.value === 'Fra et annet team') && !document.querySelector('[data-act=wrmine]')), 'one tap adds it here, with its levels');
-  check(await own.evaluate(() => [...document.querySelectorAll('.t-agh, .t-agm')].some(e => e.textContent.trim() === 'Vedlikehold') && [...document.querySelectorAll('select[data-wrl$=":lcc"]')].some(x => x.value === 'read')), 'the work role has an LCC column, at Can read');
-  /* in a narrow card every level says which area it is (JP 2026-12-04 13:49) */
-  check(await own.evaluate(async () => { const c = document.querySelector('.t-acard[data-accr]'); if (!c) return false; const w0 = c.style.width; c.style.width = '560px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const ok = getComputedStyle(c.querySelector('.t-arhead')).display === 'none' && [...c.querySelectorAll('.t-acell .t-agm')].every(e => getComputedStyle(e).display !== 'none' && e.textContent.trim()); c.style.width = w0; return ok; }), 'a narrow Roles card labels every level and hides the header row');
-  await own.select('select[data-wrp="kari@y.no"]', await own.evaluate(() => [...document.querySelectorAll('select[data-wrp="kari@y.no"] option')].find(o => /Fra et annet team/.test(o.textContent)).value));
-  await own.evaluate(() => { const r = [...document.querySelectorAll('[data-wrn]')].find(i => i.value === 'Fra et annet team').closest('.t-arow'); r.querySelector('[data-wrn]').value = 'Leser LCC'; r.querySelector('[data-wrn]').dispatchEvent(new Event('change', { bubbles: true })); });
+  check(await until(own, () => /er åpne for teamet/.test((document.querySelector('.t-glcc') || {}).textContent || '')), 'Roller says the plan, Utvikling and the register are open');
+  check(await own.evaluate(() => [...document.querySelectorAll('.t-mx td')].some(td => /Lage og endre LCC/.test(td.textContent)) && [...document.querySelectorAll('.t-mx td')].some(td => /Slette bygg fra registeret/.test(td.textContent))), 'what each level can do lists LCC and the buildings');
+  check(await until(own, () => [...document.querySelectorAll('[data-act=acctmine]')].some(b => /Fra et annet team/.test(b.textContent))), 'a role from his other teams is offered as a template'); await shot(own, 'roles');
+  await own.evaluate(() => [...document.querySelectorAll('[data-act=acctmine]')].find(b => /Fra et annet team/.test(b.textContent)).click());
+  check(await until(own, () => [...document.querySelectorAll('[data-act=acct]')].some(b => /Fra et annet team/.test(b.textContent)) && !document.querySelector('[data-act=acctmine]')), 'one tap adds it here as a template');
+  /* the template: renamed, LCC Se, Dokumentasjon Ingen (its levels from the other team) */
+  await own.evaluate(() => [...document.querySelectorAll('[data-act=acct]')].find(b => /Fra et annet team/.test(b.textContent)).click());
+  await until(own, () => !!document.querySelector('[data-gtn]'));
+  check(await own.evaluate(() => { const on = s => (document.querySelector('[data-gl="' + s + '"][aria-pressed="true"]') || {}).dataset; return on('ut') && on('ut').glv === 'read' && on('docs') && on('docs').glv === 'none'; }), 'the template has Utvikling on Se and Dokumentasjon on Ingen');
+  await own.evaluate(() => { const i = document.querySelector('[data-gtn]'); i.value = 'Leser LCC'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  /* in a narrow card each area's choices go under its name (JP 2026-12-04 13:49: every level says which area it is) */
+  check(await own.evaluate(async () => { const c = document.querySelector('.t-ged').closest('.t-acard'), w0 = c.style.width; c.style.width = '520px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const g = getComputedStyle(c.querySelector('.t-garh')).gridTemplateColumns.split(' ').length; c.style.width = w0; return g === 1; }), 'a narrow Roles card puts the levels under the area’s name');
+  await own.evaluate(() => document.querySelector('[data-act=accback]').click());
+  await until(own, () => !!document.querySelector('[data-act=accp][data-email="kari@y.no"]')); await own.evaluate(() => document.querySelector('[data-act=accp][data-email="kari@y.no"]').click());
+  await until(own, () => !!document.querySelector('select[data-gtp="kari@y.no"]'));
+  await own.select('select[data-gtp="kari@y.no"]', await own.evaluate(() => [...document.querySelectorAll('select[data-gtp="kari@y.no"] option')].find(o => /Leser LCC/.test(o.textContent)).value));
+  check(await until(own, () => /Leser LCC/.test((document.querySelector('select[data-gtp="kari@y.no"] option:checked') || {}).textContent || '') && /ser .*(Utvikling|LCC)/.test(document.querySelector('.t-gsum').textContent)), 'Kari gets the template – the summary says she sees LCC');
   await own.evaluate(() => document.querySelector('[data-act=accsave]').click());
-  check(await (async () => { for (let i = 0; i < 40; i++) { const a = await api(own, 'access'); const r = (a.j.wr.r || []).find(x => x.n === 'Leser LCC'); if (r && r.lv.lcc === 'read' && a.j.wr.p['kari@y.no'] === r.id) return true; await sl(200); } return false; })(), 'saved: Kari has the role, LCC Can read');
+  check(await (async () => { for (let i = 0; i < 40; i++) { const a = await api(own, 'access'); const g = (a.j.gr || {})['kari@y.no']; if (g && g.n === 'Leser LCC' && g.a.ut === 'read') return true; await sl(200); } return false; })(), 'saved: Kari has the template, LCC Se');
   check(await (async () => { for (let i = 0; i < 40; i++) { const m = await api(own, 'myroles'); if ((m.j.r || []).some(x => x.n === 'Leser LCC' && x.lv.lcc === 'read')) return true; await sl(200); } return false; })(), 'and the team’s roles go into his own list for the other teams');
   await kari.reload(); await until(kari, () => !!document.querySelector('.t-tabs'), 20000); await kari.evaluate(() => { location.hash = '#lcc'; });
   check(await until(kari, () => !!document.querySelector('#lccRoot.lcx-ro') && getComputedStyle(document.querySelector('#nbBtn2, #nbBtn')).display === 'none', 20000), 'Can read on LCC: Kari only looks – no new building, nothing saved');

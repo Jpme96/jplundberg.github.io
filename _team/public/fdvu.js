@@ -19,7 +19,7 @@
   function recs() { return H.recs() || {}; }
   function rec(id) { var r = recs()[id]; return r && !r.del && r.d ? r : null; }
   function list(k) { return H.list(k); }
-  function can(a, own) { return H.canDo(a, own); }
+  function can(a, own) { return H.canDo(a, own, /^(drift|deldrift)$/.test(a) && CUR && CUR.tab === 'dr' ? 'dr.' + F.dt : /^(dd|deldd)$/.test(a) ? 'fo.ks' : undefined); }   /* the open tab's level in the grid (JP 2026-12-07) */
   function ed() { return can('drift'); }
 
   /* ---------- the buildings (the team's register) ---------- */

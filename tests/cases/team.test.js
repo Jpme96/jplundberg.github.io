@@ -60,7 +60,9 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   /* --- an invite for Kari --- */
   async function invite(role, ttl) {
     await own.goto(U + '#team'); await own.waitForSelector('[data-act=invite]'); await own.click('[data-act=invite]');
-    await own.waitForSelector('form[data-form=invite]'); await own.select('select[name=role]', role); if (ttl) await own.select('select[name=ttl]', ttl);
+    await own.waitForSelector('form[data-form=invite]'); if (ttl) await own.select('select[name=ttl]', ttl);
+    if (role === 'read') await own.evaluate(() => { for (const a of ['meet', 'act', 'fo', 'drift', 'vh', 'ut', 'docs']) document.querySelector('.t-invbody [data-gl="' + a + '"][data-glv="read"]').click(); });   /* the grid (2026-12-07): Se everywhere = Can read */
+    check(await own.evaluate(r => document.querySelector('form[data-form=invite] input[name=role]').value === r, role), 'the invite’s grid gives the role ' + role);
     await own.click('form[data-form=invite] button[type=submit]'); await own.waitForSelector('#invLink');
     return own.$eval('#invLink', e => e.value);
   }
@@ -246,7 +248,7 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   /* (2026-11-26) the access card is Settings → Roles, open there */
   await own.reload(); await own.waitForSelector('.t-tabs', { timeout: 20000 }); await own.goto(U + '#team'); await own.waitForSelector('[data-settab=roles]', { timeout: 20000 });
   await own.evaluate(() => document.querySelector('[data-settab=roles]').click()); await own.waitForSelector('.t-sheet details[data-accd]', { timeout: 10000 });
-  check(await own.evaluate(() => !!document.querySelector('.t-sheet [data-accr]') && !!document.querySelector('.t-sheet [data-accpeople]') && !document.querySelector('.t-sheet details[data-accd]').open), 'Settings → Roles: work roles and people first, the rules folded (JP 2026-12-01)');
+  check(await own.evaluate(() => !!document.querySelector('.t-sheet [data-acctp]') && !!document.querySelector('.t-sheet [data-accpeople]') && !document.querySelector('.t-sheet details[data-accd]').open), 'Settings → Roles: people and templates first, the rules folded (JP 2026-12-01, 2026-12-07)');
   await own.evaluate(() => document.querySelector('.t-sheet [data-act=close]').click());
   check(await own.evaluate(() => { const p = document.createElement('p'); p.className = 't-wait'; p.textContent = 'Team'; document.body.appendChild(p); const st = getComputedStyle(p), ok = st.position !== 'fixed' && st.borderTopStyle === 'none'; p.remove(); return ok; }), 'the loading word is plain text, not the orange "changes waiting" chip (JP 2026-11-19 21:04)');
   const sw = await own.evaluate(async () => { const el = window.__teamSwitch('Made-up Team'); const a = { on: !!document.getElementById('tSwitch'), ini: el.querySelector('b').textContent, letters: el.querySelectorAll('.t-sw-name span').length }; window.__teamSwitchDone(); await new Promise(r => setTimeout(r, 500)); a.gone = !document.getElementById('tSwitch'); return a; });
@@ -256,15 +258,16 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   check(th.theme === 'light' && th.acc === '#2a2859' && th.bg === '#f6f6f8' && th.ink === '#2a2859' && th.dark === 'dark' && th.acc2 === '#6fe9ff', 'Team\'s standard look: beige page, dark blue text and main colour; dark is a choice (JP 2026-12-02) ' + JSON.stringify(th));
   check(await own.evaluate(async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await new Promise(r => setTimeout(r, 100));   /* the box opened above is now in the page once */ const a = document.querySelector('.t-tabs'); window.dispatchEvent(new HashChangeEvent('hashchange')); await new Promise(r => setTimeout(r, 100)); return document.querySelector('.t-tabs') === a; }), 'a redraw with nothing new leaves the page alone – no stutter (JP 2026-11-17 21:35)');
   await own.goto(U + '#team'); await own.waitForSelector('[data-settab=roles]', { timeout: 20000 }); await own.evaluate(() => document.querySelector('[data-settab=roles]').click()); await own.waitForSelector('.t-sheet [data-act="accsave"]', { timeout: 10000 });
-  await own.evaluate(() => document.querySelector('[data-act=accpp][data-email="kari@y.no"]').click()); await own.waitForSelector('[data-accpp^="kari@y.no|"]', { timeout: 10000 });   /* a person's projects open on their row */
-  const ac0 = await own.evaluate(() => ({ boxes: document.querySelectorAll('[data-accm]').length, people: document.querySelectorAll('[data-acctr]').length, cells: document.querySelectorAll('[data-accpp]').length, save: document.querySelector('[data-act="accsave"]').disabled }));
-  check(ac0.boxes === 88 && ac0.people >= 1 && ac0.cells >= ac0.people && ac0.save, 'the access card: 22 actions × 4 roles (Drift and Forvaltning 2026-12-04) (LCC and buildings 2026-12-03) (befaringer 2026-11-30, own parts and places 2026-11-30), the projects of the person opened, Save off until something changes ' + JSON.stringify(ac0));
-  const kname = await kari.evaluate(() => DocHost.Fe.list('dctl')[0].name);
-  await own.evaluate(nm => { const li = [...document.querySelectorAll('.t-applist li')].find(x => x.querySelector('span').textContent === nm && x.querySelector('[data-accpp^="kari@y.no|"]')), s = li.querySelector('select'); s.value = 'none'; s.dispatchEvent(new Event('change', { bubbles: true })); }, kname); await sl(200);
+  const ac0 = await own.evaluate(() => ({ boxes: document.querySelectorAll('[data-accm]').length, people: document.querySelectorAll('[data-act=accp]').length, conv: !!document.querySelector('.t-gconv'), save: document.querySelector('[data-act="accsave"]').disabled }));
+  check(ac0.boxes === 88 && ac0.people >= 2 && ac0.save === !ac0.conv, 'Roller: 22 actions × 4 levels, a row per person – Save is on only while someone’s access from before waits to be saved ' + JSON.stringify(ac0));
+  await own.evaluate(() => document.querySelector('[data-act=accp][data-email="kari@y.no"]').click()); await own.waitForSelector('[data-gk="p:kari@y.no"]', { timeout: 10000 });   /* her grid */
+  check(await own.evaluate(() => /Kari/.test(document.querySelector('.t-gsum').textContent) && document.querySelectorAll('[data-gk="p:kari@y.no"] .t-gar').length === 7), 'a person: a plain summary and a row per area');
+  await own.evaluate(() => document.querySelector('[data-gk="p:kari@y.no"] [data-glim="1"]').click()); await sl(200);   /* only chosen projects – none chosen */
+  await own.evaluate(() => document.querySelector('[data-act=accback]').click()); await sl(200);
   await own.evaluate(() => { const c = document.querySelector('[data-accm="types:approve"]'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(200);
   await own.evaluate(() => document.querySelector('[data-act="accsave"]').click()); await sl(1500);
   const ac1 = await own.evaluate(() => fetch('/api/access', { headers: { 'x-team': '1' } }).then(r => r.json()));
-  check(ac1.m.types === 'approve' && Object.values(ac1.pp).some(o => Object.values(o).includes('none')), 'Save access stores the matrix and the project choice on the server ' + JSON.stringify(ac1).slice(0, 200));
+  check(ac1.m.types === 'approve' && ac1.gr['kari@y.no'] && ac1.gr['kari@y.no'].lim === 1 && !ac1.gr['kari@y.no'].pl.length, 'Save access stores the matrix and Kari’s grid – only chosen projects, none chosen ' + JSON.stringify(ac1).slice(0, 200));
   await word(own, 'Team access');
   /* Kari has no access to that project now: the server stops sending it to her */
   await kari.reload(); await kari.waitForSelector('.t-tabs'); await sl(1500);

@@ -2227,3 +2227,56 @@ html.t-still .t-upt { pointer-events: none; }   /* tests click straight through 
 /* Documentation's own line «Sharing n files with the team …» stays for screen readers – the tray shows it */
 .dc-sharing { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .t-uptbar i, .t-ring .fg { transition: none !important; } }
+/* Roller as one grid (JP 2026-12-07 21:02): a person's levels per area and tab, the plain summary and the menu they get – Team's tokens only */
+.t-acard, .t-invbody { container-type: inline-size; }
+.t-gconv { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--ink); font-size: 14px; }
+.t-gpeople { list-style: none; margin: 4px 0 0; padding: 0; }
+.t-gpeople li + li { border-top: 1px solid var(--line); }
+.t-gprow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 56px; padding: 10px 2px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.t-gprow:hover .t-gpw b { text-decoration: underline; }
+.t-gprow:not(:has(> .t-aini)) { grid-template-columns: minmax(0, 1fr) auto; }
+.t-gpw { display: grid; gap: 2px; min-width: 0; }
+.t-gpw > span { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.t-gpw b { font-size: 15px; }
+.t-gpw small { font-size: 13px; color: var(--muted); }
+.t-gpgo { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.t-atag-chk { background: var(--warn-soft); color: var(--ink); }
+.t-gback { display: block; margin: 0 0 8px; text-align: left; }
+.t-gph { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.t-gpn { display: grid; flex: 1; min-width: 160px; }
+.t-gpn b { font-size: 16px; }
+.t-gph .t-switch.t-gadm { flex: none; padding: 0; border: 0; }
+.t-gsum { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--ok-soft); color: var(--ink); font-size: 14px; }
+.t-gtpl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin-top: 12px; }
+.t-gtpl .t-lbl { min-width: 220px; margin: 0; }
+.t-gchk { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--ink); }
+.t-gtwo { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 18px; align-items: start; }
+.t-gar { padding: 10px 0; border-top: 1px solid var(--line); }
+.t-gar:first-child { padding-top: 2px; border-top: 0; }
+.t-garh { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.t-gan { display: grid; gap: 2px; justify-items: start; }
+.t-gan b { font-size: 15px; }
+.t-gex { min-height: 24px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.t-gseg { display: flex; flex-wrap: wrap; gap: 4px; }
+.t-gseg button { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.t-gseg button:hover { border-color: var(--acc); }
+.t-gseg button[aria-pressed="true"] { background: var(--acc-soft); border-color: var(--acc); font-weight: 600; }
+.t-gseg button[data-glv="none"][aria-pressed="true"] { background: var(--neutral-soft); border-color: var(--line); color: var(--muted); }
+.t-gmix { display: inline-block; margin: 0 0 6px; padding: 2px 9px; border-radius: 999px; background: var(--warn-soft); font-size: 12px; font-weight: 600; }
+.t-gtabs { display: grid; gap: 6px; margin: 8px 0 2px; padding: 4px 0 2px 12px; border-left: 2px solid var(--line); }
+.t-gtr { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px 12px; align-items: center; font-size: 14px; }
+.t-gsty { margin: 6px 0 0 152px; }
+.t-gprj { display: grid; gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.t-gpl { display: flex; flex-wrap: wrap; gap: 6px; }
+.t-gchip { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.t-gchip[aria-pressed="true"] { background: var(--acc-soft); border-color: var(--acc); font-weight: 600; }
+.t-glvh { margin: 12px 0 0; }
+.t-gmenu { padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.t-gmh { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.t-gmi { margin-bottom: 4px; padding: 6px 9px; border-radius: 8px; background: var(--card); font-size: 14px; font-weight: 500; }
+.t-gmi small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.t-gmi.off { background: none; color: var(--muted); font-weight: 400; text-decoration: line-through; }
+.t-gmenu-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding: 6px; }
+.t-gmenu-row .t-gmi { margin: 0; }
+.t-gmenu-row .t-gmi.off { display: none; }
+@container (max-width: 680px) { .t-gtwo, .t-garh, .t-gtr { grid-template-columns: minmax(0, 1fr); } .t-gsty { margin-left: 0; } .t-gseg button { padding: 0 9px; font-size: 13px; } }

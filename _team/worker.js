@@ -23,7 +23,37 @@ const AREA = a => /^(insp|delinsp|inspns)$/.test(a) ? 'insp' : 'docs';
 const AREAS = ['docs', 'insp', 'meet', 'act', 'lcc', 'drift', 'fo'], WLVN = ['none'].concat(WLV);
 const FDA = /^(drift|fo)$/;
 const LCCK = /^(bld|lcc|lpf)$/;   /* LCC and the building register: admins only until an admin opens them (acc.lcc = 'open') – the server enforces it */
-const areaK = (k, id) => /^(anl|ets|etu|avt|wko|enm)$/.test(k) || (k === 'cfg' && /^cfg(ettyp|life|avtyp|suppl|ennorm)$/.test(id || '')) ? 'drift' : k === 'dds' || k === 'kst' || (k === 'cfg' && id === 'cfgddmal') ? 'fo' : /^(lcc|lpf)$/.test(k) ? 'lcc' : k === 'bld' ? '-' : /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file|upl)$/.test(k) ? 'docs' : '-';
+/* roles as one grid (JP 2026-12-07 21:02, preview https://claude.ai/artifact/DbqebCpSuoHmsCgb6kGTbg): each person has a level per menu area and, where it is opened, per tab –
+   acc.gr[email] = { a: {area: lv}, t: {tab: lv}, n: the template's name, lim: 1 = only chosen projects (pl: groups) in Dokumentasjon and Befaringer }; acc.tp = the team's templates.
+   'own' (Styre) is admin inside that area only. Someone with no grid yet keeps the rules from before (roleIn's second half) – nothing changes until an admin saves. */
+const GLV = ['none', 'read', 'edit', 'approve', 'own'], GL2R = { none: 'none', read: 'read', edit: 'edit', approve: 'approve', own: 'admin' };
+const GT = { meet: [], act: [], fo: ['fo.reg', 'fo.lov', 'fo.kost', 'fo.ks', 'fo.rap'], drift: ['dr.et', 'dr.av', 'dr.ao', 'dr.an', 'dr.avt', 'dr.en'], vh: ['vh.insp', 'vh.plan'], ut: ['ut.lcc', 'ut.kal'], docs: ['dc.doc', 'dc.files'] };
+const GTAB = {}; for (const a of Object.keys(GT)) for (const t of GT[a]) GTAB[t] = a;
+const gMax = l => l.reduce((m, v) => GLV.indexOf(v) > GLV.indexOf(m) ? v : m, 'none');
+const gTab = (gr, t) => { const v = gr.t && gr.t[t]; if (GLV.includes(v)) return v; const a = gr.a && gr.a[GTAB[t]]; return GLV.includes(a) ? a : 'none'; };
+const gArea = (gr, a) => GT[a].length ? gMax(GT[a].map(t => gTab(gr, t))) : (GLV.includes(gr.a && gr.a[a]) ? gr.a[a] : 'none');
+/* the level for what a record or a check is about: a tab, an area, or one of the server's own groups – insp (Befaringer), lcc (the plan and LCC share records), reg (the building register, used from every area), '-' (team things) */
+function gKey(gr, k) {
+  if (GTAB[k]) return gTab(gr, k);
+  if (GT[k]) return gArea(gr, k);
+  if (k === 'insp') return gTab(gr, 'vh.insp');
+  if (k === 'lcc') return gMax(['vh.plan', 'ut.lcc', 'ut.kal'].map(t => gTab(gr, t)));
+  if (k === 'reg') return gMax(Object.keys(GTAB).filter(t => t !== 'dc.files').map(t => gTab(gr, t)));
+  const m = gMax(Object.keys(GT).map(a => gArea(gr, a))); return m === 'own' ? 'approve' : m === 'none' ? 'read' : m;   /* '-': the highest level they have anywhere, never admin */
+}
+const GPRJ = /^(docs|insp|dc\.doc|dc\.files|vh\.insp)$/;   /* where "only chosen projects" applies */
+const LEG = k => GTAB[k] ? (GTAB[k] === 'vh' ? (k === 'vh.insp' ? 'insp' : 'lcc') : GTAB[k] === 'ut' ? 'lcc' : GTAB[k]) : k === 'reg' ? '-' : k;   /* a tab read with the rules from before */
+function gClean(v) {
+  if (!v || typeof v !== 'object') return null; const o = { a: {}, t: {} };
+  for (const a of Object.keys(GT)) if (GLV.includes(v.a && v.a[a])) o.a[a] = v.a[a];
+  for (const t of Object.keys(GTAB)) if (GLV.includes(v.t && v.t[t])) o.t[t] = v.t[t];
+  const n = String(v.n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40); if (n) o.n = n;
+  if (typeof v.tp === 'string' && /^[a-z0-9]{1,16}$/.test(v.tp)) o.tp = v.tp;   /* the template it started from */
+  if (v.lim) { o.lim = 1; o.pl = (Array.isArray(v.pl) ? v.pl : []).filter(g => typeof g === 'string' && GID.test(g)).slice(0, 500); }
+  return o;
+}
+const gRole = gr => GL2R[gKey(gr, '-')];   /* the team role kept on the member for a person with a grid */
+const areaK = (k, id) => k === 'anl' ? 'dr.an' : k === 'ets' || k === 'etu' ? 'dr.et' : k === 'avt' ? 'dr.avt' : k === 'wko' ? 'dr.ao' : k === 'enm' ? 'dr.en' : (k === 'cfg' && /^cfg(ettyp|life|avtyp|suppl|ennorm)$/.test(id || '')) ? 'drift' : k === 'dds' ? 'fo.ks' : k === 'kst' ? 'fo.kost' : (k === 'cfg' && id === 'cfgddmal') ? 'fo' : /^(lcc|lpf)$/.test(k) ? 'lcc' : k === 'bld' ? 'reg' : /^(insp|inf|iph)$/.test(k) || (k === 'cfg' && /^cfginsp(ns|places|phname)$/.test(id || '')) ? 'insp' : /^(meeting|note)$/.test(k) ? 'meet' : k === 'action' ? 'act' : /^(dcp|dcl|dcf|dce|file)$/.test(k) ? 'dc.doc' : k === 'upl' ? 'dc.files' : '-';
 /* who made a record: kept as `cb` since 2026-12-02; an older record that was never changed since reads its only writer */
 function madeBy(r) { return r ? r.cb || (r.v === 1 ? r.by : '') : ''; }
 const PROLES = ['none'].concat(['read', 'edit', 'approve', 'admin']);
@@ -289,8 +319,8 @@ export class TeamStore {
       if (p === 'priv' && m === 'POST') { if (!blob(b.priv)) return json({ error: 'bad key' }, 400); me.priv = b.priv; await this.s.put('m:' + email, me); return json({ ok: true }); }
       if (p === 'members' && m === 'GET') return this.members(isAdmin);
       const acc = await this.access();
-      const elev = !!(acc.pp[email] && Object.values(acc.pp[email]).some(r => ROLES.indexOf(r) >= 1)) || (acc.tr[email] !== 'none' && AREAS.some(ar => ROLES.indexOf(this.wlv(acc, email, ar)) >= 1));   /* someone with a project of their own to work on, or a work role that lets them write (JP 2026-11-30) */
-      if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' }, wr: acc.wr, lcc: acc.lcc });
+      const elev = !!(acc.pp[email] && Object.values(acc.pp[email]).some(r => ROLES.indexOf(r) >= 1)) || (acc.tr[email] !== 'none' && AREAS.some(ar => ROLES.indexOf(this.wlv(acc, email, ar)) >= 1)) || !!(acc.gr && acc.gr[email] && Object.keys(GT).some(a => GLV.indexOf(gArea(acc.gr[email], a)) >= 2));   /* someone with a project of their own to work on, or a work role that lets them write (JP 2026-11-30) */
+      if (p === 'access' && m === 'GET') return json(isAdmin ? acc : { m: acc.m, pp: { [email]: acc.pp[email] || {} }, tr: { [email]: acc.tr[email] || '' }, wr: acc.wr, lcc: acc.lcc, gr: acc.gr[email] ? { [email]: acc.gr[email] } : {}, gn: Object.assign(Object.fromEntries(Object.keys(acc.gr).map(e => [e, acc.gr[e].n || ''])), acc.an) });   /* gn: who works where, by template name */
       /* the shared building register (JP 2026-12-03 13:31, option 1): one register for several teams, encrypted with its own key (kept in each
          linked team as the record cfgregister); its records live in their own store 'reg:<rid>'. Linking a team takes an admin of that team who is
          admin in a team already linked; reading follows LCC (lccSees), writing the actions bld / delbld of the team you write from. */
@@ -308,10 +338,10 @@ export class TeamStore {
           await rq(rid, 'add', 'POST', { tid }); const a = (await this.s.get('acc')) || {}; a.reg = rid; await this.s.put('acc', a); return json({ ok: true, rid }); }
         if (!acc.reg) return json({ error: 'not shared' }, 404);
         if (q === 'unlink' && m === 'POST') { if (!isAdmin) return json({ error: 'admins only' }, 403); await rq(acc.reg, 'rm', 'POST', { tid }); const a = (await this.s.get('acc')) || {}; a.reg = ''; await this.s.put('acc', a); return json({ ok: true }); }
-        if (!this.lccSees(me, acc)) return json({ error: 'admins only' }, 403);
+        if (!this.regSees(me, acc)) return json({ error: 'admins only' }, 403);
         if (q === 'teams' && m === 'GET') { const r = await rq(acc.reg, 'teams'); return json({ teams: r.j.teams || [], rid: acc.reg }); }
         if (q === 'recs' && m === 'GET') { const r = await rq(acc.reg, 'recs?tid=' + tid + '&since=' + (+url.searchParams.get('since') || 0)); return json(r.j, r.s); }
-        if (q === 'rec' && m === 'PUT') { const isL = b.k === 'lcc', act = isL ? (b.del ? 'dellcc' : 'lcc') : b.del ? 'delbld' : 'bld', role = this.roleIn(me, acc, '', isL ? 'lcc' : '-');   /* an LCC follows its building into the register (JP 2026-12-03 14:32) */
+        if (q === 'rec' && m === 'PUT') { const isL = b.k === 'lcc', act = isL ? (b.del ? 'dellcc' : 'lcc') : b.del ? 'delbld' : 'bld', role = this.roleIn(me, acc, '', isL ? 'lcc' : act === 'delbld' && acc.gr[email] ? 'fo.reg' : 'reg');   /* an LCC follows its building into the register (JP 2026-12-03 14:32) */
           if (role === 'none' || ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act])) return json({ error: 'your role does not allow this' }, 403);
           const r = await rq(acc.reg, 'rec', 'PUT', { tid, by: email, rec: { id: b.id, k: b.k, v: b.v, iv: b.iv, ct: b.ct, del: !!b.del } }); return json(r.j, r.s); }
         return json({ error: 'not found' }, 404);
@@ -517,6 +547,7 @@ export class TeamStore {
     if (typeof v.wr === 'string' && /^[a-z0-9]{1,16}$/.test(v.wr)) out.wr = v.wr;
     else if (v.wr && typeof v.wr === 'object') { const lv = {}; for (const ar of AREAS) if (WLVN.includes(v.wr.lv && v.wr.lv[ar])) lv[ar] = v.wr.lv[ar]; if (Object.keys(lv).length) out.wr = { n: nm(v.wr.n) || 'Egen', lv }; }
     if (v.tr === 'none') out.tr = 'none';
+    if (v.gr) { const g = gClean(v.gr); if (g) out.gr = g; }   /* the grid the invite chose (JP 2026-12-07) */
     if (DUR[v.ul]) out.ul = v.ul; else if (typeof v.ud === 'number' && v.ud > Date.now() && v.ud < Date.now() + 3 * 365 * 864e5) out.ud = v.ud;   /* how long they may stay: a length from approval, or a date */
     const pp = {}; let n = 0; for (const g of Object.keys(v.pp || {})) if (GID.test(g) && ['read', 'edit', 'approve'].includes(v.pp[g]) && ++n <= 500) pp[g] = v.pp[g];
     if (n) out.pp = pp;
@@ -554,17 +585,19 @@ export class TeamStore {
   async approve(email, team, b) {
     const q = await this.s.get('q:' + low(b.email));
     if (!q) return json({ error: 'no request' }, 404);
-    const role = ROLES.includes(b.role) ? b.role : q.role || 'edit';
+    let role = ROLES.includes(b.role) ? b.role : q.role || 'edit';
     const keys = b.keys && typeof b.keys === 'object' ? b.keys : null;
     if (!keys || !blob(keys[team.epoch])) return json({ error: 'the team key for this member is missing' }, 400);
     for (const e of Object.keys(keys)) if (!/^\d{1,4}$/.test(e) || +e > team.epoch || !blob(keys[e])) return json({ error: 'bad key' }, 400);
     await this.s.delete('q:' + q.email);
-    const set0 = b.set !== undefined ? this.cleanSet(b.set, role) : q.set, until = role === 'admin' || !set0 ? 0 : set0.ud || (DUR[set0.ul] ? Date.now() + DUR[set0.ul] : 0);
+    const set0 = b.set !== undefined ? this.cleanSet(b.set, role) : q.set; if (set0 && set0.gr && role !== 'admin') role = gRole(set0.gr);   /* a grid decides the team role */
+    const until = role === 'admin' || !set0 ? 0 : set0.ud || (DUR[set0.ul] ? Date.now() + DUR[set0.ul] : 0);
     await this.s.put('m:' + q.email, Object.assign({ email: q.email, name: q.name, role, pub: q.pub, priv: q.priv, keys, joined: Date.now(), seen: 0 }, until ? { until } : {}));
     { const set = set0; if (set && role !== 'admin') {   /* what the invite chose (or the approver changed): work role, menu, projects (JP 2026-12-02 12:15) */
       const ac = (await this.s.get('acc')) || {}; ac.pp = ac.pp || {}; ac.tr = ac.tr || {}; ac.wr = ac.wr || { r: [], p: {} }; ac.wr.r = ac.wr.r || []; ac.wr.p = ac.wr.p || {};
       if (typeof set.wr === 'string' && ac.wr.r.some(x => x.id === set.wr)) ac.wr.p[q.email] = set.wr; else if (set.wr && typeof set.wr === 'object') ac.wr.p[q.email] = set.wr;
       if (set.tr === 'none') ac.tr[q.email] = 'none';
+      if (set.gr) { ac.gr = ac.gr || {}; ac.gr[q.email] = set.gr; delete ac.tr[q.email]; delete ac.wr.p[q.email]; }
       if (set.pp && Object.keys(set.pp).length) ac.pp[q.email] = set.pp;
       await this.s.put('acc', ac);
     } }
@@ -615,12 +648,15 @@ export class TeamStore {
     for (const [, m] of await this.s.list({ prefix: 'm:' })) if (m.role === 'admin') adm[m.email] = 1;
     for (const [k, x] of subs) { if (!adm[x.email]) continue; const r = await webPush(v, x.sub, { title: team.name, body, tag: 'team-req', url: '/#req' }).catch(() => null); if (r && (r.status === 404 || r.status === 410)) await this.s.delete(k); }
   }
-  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} }, lcc: a.lcc === 'open' ? 'open' : 'admin', reg: a.reg || '' }; }
-  lccSees(me, acc) { return me.role === 'admin' || (acc.lcc === 'open' && this.roleIn(me, acc, '', 'lcc') !== 'none'); }   /* open, and their work role doesn't say No access on LCC (JP 2026-12-03 12:29) */
+  async access() { const a = (await this.s.get('acc')) || {}; return { m: Object.assign({}, ACTS, a.m || {}), pp: a.pp || {}, tr: a.tr || {}, wr: { r: (a.wr && a.wr.r) || [], p: (a.wr && a.wr.p) || {} }, lcc: a.lcc === 'open' ? 'open' : 'admin', reg: a.reg || '', gr: a.gr || {}, tp: a.tp || [], an: a.an || {} }; }
+  lccSees(me, acc) { return me.role === 'admin' || (acc.lcc === 'open' && this.roleIn(me, acc, '', 'lcc') !== 'none'); }   /* open, and their level for the plan / LCC isn't Ingen */
+  regSees(me, acc) { return acc.gr && acc.gr[me.email] && me.role !== 'admin' ? acc.lcc === 'open' && this.roleIn(me, acc, '', 'reg') !== 'none' : this.lccSees(me, acc); }   /* the building register: once LCC is opened, everyone with a grid who works in an area that uses buildings */   /* open, and their work role doesn't say No access on LCC (JP 2026-12-03 12:29) */
   /* work roles (JP 2026-11-30 17:53–17:55): a person's role per area – a preset one from the team's list, or one of their own – carries an access level for Documentation and for Befaringer */
   wlv(acc, email, ar) { const w = acc.wr || {}, p = (w.p || {})[email]; if (!p) return ''; const r = typeof p === 'string' ? (w.r || []).filter(x => x.id === p)[0] : p; const v = r && r.lv ? r.lv[ar] : ''; return WLVN.includes(v) ? v : ''; }
   /* the role someone has where a record lives: their team role, or the one an admin gave them on that project ('none' = not there) */
-  roleIn(me, acc, g, ar) { if (me.role === 'admin') return 'admin'; const pr = g && acc.pp[me.email] ? acc.pp[me.email][g] : ''; if (pr && PROLES.includes(pr)) return pr; return acc.tr[me.email] === 'none' ? 'none' : ar === '-' ? me.role : (this.wlv(acc, me.email, ar || 'docs') || (FDA.test(ar || '') ? 'read' : me.role)); }   /* Drift and Forvaltning start as Can read until a work role gives more (JP 2026-12-04 preview) */   /* '-' = no area: the team role */
+  roleIn(me, acc, g, ar) { if (me.role === 'admin') return 'admin';
+    const gr = acc.gr && acc.gr[me.email]; if (gr) { const k = ar || 'docs'; if (gr.lim && GPRJ.test(k) && !(g && (gr.pl || []).includes(g))) return 'none'; return GL2R[gKey(gr, k)] || 'none'; }
+    ar = LEG(ar || 'docs'); const pr = g && acc.pp[me.email] ? acc.pp[me.email][g] : ''; if (pr && PROLES.includes(pr)) return pr; return acc.tr[me.email] === 'none' ? 'none' : ar === '-' ? me.role : (this.wlv(acc, me.email, ar || 'docs') || (FDA.test(ar || '') ? 'read' : me.role)); }   /* Drift and Forvaltning start as Can read until a work role gives more (JP 2026-12-04 preview) */   /* '-' = no area: the team role */
   /* a file piece: seen when its project is open to them in Documentation or in Befaringer (a befaring's photos follow its project) */
   pieceIn(me, acc, g) { return this.roleIn(me, acc, g, 'docs') !== 'none' || this.roleIn(me, acc, g, 'insp') !== 'none'; }
   async setAccess(email, b) {
@@ -632,10 +668,16 @@ export class TeamStore {
     const wr = { r: [], p: {} }, lv = o => { const v = {}; for (const ar of AREAS) if (o && WLVN.includes(o[ar])) v[ar] = o[ar]; return v; }, nm = n => String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
     for (const r of (b.wr && Array.isArray(b.wr.r) ? b.wr.r : []).slice(0, 40)) if (r && /^[a-z0-9]{1,16}$/.test(r.id) && nm(r.n) && !wr.r.some(x => x.id === r.id)) wr.r.push({ id: r.id, n: nm(r.n), lv: lv(r.lv) });
     for (const e of Object.keys((b.wr && b.wr.p) || {})) { if (!mem[e]) continue; const v = b.wr.p[e]; if (typeof v === 'string' && wr.r.some(x => x.id === v)) wr.p[e] = v; else if (v && typeof v === 'object' && nm(v.n)) wr.p[e] = { n: nm(v.n), lv: lv(v.lv) }; }
+    /* the grid (JP 2026-12-07): a person saved with a grid leaves the rules from before – their project roles, "only their projects" and work role go, and their team role follows the grid */
+    const gr = {}, tp = [], an = {};
+    for (const e of Object.keys(b.gr || {})) { if (!mem[e] || mem[e].role === 'admin') continue; const v = gClean(b.gr[e]); if (v) gr[e] = v; }
+    for (const e of Object.keys(b.an || {})) { const n = String(b.an[e] || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40); if (mem[e] && mem[e].role === 'admin' && n) an[e] = n; }   /* where an admin works – a name only, shown to the team */
+    for (const t of (Array.isArray(b.tp) ? b.tp : []).slice(0, 40)) { const v = gClean(t); if (v && t && /^[a-z0-9]{1,16}$/.test(t.id) && v.n && !tp.some(x => x.id === t.id)) { delete v.lim; delete v.pl; tp.push(Object.assign({ id: t.id }, v)); } }
+    for (const e of Object.keys(gr)) { delete pp[e]; delete tr[e]; delete wr.p[e]; const want = gRole(gr[e]); if (mem[e].role !== want) { mem[e].role = want; await this.s.put('m:' + e, mem[e]); } }
     const lcc = ((await this.s.get('acc')) || {}).lcc === 'open' ? 'open' : 'admin';   /* the LCC switch has its own call (lccopen) and is kept here */
     const reg = ((await this.s.get('acc')) || {}).reg || '';   /* the shared building register this team is linked to (reg/link) */
-    await this.s.put('acc', { m, pp, tr, wr, lcc, reg }); await this.log(email, 'access', {});
-    return json({ ok: true, m, pp, tr, wr, lcc, reg });
+    await this.s.put('acc', { m, pp, tr, wr, lcc, reg, gr, tp, an }); await this.log(email, 'access', {});
+    return json({ ok: true, m, pp, tr, wr, lcc, reg, gr, tp, an });
   }
   async admins() { let n = 0; for (const [, v] of await this.s.list({ prefix: 'm:' })) if (v.role === 'admin') n++; return n; }
 
@@ -651,7 +693,7 @@ export class TeamStore {
     for (const [, v] of await this.s.list({ prefix: 'm:' })) if (v.email !== who) rest.push(v);
     for (const v of rest) if (!blob(r.keys[v.email])) return json({ error: 'the new key is missing for a member' }, 400);
     await this.s.delete('m:' + who); await this.s.delete('x:' + who);
-    { const ac = await this.s.get('acc'); if (ac && ((ac.pp && ac.pp[who]) || (ac.tr && ac.tr[who]) || (ac.wr && ac.wr.p && ac.wr.p[who]))) { if (ac.pp) delete ac.pp[who]; if (ac.tr) delete ac.tr[who]; if (ac.wr && ac.wr.p) delete ac.wr.p[who]; await this.s.put('acc', ac); } }   /* their access goes with them */
+    { const ac = await this.s.get('acc'); if (ac && ((ac.pp && ac.pp[who]) || (ac.tr && ac.tr[who]) || (ac.wr && ac.wr.p && ac.wr.p[who]) || (ac.gr && ac.gr[who]))) { if (ac.gr) delete ac.gr[who]; if (ac.pp) delete ac.pp[who]; if (ac.tr) delete ac.tr[who]; if (ac.wr && ac.wr.p) delete ac.wr.p[who]; await this.s.put('acc', ac); } }   /* their access goes with them */
     for (const v of rest) { v.keys = Object.assign({}, v.keys, { [next]: r.keys[v.email] }); await this.s.put('m:' + v.email, v); }
     team.epoch = next; await this.s.put('team', team);
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.by === who) await this.s.delete(k);
@@ -664,7 +706,7 @@ export class TeamStore {
     const since = +url.searchParams.get('since') || 0, out = [], hid = [];
     /* only what the person may see: a project they have 'none' on – or, with no team access, everything but their own projects – never leaves the server */
     for (const [, v] of await this.s.list({ prefix: 'r:' })) if (v.seq > since) { if (v.k === 'lrn' && v.by !== email && me.role !== 'admin') continue; if ((v.k === 'mine' || v.k === 'here') && v.by !== email) continue;   /* someone's own code list: only them (audit 2026-11-29) */   /* someone's own learning votes: only them and admins (JP 16:34 "I don't want other people to see how much it learned") */
-      if ((LCCK.test(v.k) || (v.k === 'cfg' && (v.id === 'cfgregister' || v.id === 'cfglccpris'))) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* the shared register's key goes with LCC */   /* LCC is admins only until opened */
+      if ((v.k === 'bld' || (v.k === 'cfg' && v.id === 'cfgregister')) ? !this.regSees(me, acc) : (LCCK.test(v.k) || (v.k === 'cfg' && v.id === 'cfglccpris')) && !this.lccSees(me, acc)) { hid.push(v.id); continue; }   /* the shared register's key goes with LCC */   /* LCC is admins only until opened */
       if (!/^(dct|dcr|cfg)$/.test(v.k) && !(/^(mine|lrn)$/.test(v.k) && v.by === email) && this.roleIn(me, acc, v.g, areaK(v.k, v.id)) === 'none') { hid.push(v.id); continue; } out.push(v); }   /* project types and client checklists are for everyone in the team */
     const locks = {}, now = Date.now();
     for (const [k, v] of await this.s.list({ prefix: 'lock:' })) if (v.until > now) locks[k.slice(5)] = v; else await this.s.delete(k);
@@ -702,9 +744,10 @@ export class TeamStore {
     if (b.g !== undefined && (typeof b.g !== 'string' || !GID.test(b.g))) return { error: 'bad record', status: 400 };
     const g = old && old.g ? old.g : b.g;
     if (acc) {   /* Documentation: the action this write is, against the role the person has where it lives (the access matrix) */
-      if (LCCK.test(b.k) && !this.lccSees(me, acc)) return { error: 'admins only', status: 403 };
+      if (LCCK.test(b.k) && !(b.k === 'bld' ? this.regSees(me, acc) : this.lccSees(me, acc))) return { error: 'admins only', status: 403 };
       const act = b.k === 'bld' ? (del ? 'delbld' : 'bld') : b.k === 'lcc' || b.k === 'lpf' ? (del ? 'dellcc' : 'lcc') : b.k === 'dct' ? 'types' : b.k === 'dcr' ? 'rules' : b.k === 'dcp' ? (del ? 'delp' : old && !old.del ? 'edit' : 'newp') : /^(dcl|dcf|dce)$/.test(b.k) ? 'edit' : b.k === 'insp' ? (del ? 'delinsp' : 'insp') : b.k === 'inf' || b.k === 'iph' ? 'insp' : /^(anl|ets|etu|avt|wko|enm)$/.test(b.k) ? (del ? 'deldrift' : 'drift') : b.k === 'dds' ? (del ? 'deldd' : 'dd') : b.k === 'kst' ? (del ? 'deldd' : 'dd') : '';
-      const ak = areaK(b.k, b.id), role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf|iph)$/.test(b.k) ? g : '', ak === '-' ? (/^(dct|dcr)$/.test(b.k) || (b.k === 'cfg' && /^cfg(ncodes|learn)$/.test(b.id)) ? 'docs' : '-') : ak);   /* clocking in and other team things follow the team role, not an area */   /* a befaring linked to a project follows that project's access */
+      const ak = areaK(b.k, b.id); let role = this.roleIn(me, acc, /^(dcp|dcl|dcf|dce|file|upl|insp|inf|iph)$/.test(b.k) ? g : '', ak === '-' ? (/^(dct|dcr)$/.test(b.k) || (b.k === 'cfg' && /^cfg(ncodes|learn)$/.test(b.id)) ? 'docs' : '-') : ak);   /* clocking in and other team things follow the team role, not an area */   /* a befaring linked to a project follows that project's access */
+      if (act === 'delbld' && acc.gr[email]) role = this.roleIn(me, acc, '', 'fo.reg');   /* deleting a building: Styre in the register's own tab */
       if (role === 'none' && !/^(mine|lrn|here)$/.test(b.k)) return { error: 'no access', status: 403 };   /* your own lists are yours, whatever your projects */
       const mine0 = /^(delp|delinsp|deldrift|deldd)$/.test(act) && old && madeBy(old) === email && ROLES.indexOf(role) >= 1;   /* what you started yourself you may delete (JP 2026-12-02 22:22) – Kan redigere and up */
       if (act && ROLES.indexOf(role) < ROLES.indexOf(acc.m[act] || ACTS[act]) && !mine0) return { error: 'your role does not allow this', status: 403 };
