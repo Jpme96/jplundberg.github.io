@@ -110,6 +110,16 @@ const B1 = 'bdmotion0000aaa1';
   check(!bad.length, 'no animation lags on a CPU four times slower – frames over 50 ms per animation: ' + R.map(r => r[0] + ' ' + r[2] + '/' + r[1] + ' (worst ' + r[3] + ' ms)').join(', '));
   check(await own.evaluate(() => !document.documentElement.classList.contains('mo-lite')), 'and the watchdog saw nothing to step down for');
 
+  /* ---- one opening per sheet (live 2026-12-07: the CSS rise, the grow and the CSS rise again – a double pop) ---- */
+  await own.evaluate(() => { location.hash = '#actions'; }); await until(own, () => document.querySelectorAll('.t-alist .t-actr').length >= 4); await sl(800);
+  await own.evaluate(() => { window.__opn = []; const t0 = performance.now(); document.addEventListener('animationstart', e => { if (e.target.classList && e.target.classList.contains('t-sheet')) window.__opn.push(['css', e.animationName, Math.round(performance.now() - t0)]); }, true);
+    const o = Element.prototype.animate; window.__opnRestore = () => { Element.prototype.animate = o; }; Element.prototype.animate = function () { if (this.classList && this.classList.contains('t-sheet')) window.__opn.push(['grow', '', Math.round(performance.now() - t0)]); return o.apply(this, arguments); }; });
+  await own.click('.t-alist .t-actr:nth-child(2) [data-act=editAction]'); await sl(1200);
+  const opn = await own.evaluate(() => { window.__opnRestore(); const s = document.querySelector('.t-sheetbg:not(.ov-ghost) .t-sheet'); return { o: window.__opn, op: s ? getComputedStyle(s).opacity : 'none' }; });
+  check(opn.o.length === 1 && opn.op === '1', 'a sheet opened from a row opens once and stays – ' + JSON.stringify(opn));
+  await own.evaluate(() => document.querySelector('.t-sheetbg:not(.ov-ghost) .t-shx').click()); await sl(500);
+  check(await own.evaluate(() => [...document.querySelectorAll('.t-sheetbg')].every(b => b.classList.contains('ov-ghost'))), 'and it closes once');
+
   /* ---- the phone: the sheet comes up, the page behind steps back, dragging the handle down closes it ---- */
   await own.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: false }); await sl(500);
   await own.evaluate(() => { window.__seen.back = 0; location.hash = '#actions'; }); await until(own, () => !!document.querySelector('.t-alist [data-act=editAction]'));

@@ -337,6 +337,8 @@ select[multiple] { background-image: none; padding-right: 14px; }
 /* smoother (JP 2026-11-27 12:43): the same timing as Documentation's popups */
 .t-sheetbg, .t-edov { animation: t-ov-in .24s cubic-bezier(.2, .6, .3, 1) both; }
 .t-sheetbg > .t-sheet, .t-edov > .t-edsheet { animation: t-sh-in .38s var(--spr, cubic-bezier(.16, 1, .3, 1)) both; }   /* the one spring (motion, 2026-12-07) */
+.t-sheetbg > .t-sheet.mo-grow, .t-sheetbg > .t-sheet.mo-growing, .t-sheetbg > .t-sheet.mo-grown { animation: none; }   /* a sheet that grows out of its row has that one opening only (live 2026-12-07: double pop) */
+.t-sheetbg > .t-sheet.mo-grow { opacity: 0; }
 #app.t-enter > :not(.t-tabs) { animation: t-view-in .26s cubic-bezier(.2, .6, .3, 1) both; }
 .ov-still, .ov-still > * { animation: none !important; }
 .ov-wait, .ov-wait > * { animation-play-state: paused !important; }
@@ -2151,9 +2153,8 @@ html.t-still .mo-sk, html.t-still #app > .mo-bk { animation: none !important; tr
 /* a page opened from a row: the row grows into the page (view transition; app.js names the row and the page 'mo-row') */
 ::view-transition-group(mo-row) { animation-duration: .42s; animation-timing-function: var(--spr); }
 ::view-transition-old(mo-row), ::view-transition-new(mo-row) { animation-duration: .26s; height: 100%; object-fit: cover; object-position: top; }
-::view-transition-old(root) { animation: mo-vt-out .2s ease both; }
+::view-transition-old(root) { animation: none; }   /* the old page stays whole under the new one while it fades in – no dip where the background shows through (live 2026-12-07: a blink) */
 ::view-transition-new(root) { animation: mo-vt-in .36s var(--spr) both; }
-@keyframes mo-vt-out { to { opacity: 0; } }
 @keyframes mo-vt-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 /* the upload tray (2026-12-07): every file Team sends, one small panel – a ring per file, a tick when it is there, one line for the whole */

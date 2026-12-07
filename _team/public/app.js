@@ -723,7 +723,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'ce2fb4a7c403';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '946eb25ff3d1';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -3243,10 +3243,13 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function sheetMotion(bg) { var sh = bg.firstElementChild; if (!sh) return;
     if (PHONE()) { stepBack(true); dragClose(bg, sh); return; }
     var r = LASTROW.el; if (!r || Date.now() - LASTROW.t > 900 || !r.isConnected || MO.off() || MO.busy() || MO.lite()) return;
+    /* one opening only (live 2026-12-07: the CSS rise ran, then the grow, then the CSS rise again – a double pop): the sheet is held unseen from the start,
+       the grow plays, and it ends as .mo-grown so the CSS opening never starts again */
+    sh.classList.add('mo-grow'); var done = function () { sh.classList.remove('mo-grow'); sh.classList.add('mo-grown'); };
     /* the sheet starts a little towards the row, a little smaller, and settles in the middle */
-    requestAnimationFrame(function () { var a = r.getBoundingClientRect(), b = sh.getBoundingClientRect(), z = MO.zoom(); if (!a.height || !b.height) return;
+    requestAnimationFrame(function () { var a = r.getBoundingClientRect(), b = sh.getBoundingClientRect(), z = MO.zoom(); if (!a.height || !b.height) return done();
       var dx = ((a.left + a.width / 2) - (b.left + b.width / 2)) / z * .35, dy = ((a.top + a.height / 2) - (b.top + b.height / 2)) / z * .35;
-      sh.style.animation = 'none'; MO.run(sh, [{ opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 420, dir: 'in' }).then(function () { sh.style.animation = ''; }); }); }
+      var an = MO.run(sh, [{ opacity: 0, transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.94)' }, { opacity: 1, transform: 'none' }], { d: 420, dir: 'in', force: true }); sh.classList.replace('mo-grow', 'mo-growing'); Promise.resolve(an).then(done, done); }); }
   function dragClose(bg, sh) { var g = sh.querySelector('.t-grab'); if (!g) return; var y0 = null, dy = 0, t0 = 0;
     var move = function (e) { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sh.style.animation = 'none'; sh.style.transform = 'translateY(' + dy + 'px)'; bg.style.background = 'rgba(10, 10, 30, ' + (.42 * Math.max(0, 1 - dy / sh.offsetHeight)).toFixed(3) + ')'; };
     var up = function () { if (y0 == null) return; y0 = null; var fast = dy > 40 && Date.now() - t0 < 250;
