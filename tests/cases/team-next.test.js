@@ -102,6 +102,13 @@ const B1 = 'bdnext00aaaaaaa1', B2 = 'bdnext00aaaaaaa2', B3 = 'bdnext00aaaaaaa3';
   check(await until(own, () => document.querySelectorAll('.t-need .t-nextr').length === 8 && /Vis færre/.test(document.querySelector('.t-need [data-nxall]').textContent)), 'the button shows all eight, then offers «Vis færre»');
   await own.evaluate(() => document.querySelector('.t-need [data-nxall]').click());
   check(await until(own, () => document.querySelectorAll('.t-need .t-nextr').length === 6), '«Vis færre» goes back to six');
+  /* Oversikt's «Mine åpne oppgaver»: the task text keeps room, never one letter a line (JP 2026-12-07) */
+  for (const w of [1440, 1100, 1000]) {
+    await own.setViewport({ width: w, height: 900 }); await new Promise(r => setTimeout(r, 400));
+    const tw = await own.evaluate(() => [...document.querySelectorAll('#app .t-alist .t-atext')].map(e => e.getBoundingClientRect().width / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1)));
+    check(tw.length > 0 && tw.every(x => x >= 140), 'at ' + w + ' px the open tasks on Oversikt have room for their text ' + JSON.stringify(tw.slice(0, 3).map(Math.round)));
+  }
+  await own.setViewport({ width: 1440, height: 900 });
   await own.evaluate(B1 => { location.hash = '#bg=' + B1; }, B1);
   check(await until(own, () => document.querySelectorAll('.t-next .t-nextr').length === 6 && /^Vis alle \d+$/.test(((document.querySelector('.t-next [data-nxall]') || {}).textContent || '').trim()), 20000), 'a building with more than six lines shows six and «Vis alle n»');
   const nAll = await own.evaluate(() => +document.querySelector('.t-next [data-nxall]').textContent.replace(/\D/g, ''));

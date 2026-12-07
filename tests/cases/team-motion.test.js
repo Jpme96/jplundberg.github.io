@@ -74,7 +74,8 @@ const B1 = 'bdmotion0000aaa1';
 
   /* ---- a page opened from a row: the row grows into the page (view transition) ---- */
   await own.evaluate(() => { location.hash = '#lcc'; }); await until(own, () => !!document.querySelector('[data-vhb]'), 20000);
-  await own.click('[data-vhb]');
+  await sl(700);   /* the portfolio arrives in a short cascade and may be drawn again – click a row that stays */
+  for (let i = 0; i < 4; i++) { try { await own.click('[data-vhb]'); break; } catch (e) { await sl(300); } }
   check(await until(own, () => /^#lcc=/.test(location.hash), 4000) && await own.evaluate(() => window.__seen.vt > 0 || !document.startViewTransition), 'opening a building from the list grows the row into its page');
   check(await until(own, () => !document.documentElement.classList.contains('mo-vt'), 3000), 'and it is over within a moment');
 
