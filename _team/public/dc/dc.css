@@ -1771,8 +1771,8 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-qa kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
 .dcn-simw { position: relative; }
 .dcn-simm { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; min-width: 230px; }
-.dcn-skip { margin-left: 6px; }
-.dcn-skip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.dcn-ov .dcn-shead .dc-chip.dcn-skip { margin-left: 8px; white-space: nowrap; height: 36px; min-height: 0; padding: 0 12px; font-size: 13px; border-radius: 999px; }
+.dcn-ov .dcn-shead .dcn-skip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .dcn-row.dcn-sx { opacity: .62; }
 .dcn-sxt { margin-left: 6px; }
 @media (max-width: 699px) {

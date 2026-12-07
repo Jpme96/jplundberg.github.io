@@ -70,7 +70,10 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
   await p.evaluate(() => [...document.querySelectorAll('.dx-tov .dcn-row.dcn-c')].find(x => /Zorbix pumpe A/.test(x.textContent)).querySelector('[data-dcnexp]').click()); await sl(700);
   const pg = await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const g = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pg img'); if (g) return g.naturalWidth > 100; await new Promise(r => setTimeout(r, 150)); } return false; });
   check(pg, 'the card shows page 1 of the PDF (#7)');
-  check(await p.evaluate(() => { const b = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnskip]'); return !!b && b.getAttribute('aria-pressed') === 'true'; }), 'the card has «Skip finished», on by default (#12)');
+  check(await p.evaluate(() => { const b = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnskip]'); return !!b && b.getAttribute('aria-pressed') === 'true' && /Only unfinished/.test(b.textContent); }), 'the card has «Only unfinished», on by default and with its words (#12)');
+  await p.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnskip]').click()); await sl(500);
+  check(await p.evaluate(() => { const b = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnskip]'); return b.getAttribute('aria-pressed') === 'false' && localStorage.getItem('dcn.skip') === '0' && /^File /.test(document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fpos').textContent); }), 'one tap turns «Only unfinished» off');
+  await p.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnskip]').click()); await sl(500);
   await p.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnsim]').click()); await sl(300);
   const sims = await p.evaluate(() => [...document.querySelectorAll('.dcn-fpop:not(.ov-ghost) [data-dcnsimw]')].map(x => x.dataset.dcnsimw.split('|')[1]));
   await p.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnsimw$="|stem"]').click()); await sl(400);

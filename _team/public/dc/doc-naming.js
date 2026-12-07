@@ -1463,12 +1463,13 @@
     if (nonly) { var O = F.filter(function (f) { return nonly.indexOf(f.id) > -1; }); if (O.some(function (f) { return f.id === nfo; })) L2 = O; else nonly = null; }
     L2.forEach(function (f, i) { if (f.id === nfo) ix = i; });
     if (!(many && ix > -1)) return ''; var f0 = L2[ix], pv = L2[ix - 1], nx = L2[ix + 1];
-    if (SKIPD) { var opn = function (x) { return x && fstate(p, x) !== 'done'; }; pv = null; nx = null; for (var a = ix - 1; a >= 0; a--) if (opn(L2[a])) { pv = L2[a]; break; } for (var c0 = ix + 1; c0 < L2.length; c0++) if (opn(L2[c0])) { nx = L2[c0]; break; } }   /* ‹ › go past finished files (#12) */
+    var skipN = 0;   /* «Only unfinished» (#12, JP 18:28 "doesn't really work" – it gave no sign): the count and ‹ › cover the unfinished files and the one on the card */
+    if (SKIPD) { var O2 = L2.filter(function (x) { return x.id === nfo || fstate(p, x) !== 'done'; }); if (O2.length < L2.length) { skipN = L2.length - O2.length; L2 = O2; ix = -1; L2.forEach(function (x, i) { if (x.id === nfo) ix = i; }); f0 = L2[ix]; pv = L2[ix - 1]; nx = L2[ix + 1]; } }
     return '<div class="dcn-ov dc-host dcn-fpop" data-dcnov2><div class="dcn-sheet dcn-fsheet' + (TIGHT ? ' dcn-tight' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(f0.name) + '"><div class="dcn-shead">' +
         '<button type="button" class="icon-btn" data-dcnfgo="' + esc(pv ? pv.id : '') + '"' + (pv ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-prev', 'The file before')) + '"><i class="bi bi-chevron-left"></i></button>' +
-        '<b class="dcn-fpos">' + esc(nonly ? k('ui.dcn-fpos-pk', 'Selected file {i} of {n}', { i: ix + 1, n: L2.length }) : k('ui.dcn-fpos', 'File {i} of {n}', { i: ix + 1, n: L2.length })) + '</b>' +
+        '<b class="dcn-fpos">' + esc(nonly ? k('ui.dcn-fpos-pk', 'Selected file {i} of {n}', { i: ix + 1, n: L2.length }) : skipN ? k('ui.dcn-fpos-open', 'Unfinished file {i} of {n}', { i: ix + 1, n: L2.length }) : k('ui.dcn-fpos', 'File {i} of {n}', { i: ix + 1, n: L2.length })) + '</b>' +
         '<button type="button" class="icon-btn" data-dcnfgo="' + esc(nx ? nx.id : '') + '"' + (nx ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-next', 'The next file')) + '"><i class="bi bi-chevron-right"></i></button>' +
-        '<button type="button" class="icon-btn dcn-skip" data-dcnskip aria-pressed="' + SKIPD + '" title="' + esc(k('ui.dcn-skip', 'Skip finished')) + '" aria-label="' + esc(k('ui.dcn-skip', 'Skip finished')) + '"><i class="bi bi-skip-forward"></i></button>' +
+        '<button type="button" class="dc-chip dcn-skip" data-dcnskip aria-pressed="' + SKIPD + '" title="' + esc(SKIPD ? k('ui.dcn-skip-on', 'The arrows go only through files not finished – tap to go through all') : k('ui.dcn-skip-off', 'The arrows go through all files – tap to go only through those not finished')) + '"><i class="bi bi-' + (SKIPD ? 'check2' : 'circle') + '"></i> ' + esc(k('ui.dcn-skip2', 'Only unfinished')) + '</button>' +
         '<span class="spacer"></span><button type="button" class="icon-btn" data-dcnfx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
         '<ul class="dcn-files">' + nrow(p, f0) + '</ul></div></div>';
   }
