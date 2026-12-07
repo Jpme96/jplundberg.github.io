@@ -59,6 +59,25 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   await p.evaluate(() => { const c = document.querySelector('.dx-dlpop [data-dlpk]'); c.click(); }); await sl(150);
   check(await p.evaluate(() => /Download 3 files \(\.zip\)/.test(document.querySelector('.dx-dlpop [data-dlgo]').textContent) && document.querySelectorAll('.dx-dlpop .dx-dllist li').length === 4 && document.querySelectorAll('.dx-dlpop li.dx-dloff').length === 1), 'unticking a file in the download list leaves it out (3 of 4)');
   await p.evaluate(() => document.querySelector('.dx-dlpop [data-dlx]').click()); await sl(150);
+  /* folders in the .zip (JP 2026-12-07): a folder per NS code by default, main group / code, or all in one */
+  const zipNames = (mode) => p.evaluate(async (mode) => {
+    document.querySelector('.dx-ren [data-dcnpks="none"]') && document.querySelector('.dx-ren [data-dcnpks="none"]').click(); await new Promise(r => setTimeout(r, 150));
+    document.querySelector('[data-dxrendl]').click(); await new Promise(r => setTimeout(r, 200));
+    document.querySelector('.dx-dlpop input[value=all]').click(); await new Promise(r => setTimeout(r, 150));
+    const m = document.querySelector('.dx-dlpop input[name=dxzd][value=' + mode + ']'); if (!m) return { err: 'no folder choice' }; m.click(); await new Promise(r => setTimeout(r, 150));
+    let f = null; FdvPdf.share = x => { f = x; return Promise.resolve(); }; document.querySelector('.dx-dlpop [data-dlgo]').click();
+    for (let i = 0; i < 40 && !f; i++) await new Promise(r => setTimeout(r, 100)); if (!f) return { err: 'no file' };
+    const b = new Uint8Array(await f.arrayBuffer()), dv = new DataView(b.buffer), out = []; let o = 0;
+    while (o + 30 <= b.length && dv.getUint32(o, true) === 0x04034b50) { const nl = dv.getUint16(o + 26, true), el = dv.getUint16(o + 28, true), sz = dv.getUint32(o + 18, true); out.push(new TextDecoder().decode(b.subarray(o + 30, o + 30 + nl))); o += 30 + nl + el + sz; }
+    return { zip: f.name, names: out.sort() }; }, mode);
+  const z1 = await zipNames('code');
+  check(z1.names && z1.names.length === 4 && z1.names.filter(n => /^365 [^/]+\//.test(n)).length === 3 && z1.names.filter(n => /^362[^/]*\//.test(n)).length === 1 && z1.names.every(n => n.split('/').length === 2), 'a folder per NS code: three files in the 365 folder, one in 362 ' + JSON.stringify(z1));
+  const z2 = await zipNames('grp');
+  check(z2.names && z2.names.length === 4 && z2.names.every(n => /^36[^/0-9]*\/36[25][^/]*\/[^/]+$/.test(n)), 'main group and code: 36 … / 365 … / the file ' + JSON.stringify(z2));
+  const z3 = await zipNames('flat');
+  check(z3.names && z3.names.length === 4 && z3.names.every(n => n.indexOf('/') < 0), 'all in one folder, as before ' + JSON.stringify(z3));
+  await zipNames('code');   /* back to the default for the next steps (the choice is kept on the device) */
+  await p.evaluate(() => { document.querySelector('.dx-ren input[data-dcnpk]').click(); }); await sl(200);   /* one picked again for «Remove from the list» below */
   /* remove from the list (the tool only) */
   await p.evaluate(() => document.querySelector('[data-dcnpka="rm"]').click()); await sl(200);
   await p.evaluate(() => document.querySelector('.dcn-bulk [data-bkgo]').click()); await sl(400);

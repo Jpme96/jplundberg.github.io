@@ -913,6 +913,10 @@
     if (key && COC && (!v || COC.known.indexOf(v) >= 0)) return (v ? COC.h.replace('<option value="' + v + '">', '<option value="' + v + '" selected>') : COC.h) + ownOpts(p, 'code', v, COC.known.slice());
     var r = codeOptsRaw(p, v); return r.h + ownOpts(p, 'code', v, r.known);
   }
+  /* a code's name for the .zip's folders (JP 2026-12-07): the same names the code list shows – the project's own, the imported list, the groups */
+  function zipName(p, c) { c = String(c || ''); if (!c) return ''; var n = {}; codeList(p).forEach(function (x) { n[x[0]] = x[1]; });
+    var NN = Object.assign({}, LP && LP.ownMap ? LP.ownMap() : {}, nsNames()); owns(p, 'code').forEach(function (y) { if (y[1]) NN[y[0]] = NN[y[0]] || y[1]; });
+    return String(n[c] || NN[c] || (codeName && codeName(c)) || ''); }
   function codeOptsRaw(p, v) {
     var L = codeList(p), names = {}, groups = [];
     var NN = Object.assign({}, LP && LP.ownMap ? LP.ownMap() : {}, nsNames()); owns(p, 'code').forEach(function (y) { if (y[1]) NN[y[0]] = NN[y[0]] || y[1]; });
@@ -1531,5 +1535,5 @@
       if ((b = t.closest('[data-dcnpd]'))) { ruleEdit(function (r) { r.parts.splice(+b.dataset.dcnpd, 1); }); return; }
     });
   }
-  window.DocNaming = { relift: function () { if (nfo || nsel) lift(); }, cur: function () { return nfo; }, focus: function (id) { nfo = id || ''; },   /* where you left off (Team's Oversikt, 2026-11-29) */ approved: approved, teach: function (f) { teach(f); }, learnState: function () { return JSON.parse(JSON.stringify(lrnGet())); }, picked: picked, view: view, use: use, files: nfiles, guess: guessName, suggestAll: suggestAll, useAll: useAll, ready: ready, newName: newName, busy: busy };
+  window.DocNaming = { relift: function () { if (nfo || nsel) lift(); }, cur: function () { return nfo; }, focus: function (id) { nfo = id || ''; },   /* where you left off (Team's Oversikt, 2026-11-29) */ approved: approved, teach: function (f) { teach(f); }, learnState: function () { return JSON.parse(JSON.stringify(lrnGet())); }, picked: picked, view: view, use: use, files: nfiles, guess: guessName, suggestAll: suggestAll, useAll: useAll, ready: ready, newName: newName, busy: busy, kindOf: fkind, codeOf: function (p, f) { return String(f.p && f.p.code || ''); }, codeName: zipName };
 })();
