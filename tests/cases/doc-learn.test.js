@@ -130,7 +130,7 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
     const open1 = !!document.querySelector('.dcn-fpop:not(.ov-ghost)'), exp = ex.getAttribute('aria-expanded'), pos0 = (document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fpos') || {}).textContent || ''; const nx = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfgo]:not([disabled])'); nx && nx.click(); await new Promise(r => setTimeout(r, 200));
     const pos = (document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fpos') || {}).textContent || ''; document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfx]').click(); await new Promise(r => setTimeout(r, 300)); mo.disconnect();
     return { open1, exp, pos0, pos, shut: !document.querySelector('.dcn-fpop:not(.ov-ghost)'), draws: (window.__dcDraws || 0) - d0, m, modal: document.documentElement.classList.contains('dcn-modal') }; });
-  check(qp.open1 && qp.exp === 'true' && /File \d+ of/.test(qp.pos) && qp.pos !== qp.pos0 && qp.shut && qp.draws === 0 && qp.m === 0, 'the file card opens, goes to the next file and closes without drawing the page again ' + JSON.stringify(qp));
+  check(qp.open1 && qp.exp === 'true' && /[Ff]ile \d+ of/.test(qp.pos) && qp.pos !== qp.pos0 && qp.shut && qp.draws === 0 && qp.m === 0, 'the file card opens, goes to the next file and closes without drawing the page again ' + JSON.stringify(qp));
   check(!errs.length, 'no errors ' + errs.join(' | '));
   await b.close(); done();
 })();
