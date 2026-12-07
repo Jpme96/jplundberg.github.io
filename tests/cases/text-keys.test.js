@@ -26,6 +26,9 @@ const OLD_KB = 243;      /* i18n-nb.js after naming every page's texts (2026-11-
   /* Team's own Befaring (insp.js, insp-x.js) names its texts through k() and L() – four report lines went out in English (live audit 2026-11-30) */
   for (const f of ['insp.js', 'insp-x.js']) { const p = path.join(DIR, '..', '_team', 'public', f); if (!fs.existsSync(p)) continue; const s = fs.readFileSync(p, 'utf8');
     for (const m of s.matchAll(/\b(?:k|L)\(\s*'(ui\.[\w.-]+)'\s*,/g)) { used++; if (!W[m[1]]) missing.add('_team/' + f + ': ' + m[1]); } }
+  /* the naming tool also keeps names in lists – ['', 'ui.dcn-grp-none', 'Nothing'] – read by k() later; «Group by» showed English on the Norwegian page (live test 2026-12-07) */
+  for (const f of ['doc-naming.js', 'doc-control.page.js']) { const s = fs.readFileSync(path.join(DIR, f), 'utf8');
+    for (const m of s.matchAll(/'(ui\.[\w.-]+)'\s*,\s*'/g)) { used++; if (!W[m[1]]) missing.add(f + ': ' + m[1]); } }
   check(used > 1000 && !missing.size, used + ' named texts; every name has its words ' + [...missing].slice(0, 5).join(', '));
   check(!drift.length, 'the English next to a name is the stored English ' + drift.slice(0, 4).join(' | '));
   const bad = Object.entries(W).filter(([k, v]) => !Array.isArray(v) || v.length !== 2 || !v[0] || !v[1] || /undefined|NaN|null/.test(v[1]));

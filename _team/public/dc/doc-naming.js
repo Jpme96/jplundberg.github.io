@@ -775,7 +775,7 @@
       if (mk && d.toLowerCase().indexOf(mk.toLowerCase()) < 0) d = (d ? d + ' ' : '') + mk;
       ccText[fid] = all.slice(0, 1500); var dw = looksDrawn(r);   /* the maker is kept for «Pick similar» (#2) */
       var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: hd0, mp: pl ? noLabel((pl[1].replace(/\s+/g, ' ').trim() + (mk && pl[1].toLowerCase().indexOf(mk.toLowerCase()) < 0 ? ' ' + mk : '')).slice(0, 70)) : '', pw: prodWords(first + '\n' + low.slice(0, 6000)),
-        mf: mk.slice(0, 40), lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [] };
+        mf: (mk || ((/(?:^|\n)[ \t]*(?:produsent|leverandør|leverandor|manufacturer|tillverkare|leverantör|hersteller|fabrikant)[ \t]*:[ \t]*([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:[ \t][A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)/i.exec(all) || [])[1] || '')).slice(0, 40),   /* the maker for grouping and «Select similar» – also from a «Produsent:» line (live test 2026-12-07) */ lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [] };
       if (dw) { cc.dw = dw; cc.dp = dwParts(r.pages[0] || ''); }
       var tp = tprint(r.pages); if (tp) { cc.fp = tp.fp; cc.sh = tp.sh; }
       if (r.ocr) cc.o = 1; else if (chars < 40 * Math.max(1, r.pages.length)) cc.w.push(chars ? 'little' : 'notext');
@@ -1664,6 +1664,7 @@
       if (t.closest('[data-dcnsugx]')) { delete SUGM[cur()]; draw(); return; }
       if ((b = t.closest('[data-dcnpks]'))) { var pp = proj(cur()) || {}, FF = (pp.files || []).filter(function (f) { return !f.nf; }), wk = b.dataset.dcnpks; pkFix(pp);
         if (wk.indexOf('kind:') === 0) { var kk = wk.slice(5); PKS = {}; pkSet((nflt ? FF.filter(function (f) { return fstate(pp, f) === nflt; }) : FF).filter(function (f) { return fkind(f) === kk; }).map(function (f) { return f.id; }), true); draw(); return; }   /* only that kind – the rest is unticked */
+        if (wk === 'sug') { PKS = {}; pkSet(FF.filter(function (f) { return !f.sx && sugOn(f) && fstate(pp, f) !== 'done' && (!nflt || fstate(pp, f) === nflt); }).map(function (f) { return f.id; }), true); draw(); return; }   /* only those with a suggestion (live test: it picked all) */
         if (wk === 'none') PKS = {}; else pkSet((wk === 'nocode' ? FF.filter(function (f) { return !f.p.code; }) : (nflt ? FF.filter(function (f) { return fstate(pp, f) === nflt; }) : FF)).map(function (f) { return f.id; }), true); draw(); return; }
       if ((b = t.closest('[data-dcnpka]'))) { bulkPop(b.dataset.dcnpka); return; }
       if (t.closest('[data-dcnpkopen]')) { var po = proj(cur()) || {}, ids = (po.files || []).filter(function (f) { return !f.nf && pkOn(f.id); }).map(function (f) { return f.id; }); if (!ids.length) return; nonly = ids.length > 1 ? ids : null; nfo = ids[0]; if (!quickPop()) draw(); return; }

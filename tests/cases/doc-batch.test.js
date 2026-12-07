@@ -29,7 +29,7 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
   const names = ['Zorbix pumpe A.pdf', 'Zorbix pumpe B.pdf', 'Zorbix pumpe C.pdf', 'Quilt ventil D.pdf', 'Quilt ventil E.pdf', '4ce2d0fd-1a2b-4c3d-9e8f-0123456789ab.pdf'];
   await (await p.$('input[data-dxrenf]')).uploadFile(...names.map((n, i) => mk(n, ['Madeup headline ' + i, 'Produsent Zorbfirma AS', 'Text for ' + n])));
   await sl(3500);
-  const rows = () => p.evaluate(() => [...document.querySelectorAll('.dx-tov .dcn-files > .dcn-row.dcn-c')].filter(x => !x.hidden).map(x => x.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)));
+  const rows = () => p.evaluate(() => [...document.querySelectorAll('.dx-tov .dcn-files > .dcn-row.dcn-c')].filter(x => x.offsetParent).map(x => x.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)));
   check((await rows()).length === 6, 'six files in the list ' + (await rows()).length);
 
   /* search hides rows on the page, nothing is drawn again (#10) */
@@ -38,6 +38,8 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
   const r1 = await rows(), d1 = await p.evaluate(() => window.__dcDraws || 0);
   check(r1.length === 2 && r1.every(x => /Quilt/.test(x)) && d1 === d0, 'the search shows only the matching files, without drawing the list again ' + JSON.stringify({ r1, draws: d1 - d0 }));
   await p.evaluate(() => { const i = document.querySelector('input[data-dcnq]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); await sl(150);
+  const sg = await p.evaluate(async () => { const b = document.querySelector('[data-dcnpks="sug"]'); if (!b) return { none: 1 }; const n = +(b.textContent.match(/\((\d+)\)/) || [])[1]; b.click(); await new Promise(r => setTimeout(r, 400)); const got = DocNaming.picked().length; document.querySelector('[data-dcnpks="none"]').click(); await new Promise(r => setTimeout(r, 300)); return { n, got, all: document.querySelectorAll('.dx-tov .dcn-files > .dcn-row.dcn-c').length }; });
+  check(sg.none || (sg.got === sg.n && sg.n < sg.all), '«Those with a suggestion (n)» picks exactly those n ' + JSON.stringify(sg));
 
   /* group by how far it has come (#9) */
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
