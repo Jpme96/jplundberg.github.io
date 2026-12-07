@@ -1109,7 +1109,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '3b39445ccd';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '56bb78cb14';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1775,6 +1775,8 @@
       '<p class="dc-needf"><button type="button" class="text-btn" data-dcneedall="' + esc(where) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.dc-need-all', 'Add all {n}', { n: nd.items.length })) + '</button><small class="muted">' + esc(k('ui.dc-need-only', 'Only a suggestion')) + '</small></p></details>';
   }
   var TXL = [];   /* lines added in the naming tool – they go into its document plan download */
+  /* the naming tool keeps its files only in memory (also while closed): Team must not reload for a new version while it has some (JP 2026-12-07 15:59 – it reloaded the moment the tool was closed and the files were gone) */
+  window.__dcKeep = function () { return !!((TOOL.p && TOOL.p.files && TOOL.p.files.length) || TXL.length); };
   function needAdd(where, items) {
     var mk = function (x) { return { id: uid() + 'n' + x.code + x.t, code: x.code, sys: x.title, type: '', t: x.t, planned: '', st: 'missing', files: [], cmt: '', own: 1 }; };
     if (where === '__ren') { var keep0 = TXL.slice(); TXL = TXL.concat(items.map(mk)); draw(); toast('<i class="bi bi-plus-lg"></i> ' + esc(items.length === 1 ? k('ui.dc-need-done1', 'Added to the document plan') : k('ui.dc-need-done', '{n} added to the document plan', { n: items.length })), function () { TXL = keep0; draw(); }); return; }

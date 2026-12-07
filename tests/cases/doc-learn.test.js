@@ -88,6 +88,13 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
   await row(/4ce2d0fd/);
   const idv = await p.evaluate(() => { const i = document.querySelector('.dcn-ov input[data-dcnv$=":desc"]'); return { has: !!i, v: i ? i.value : null, L: Object.keys(DocNaming.learnState().w).filter(w => /^[a-f]{4,}$/.test(w)) }; });
   await closeRow();
+  /* a description that starts with the type (an own type «Program» + «Program Flesåstunet») never gives «Program Program» (JP 2026-12-07 15:59) */
+  await up([mk('365 DV Gizmo hall.pdf', ['Made-up', 'Sheet'])]);
+  await row(/365 DV Gizmo hall/);
+  await p.evaluate(() => { const i = document.querySelector('.dcn-ov input[data-dcnv$=":desc"]'); i.value = 'DV Gizmo hall'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(500);
+  const dd = await p.evaluate(() => (document.querySelector('.dcn-ov') || document.body).textContent.replace(/\s+/g, ' '));
+  await closeRow();
+  check(/365 DV Gizmo hall\.pdf/.test(dd) && !/DV DV/.test(dd), 'a description that repeats the part before it is not doubled in the new name ' + (dd.match(/[^ ]* ?[^ ]* ?DV[^.]{0,30}\.pdf/) || [''])[0]);
   check(idv.has && idv.v === '' && !idv.L.length, 'an id-only file name (a UUID) is no description and no clue ' + JSON.stringify(idv));
   const st = await p.evaluate(() => { const L = DocNaming.learnState(); return { zorb: !!L.w.zorblat, code: L.w.zorblat && L.w.zorblat.c['364'], names: JSON.stringify(L).indexOf('irisspjeld A') >= 0 }; });
   check(st.zorb && st.code >= 6 && !st.names, 'what it keeps is clues → code with votes, never the file names ' + JSON.stringify(st));
@@ -117,7 +124,7 @@ const mk = (n, lines) => { const f = path.join(dir, n); fs.writeFileSync(f, pdf(
   check(await p.evaluate(() => (DocNaming.learnState().sc || 0) >= 1), 'only the learning info (yours) counts the scans read');
 
   /* 0. the file card opens, moves and closes without drawing the page behind it again (JP 2026-11-27: one 42 ms frame) */
-  await sl(1500);
+  await sl(4000);   /* the files added just before are still read in the background */
   const qp = await p.evaluate(async () => { const el = document.getElementById('wkDocCtl'); let m = 0; const mo = new MutationObserver(ms => ms.forEach(x => { if (!(x.target.closest && x.target.closest('.dcn-fpop')) && x.attributeName !== 'aria-expanded') m++; })); mo.observe(el, { childList: true, subtree: true, attributes: true, characterData: true });
     const d0 = window.__dcDraws || 0; const ex = document.querySelector('.dx-ren [data-dcnexp]'); ex.click(); await new Promise(r => setTimeout(r, 200));
     const open1 = !!document.querySelector('.dcn-fpop:not(.ov-ghost)'), exp = ex.getAttribute('aria-expanded'), pos0 = (document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fpos') || {}).textContent || ''; const nx = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfgo]:not([disabled])'); nx && nx.click(); await new Promise(r => setTimeout(r, 200));

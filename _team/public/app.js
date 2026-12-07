@@ -723,7 +723,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '2730254b3361';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '79bba03c36cb';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -809,7 +809,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   })();
   window.__teamMO = MO;   /* fdvu.js / vh.js / insp.js reach it through their hosts (H.mo); tests read it */
   var VT = 0;
-  function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing, .t-upt.go') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()); }
+  function calmNow() { var ae = document.activeElement; return !S.edit && !S.sheet && !document.querySelector('.dcn-ov, .dx-tov, .xv, .fdz-ov, .dc-sharing, .t-upt.go') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) && !(window.__selOpen && window.__selOpen()) && !(window.__dcKeep && window.__dcKeep()); }
   function verCheck() { if (!BUILD || Date.now() - VT < 20000 || !navigator.onLine) return; VT = Date.now();
     fetch('/version.txt', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) { v = String(v || '').trim(); if (!/^[0-9a-f]{12}$/.test(v) || v === BUILD) return;
       var tried = ''; try { tried = sessionStorage.getItem('team.upd') || ''; } catch (e) {}

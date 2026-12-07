@@ -68,6 +68,13 @@ async function flow(pg, label, rowSel, files) {
   await pg.goto(T + '#docs'); await pg.reload(); await until(pg, () => !!document.querySelector('[data-dxtool="ren"]'));
   await pg.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(700);
   await pg.evaluate(N => { const dt = new DataTransfer(); N.forEach(nm => dt.items.add(new File(['%PDF made up ' + nm], nm, { type: 'application/pdf' }))); const i = document.querySelector('input[data-dxrenf]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }, NAMES);
+  /* a new version never reloads Team while the naming tool holds files – they live only in memory, also while it is closed (JP 2026-12-07 15:59) */
+  await until(pg, () => !!document.querySelector('.dx-tov .dcn-row'), 8000);
+  const keep1 = await pg.evaluate(() => !!(window.__dcKeep && window.__dcKeep()));
+  await pg.keyboard.press('Escape'); await sl(500);
+  const keep2 = await pg.evaluate(() => !document.querySelector('.dx-tov:not(.ov-ghost)') && !!window.__dcKeep());
+  await pg.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(700);
+  check(keep1 && keep2, 'the closed naming tool still holds its files, so Team waits with a new version ' + JSON.stringify({ keep1, keep2 }));
   await until(pg, () => document.querySelectorAll('.dx-ren .dcn-row [data-dcnexp]').length >= 3, 10000); await sl(800);
   await flow(pg, 'In the naming tool', '.dx-ren .dcn-row');
   check(!errs.length, 'no page errors ' + errs.join(' | '));

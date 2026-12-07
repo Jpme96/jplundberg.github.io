@@ -207,6 +207,10 @@
     r = r || ruleFor(p, f); var segs = [], miss = [];
     r.parts.forEach(function (q) {
       var v = nclean(nval(p, f, q)); if (v && r.cs === 'upper') v = v.toUpperCase(); else if (v && r.cs === 'lower') v = v.toLowerCase();
+      /* a part that starts with what the part before it already says (an own type «Program» before the description «Program Flesåstunet 8»)
+         drops that start – else the name grows a word on every «Use this name» (JP 2026-12-07 15:59 «program program») */
+      var pv = segs.length && !segs[segs.length - 1].gap ? segs[segs.length - 1].v : '';
+      if (v && pv) { var lv = v.toLowerCase(), lp = pv.toLowerCase(); if (lv === lp) return; if (lv.indexOf(lp) === 0 && /[\s_\-.]/.test(lv.charAt(lp.length))) v = v.slice(lp.length).replace(/^[\s_\-.]+/, ''); }
       if (!v) { if (q.req === false) return; miss.push(q.k); segs.push({ q: q, v: '‹' + lc1(partName(q.k)) + '›', gap: 1 }); return; }
       segs.push({ q: q, v: v });
     });
