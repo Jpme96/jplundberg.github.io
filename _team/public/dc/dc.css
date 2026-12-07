@@ -1778,6 +1778,13 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 @media (max-width: 699px) {
   .dcn-pg { height: 160px; }
 }
+@media (min-width: 700px) {
+  .dcn-fsheet:not(.dcn-tight) .dcn-card:has(> .dcn-pg) { display: grid; grid-template-columns: minmax(0, 1fr) 180px; column-gap: 16px; align-items: start; }
+  .dcn-fsheet .dcn-card:has(> .dcn-pg) > * { grid-column: 1; min-width: 0; }
+  .dcn-fsheet .dcn-card:has(> .dcn-pg) > .dcn-head { grid-column: 1 / -1; }
+  .dcn-fsheet .dcn-card > .dcn-pg { grid-column: 2; grid-row: 2 / span 8; height: 240px; margin: 4px 0 0; }
+}
+.dcn-tight .dcn-pg, .dcn-tight .dcn-qa { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .dcn-pg.on img { animation: none; }
 }
