@@ -29,6 +29,21 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   const c1 = await codes();
   check(c1.filter(t => /365/.test(t)).length === 3 && c1.some(t => /delta/.test(t) && /362/.test(t)), 'three got 365, the hand-set one kept 362 ' + JSON.stringify(c1));
   check(await p.evaluate(() => !!document.querySelector('.qk-toast, .toast, [class*=toast]')), 'a toast says what changed (with Undo)');
+  /* «Open» on the picked files (JP 2026-12-07): the card goes only between those */
+  await p.evaluate(() => { document.querySelector('.dx-ren [data-dcnpks="none"]').click(); }); await sl(150);
+  await p.evaluate(() => { const B = document.querySelectorAll('.dx-ren .dcn-row.dcn-c input[data-dcnpk]'); B[1].click(); }); await sl(150);
+  await p.evaluate(() => { const B = document.querySelectorAll('.dx-ren .dcn-row.dcn-c input[data-dcnpk]'); B[3].click(); }); await sl(200);
+  const names = await p.evaluate(() => [...document.querySelectorAll('.dx-ren .dcn-row.dcn-c')].map(r => r.querySelector('.dcn-sumt b').textContent));
+  await p.evaluate(() => document.querySelector('.dcn-pkact [data-dcnpkopen]').click()); await sl(300);
+  const o1 = await p.evaluate(() => ({ pos: (document.querySelector('.dcn-fpop .dcn-fpos') || {}).textContent, name: (document.querySelector('.dcn-fpop .dcn-fsheet') || { getAttribute: () => '' }).getAttribute('aria-label'), prev: document.querySelector('.dcn-fpop [data-dcnfgo]').disabled }));
+  check(/Selected file 1 of 2/.test(o1.pos) && o1.name === names[1] && o1.prev, 'Open on two picked files shows the first of them – «Selected file 1 of 2» ' + JSON.stringify(o1));
+  await p.evaluate(() => { const bs = document.querySelectorAll('.dcn-fpop .dcn-shead [data-dcnfgo]'); bs[bs.length - 1].click(); }); await sl(500);
+  const o2 = await p.evaluate(() => { const bs = document.querySelectorAll('.dcn-fpop:not(.ov-ghost) .dcn-shead [data-dcnfgo]'); return { pos: document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fpos').textContent, name: document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').getAttribute('aria-label'), next: bs[bs.length - 1].disabled }; });
+  check(/Selected file 2 of 2/.test(o2.pos) && o2.name === names[3] && o2.next, '› goes to the other picked file and stops there – the ones not picked are skipped ' + JSON.stringify(o2));
+  await p.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfx]').click()); await sl(300);
+  await p.evaluate(() => document.querySelector('.dx-ren .dcn-row.dcn-c .dcn-sumb').click()); await sl(300);
+  check(await p.evaluate(() => /^File 1 of 4/.test(document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fpos').textContent)), 'closed and opened from a line again: the card goes through all the files');
+  await p.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfx]').click()); await sl(300);
   /* download popup: only the selected is chosen when something is ticked; one file comes as itself */
   await p.evaluate(() => { document.querySelector('.dx-ren [data-dcnpks="none"]').click(); }); await sl(150);
   await p.evaluate(() => { document.querySelector('.dx-ren input[data-dcnpk]').click(); }); await sl(200);

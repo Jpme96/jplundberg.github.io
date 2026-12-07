@@ -839,6 +839,7 @@
   var drawBg = function () {};
   var USEQ = 0, GREENMS = 900;   /* how long a renamed file's card stays green before the next one */
   var nexp = {}, nflt = '', nfo = '';   /* nfo: the file open in the popup (nopen is the rules box) */
+  var nonly = null;   /* «Open» on the picked files (JP 2026-12-07 14:28): the card goes only between these ids, in the list's order; gone when the card closes */
   function fstate0(p, f) { var b = nbuild(p, f); if (dwAsk(f) || b.miss.length || (!f.p.code && fkind(f) !== 'photo') || (f.p.code && !f.p.abbr && fkind(f) === 'doc')) return 'todo'; return b.plain + ext(f.orig || f.name) === f.name ? 'done' : 'ready'; }
   /* two files must not get the same name (JP 2026-11-30): a new name that another file in the delivery already has or is about to get
      keeps the card unfinished – "Use this name" still takes it on purpose; a file that already has its final name is never flagged */
@@ -1333,7 +1334,7 @@
     var pkOdd = pick && pkN() ? (p.files || []).filter(function (f) { return pkOn(f.id) && !f.nf && fkind(f) !== 'doc'; }) : [], pkDw = pkOdd.filter(function (f) { return fkind(f) === 'drawing'; }).length;
     if (pick && pkN()) h += '<div class="dcn-pkact" role="toolbar" aria-label="' + esc(k('ui.dcn-pk-bar', 'Selected files')) + '"><b>' + esc(k('ui.dcn-pk-n', '{n} selected', { n: pkN() })) + '</b>' +
       (pkOdd.length ? '<span class="dcn-pkodd"><i class="bi bi-exclamation-circle"></i> ' + esc(pkDw ? (pkDw === 1 ? k('ui.dcn-pk-dwin1', 'incl. 1 drawing – left out unless you take it in') : k('ui.dcn-pk-dwin', 'incl. {n} drawings – left out unless you take them in', { n: pkDw })) : (pkOdd.length === 1 ? k('ui.dcn-pk-phin1', 'incl. 1 photo – left out unless you take it in') : k('ui.dcn-pk-phin', 'incl. {n} photos – left out unless you take them in', { n: pkOdd.length }))) + '</span>' : '') +
-      '<button type="button" class="pill-btn" data-dcnpka="code">' + esc(k('ui.dcn-pk-code', 'Change code')) + '</button><button type="button" class="pill-btn sm ghost" data-dcnpka="type">' + esc(k('ui.dcn-pk-type', 'Change type')) + '</button>' +
+      '<button type="button" class="pill-btn sm ghost" data-dcnpkopen>' + esc(k('ui.dcn-pk-open', 'Open')) + '</button><button type="button" class="pill-btn" data-dcnpka="code">' + esc(k('ui.dcn-pk-code', 'Change code')) + '</button><button type="button" class="pill-btn sm ghost" data-dcnpka="type">' + esc(k('ui.dcn-pk-type', 'Change type')) + '</button>' +
       '<button type="button" class="pill-btn sm ghost" data-dcnpka="name">' + esc(k('ui.dcn-pk-name', 'Use the new name')) + '</button>' + (p.tool ? '<button type="button" class="pill-btn sm ghost dcn-danger" data-dcnpka="rm">' + esc(k('ui.dcn-pk-rm', 'Remove from the list')) + '</button>' : '') +
       '<button type="button" class="icon-btn" data-dcnpks="none" aria-label="' + esc(k('ui.dcn-pk-clear', 'Clear the selection')) + '"><i class="bi bi-x-lg"></i></button></div>';
     /* one file at a time in a popup over the list, with the one before / after (JP 2026-11-17 08:07: "lose control what is what") */
@@ -1345,11 +1346,13 @@
   /* the file card's HTML on its own, so it can open without drawing the page again (JP 2026-11-27: one 42 ms frame) */
   var LASTP = '', LASTF = [];
   function popHtml(p, F, G, many) {
-    var L2 = G.some(function (f) { return f.id === nfo; }) ? G : F, ix = -1; L2.forEach(function (f, i) { if (f.id === nfo) ix = i; });
+    var L2 = G.some(function (f) { return f.id === nfo; }) ? G : F, ix = -1;
+    if (nonly) { var O = F.filter(function (f) { return nonly.indexOf(f.id) > -1; }); if (O.some(function (f) { return f.id === nfo; })) L2 = O; else nonly = null; }
+    L2.forEach(function (f, i) { if (f.id === nfo) ix = i; });
     if (!(many && ix > -1)) return ''; var f0 = L2[ix], pv = L2[ix - 1], nx = L2[ix + 1];
     return '<div class="dcn-ov dc-host dcn-fpop" data-dcnov2><div class="dcn-sheet dcn-fsheet' + (TIGHT ? ' dcn-tight' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(f0.name) + '"><div class="dcn-shead">' +
         '<button type="button" class="icon-btn" data-dcnfgo="' + esc(pv ? pv.id : '') + '"' + (pv ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-prev', 'The file before')) + '"><i class="bi bi-chevron-left"></i></button>' +
-        '<b class="dcn-fpos">' + esc(k('ui.dcn-fpos', 'File {i} of {n}', { i: ix + 1, n: L2.length })) + '</b>' +
+        '<b class="dcn-fpos">' + esc(nonly ? k('ui.dcn-fpos-pk', 'Selected file {i} of {n}', { i: ix + 1, n: L2.length }) : k('ui.dcn-fpos', 'File {i} of {n}', { i: ix + 1, n: L2.length })) + '</b>' +
         '<button type="button" class="icon-btn" data-dcnfgo="' + esc(nx ? nx.id : '') + '"' + (nx ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-next', 'The next file')) + '"><i class="bi bi-chevron-right"></i></button>' +
         '<span class="spacer"></span><button type="button" class="icon-btn" data-dcnfx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
         '<ul class="dcn-files">' + nrow(p, f0) + '</ul></div></div>';
@@ -1436,7 +1439,7 @@
       var bs = pop.querySelectorAll('.dcn-shead [data-dcnfgo]'), b = bs[e.key === 'ArrowLeft' ? 0 : bs.length - 1];
       if (b && !b.disabled && b.dataset.dcnfgo) { e.preventDefault(); b.click(); }
     });
-    on('keydown', function (e) { if (e.key !== 'Escape' || !document.querySelector('.dcn-ov')) return; if (nsel) { nsel = ''; npi = -1; draw(); } else if (nfo) { nfo = ''; draw(); } });
+    on('keydown', function (e) { if (e.key !== 'Escape' || !document.querySelector('.dcn-ov')) return; if (nsel) { nsel = ''; npi = -1; draw(); } else if (nfo) { nfo = ''; nonly = null; draw(); } });
     /* naming events (the Files tab) */
     on('change', function (e) {
       var t = e.target; if (!t.matches || !t.closest('#wkDocCtl, .dcn-ov, #dcPopHold')) return; var v = t.value, fid;
@@ -1476,7 +1479,7 @@
           f.nv = nv; }); draw(); return; }
       if ((b = t.closest('[data-dcnhd]'))) { var hid = b.dataset.dcnhd; saveP(cur(), function (p) { var f = fileOf(p, hid); if (f && f.cc && f.cc.h) f.nv = Object.assign({}, f.nv, { desc: f.cc.h }); }); draw(); return; }
       if ((b = t.closest('[data-dcnhdback]'))) { var bid = b.dataset.dcnhdback; saveP(cur(), function (p) { var f = fileOf(p, bid); if (f && f.nv) { f.nv = Object.assign({}, f.nv); delete f.nv.desc; } }); draw(); return; }
-      if ((b = t.closest('[data-dcnuse]'))) { var id = b.dataset.dcnuse; saveP(cur(), function (p) { var f = fileOf(p, id); if (!f) return; var nb2 = nbuild(p, f); if (!nb2.miss.length) { rename(p, f, nb2.plain + ext(f.orig || f.name)); teach(f); } }); if (nfo === id) { var PF = ((proj(cur()) || {}).files || []).filter(function (x) { return !x.nf; }), j = -1; PF.forEach(function (x, i) { if (x.id === id) j = i; }); var P2 = proj(cur()), left = function (x) { return x.id !== id && fstate(P2, x) !== 'done'; }, nxf = PF.slice(j + 1).filter(left)[0] || PF.filter(left)[0];   /* renamed – on to the next file that still needs it */
+      if ((b = t.closest('[data-dcnuse]'))) { var id = b.dataset.dcnuse; saveP(cur(), function (p) { var f = fileOf(p, id); if (!f) return; var nb2 = nbuild(p, f); if (!nb2.miss.length) { rename(p, f, nb2.plain + ext(f.orig || f.name)); teach(f); } }); if (nfo === id) { var PF = ((proj(cur()) || {}).files || []).filter(function (x) { return !x.nf && (!nonly || nonly.indexOf(x.id) > -1); }), j = -1; PF.forEach(function (x, i) { if (x.id === id) j = i; }); var P2 = proj(cur()), left = function (x) { return x.id !== id && fstate(P2, x) !== 'done'; }, nxf = PF.slice(j + 1).filter(left)[0] || PF.filter(left)[0];   /* renamed – on to the next file that still needs it */
         /* the card turns green first, then moves on (JP 2026-11-29 10:48: "it closes before turning green") – a tap meanwhile wins */
         draw(); var GSEQ = ++USEQ; setTimeout(function () { if (GSEQ !== USEQ || nfo !== id) return;
           if (nxf) slideTo(1, function () { nfo = nxf.id; draw(); });
@@ -1510,9 +1513,10 @@
         if (wk.indexOf('kind:') === 0) { var kk = wk.slice(5); PKS = {}; pkSet((nflt ? FF.filter(function (f) { return fstate(pp, f) === nflt; }) : FF).filter(function (f) { return fkind(f) === kk; }).map(function (f) { return f.id; }), true); draw(); return; }   /* only that kind – the rest is unticked */
         if (wk === 'none') PKS = {}; else pkSet((wk === 'nocode' ? FF.filter(function (f) { return !f.p.code; }) : (nflt ? FF.filter(function (f) { return fstate(pp, f) === nflt; }) : FF)).map(function (f) { return f.id; }), true); draw(); return; }
       if ((b = t.closest('[data-dcnpka]'))) { bulkPop(b.dataset.dcnpka); return; }
-      if ((b = t.closest('[data-dcnexp]'))) { nfo = b.dataset.dcnexp; if (!quickPop()) draw(); return; }   /* only the card is built (2026-11-27) */
+      if (t.closest('[data-dcnpkopen]')) { var po = proj(cur()) || {}, ids = (po.files || []).filter(function (f) { return !f.nf && pkOn(f.id); }).map(function (f) { return f.id; }); if (!ids.length) return; nonly = ids.length > 1 ? ids : null; nfo = ids[0]; if (!quickPop()) draw(); return; }
+      if ((b = t.closest('[data-dcnexp]'))) { if (!b.closest('.dcn-fpop')) nonly = null; nfo = b.dataset.dcnexp; if (!quickPop()) draw(); return; }   /* only the card is built (2026-11-27) */
       if ((b = t.closest('[data-dcnfgo]'))) { if (b.dataset.dcnfgo) { var to = b.dataset.dcnfgo, back = !!b.querySelector('.bi-chevron-left'); unfocus(); slideTo(back ? -1 : 1, function () { nfo = to; if (!quickPop()) draw(); }); } return; }
-      if (t.closest('[data-dcnfx]') || (t.matches && t.matches('[data-dcnov2]') && bgClick(t))) { nfo = ''; unfocus(); if (!quickShut()) draw(); return; }
+      if (t.closest('[data-dcnfx]') || (t.matches && t.matches('[data-dcnov2]') && bgClick(t))) { nfo = ''; nonly = null; unfocus(); if (!quickShut()) draw(); return; }
       if ((b = t.closest('[data-dcnflt]'))) { nflt = b.dataset.dcnflt; draw(); return; }
       if ((b = t.closest('[data-dcnsel]'))) { nsel = b.dataset.dcnsel; nopen = true; draw(); return; }
       if ((b = t.closest('[data-dcnedit]'))) { nfo = ''; nsel = nsel === b.dataset.dcnedit ? '' : b.dataset.dcnedit; npi = -1; nopen = true; draw(); return; }
