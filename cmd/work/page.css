@@ -1257,3 +1257,31 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
 .xv-draw { position: absolute; pointer-events: none; z-index: 1; }
 .xv-obj { position: absolute; }
 .xv-obj img, .xv-obj svg { display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+/* the naming list for big batches (JP 2026-12-07 «do all»): search, groups, the day's count, page 1 on the card, quick buttons */
+.dcn-lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 2px; }
+.dcn-q { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); }
+.dcn-q i { color: var(--muted); }
+.dcn-q input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 14px; color: inherit; outline: none; }
+.dcn-grp { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.dcn-lbar .dcn-grp select { height: 40px; min-height: 40px; padding-top: 0; padding-bottom: 0; border-radius: 10px; box-sizing: border-box; }
+.dcn-day { margin: 4px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.dcn-files > .dcn-gh { list-style: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 14px 0 4px; padding: 0 2px; }
+.dcn-files > .dcn-gh:first-child { margin-top: 4px; }
+.dcn-gh b { font-size: 14px; }
+.dcn-gh small { font-size: 12px; color: var(--muted); }
+.dcn-gh .text-btn { margin-left: auto; font-size: 13px; }
+.dcn-pg { display: block; width: 100%; max-width: 100%; height: 220px; margin: 10px 0 2px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; cursor: zoom-in; }
+.dcn-pg img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+.dcn-pg.on img { animation: dcnThIn .2s ease-out; }
+.dcn-pgw { display: grid; place-items: center; height: 100%; font-size: 13px; color: var(--muted); }
+.dcn-qa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.dcn-qa .spacer { flex: 1; }
+.dcn-qa kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
+.dcn-simw { position: relative; }
+.dcn-simm { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; min-width: 230px; }
+.dcn-skip { margin-left: 6px; }
+.dcn-skip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.dcn-row.dcn-sx { opacity: .62; }
+.dcn-sxt { margin-left: 6px; }
+@media (max-width: 699px) { .dcn-pg { height: 160px; } }
+@media (prefers-reduced-motion: reduce) { .dcn-pg.on img { animation: none; } }

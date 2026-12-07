@@ -129,6 +129,7 @@ export default {
     }
     /* open public data for the building register and the LCC (JP 2026-12-03 22:18–22:23): fetched here so the app's CSP stays 'self'; nothing of the team's is sent – only the text typed in the address field or a price area */
     if (url.pathname === '/api/pub' && request.method === 'GET') return pubData(url, env);
+    if (url.pathname === '/api/myns' && /^(GET|PUT)$/.test(request.method)) return dir.fetch(new Request('https://team/dir/myns', { method: request.method, headers: h, body: request.method === 'PUT' ? await request.text() : undefined }));   /* your NS 3451 code names across your teams (JP 2026-12-07 #17) */
     if (url.pathname === '/api/myroles' && /^(GET|PUT)$/.test(request.method)) return dir.fetch(new Request('https://team/dir/myroles', { method: request.method, headers: h, body: request.method === 'PUT' ? await request.text() : undefined }));   /* your work roles across your teams (JP 2026-12-03) */
     /* Settings → Requests: everyone waiting to join, from every team where you are admin, in one list */
     if (url.pathname === '/api/requests' && request.method === 'GET') {
@@ -390,6 +391,7 @@ export class TeamStore {
     if (p === 'del') { await this.s.put('ids', ids.filter(function (x) { return x !== url.searchParams.get('id'); })); return json({ ok: true }); }
     if (p === 'vapid') return json(await makeVapid(this.s));
     if (p === 'myroles') return this.myRoles(request);
+    if (p === 'myns') return this.myNs(request);
     if (p === 'add') { if (ids.length >= 50) return json({ error: 'too many teams' }, 409); const id = hex(crypto.getRandomValues(new Uint8Array(6))); ids.push(id); await this.s.put('ids', ids); return json({ id }); }
     return json({ error: 'not found' }, 404);
   }
@@ -429,6 +431,20 @@ export class TeamStore {
     for (const r of (Array.isArray(b.r) ? b.r : []).slice(0, 40)) { const n = nm(r && r.n); if (!n || out.some(x => x.n.toLowerCase() === n.toLowerCase())) continue; const lv = {}; for (const ar of AREAS) if (r.lv && WLVN.includes(r.lv[ar])) lv[ar] = r.lv[ar]; out.push({ n, lv }); }
     if (out.length) await this.s.put(k, out); else await this.s.delete(k);
     return json({ r: out });
+  }
+
+  /* your NS 3451 code names, across every team (JP 2026-12-07 16:41 "why do I have to import it?"): the list you imported from your own copy of the
+     standard, kept under a sum of your e-mail so a team where you are admin can take it in with one tap – codes and names only */
+  async myNs(request) {
+    const email = String(request.headers.get('x-email') || '').toLowerCase(); if (!email) return json({ error: 'who?' }, 401);
+    const k = 'ns:' + (await sha('myns|' + email)).slice(0, 32);
+    if (request.method === 'GET') return json({ m: (await this.s.get(k)) || {} });
+    let b = {}; try { b = JSON.parse((await request.text()) || '{}') || {}; } catch (e) { return json({ error: 'bad json' }, 400); }
+    const out = {}; let n = 0;
+    for (const [c, v] of Object.entries(b.m && typeof b.m === 'object' ? b.m : {})) { if (n >= 3000 || !/^\d{2,4}$/.test(c)) continue; const nm = String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 100); if (nm) { out[c] = nm; n++; } }
+    if (JSON.stringify(out).length > 120000) return json({ error: 'too big' }, 413);
+    if (n) await this.s.put(k, out); else await this.s.delete(k);
+    return json({ n });
   }
 
   /* error lines from the app, like cmd's: kind, masked message and place, the view, the version, the device type, a count */

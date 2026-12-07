@@ -407,7 +407,21 @@
   var TOOL = { p: null, blobs: {}, upl: {} }, renHere = false;   /* renHere: the naming popup opened from Team's Opplastinger – it is moved out to the page you are on (#dcPopHold) */   /* upl: a file that came on an upload link → [link, file] – the link's copy goes once it is downloaded */
   /* the tool's own rules, codes and building number stay on this device between visits (localStorage – no files, no names of files) */
   var TKEY = 'dcn.tool';
-  function toolKeep() { var p = TOOL.p; try { localStorage.setItem(TKEY, JSON.stringify({ nrules: p.nrules, nuse: p.nuse, ncodes: p.ncodes, bid: p.bid, pid: p.pid, pname: p.pname, no: p.no })); } catch (e) {} }
+  /* the files in the tool stay on this device (JP 2026-12-07 #15 – a reload took 21 files): the list and its files in IndexedDB
+     ('dcn-tool' – the files as they were added, the list with what has been set on them), until "Empty the list" */
+  var TDB = null;
+  function tdb() { if (!window.indexedDB) return Promise.reject(); return TDB || (TDB = new Promise(function (res, rej) { var r = indexedDB.open('dcn-tool', 1); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { TDB = null; rej(r.error); }; })); }
+  function tst(mode, fn) { return tdb().then(function (d) { return new Promise(function (res, rej) { var tx = d.transaction('k', mode), st = tx.objectStore('k'), out = fn(st); tx.oncomplete = function () { res(out && 'result' in out ? out.result : undefined); }; tx.onerror = function () { rej(tx.error); }; }); }); }
+  var tSaveT = 0, tLoaded = false, TK = {};   /* TK: the files already kept */
+  function toolSave() { if (!tLoaded || renHere) return;   /* Opplastinger's «Gi navn» borrows the list for a link's files – the kept list stays as it was */ clearTimeout(tSaveT); tSaveT = setTimeout(function () { var p = TOOL.p; if (!p) return; var keep = {};
+    p.files.forEach(function (f) { keep['b:' + f.id] = 1; });
+    tst('readwrite', function (st) { st.put({ files: p.files, txl: TXL, upl: TOOL.upl, at: Date.now() }, 'p'); Object.keys(TOOL.blobs).forEach(function (id) { if (keep['b:' + id] && !TK[id]) { st.put(TOOL.blobs[id], 'b:' + id); TK[id] = 1; } });
+      var rq = st.getAllKeys(); rq.onsuccess = function () { (rq.result || []).forEach(function (k0) { if (/^b:/.test(k0) && !keep[k0]) { st.delete(k0); delete TK[k0.slice(2)]; } }); }; }).catch(function () {}); }, 600); }
+  function toolLoad() { return tst('readonly', function (st) { var o = {}, rp = st.get('p'), rk = st.getAll(), rkk = st.getAllKeys(); return { get result() { var ks = rkk.result || [], vs = rk.result || []; ks.forEach(function (k0, i) { o[k0] = vs[i]; }); o.p = rp.result; return o; } }; })
+    .then(function (o) { tLoaded = true; var sv = o && o.p; if (!sv || !sv.files || !sv.files.length) return; var p = toolP(); if (p.files.length) return;
+      p.files = sv.files.filter(function (f) { return f && f.id && o['b:' + f.id]; }); p.files.forEach(function (f) { TOOL.blobs[f.id] = o['b:' + f.id]; TK[f.id] = 1; });
+      TXL = sv.txl || []; TOOL.upl = sv.upl || {}; draw(); }, function () { tLoaded = true; }); }
+  function toolKeep() { toolSave(); var p = TOOL.p; try { localStorage.setItem(TKEY, JSON.stringify({ nrules: p.nrules, nuse: p.nuse, ncodes: p.ncodes, bid: p.bid, pid: p.pid, pname: p.pname, no: p.no })); } catch (e) {} }
   function fdate(b) { var t = b && b.lastModified; if (!t) return undefined; var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }   /* a file's own date, kept for a photo's name (JP 2026-11-24) */
   function toolP() { if (!TOOL.p) { var st = {}; try { st = JSON.parse(localStorage.getItem(TKEY) || '{}') || {}; } catch (e) {}
     var R = [], seen = {}, C = {}; (st.nrules || []).concat.apply(st.nrules || [], projects().map(function (p) { return p.nrules || []; })).forEach(function (r) { if (r && r.id && !seen[r.id]) { seen[r.id] = 1; R.push(JSON.parse(JSON.stringify(r))); } });
@@ -415,7 +429,7 @@
     TOOL.p = { id: '__ren', name: '', tool: 1, files: [], lines: [], nrules: R.slice(0, 20), nuse: st.nuse || {}, ncodes: C, bid: st.bid || '', pid: st.pid || '', pname: st.pname || '', no: st.no || '' }; } return TOOL.p; }
   var TAPI = null;
   function toolApi() { if (!TAPI) TAPI = Object.assign({}, DCN_API, { saveP: function (id, fn, key) { if (id === '__ren') { fn(toolP()); toolKeep(); return; } saveP(id, fn, key); }, proj: function (id) { return id === '__ren' ? toolP() : proj(id); },
-    getBlob: function (id) { return TOOL.blobs[id] ? Promise.resolve(TOOL.blobs[id]) : getBlob(id); }, cur: function () { return '__ren'; }, removed: function (ids) { (ids || []).forEach(function (id) { delete TOOL.blobs[id]; }); } }); return TAPI; }
+    getBlob: function (id) { return TOOL.blobs[id] ? Promise.resolve(TOOL.blobs[id]) : getBlob(id); }, cur: function () { return '__ren'; }, dlPicked: function () { dlPop(); }, removed: function (ids) { (ids || []).forEach(function (id) { delete TOOL.blobs[id]; }); toolSave(); } }); return TAPI; }
   function renOn() { return xtool === 'ren' && !open; }
   /* Duplicates (JP 2026-11-19): only files with exactly the same content (a SHA-256 fingerprint made in the browser) are grouped.
      Nothing is removed by itself and there is no "clean up all": a person looks at each group, may open the files, picks the one to keep
@@ -471,7 +485,7 @@
       }
       if (t.closest('[data-duprm]')) {
         var p = toolP(), out = g.filter(function (x) { return x.id !== keep; }).map(function (x) { return x.id; });
-        p.files = p.files.filter(function (x) { return out.indexOf(x.id) < 0; }); out.forEach(function (id) { delete TOOL.blobs[id]; });
+        p.files = p.files.filter(function (x) { return out.indexOf(x.id) < 0; }); out.forEach(function (id) { delete TOOL.blobs[id]; }); toolSave();
         toast('<i class="bi bi-check2"></i> ' + esc(k('ui.dx-dup-done', '{n} removed from the list – {m} files left. The files on your computer are untouched.', { n: out.length, m: p.files.length })));
         close(); draw(); if (dupGroups().length) dupPop(gi); return;
       }
@@ -483,8 +497,8 @@
     var N = naming(), p = toolP(), F = p.files, ok = 0, moved = 0;
     if (N) F.forEach(function (f) { if (f.orig && f.orig !== f.name) moved++; else if (N.ready(p, f)) ok++; });
     var h = '<section class="dx-panel dx-ren"><div class="dx-ph"><h3 class="fdv-h">' + esc(renHere ? k('ui.dx-ren-upl', 'Give names · {n} files from the upload link', { n: F.length }) : k('ui.dx-t-ren', 'Give files the right names')) + '</h3><button type="button" class="icon-btn sm" data-dxtool="" aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
-      '<p class="muted dc-help">' + esc(k('ui.dx-ren-help2', 'Pick the files or one .zip. Each file gets a suggested NS 3451 code and document type from its name and – for PDFs – its text; the naming rules (documents, photos, drawings) build the new name. Check, fix, then download them renamed. Nothing is saved or sent.')) + '</p>' +
-      (F.length ? '' : TOOL.wait ? '<p class="dx-wait" role="status"><i class="bi bi-hourglass-split"></i> ' + esc(k('ui.dx-ren-fetch', 'Fetching the files from the link …')) + '</p>' : dropBox('data-dxrendrop', '<label class="pill-btn dc-file"><i class="bi bi-upload"></i> ' + esc(k('ui.dc-pick-files', 'Choose files')) + '<input type="file" multiple data-dxrenf hidden></label>', '', k('ui.dx-drop-note', 'PDFs, photos, drawings – or one .zip. Nothing is saved or sent.')));
+      '<p class="muted dc-help">' + esc(k('ui.dx-ren-help3', 'Pick the files or one .zip. Each file gets a suggested NS 3451 code and document type from its name and – for PDFs – its text; the naming rules (documents, photos, drawings) build the new name. Check, fix, then download them renamed. The files stay on this device until you empty the list – nothing is sent.')) + '</p>' +
+      (F.length ? '' : TOOL.wait ? '<p class="dx-wait" role="status"><i class="bi bi-hourglass-split"></i> ' + esc(k('ui.dx-ren-fetch', 'Fetching the files from the link …')) + '</p>' : dropBox('data-dxrendrop', '<label class="pill-btn dc-file"><i class="bi bi-upload"></i> ' + esc(k('ui.dc-pick-files', 'Choose files')) + '<input type="file" multiple data-dxrenf hidden></label>', '', k('ui.dx-drop-note2', 'PDFs, photos, drawings – or one .zip. Kept on this device until you empty the list – nothing is sent.')));
     if (!F.length) return h + '</section>';
     if (!N) return h + '<p class="muted">' + esc(k('ui.dx-ren-loading', 'Loading the file naming …')) + '</p></section>';
     var busy = N.busy(), DG = dupGroups(), dn = DG.reduce(function (a, g) { return a + g.length; }, 0);
@@ -533,12 +547,12 @@
       var p = toolP(), have = {}; p.files.forEach(function (f) { have[f.name.toLowerCase() + '|' + (f.h || f.size)] = 1; });
       var newIds = []; got.forEach(function (g) { var key = g.name.toLowerCase() + '|' + (g.h || g.size); if (have[key]) return; have[key] = 1; var pn = parseName(g.name), id = uid() + Math.random().toString(36).slice(2, 4); newIds.push(id);
         TOOL.blobs[id] = g.blob; if (g.upl) TOOL.upl[id] = g.upl; p.files.push({ lk: g.upl ? lkOf(g.upl[0]) : undefined, id: id, name: g.name.slice(0, 160), size: g.size, lm: fdate(g.blob), h: g.h || '', dir: (g.dir || '').slice(0, 200), p: { code: pn.code, abbr: pn.abbr, text: pn.text.slice(0, 80), stem: pn.stem.slice(0, 120), kind: pn.kind }, iss: pn.issues }); });
-      draw(); var N = naming(); if (N) return N.suggestAll('__ren', newIds).then(fin, fin); fin();   /* only what came in now – a set is the files added together */
+      toolSave(); draw(); var N = naming(); if (N) return N.suggestAll('__ren', newIds).then(fin, fin); fin();   /* only what came in now – a set is the files added together */
     }).catch(fin);
   }
   /* what to download, shown before it happens (JP 2026-11-19): all, the selected ones or the finished ones – with the list of names; one file comes as itself, not a .zip */
   function dlPop() {
-    var N = naming(), p = toolP(), F = p.files, sel = N && N.picked ? N.picked() : [], mode = sel.length ? 'sel' : 'all';
+    var N = naming(), p = toolP(), F = p.files.filter(function (f) { return !f.sx; }), sel = N && N.picked ? N.picked() : [], mode = sel.length ? 'sel' : 'all';   /* set aside as not FDV: left out (JP 2026-12-07 #14) */
     var old = document.querySelector('.dx-dlpop'); if (old) { if (old.__close) old.__close(); else old.remove(); }   /* a popup opened again closes the old one properly (its Escape listener too) */
     var nn = function (f) { return N ? N.newName(p, f) : f.name; }, isNew = function (f) { return nn(f) !== (f.orig || f.name); };
     var fin = F.filter(function (f) { return N && (N.ready(p, f) || (f.orig && f.orig !== f.name)); });
@@ -1109,7 +1123,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = '56bb78cb14';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '2d8ff16a22';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1775,6 +1789,7 @@
       '<p class="dc-needf"><button type="button" class="text-btn" data-dcneedall="' + esc(where) + '"><i class="bi bi-plus-lg"></i> ' + esc(k('ui.dc-need-all', 'Add all {n}', { n: nd.items.length })) + '</button><small class="muted">' + esc(k('ui.dc-need-only', 'Only a suggestion')) + '</small></p></details>';
   }
   var TXL = [];   /* lines added in the naming tool – they go into its document plan download */
+  toolLoad();
   /* the naming tool keeps its files only in memory (also while closed): Team must not reload for a new version while it has some (JP 2026-12-07 15:59 – it reloaded the moment the tool was closed and the files were gone) */
   window.__dcKeep = function () { return !!((TOOL.p && TOOL.p.files && TOOL.p.files.length) || TXL.length); };
   function needAdd(where, items) {
@@ -2640,8 +2655,8 @@
     if ((b = t.closest('[data-dxpldl]'))) { var pe = plList().filter(function (x) { return x.id === b.dataset.dxpldl; })[0]; if (pe) plFile(pe).then(function (f) { if (f) window.FdvPdf.share(f); }); return; }
     var pd = t.closest('[data-dxpldel]'); if (pd) { if (!pd.classList.contains('sure')) { pd.classList.add('sure'); pd.innerHTML = '<i class="bi bi-exclamation-circle"></i> ' + esc(k('ui.dx-pl-sure', 'Delete the plan? Tap again')); setTimeout(function () { if (pd.isConnected) { pd.classList.remove('sure'); pd.innerHTML = '<i class="bi bi-trash3"></i> ' + esc(k('ui.delete', 'Delete')); } }, 4000); return; } plDel(pd.dataset.dxpldel); return; }
     /* "Start again" sits in the Add menu, which closes on the tap – its old "tap again" showed in the closed menu, so it looked dead (JP 2026-11-29 01:34); now it asks in the app's own popup */
-    if (t.closest('[data-dxrenclr]')) { var keepT = TOOL, keepX = TXL; (window.Ask ? window.Ask.confirm(k('ui.dx-clear-ask', 'Empty the list? The files are only on this device and are not changed.'), { danger: true, ok: k('ui.dx-clear-ok', 'Empty') }) : Promise.resolve(true)).then(function (ok) { if (!ok) return; TOOL = { p: null, blobs: {}, upl: {} }; TXL = []; draw();
-      toast('<i class="bi bi-arrow-counterclockwise"></i> ' + esc(k('ui.dx-cleared', 'The list is empty')), function () { TOOL = keepT; TXL = keepX; draw(); }); }); return; }
+    if (t.closest('[data-dxrenclr]')) { var keepT = TOOL, keepX = TXL; (window.Ask ? window.Ask.confirm(k('ui.dx-clear-ask', 'Empty the list? The files are only on this device and are not changed.'), { danger: true, ok: k('ui.dx-clear-ok', 'Empty') }) : Promise.resolve(true)).then(function (ok) { if (!ok) return; TOOL = { p: null, blobs: {}, upl: {} }; TXL = []; toolP(); toolSave(); draw();
+      toast('<i class="bi bi-arrow-counterclockwise"></i> ' + esc(k('ui.dx-cleared', 'The list is empty')), function () { TOOL = keepT; TXL = keepX; toolSave(); draw(); }); }); return; }
     if (t.closest('[data-dxrenuse]')) { var N9 = naming(); if (N9) { var nn9 = N9.useAll('__ren'); toast('<i class="bi bi-check2"></i> ' + esc(k('ui.dx-ren-used', '{n} files have their new name', { n: nn9 }))); } return; }
     if (t.closest('[data-dxrenplan]')) { toolPlan(); return; }
     if ((b = t.closest('[data-dxrendl]'))) { if (b.disabled) return; if (toolP().files.length === 1) { b.disabled = true; renDownload().then(function () { b.disabled = false; }, function () { b.disabled = false; }); return; } dlPop(); return; }   /* more than one file: choose what to download first */
@@ -2692,7 +2707,7 @@
       /* always the popup – the viewer is loaded first when it isn't yet (JP 2026-11-23 "make the files open in a pop-up") */
       var vw = NV ? Promise.resolve() : (naming(), dcnLoading || Promise.resolve());
       Promise.all([renOn() && TOOL.blobs[fid] ? Promise.resolve(TOOL.blobs[fid]) : getBlob(fid), vw.catch(function () {})]).then(function (z) { var bl = z[0]; NV = window.DocNaming && window.DocNaming.view; if (bl && NV) { NV(bl, fnm, dwgTwin(fid)); return; } if (!bl) { if (w) w.close(); toast('<i class="bi bi-info-circle"></i> ' + esc(HOST && HOST.fup ? k('ui.dc-file-later', 'The file is still only on the device it was uploaded from – it is shared with the team the next time the project is opened there.') : k('ui.dc-file-elsewhere', 'The file is on the device it was imported on.'))); return; } var url = URL.createObjectURL(bl); if (w) w.location = url; else location.href = url; setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }); return; }
-    if ((b = t.closest('[data-dcfdel]')) && renOn()) { var rid = b.dataset.dcfdel; toolP().files = toolP().files.filter(function (x) { return x.id !== rid; }); delete TOOL.blobs[rid]; draw(); return; }
+    if ((b = t.closest('[data-dcfdel]')) && renOn()) { var rid = b.dataset.dcfdel; toolP().files = toolP().files.filter(function (x) { return x.id !== rid; }); delete TOOL.blobs[rid]; toolSave(); draw(); return; }
     if ((b = t.closest('[data-dcfdel]'))) {   /* asked first, Undo after (JP 2026-11-24 21:56) */
       var fq = ((proj(open) || {}).files || []).filter(function (x) { return x.id === b.dataset.dcfdel; })[0], bfd = b;
       sure(k('ui.dc-fdel-sure', 'Remove «{n}» from the project? You can undo it right after.', { n: fq ? fq.name : '' })).then(function (ok) { if (!ok) return; var b = bfd;

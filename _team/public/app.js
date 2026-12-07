@@ -414,6 +414,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     try { await Promise.all([loadAccess(), loadMembers()]); var c0 = S.cache || await kget('cache').catch(function () { return null; });
       if (c0 && c0.f === 2 && c0.seq && c0.raw && c0.me && c0.me.email === S.me.email && c0.me.team && c0.me.team.epoch === S.me.team.epoch && c0.acc === accStamp() && Date.now() - (c0.full || 0) < 25 * 864e5) {
         S.fullAt = c0.full; await fromRaw(c0.raw, c0.seq); await pull(false); } else await pull(true);
+      S.offline = false; if (rank() >= 3 && !S.nsChk) { S.nsChk = 1; setTimeout(myNsLoad, 3000); }   /* your code list on the account (#17) */
       S.offline = false; if (rank() >= 3 && !S.tagged) { S.tagged = 1; setTimeout(function () { tagOld().catch(function () {}); }, 3000); } }
     catch (e) {
       var c = S.cache || await kget('cache').catch(function () { return null; });
@@ -593,6 +594,12 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   /* your work roles across your teams (JP 2026-12-03 12:29): kept on your account (/api/myroles); a team's saved roles go into it by name – each team keeps its own copy */
   function myRolesLoad() { if (S.myWrP) return S.myWrP; S.myWrP = api('myroles').then(function (j) { S.myWr = (j && j.r) || []; if (S.setTab === 'roles') draw(); }, function () { S.myWrP = null; }); return S.myWrP; }
   function myRolesPut() { return api('myroles', { method: 'PUT', body: { r: S.myWr || [] } }).catch(function () {}); }
+  /* your NS 3451 code names on your account (#17): put there when you import them in a team, offered in a team that has none */
+  function myNsLoad() { if (S.myNsP) return S.myNsP; if (!S.me || !S.me.member || Date.now() - (S.myNsT || 0) < 60000) return Promise.resolve(); S.myNsT = Date.now();
+    S.myNsP = api('myns').then(function (j) { S.myNs = (j && j.m) || {}; var tn = teamNs();
+      if (!Object.keys(S.myNs).length && Object.keys(tn).length >= 50 && rank() >= 3) myNsPut(tn);   /* a list imported before it followed the account goes there once */
+      else if (Object.keys(S.myNs).length && !Object.keys(tn).length) draw(); }, function () { S.myNsP = null; }); return S.myNsP; }
+  function myNsPut(m) { S.myNs = m; return api('myns', { method: 'PUT', body: { m: m } }).catch(function () {}); }
   async function myRolesKeep(R) { try { await myRolesLoad(); } catch (e) {} if (!S.myWr) return; var ch = false;
     (R || []).forEach(function (r) { var o = S.myWr.filter(function (x) { return x.n.toLowerCase() === r.n.toLowerCase(); })[0], lv = Object.assign({}, r.lv || {});
       if (!o) { S.myWr.push({ n: r.n, lv: lv }); ch = true; } else if (JSON.stringify(o.lv) !== JSON.stringify(lv) || o.n !== r.n) { o.n = r.n; o.lv = lv; ch = true; } });
@@ -723,7 +730,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '79bba03c36cb';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '361149fcecd2';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -1780,7 +1787,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
         learn: { mine: function () { var r = S.recs[lrnId()]; return r && !r.del && r.d ? r.d.o || null : null; }, saveMine: function (o) { return putRec('lrn', lrnId(), { o: o }); },
           rules: function () { var r = S.recs.cfglearn; return r && !r.del && r.d && r.d.r ? r.d.r : {}; }, saveRules: function (r) { return canDo('codes') ? putRec('cfg', 'cfglearn', { r: r }) : Promise.resolve(false); },
           all: function () { var out = []; Object.keys(S.recs).forEach(function (id) { var r = S.recs[id]; if (r && !r.del && r.k === 'lrn' && r.d && r.d.o) out.push({ o: r.d.o, me: r.by === S.me.email }); }); return out; } },
-        nsShared: true, nsCan: function () { return rank() >= 3; }, nsSave: function (m) { var d = m ? { m: Object.assign({}, teamNs(), m) } : { m: {} }; for (var nk in d.m) if (d.m[nk] == null || d.m[nk] === '') delete d.m[nk];   /* null or empty removes a code */ return putRec('cfg', 'cfgnsnames', d, L('NS code names', 'NS-kodenavn')).then(function (ok) { draw(); return ok; }); }, profile: function () { return { name: S.me.member.name, employer: S.me.team.name }; }, team: true, store: DStore, rank: function () { return rank(); }, can: function (a, raw, own) { return canDo(a, raw, Array.isArray(own) ? own.map(function (x) { return x && x.length === 2 ? drid('p', x[0], x[1]) : ''; }) : null); }, flowOn: function () { return flowCfgOn(); },
+        nsShared: true, nsCan: function () { return rank() >= 3; }, nsSave: function (m) { var d = m ? { m: Object.assign({}, teamNs(), m) } : { m: {} }; for (var nk in d.m) if (d.m[nk] == null || d.m[nk] === '') delete d.m[nk];   /* null or empty removes a code */ return putRec('cfg', 'cfgnsnames', d, L('NS code names', 'NS-kodenavn')).then(function (ok) { if (ok !== false && Object.keys(d.m).length) myNsPut(d.m); draw(); return ok; }); }, nsMine: function () { myNsLoad(); return S.myNs && Object.keys(S.myNs).length ? S.myNs : null; }, profile: function () { return { name: S.me.member.name, employer: S.me.team.name }; }, team: true, store: DStore, rank: function () { return rank(); }, can: function (a, raw, own) { return canDo(a, raw, Array.isArray(own) ? own.map(function (x) { return x && x.length === 2 ? drid('p', x[0], x[1]) : ''; }) : null); }, flowOn: function () { return flowCfgOn(); },
         uplinks: function (pid) { return links().filter(function (r) { return r.d && r.d.pid === pid && !r.d.off && r.d.exp > Date.now(); }).map(function (r) { return { id: r.id, exp: new Date(r.d.exp).toISOString().slice(0, 10) }; }); },
         uplinkOff: function (id) { upOff(id); },
         linkFiles: function (pid) { var L0 = list('upl').filter(function (r) { return r.d && r.d.pid === pid && r.d.key; }); return L0.reduce(function (pr, r) { return pr.then(function (acc) { return linkFiles(r).then(function (fs) { return acc.concat(fs); }, function () { return acc; }); }); }, Promise.resolve([])); },
@@ -1804,6 +1811,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   }
   var NSM = null;
   function teamNs() { var r = S.recs.cfgnsnames; return r && !r.del && r.d && r.d.m && typeof r.d.m === 'object' ? r.d.m : {}; }
+  /* the code names to show everywhere (#17): the team's own imported list – Befaring, LCC, Drift and the naming read the same one */
+  function nsNames3() { var m = teamNs(), n = 0; for (var c in m) if (/^\d{3}$/.test(c)) n++; if (n < 50) return null; return m; }
+  window.__teamNs = nsNames3;
   function nsName(code) {
     var tn = teamNs()[String(code || '')]; if (tn) return tn;
     if (!NSM) { NSM = {}; (window.NS3451 || []).forEach(function (q) { NSM[q[0]] = q; }); }

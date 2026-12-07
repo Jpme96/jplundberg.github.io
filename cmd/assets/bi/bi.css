@@ -1,5 +1,5 @@
-/* Bootstrap Icons v1.11.3 (MIT) – only the 1234 icons cmd uses. Built by cmd/icons.py – don’t edit. */
-@font-face{font-display:block;font-family:"bootstrap-icons";src:url("bi.woff2?43b26263c0") format("woff2")}
+/* Bootstrap Icons v1.11.3 (MIT) – only the 1240 icons cmd uses. Built by cmd/icons.py – don’t edit. */
+@font-face{font-display:block;font-family:"bootstrap-icons";src:url("bi.woff2?5bb40a3e21") format("woff2")}
 .bi::before, [class^="bi-"]::before, [class*=" bi-"]::before { display: inline-block; font-family: bootstrap-icons !important; font-style: normal; font-weight: normal !important; font-variant: normal; text-transform: none; line-height: 1; vertical-align: -.125em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .bi-1-circle::before{content:"\f797"}
 .bi-1-circle-fill::before{content:"\f796"}
@@ -1070,6 +1070,12 @@
 .bi-signpost-fill::before{content:"\f547"}
 .bi-signpost-split::before{content:"\f549"}
 .bi-signpost-split-fill::before{content:"\f548"}
+.bi-skip-forward::before{content:"\f55e"}
+.bi-skip-forward-btn::before{content:"\f55a"}
+.bi-skip-forward-btn-fill::before{content:"\f559"}
+.bi-skip-forward-circle::before{content:"\f55c"}
+.bi-skip-forward-circle-fill::before{content:"\f55b"}
+.bi-skip-forward-fill::before{content:"\f55d"}
 .bi-slack::before{content:"\f565"}
 .bi-slash-circle::before{content:"\f567"}
 .bi-slash-circle-fill::before{content:"\f566"}
