@@ -71,6 +71,17 @@ const live = el => el && !el.closest('.ov-ghost');
   await until(own, () => !!document.querySelector('form[data-fdform="et"]'));
   await own.evaluate(BLD => { const f = document.querySelector('form[data-fdform="et"]'); f.b.value = BLD; f.b.dispatchEvent(new Event('change', { bubbles: true })); f.typ.value = 'filter'; f.typ.dispatchEvent(new Event('change', { bubbles: true })); }, BLD);
   check(await own.evaluate(() => { const f = document.querySelector('form[data-fdform="et"]'); return /filterbytte/i.test(f.n.value) && f.iv.value === '6' && /Bytt filter/.test(f.ck.value); }), 'a type from the team’s list fills the name, how often and the checklist');
+  /* the checklist is a list you write in (JP 2026-12-07): a row per point, Enter adds the next, pasting lines makes points, × removes with Angre */
+  check(await own.evaluate(() => { const f = document.querySelector('form[data-fdform="et"]'); return f.querySelectorAll('.fd-ckl > li .fd-ckin').length === 4 && !f.querySelector('textarea[name=ck]') && !f.querySelector('[data-fdckex]').hidden; }), 'the type’s four example points come in as rows – said to be examples');
+  const lastIn = () => own.evaluate(() => { const i = document.querySelector('form[data-fdform="et"] .fd-ckl > li:last-child .fd-ckin'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); });
+  await lastIn(); await own.keyboard.press('Enter'); await own.keyboard.type('Sjekk lekkasje');
+  check(await own.evaluate(() => { const f = document.querySelector('form[data-fdform="et"]'); return f.querySelectorAll('.fd-ckl > li').length === 5 && /Sjekk lekkasje$/.test(f.ck.value) && document.activeElement.value === 'Sjekk lekkasje'; }), 'Enter makes the next point, and the form holds it');
+  await own.evaluate(() => { const i = document.querySelector('form[data-fdform="et"] .fd-ckl > li:last-child .fd-ckin'); const dt = new DataTransfer(); dt.setData('text/plain', '- Punkt A\n- Punkt B'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  check(await own.evaluate(() => { const v = document.querySelector('form[data-fdform="et"]').ck.value.split('\n'); return v.length === 7 && v[5] === 'Punkt A' && v[6] === 'Punkt B'; }), 'pasting two lines makes two points, without their bullets');
+  await own.evaluate(() => [...document.querySelectorAll('form[data-fdform="et"] .fd-ckl > li')].slice(-2).forEach(li => li.querySelector('[data-fdckx]').click()));
+  check(await own.evaluate(() => document.querySelector('form[data-fdform="et"]').ck.value.split('\n').length === 5), '× removes a point');
+  await lastIn(); await own.keyboard.down('Alt'); await own.keyboard.press('ArrowUp'); await own.keyboard.up('Alt');
+  check(await own.evaluate(() => { const v = document.querySelector('form[data-fdform="et"]').ck.value.split('\n'); return v[3] === 'Sjekk lekkasje' && v.length === 5; }), 'Alt+↑ moves a point up');
   await shot(own, 'etform');
   await own.evaluate(Y0 => { const f = document.querySelector('form[data-fdform="et"]'); f.next.value = (Y0 - 1) + '-06-01'; f.querySelector('[type=submit]').click(); }, Y0);
   check(await until(own, () => /Forfalt/.test((document.querySelector('#fdRoot .fd-et') || {}).textContent || '') && /1/.test(document.querySelector('#fdRoot .fd-tile.neg b').textContent)), 'the check shows as overdue, counted on the tile');
@@ -82,10 +93,33 @@ const live = el => el && !el.closest('.ov-ghost');
   const inp = await own.$('form[data-fdform="done"] input[data-fddone]'); await inp.uploadFile(tmp);
   check(await until(own, () => /servicerapport-test\.pdf/.test(document.querySelector('[data-fdfiles]').textContent)), 'the report file is chosen');
   await shot(own, 'doneform');
+  /* every point is answered OK / Avvik / Ikke relevant – nothing ticked beforehand; an «Avvik» opens its line, and the result is suggested */
+  check(await own.evaluate(() => { const f = document.querySelector('form[data-fdform="done"]'); return f.querySelectorAll('.fd-pt').length === 5 && !f.querySelector('.fd-pt input:checked') && !f.querySelector('input[name=res]:checked') && /0 av 5/.test(f.querySelector('[data-fdprog]').textContent); }), 'Mark done: five points, none answered and no result yet');
+  await own.click('form[data-fdform="done"] .fd-pt[data-i="0"] .fd-a.ok'); await own.click('form[data-fdform="done"] .fd-pt[data-i="2"] .fd-a.na'); await own.click('form[data-fdform="done"] .fd-pt[data-i="1"] .fd-a.av');
+  check(await own.evaluate(() => { const f = document.querySelector('form[data-fdform="done"]'), P = f.querySelectorAll('.fd-pt'); return !P[1].querySelector('.fd-ptav').hidden && P[0].querySelector('.fd-ptav').hidden && document.activeElement === f.cka1 && f.querySelector('input[name=res]:checked').value === 'avv' && /3 av 5/.test(f.querySelector('[data-fdprog]').textContent) && /2 punkter er ikke vurdert/.test(f.querySelector('[data-fdckwarn]').textContent); }), 'an «Avvik» opens its line, the result is suggested as Avvik, and what is left is said');
+  await own.keyboard.type('Reim sprukket');
+  await shot(own, 'doneans'); if (process.env.SHOT) { const vp = own.viewport(); await own.setViewport({ width: 393, height: 850 }); await new Promise(r => setTimeout(r, 600)); await own.evaluate(() => { const p = document.querySelector('.fd-pt[data-i="1"]'); if (p) p.scrollIntoView({ block: 'center' }); }); await shot(own, 'donephone'); await own.setViewport(vp); await new Promise(r => setTimeout(r, 400)); }
   await own.evaluate(() => document.querySelector('form[data-fdform="done"] [data-fd="avline"]').click());
   await own.evaluate(() => { const f = document.querySelector('form[data-fdform="done"]'); f.avt0.value = 'Reim slitt'; f.querySelector('[type=submit]').click(); });
+  check(await until(own, () => /2 punkter er ikke vurdert/.test((document.querySelector('.ask-ov .ask-msg') || {}).textContent || '')), 'saving with points not answered asks first');
+  await own.evaluate(() => document.querySelector('.ask-ov .ask-no').click());
+  check(await until(own, () => !document.querySelector('.ask-ov') && !!document.querySelector('form[data-fdform="done"]') && document.activeElement && document.activeElement.name === 'ck3'), '«Tilbake til punktene» stays and goes to the first one not answered');
+  await own.click('form[data-fdform="done"] .fd-pt[data-i="3"] .fd-a.ok');
+  await own.evaluate(() => document.querySelector('form[data-fdform="done"] [type=submit]').click());
+  await until(own, () => !!document.querySelector('.ask-ov'));
+  await own.evaluate(() => document.querySelector('.ask-ov .ask-ok').click());
   check(await until(own, () => !document.querySelector('form[data-fdform="done"]') && !/Forfalt/.test(document.querySelector('#fdRoot .fd-et').textContent), 20000), 'marked done: the next date moves on');
-  check(await own.evaluate(() => { const R = window.__team.recs, u = Object.values(R).find(r => r && r.k === 'etu' && !r.del); const a = Object.values(R).find(r => r && r.k === 'action' && r.d && r.d.avv); return u && u.d.f.length === 1 && u.d.avv.length === 1 && a && a.d.text === 'Reim slitt' && a.d.avv.src === u.id; }), 'the report is kept as file pieces and the avvik is a task linked to it');
+  check(await own.evaluate(() => { const R = window.__team.recs, u = Object.values(R).find(r => r && r.k === 'etu' && !r.del); const a = Object.values(R).find(r => r && r.k === 'action' && r.d && r.d.avv); const as = Object.values(R).filter(r => r && r.k === 'action' && r.d && r.d.avv && r.d.avv.src === (u && u.id)); return u && u.d.f.length === 1 && u.d.avv.length === 2 && as.some(x => x.d.text === 'Reim slitt' && x.d.avv.ci == null) && as.some(x => x.d.text === 'Reim sprukket' && x.d.avv.ci === 1); }), 'the report is kept as file pieces, and both deviations – the point’s and the extra line – are tasks linked to it');
+  check(await own.evaluate(() => { const u = Object.values(window.__team.recs).find(r => r && r.k === 'etu' && !r.del); return u.d.res === 'avv' && u.d.ck[0] === 'ok' && u.d.ck[1] === 'avv' && u.d.ck[2] === 'na' && u.d.ck[3] === 'ok' && !(4 in u.d.ck) && u.d.ckn.length === 5 && u.d.ckn[3] === 'Sjekk lekkasje'; }), 'the round keeps each answer and the points as they were – the one not answered stays «not assessed»');
+  await own.evaluate(() => document.querySelector('#fdRoot [data-fdet]').click());
+  check(await until(own, () => /2 OK · 1 avvik · 1 ikke relevant · 1 ikke vurdert/.test((document.querySelector('.t-sheet') || {}).textContent || '') && !!document.querySelector('.t-sheet [data-fd="etrep"]'), 8000), 'the history says the answers and offers the round as a PDF');
+  await own.evaluate(() => { const x = document.querySelector('.t-sheet [data-act=close]'); if (x) x.click(); });
+  /* the built-in types' points are examples until the team approves them */
+  await own.evaluate(() => document.querySelector('#fdRoot [data-fd="types"]').click());
+  check(await until(own, () => { const r = [...document.querySelectorAll('.t-sheet .fd-typ .fd-tr')].find(x => /filterbytte/i.test(x.textContent)); return r && /Eksempelpunkter/.test(r.textContent) && !!r.querySelector('[data-fd="typok"]'); }), 'the type list marks the ready-made points as examples, with «Godkjenn punktene»');
+  await own.evaluate(() => [...document.querySelectorAll('.t-sheet .fd-typ .fd-tr')].find(x => /filterbytte/i.test(x.textContent)).querySelector('[data-fd="typok"]').click());
+  check(await until(own, () => { const c = Object.values(window.__team.recs).find(r => r && r.id === 'cfgettyp' && !r.del), t = c && (c.d.r || []).find(x => x.id === 'filter'); const r = [...document.querySelectorAll('.t-sheet .fd-typ .fd-tr')].find(x => /filterbytte/i.test(x.textContent)); return t && t.ck.length === 4 && r && !/Eksempelpunkter/.test(r.textContent); }, 8000), 'approving makes them the team’s own – the example mark goes');
+  await own.evaluate(() => { const x = document.querySelector('.t-sheet [data-act=close]'); if (x) x.click(); });
   await shot(own, 'ettersyn');
   /* the building's popup */
   await own.evaluate(() => document.querySelector('#fdRoot .fd-et .fd-blink').click());
