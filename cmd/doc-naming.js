@@ -436,7 +436,6 @@ var DocReadCore = (function () {
     segs.forEach(function (s, i) { var sep = i ? (s.q.pre != null ? s.q.pre : r.sep) : ''; plain += sep + s.v; html += esc(sep) + (s.gap ? '<i class="dcn-gap">' + esc(s.v) + '</i>' : esc(s.v)); });
     return { plain: plain, html: html, miss: miss };
   }
-
   /* ---------- guesses: the word lists and the scoring live in DocReadCore (top of the file) ---------- */
   var TKW = DocReadCore.TKW, CKW = DocReadCore.CKW, PKW = DocReadCore.PKW, prodWords = DocReadCore.prodWords, cnt = DocReadCore.cnt, cntW = DocReadCore.cntW, scoreKw = DocReadCore.scoreKw, strong = DocReadCore.strong,
     h32 = DocReadCore.h32, tprint = DocReadCore.tprint, langOf = DocReadCore.langOf, rooms = DocReadCore.rooms, looksDrawn = DocReadCore.looksDrawn, dwParts = DocReadCore.dwParts;
@@ -641,7 +640,6 @@ var DocReadCore = (function () {
   /* keep every word of the file name, add only what the content adds (K200 EC is already in K200EC – JP 11:43) */
   function headOf(p, r) { return DocReadCore.headOf(p && p.name, r); }
   function mergeDesc(a, b) { var sq = function (x) { return x.toLowerCase().replace(/[^a-z0-9æøå]+/g, ''); }, have = sq(a), add = []; String(b || '').split(/\s+/).forEach(function (w) { var q = sq(w); if (q && have.indexOf(q) < 0) { add.push(w); have += q; } }); return (a + ' ' + add.join(' ')).replace(/\s+/g, ' ').trim(); }
-
   /* ---------- the content check: the PDF's text read here with pdf.js (main thread; the first 40 pages) ---------- */
   var PDFJS = null, ccText = {}, ccBusy = {}, CCP = {};
   function pdfLib() {
@@ -939,7 +937,6 @@ var DocReadCore = (function () {
     if (!f.orig) f.orig = f.name; if (f.name !== name.slice(0, 160)) dayAdd(1); f.name = name.slice(0, 160); var pn = parseName(f.name);
     f.p = { code: pn.code || f.p.code, abbr: pn.abbr || f.p.abbr, text: pn.text.slice(0, 80), stem: pn.stem.slice(0, 120), kind: pn.kind }; f.iss = pn.issues; pairs(p);
   }
-
   /* ---------- the Files tab with naming on ---------- */
   var nsel = '', nopen = false;
   /* many files (JP 2026-11-16 21:55 "could be messy"): over 6 files each row is one line – the name now → the new name and where it
@@ -1161,7 +1158,6 @@ var DocReadCore = (function () {
     if (l) tags.push(tag('var(--ok)', k('ui.dcn-on-line', 'On line {c}', { c: l.code + (f.p.abbr ? ' ' + f.p.abbr : '') })));
     else if (f.p.code && !f.nf && !p.tool) { tags.push(tag('var(--violet)', k('ui.dcn-not-plan', 'Not in the plan'))); if (lvl === 'ok') lvl = 'odd'; }
     if (f.sg && (f.sg.c || (f.sg.t && kd === 'doc'))) tags.push(tag('var(--blue)', k('ui.dcn-suggested', 'Suggested – check it')));
-
     /* the card (JP 2026-11-24, from the preview): a head with the file, then Code and type · Name parts · New name, each marked;
        what's missing is said once – on the head and on the button – and an empty field has an orange edge */
     var gaps = b.miss.filter(function (x) { return x !== 'code' && x !== 'type'; }), same = !b.miss.length && b.plain === splitStem(f.name);
@@ -1172,6 +1168,7 @@ var DocReadCore = (function () {
       (f.nf ? '' : '<button type="button" class="pill-btn sm ghost dcn-open" data-dcview="' + esc(f.id) + '"><i class="bi bi-eye"></i> ' + esc(k('ui.dcn-open', 'Open')) + '</button>') +
       '<button type="button" class="icon-btn sm dcn-hdel" data-dcfdel="' + esc(f.id) + '" aria-label="' + esc(k('ui.delete', 'Delete')) + '"><i class="bi bi-trash3"></i></button></div>';   /* the bin at the top, beside Open (JP 2026-11-29) */
     var code = f.p.code ? f.p.code + ' ' + (codeName(f.p.code) || '') : '', seen = {};
+    var altC = (!f.p.code && f.sg && f.sg.alt ? '<div class="dcn-alt"><span>' + esc(k('ui.dcn-alt', 'Not sure – choose one:')) + '</span>' + f.sg.alt.map(function (a) { return '<button type="button" class="pill-btn sm ghost dcn-altb" data-dcnalt="' + esc(f.id + '|' + a[0]) + '" title="' + esc(a[1]) + '"><b data-noi18n>' + esc(a[0] + (codeName(a[0]) ? ' ' + codeName(a[0]) : '')) + '</b><small>' + esc(a[1]) + '</small></button>'; }).join('') + '</div>' : ''), altT = (kd === 'doc' ? (!f.p.abbr && f.sg && f.sg.ta && f.sg.ta.length ? '<div class="dcn-alt"><span>' + esc(k('ui.dcn-alt-t', 'Not sure of the type – choose one:')) + '</span>' + f.sg.ta.map(function (a) { return '<button type="button" class="pill-btn sm ghost dcn-altb" data-dcntalt="' + esc(f.id + '|' + a) + '"><b data-noi18n>' + esc(a + (catName(a) ? ' · ' + catName(a) : '')) + '</b></button>'; }).join('') + '</div>' : '') : '');   /* «not sure – choose one» lives in the tag row, which is always there (JP 2026-12-08 live: a row of its own pushed the card down when the reading came) */
     var whyT = f.sg && (f.sg.c || (f.sg.t && kd === 'doc')) ? [f.sg.c ? k('ui.dcn-code', 'NS 3451 code') + ': ' + f.sg.c : '', f.sg.t && kd === 'doc' ? k('ui.dcn-type', 'Document type') + ': ' + f.sg.t : ''].filter(Boolean).join(' · ') : '';
     /* the whole card a light red while something is wrong, a light green when it's right (JP 2026-11-26 10:17; 11:36 "I cannot see it"):
        right = the file already has its final name and nothing is said against it */
@@ -1181,10 +1178,9 @@ var DocReadCore = (function () {
       '<label class="dcn-c dcn-kind"><span>' + esc(k('ui.dcn-kind', 'Kind of file')) + '</span><select data-dcnk="' + esc(f.id) + '">' + [['doc', 'ui.dcn-k-doc', 'Document'], ['photo', 'ui.dcn-k-photo', 'Photo'], ['drawing', 'ui.dcn-k-drawing', 'Drawing']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === kd ? ' selected' : '') + '>' + esc(k(x[1], x[2])) + '</option>'; }).join('') + '</select></label>' +
       '<label class="dcn-c"><span>' + esc(kd === 'photo' ? k('ui.dcn-code-opt', 'NS 3451 code (optional)') : k('ui.dcn-code', 'NS 3451 code')) + '</span><select data-dcncode="' + esc(f.id) + '" title="' + esc(code.trim()) + '" class="dcn-hsel" tabindex="-1" aria-hidden="true">' + codeOpts(p, f) + '</select>' +
         '<button type="button" class="dcn-cbtn" data-dcncpick="' + esc(f.id) + '"><span>' + esc(f.p.code ? f.p.code + (codeName(f.p.code) ? ' ' + codeName(f.p.code) : '') : k('ui.dcn-choose-code', 'Choose a code')) + '</span><i class="bi bi-search"></i></button></label>' + (nown === f.id + ':code' ? ownForm(f.id, 'code') : '') +
-      (!f.p.code && f.sg && f.sg.alt ? '<div class="dcn-alt"><span>' + esc(k('ui.dcn-alt', 'Not sure – choose one:')) + '</span>' + f.sg.alt.map(function (a) { return '<button type="button" class="pill-btn sm ghost dcn-altb" data-dcnalt="' + esc(f.id + '|' + a[0]) + '"><b data-noi18n>' + esc(a[0] + (codeName(a[0]) ? ' ' + codeName(a[0]) : '')) + '</b><small>' + esc(a[1]) + '</small></button>'; }).join('') + '</div>' : '') +
       (kd === 'doc' ? '<label class="dcn-c"><span>' + esc(k('ui.dcn-type', 'Document type')) + '</span><select data-dcntype="' + esc(f.id) + '">' + typeOpts(p, f) + '</select></label>' + (nown === f.id + ':type' ? ownForm(f.id, 'type') : '') +
-        (!f.p.abbr && f.sg && f.sg.ta && f.sg.ta.length ? '<div class="dcn-alt"><span>' + esc(k('ui.dcn-alt-t', 'Not sure of the type – choose one:')) + '</span>' + f.sg.ta.map(function (a) { return '<button type="button" class="pill-btn sm ghost dcn-altb" data-dcntalt="' + esc(f.id + '|' + a) + '"><b data-noi18n>' + esc(a + (catName(a) ? ' · ' + catName(a) : '')) + '</b></button>'; }).join('') + '</div>' : '') : '') +
-      '<div class="dcn-t">' + tags.join('') + (f.sg && (f.sg.c || f.sg.t) ? '<button type="button" class="text-btn" data-dcnok="' + esc(f.id) + '">' + esc(k('ui.dcn-looks-right', 'Looks right')) + '</button>' : '') + (whyT ? '<span class="dcn-whyi" title="' + esc(whyT) + '"><i class="bi bi-lightbulb"></i> ' + esc(whyT) + '</span>' : '') + '</div></div></div>';   /* closes the grid and the Code and type part */
+        '' : '') +
+      '<div class="dcn-t">' + altC + altT + tags.join('') + (f.sg && (f.sg.c || f.sg.t) ? '<button type="button" class="text-btn" data-dcnok="' + esc(f.id) + '">' + esc(k('ui.dcn-looks-right', 'Looks right')) + '</button>' : '') + (whyT ? '<span class="dcn-whyi" title="' + esc(whyT) + '"><i class="bi bi-lightbulb"></i> ' + esc(whyT) + '</span>' : '') + '</div></div></div>';   /* closes the grid and the Code and type part */
     var hs = '';
     /* a project value (building, property, project) the name uses stays in the file's popup too – a change here is for all the files (JP 2026-11-26 10:17: the building vanished from the popup once it was set) */
     r.parts.forEach(function (q) { if (PV[q.k]) hs += q.k === 'bno' ? pvFile(p, f, 'bno') : pvField(p, q.k, true, true, true); });   /* the note under a field is always there, so typing never moves the card */
