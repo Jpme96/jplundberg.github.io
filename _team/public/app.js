@@ -838,7 +838,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'f95f1bf908a0';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = 'e4dd296a62ae';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -986,7 +986,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var m = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:(,)(\d+))?/.exec(tn.nodeValue); if (!m) return; var sep = (/[ \u00a0\u202f]/.exec(m[1]) || [''])[0], tgt = +(m[1].replace(/\D/g, '') + (m[3] ? '.' + m[3] : '')), dec = m[3] ? m[3].length : 0; if (tgt < 2) return;
       var pre = tn.nodeValue.slice(0, m.index), post = tn.nodeValue.slice(m.index + m[0].length), full = tn.nodeValue, fmt = function (v) { var s = v.toFixed(dec).split('.'), i = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, sep); return i + (dec ? ',' + s[1] : ''); };
       b.__mo = 1; var inl = getComputedStyle(b).display === 'inline'; b.style.minWidth = b.getBoundingClientRect().width / zoom() + 'px'; if (inl) b.style.display = 'inline-block';
-      sample(650); var t0 = performance.now(), step = function (t) { if (!tn.isConnected || tn.nodeValue === full && t > t0 + 700) return; var p = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - p, 3); tn.nodeValue = p < 1 ? pre + fmt(tgt * e) + post : full;
+      sample(650); var t0 = performance.now(), step = function (t) { if (!tn.isConnected || tn.nodeValue === full && t > t0 + 700) return; var p = Math.max(0, Math.min(1, (t - t0) / 650)), e = 1 - Math.pow(1 - p, 3); tn.nodeValue = p < 1 ? pre + fmt(tgt * e) + post : full;
         if (p < 1) requestAnimationFrame(step); else { b.style.minWidth = ''; if (inl) b.style.display = ''; b.__mo = 0; } }; requestAnimationFrame(step); }
     /* 3. something opened (a fold, «Per fane», a year in the plan): what came out arrives row by row */
     var OPEN = ['[data-gx]', '[data-ipfold]', 'summary'];
