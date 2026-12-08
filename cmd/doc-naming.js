@@ -1270,12 +1270,39 @@
       var now = !was; c.classList.add('dcn-notr'); c.classList.toggle('dcn-good', was); c.classList.toggle('dcn-bad', !was); void c.offsetWidth; c.classList.remove('dcn-notr');
       requestAnimationFrame(function () { c.classList.toggle('dcn-good', now); c.classList.toggle('dcn-bad', !now); }); });
   }
+  /* the card drawn again for the same file: only what changed is touched – the card, its picture and its fields stay (JP 2026-12-08
+     «when I upload files, then right after, open the first document, it blinks like crazy»: every background read swapped the whole card) */
+  function cardOf(sh) { var c = sh && sh.querySelector('.dcn-card[data-dcnf]'); return c ? c.getAttribute('data-dcnf') : ''; }
+  function mAttrs(x, y) {
+    [].slice.call(x.attributes).forEach(function (t) { if (!y.hasAttribute(t.name) && !(t.name === 'class' && /\b(on|mo-|ov-|fx-)/.test(t.value) && false)) x.removeAttribute(t.name); });
+    [].forEach.call(y.attributes, function (t) { if (x.getAttribute(t.name) !== t.value) x.setAttribute(t.name, t.value); });
+  }
+  function mKids(a, b) {
+    var A = [].slice.call(a.childNodes), B = [].slice.call(b.childNodes);
+    for (var i = 0; i < B.length; i++) { var x = A[i], y = B[i];
+      if (!x) a.appendChild(y);
+      else if (x.nodeType !== y.nodeType || (x.nodeType === 1 && (x.tagName !== y.tagName || x.type !== y.type))) a.replaceChild(y, x);
+      else if (x.nodeType === 1) { if (!x.isEqualNode(y)) { mAttrs(x, y); mKids(x, y); } }
+      else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; }
+    for (var j = B.length; j < A.length; j++) if (A[j].parentNode === a) a.removeChild(A[j]);
+  }
+  function morphSheet(old, nw) {
+    if (!old || !nw || old.tagName !== nw.tagName || !cardOf(old) || cardOf(old) !== cardOf(nw)) return false;
+    var act = document.activeElement, sc = old.scrollTop;
+    mAttrs(old, nw); mKids(old, nw);
+    old.querySelectorAll('input, textarea, select').forEach(function (c) { if (c === act) return;
+      if (c.tagName === 'SELECT') { var d = -1; [].forEach.call(c.options, function (o, i) { if (o.defaultSelected && d < 0) d = i; }); if (c.options.length && c.selectedIndex !== (d < 0 ? 0 : d)) c.selectedIndex = d < 0 ? 0 : d; }
+      else if (c.type === 'checkbox' || c.type === 'radio') { if (c.checked !== c.defaultChecked) c.checked = c.defaultChecked; }
+      else if (c.type !== 'file' && c.value !== c.defaultValue) c.value = c.defaultValue; });
+    if (old.scrollTop !== sc) old.scrollTop = sc;
+    return true;
+  }
   function lift() { var T0 = toneOf(document.querySelector('body > .dcn-ov.dcn-lifted')); setTimeout(function () { var L = [].slice.call(document.querySelectorAll('body > .dcn-ov.dcn-lifted')), F = [].filter.call(document.querySelectorAll('.dcn-ov'), function (x) { return x.parentNode !== document.body; });
     if (!F.length && (nsel || nfo) && document.querySelector('#wkDocCtl .dcn-files, #wkDocCtl .dcn-rules, #dcPopHold .dcn-files')) return;
     /* the same popup drawn again: only its sheet is swapped, so it doesn't fade in again or flash (JP 2026-11-29: the card blinked after Use this name) */
     var kindOf = function (x) { return x.classList.contains('dcn-fpop') ? 'f' : x.classList.contains('dcn-rov') ? 'r' : x.className; };
     F.forEach(function (x) { var same = L.filter(function (y) { return kindOf(y) === kindOf(x) && y.firstElementChild && x.firstElementChild; })[0];
-      if (same) { L.splice(L.indexOf(same), 1); same.classList.add('ov-still'); same.replaceChild(x.firstElementChild, same.firstElementChild); x.remove(); keepTone(T0, same); }
+      if (same) { L.splice(L.indexOf(same), 1); same.classList.add('ov-still'); if (!morphSheet(same.firstElementChild, x.firstElementChild)) same.replaceChild(x.firstElementChild, same.firstElementChild); x.remove(); keepTone(T0, same); }
       else { x.classList.add('dcn-lifted'); document.body.appendChild(x); keepTone(T0, x); } });
     L.forEach(function (x) { x.remove(); }); document.documentElement.classList.toggle('dcn-modal', !!document.querySelector('body > .dcn-ov.dcn-lifted, .dx-tov:not(.ov-ghost), .dcn-ov:not(.ov-ghost)')); }, 0); }   /* the tool's own popup counts too – dropping the class under it brought the page's scrollbar back for a moment and the whole page jumped (JP 2026-11-30 15:35) */
   function editor(p, r) {
@@ -1492,7 +1519,7 @@
     var cur = document.querySelectorAll('.dcn-fpop:not(.ov-ghost)'), T1 = toneOf(cur[0]);
     /* moving to the file before / after: the card stays and only its sheet is swapped – replacing the whole full-screen card made the
        browser paint the entire screen again (50–100 ms on a laptop at 2× pixels, 2026-11-27) */
-    if (cur.length === 1 && cur[0].parentNode === document.body && cur[0].firstElementChild && o.firstElementChild) { cur[0].classList.add('ov-still'); cur[0].replaceChild(o.firstElementChild, cur[0].firstElementChild); }   /* ov-still: the new sheet doesn't slide in again */
+    if (cur.length === 1 && cur[0].parentNode === document.body && cur[0].firstElementChild && o.firstElementChild) { cur[0].classList.add('ov-still'); if (!morphSheet(cur[0].firstElementChild, o.firstElementChild)) cur[0].replaceChild(o.firstElementChild, cur[0].firstElementChild); }   /* ov-still: the new sheet doesn't slide in again */
     else { [].forEach.call(cur, function (x) { x.remove(); }); o.classList.add('dcn-lifted'); document.body.appendChild(o); }
     keepTone(T1, document.querySelector('.dcn-fpop:not(.ov-ghost)'));
     document.documentElement.classList.add('dcn-modal');
