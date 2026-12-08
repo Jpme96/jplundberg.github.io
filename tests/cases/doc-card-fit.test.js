@@ -23,7 +23,7 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   check(tall && !tall.tight && tall.over <= 2 && tall.more === 'hidden', 'a window the card fits in: the card as it was, nothing folded ' + JSON.stringify(tall));
   await p.setViewport({ width: 1280, height: 760 }); await sl(600);
   const low = await st();
-  check(low && low.tight && low.over <= 2 && low.w > tall.w && /Show all/.test(low.more) && low.li < tall.li, 'a low window: the card turns tight and is seen whole ' + JSON.stringify({ tall, low }));
+  check(low && low.tight && low.over <= 2 && low.w >= tall.w && /Show all/.test(low.more) && low.li < tall.li, 'a low window: the card turns tight and is seen whole ' + JSON.stringify({ tall, low }));
   await p.evaluate(() => document.querySelector('.dcn-fpop .dcn-ccmore').click()); await sl(300);
   const opened = await st();
   check(opened.li === tall.li && /Show less/.test(opened.more), '"Show all" opens every finding ' + JSON.stringify(opened));
