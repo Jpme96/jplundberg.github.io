@@ -86,10 +86,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   await pg.keyboard.press('Escape'); await sl(800);
   check(await pg.evaluate(() => !document.querySelector('.dx-fv')), 'Escape closes the viewer');
   /* a DWG the reader can't read: said plainly, with its PDF twin one tap away */
+  await pg.evaluate(() => { window.__ea = []; const o = window.TeamErr.add; window.TeamErr.add = function (k, m, at) { window.__ea.push([k, m, at]); return o.apply(this, arguments); }; });
   const o2 = await openF(ids['Madeup plan 1.dwg']); if (process.env.DBG) console.log('OPEN2', o2, await pg.evaluate(() => [!!document.querySelector('.dx-fv'), [...document.querySelectorAll('[data-dcview]')].length, document.querySelector('.dx-fv') && document.querySelector('.dx-fv').innerText.slice(0, 200)]));
   const bad = await until(pg, () => !!document.querySelector('.dx-fv [data-dxfvtwin]'), 90000);
   const bt = await pg.evaluate(() => (document.querySelector('.dx-fv .dx-fvb') || {}).innerText || '');
   check(bad && /could not be shown here/.test(bt), 'a broken DWG says it could not be shown and offers the PDF version ' + JSON.stringify(bt));
+  check(await pg.evaluate(() => (window.__ea || []).some(x => /^DWG not shown: not a DWG header$/.test(x[1]) && /^not AC (<1MB|1-5MB)$/.test(x[2]) && !/Madeup|plan/.test(x.join(' ')))), 'why the drawing could not be shown goes to the error list – the reason, version and size only, never the name ' + JSON.stringify(await pg.evaluate(() => window.__ea || [])));
   await pg.evaluate(() => document.querySelector('.dx-fv [data-dxfvtwin]').click());
   check(await until(pg, () => /Madeup plan 1\.pdf/.test((document.querySelector('.dx-fv .dx-fvt') || {}).textContent || '') && !!document.querySelector('.dx-fv .dx-fvz canvas'), 20000), '“Show the PDF version” opens the twin');
   await pg.keyboard.press('Escape'); await sl(500);

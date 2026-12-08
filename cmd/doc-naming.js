@@ -627,20 +627,22 @@
   function dwgShow(ov, body, blob, name, opt) {
     var pv = null, pvImg = function () { return pv ? '<p class="dx-dwgpv"><img src="' + pv + '" alt=""></p>' : ''; };
     var twinB = function () { return opt.twin ? '<button type="button" class="pill-btn sm' + (arguments[0] ? ' ghost' : '') + '" data-dxfvtwin><i class="bi bi-file-earmark-pdf"></i> ' + esc(k('ui.dx-fv-twin', 'Show the PDF version')) + '</button>' : ''; };
-    var done = false, t = 0, fail = function () { if (done || !ov.isConnected) return; done = true; if (window.DwgView) window.DwgView.close();
+    /* why a drawing could not be shown goes to the error list – only the DWG version, a rough size and the kind of error, never the file's name or contents (JP 2026-12-08: «I got a message that I needed to download it») */
+    var ver = '', why = function (r) { try { var mb = blob.size / 1048576, sz = mb < 1 ? '<1MB' : mb < 5 ? '1-5MB' : mb < 20 ? '5-20MB' : '20MB+'; var m = 'DWG not shown: ' + r, at = (ver || '?') + ' ' + sz; if (window.TeamErr && TeamErr.add) TeamErr.add('dwg', m, at); else if (window.Diag && Diag.log) Diag.log('dwg', m, at); } catch (x) {} };
+    var done = false, t = 0, fail = function (r) { if (done || !ov.isConnected) return; done = true; why(typeof r === 'string' ? r : 'error'); if (window.DwgView) window.DwgView.close();
       body.innerHTML = '<p class="muted">' + esc(k('ui.dx-fv-dwgbad', 'This drawing could not be shown here – download it and open it in AutoCAD.')) + '</p>' + pvImg() + (opt.twin ? '<p>' + twinB() + '</p>' : ''); };
-    var go = function () { t = setTimeout(fail, 60000);
+    var go = function () { var lim = Math.min(180000, 60000 + Math.max(0, blob.size / 1048576 - 5) * 10000); t = setTimeout(function () { fail('timeout ' + Math.round(lim / 1000) + 's'); }, lim);   /* a big drawing gets more time (10 s per MB over 5, at most 3 min) */
       return Promise.all([dwgLib(), blob.arrayBuffer()]).then(function (z) { if (!ov.isConnected) return;
         var box = document.createElement('div'); box.className = 'dx-dwg'; body.appendChild(box);
-        return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail(); if (done) return; done = true;
+        return z[0].open(box, z[1], name, dwgBase()).then(function (ok) { clearTimeout(t); if (!ok) return fail('reader said no'); if (done) return; done = true;
           [].forEach.call(body.querySelectorAll(':scope > p.muted, :scope > .dx-dwgpv'), function (w) { w.remove(); }); box.classList.add('on'); try { localStorage.setItem('dc.dwgok', '1'); } catch (e) {}
           var touched = false; ['pointerdown', 'wheel', 'touchstart'].forEach(function (ev) { box.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });   /* never refit under someone's hand */
           [250, 900].forEach(function (ms) { setTimeout(function () { if (box.isConnected && window.DwgView && !touched) window.DwgView.fit(); }, ms); });   /* the whole drawing in view once the box has its final size (JP 11:46: it started half outside) */
           /* zoom buttons and "Whole drawing" (JP 2026-11-30 11:44: the wheel alone was hard to steer) */
           box.insertAdjacentHTML('beforeend', '<div class="dx-dwgz"><button type="button" class="icon-btn" data-dxdz="out" aria-label="' + esc(k('ui.zoom-out', 'Zoom out')) + '"><i class="bi bi-dash-lg"></i></button><button type="button" class="pill-btn sm ghost" data-dxdz="fit">' + esc(k('ui.dx-fv-dwgfit', 'Whole drawing')) + '</button><button type="button" class="icon-btn" data-dxdz="in" aria-label="' + esc(k('ui.zoom-in', 'Zoom in')) + '"><i class="bi bi-plus-lg"></i></button></div>');
           box.querySelector('.dx-dwgz').addEventListener('click', function (e) { var q = e.target.closest('[data-dxdz]'), D = window.DwgView; if (!q || !D) return; var a = q.dataset.dxdz; if (a === 'fit') D.fit(); else D.zoom(a === 'in' ? 1.6 : 1 / 1.6); }); });
-      }).catch(function () { clearTimeout(t); fail(); }); };
-    blob.slice(0, 6).text().then(function (sig) { if (!/^AC10\d\d$/.test(sig)) { fail(); return; }   /* not a DWG at all (every DWG starts with AC10xx): said at once */
+      }).catch(function (e) { clearTimeout(t); fail('load: ' + ((e && e.name) || 'error')); }); };
+    blob.slice(0, 6).text().then(function (sig) { ver = /^AC\d{4}$/.test(sig) ? sig : 'not AC'; if (!/^AC10\d\d$/.test(sig)) { fail('not a DWG header'); return; }   /* not a DWG at all (every DWG starts with AC10xx): said at once */
       return dwgPrev(blob).then(function (u) { pv = u; if (!ov.isConnected || done) return;
         if (pv) { ov.__pv = pv; body.insertAdjacentHTML('beforeend', pvImg()); }
         /* a phone that has never opened a drawing: show the small picture first and ask before the viewer's ~15 MB (JP 2026-11-30) */
@@ -648,7 +650,7 @@
           body.insertAdjacentHTML('beforeend', '<p class="dx-dwgask"><button type="button" class="pill-btn sm" data-dxdwgo><i class="bi bi-rulers"></i> ' + esc(k('ui.dx-fv-dwgopen', 'Open the drawing')) + '</button> ' + twinB(1) + '</p>');
           body.querySelector('[data-dxdwgo]').addEventListener('click', function () { var q = body.querySelector('.dx-dwgask'); if (q) q.remove(); var m = body.querySelector(':scope > p.muted'); if (m) m.textContent = dwgLoadTxt(); go(); });
           return; }
-        return go(); }); }).catch(function () { clearTimeout(t); fail(); });
+        return go(); }); }).catch(function (e) { clearTimeout(t); fail('start: ' + ((e && e.name) || 'error')); });
   }
   function view(blob, name, opt) {
     opt = opt || {};   /* opt.sub: a small line under the name; opt.share: a Share button when the device can share files (Team's files, JP 2026-11-25) */
