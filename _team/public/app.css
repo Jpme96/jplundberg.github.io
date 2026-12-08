@@ -37,6 +37,8 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 12px; line-height: 1.2; text-align: center; box-sizing: border-box; background: var(--acc-fill, var(--acc)); color: var(--acc-ink); font-weight: 600; cursor: pointer; text-decoration: none; font-size: 15px; }
 .t-btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .t-btn.danger { background: var(--bad-soft); color: var(--bad); }
+.t-btn.tonal { background: var(--acc-soft); color: var(--acc); border: 1px solid transparent; }   /* «add one to this card» on a page with several cards – colour without a second filled button (audit 2026-12-08) */
+.t-btn.tonal:hover { border-color: rgba(var(--acc-rgb), .35); }
 .t-btn.sm { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
 .t-btn.wide { width: 100%; }
 .t-btn svg { width: 18px; height: 18px; flex: none; }
@@ -44,6 +46,7 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; padding: 0
 .t-pick input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
 .t-btn[disabled] { opacity: .5; cursor: default; }
 .t-btns { display: flex; gap: 8px; flex-wrap: wrap; } .t-btns > .t-btn { flex: 1; }
+.t-sheet .t-btns > .t-btn { white-space: nowrap; }   /* a sheet's buttons stay one line – four in a row wrapped «Lag arbeidsordre» and made the row taller than every other sheet's (audit 2026-12-08) */
 .t-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; min-height: 44px; }
 .t-top .t-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--acc); text-decoration: none; font-size: 15px; background: none; border: 0; padding: 0; cursor: pointer; }
 .t-top small { color: var(--muted); font-size: 12px; }
@@ -1758,6 +1761,7 @@ html.tz-wide .t-tgrp { display: block; font-size: 12px; font-weight: 600; letter
 .fd-click { cursor: pointer; } .fd-click:hover { background: var(--card2); }
 .fd-done { opacity: .7; }
 .fd-rb { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.fd-rb.fd-rgo { color: var(--acc); font-weight: 600; }   /* «Lag den ›» – the row's next step stands out from «Åpne …» (audit 2026-12-08) */
 .fd-av .fd-tr, .fd-tbl.fd-av > .fd-tr { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) 170px; }
 .fd-an .fd-tr { grid-template-columns: 56px minmax(0, 2.4fr) 70px 64px minmax(0, 1.3fr) 64px; }
 .fd-reg .fd-tr { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr); }
@@ -2053,6 +2057,7 @@ html.t-pdfing .lcx .a4 { box-shadow: none !important; border: 0 !important; }
 .t-inv { outline: 2px solid var(--bad, #a3262a); outline-offset: 1px; }
 
 /* one button size in every list head (JP 2026-12-05 22:16): 36 px like Drift, Forvaltning and Vedlikehold – Møter, Oppgaver and Befaringer had 44 */
+html .pill-btn.ghost { border-color: var(--line); }   /* the same faint frame as Team's ghost buttons (Befaringer's «Start fotorunde» was darker) */
 .pill-btn.sm { min-height: 36px; height: auto; padding: 6px 12px; font-size: 14px; border-radius: 10px; }   /* the list-head buttons carry `sm` (team-check knows three button kinds) */
 /* numbers on the type scale (18 px was between two steps) */
 .t-insp2 .kit-tile > b, .t-ipage .kit-tile > b, .t-mdate b { font-size: 20px; }

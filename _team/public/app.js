@@ -838,7 +838,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '9fbfc4265950';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '95b9d6d7f051';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -2647,9 +2647,9 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var dsee = dtabsOn().length && sees('docs'), isee = pageOn('insp') && sees('insp');
     if (planOn() && !window.TeamVh) planLoad().then(function () { if (location.hash === '#bg=' + id) { S.lastHtml = ''; draw(); } });
     out += bldNextCard(id) + '<div class="t-bggrid">';
-    if (dsee) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">' + L('Projects in Documentation', 'Prosjekter i Dokumentasjon') + '</p>' + (canDo('newp') ? '<button class="t-btn ghost sm" type="button" data-act="bldnewp" data-id="' + id + '">' + L('+ New project', '+ Nytt prosjekt') + '</button>' : '') + '</div><ul class="t-list">' +
+    if (dsee) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">' + L('Projects in Documentation', 'Prosjekter i Dokumentasjon') + '</p>' + (canDo('newp') ? '<button class="t-btn tonal sm" type="button" data-act="bldnewp" data-id="' + id + '">' + L('+ New project', '+ Nytt prosjekt') + '</button>' : '') + '</div><ul class="t-list">' +
       (ps.length ? ps.map(function (p) { var oth = String(p.bx || '').split(/\s*,\s*/).filter(Boolean).concat(p.bid && p.bid !== b ? [p.bid] : []).filter(function (x) { return x !== b; }); return item((p.req ? '#dr=' : '#dc=') + p.id, p.name, esc([p.no, p.req ? L('requirements – not started', 'krav – ikke startet') : '', oth.length ? L('also building ', 'også bygg ') + oth.join(', ') : '', p.made ? L('made ', 'laget ') + fmtDate(p.made.slice(0, 10)) : ''].filter(Boolean).join(' · '))); }).join('') : '<li class="t-empty">' + L('No projects for this building yet.', 'Ingen prosjekter for dette bygget ennå.') + '</li>') + '</ul></section>';
-    if (isee) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">' + L('Inspections', 'Befaringer') + '</p>' + (canA('insp') ? '<button class="t-btn ghost sm" type="button" data-act="bldnewi" data-id="' + id + '">' + L('+ New inspection', '+ Ny befaring') + '</button>' : '') + '</div><ul class="t-list">' +
+    if (isee) out += '<section class="t-card"><div class="t-bgch"><p class="t-h">' + L('Inspections', 'Befaringer') + '</p>' + (canA('insp') ? '<button class="t-btn tonal sm" type="button" data-act="bldnewi" data-id="' + id + '">' + L('+ New inspection', '+ Ny befaring') + '</button>' : '') + '</div><ul class="t-list">' +
       (ins.length ? ins.map(function (x) { var nf = list('inf').filter(function (f) { return f.d.pi === x.id; }).length; return item('#in=' + x.id, x.d.name || L('Inspection', 'Befaring'), esc([x.d.date ? fmtDate(x.d.date) : '', nf ? L(nf + ' findings', nf + ' funn') : ''].filter(Boolean).join(' · ')), x.d.st === 'done' ? '<span class="stt stt-ok">' + L('Done', 'Ferdig') + '</span>' : x.d.st === 'go' ? '<span class="stt stt-soon">' + L('In progress', 'Under arbeid') + '</span>' : ''); }).join('') : '<li class="t-empty">' + L('No inspections of this building yet.', 'Ingen befaringer av dette bygget ennå.') + '</li>') + '</ul></section>';
     if (dsee) out += bldDocCard(id, ins0);
     if ((sees('drift') && pageOn('dr')) || (sees('fo') && pageOn('fo'))) { if (window.TeamFd) { window.TeamFd.host(fdHost()); out += window.TeamFd.bldCard(id) + window.TeamFd.flCard(id); } else fdLoad().then(function () { S.lastHtml = ''; draw(); }); }   /* checks, deviations and buying/selling for this building (FDVU) */
@@ -3068,18 +3068,20 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     var fl = files(), by = {}, out = '';
     /* Opplastinger is only about links (JP 2026-11-25 08:49): the link button; Add files / Take a photo and Shared files went –
        project files live in Levering, contractors' files come on links. Shared files made before still show below until deleted. */
-    if (rank() >= 1) out += '<div class="t-uptop t-noprint"><button class="t-btn" type="button" data-act="uplink">' + ic('plus') + ' ' + L('New upload link', 'Ny opplastingslenke') + '</button></div>';   /* the same place and look as New project (2026-11-27) */
+    if (rank() >= 1) out += '<div class="t-uptop t-noprint"><button class="t-btn sm" type="button" data-act="uplink">' + ic('plus') + ' ' + L('New upload link', 'Ny opplastingslenke') + '</button></div>';   /* the same place and look as New project (2026-11-27) */
     /* Opplastinger shows what is live or waiting – no history (JP 2026-11-24 22:56): a project's link sends its files straight into the
        project's Levering; a link without a project keeps its files here until you rename and download them, put them in a project or just download them */
     var ls = links().filter(function (r) { var live = r.d.exp > Date.now() && !r.d.off, hasP = r.d.pid && projName(r.d.pid); return live || !hasP; });
     ls = ls.filter(function (r) { return !(S.upWipe && S.upWipe[r.d.lid]); });   /* "Slett filene" waits out its Undo time hidden */
     /* the card (JP 2026-11-25): what acts on the link (Remind, Copy, Switch off – or Delete the files once it is off) sits small next to the title;
        what acts on the files (Name and download, Put in a project) at the bottom; each file has its own eye and download */
-    if (!ls.length) out += '<p class="t-lnone">' + ic('docs') + '<span>' + L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.') + '</span></p>';
-    if (ls.length) out += '<p class="t-h" data-uphead>' + L('Upload links', 'Opplastingslenker') + '</p>' + ls.map(function (r) { var live = r.d.exp > Date.now() && !r.d.off, hasP = !!(r.d.pid && projName(r.d.pid));
+    /* a switched-off link is shown only once it is known to hold files – drawn and then taken away, the cards jumped (live audit 2026-12-08) */
+    var upKnown = S.upHas || (S.upHas = {}), shown = ls.filter(function (r) { return (r.d.exp > Date.now() && !r.d.off) || upKnown[r.d.lid]; });
+    if (!shown.length) out += '<p class="t-lnone" data-upnone>' + ic('docs') + '<span>' + L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.') + '</span></p>';
+    if (ls.length) out += '<p class="t-h" data-uphead' + (shown.length ? '' : ' hidden') + '>' + L('Upload links', 'Opplastingslenker') + '</p>' + ls.map(function (r) { var live = r.d.exp > Date.now() && !r.d.off, hasP = !!(r.d.pid && projName(r.d.pid));
       var top = live ? remindBtn(r) + '<button class="t-btn sm ghost" type="button" data-act="upcopy" data-id="' + esc(r.id) + '">' + L('Copy the link', 'Kopier lenken') + '</button>' + (rank() >= 1 ? '<button class="t-btn sm ghost t-danger" type="button" data-act="upoff" data-id="' + esc(r.id) + '">' + L('Switch off', 'Slå av') + '</button>' : '')
         : (!hasP && rank() >= 1 ? '<button class="t-btn sm ghost t-danger" type="button" data-act="upwipe" data-id="' + esc(r.id) + '" hidden>' + L('Delete the files', 'Slett filene') + '</button>' : '');
-      return '<div class="t-card t-upl" data-lid="' + esc(r.d.lid) + '"' + (hasP ? '' : ' data-upwait') + '><div class="t-uph"><h2>' + esc(hasP ? projName(r.d.pid) : (r.d.label || L('Upload link', 'Opplastingslenke'))) + ' <span class="t-chip t-upcount"></span></h2>' + (top ? '<div class="t-uphb">' + top + '</div>' : '') + '</div>' +
+      return '<div class="t-card t-upl" data-lid="' + esc(r.d.lid) + '"' + (hasP ? '' : ' data-upwait') + (live || upKnown[r.d.lid] ? '' : ' hidden') + '><div class="t-uph"><h2>' + esc(hasP ? projName(r.d.pid) : (r.d.label || L('Upload link', 'Opplastingslenke'))) + ' <span class="t-chip t-upcount"></span></h2>' + (top ? '<div class="t-uphb">' + top + '</div>' : '') + '</div>' +
         '<p class="t-small">' + esc((live ? L('Works until ', 'Virker til ') + fmtTime(r.d.exp) : L('Switched off – nobody can send more', 'Slått av – ingen kan sende mer')) + ' · ' + (hasP ? L('files go straight into the project', 'filene legges rett i prosjektet') : L('no project', 'uten prosjekt'))) + '</p>' + (live ? lateLine(r) : '') +
         (hasP ? '<p class="t-small"><a href="#dc=' + esc(r.d.pid) + '">' + L('Open the project', 'Åpne prosjektet') + '</a></p>' : '<ul class="t-list" data-ups="' + esc(r.d.lid) + '"><li class="t-small">' + esc(L('Looking for files …', 'Ser etter filer …')) + '</li></ul><div class="t-upacts" data-upacts="' + esc(r.d.lid) + '" hidden></div>') + '</div>'; }).join('');
     fl.forEach(function (r) { var k = r.d.pid || ''; (by[k] = by[k] || []).push(r); });
@@ -3093,7 +3095,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return out;
   }
   /* when the last card goes (an old link with nothing waiting), the heading goes too and the empty text shows (2026-11-27 – a lone heading was left) */
-  function upEmpty() { if (document.querySelector('#app .t-upl')) return; var h = document.querySelector('#app [data-uphead]'); if (!h) return; var p = document.createElement('p'); p.className = 't-lnone'; p.innerHTML = ic('docs') + '<span></span>'; p.lastChild.textContent = L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.'); h.replaceWith(p); }
+  function upEmpty() { if (document.querySelector('#app .t-upl') || document.querySelector('#app [data-upnone]')) return; var h = document.querySelector('#app [data-uphead]'); if (!h) return; var p = document.createElement('p'); p.className = 't-lnone'; p.innerHTML = ic('docs') + '<span></span>'; p.lastChild.textContent = L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.'); h.replaceWith(p); }
   /* what came in on each upload link: the names are opened here with the link's key */
   async function loadUploads() {
     var ls = links(); if (!ls.length) return;
@@ -3101,7 +3103,8 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       var r = ls[i], ul = document.querySelector('[data-ups="' + r.d.lid + '"]'); if (!ul) continue;
       try {
         var w = await linkIn(r), card = ul.closest('.t-upl'), cnt = card && card.querySelector('.t-upcount'), acts = document.querySelector('[data-upacts="' + r.d.lid + '"]'), live = r.d.exp > Date.now() && !r.d.off;
-        if (!w.length && !live) { if (card) card.remove(); upEmpty(); continue; }   /* an old link with nothing waiting is gone */
+        if (!w.length && !live) { if (S.upHas) delete S.upHas[r.d.lid]; if (card) card.remove(); upEmpty(); continue; }   /* an old link with nothing waiting is gone */
+        if (w.length) { (S.upHas || (S.upHas = {}))[r.d.lid] = 1; if (card && card.hidden) { card.hidden = false; var uh = document.querySelector('#app [data-uphead]'), un = document.querySelector('#app [data-upnone]'); if (uh) uh.hidden = false; if (un) un.remove(); } }
         if (cnt) cnt.textContent = w.length ? L(w.length + ' waiting', w.length + ' venter') : '';
         var groups = {}, order = []; w.forEach(function (um) { var g = um.b || um.fid; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(um); });
         ul.innerHTML = order.length ? order.map(function (g) { var l = groups[g], m0 = l[0];
