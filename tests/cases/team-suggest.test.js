@@ -47,7 +47,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsg-'));
   await sl(8000);   /* the PDFs are read in the background */
   const look = async (re) => { await until(pg, re => [...document.querySelectorAll('.dc-fresh .dcn-row')].some(x => x.offsetParent && new RegExp(re).test(x.textContent)), 15000, re); await pg.evaluate(re => { const r = [...document.querySelectorAll('.dc-fresh .dcn-row')].filter(x => x.offsetParent).find(x => new RegExp(re).test(x.textContent)); r.querySelector('[data-dcnexp]').click(); }, re); await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 5000); await sl(500);
     return pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), v = s => (c.querySelector(s) || {}).value || '';
-      return { code: v('select[data-dcncode]'), type: v('select[data-dcntype]'), desc: v('input[data-dcnv$=":desc"]'), mp: (c.querySelector('[data-dcnmp]') ? c.querySelector('[data-dcnmp]').parentNode.textContent : ''), why: (c.querySelector('.dcn-why') || {}).textContent || '' }; }); };
+      return { code: v('select[data-dcncode]'), type: v('select[data-dcntype]'), desc: v('input[data-dcnv$=":desc"]'), mp: (c.querySelector('[data-dcnmp]') ? c.querySelector('[data-dcnmp]').parentNode.textContent : ''), why: (c.querySelector('.dcn-whyi, .dcn-why') || {}).textContent || '' }; }); };
   const shut = async () => { await pg.keyboard.press('Escape'); await sl(600); };
   const a = await look('scan_004');
   check(/^365/.test(a.code) && a.type === 'DA', 'a name that says nothing: the PDF\'s product (ventilasjonsaggregat) gives the code, its wording the type ' + JSON.stringify(a)); await shut();

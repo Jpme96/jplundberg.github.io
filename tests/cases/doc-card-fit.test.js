@@ -20,13 +20,13 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   for (let i = 0; i < 20 && !(await p.evaluate(() => !!document.querySelector('.dcn-fpop .dcn-cc ul'))); i++) await sl(300);
   const st = () => p.evaluate(() => { const sh = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet'); if (!sh) return null; const cc = sh.querySelector('.dcn-cc'); return { tight: sh.classList.contains('dcn-tight'), over: sh.scrollHeight - sh.clientHeight, w: Math.round(sh.getBoundingClientRect().width), li: cc ? [...cc.querySelectorAll('ul > li')].filter(x => x.offsetParent).length : -1, more: cc && cc.querySelector('.dcn-ccmore') ? (cc.querySelector('.dcn-ccmore').offsetParent ? cc.querySelector('.dcn-ccmore').textContent : 'hidden') : 'none' }; });
   const tall = await st();
-  check(tall && !tall.tight && tall.over <= 2 && tall.more === 'hidden', 'a window the card fits in: the card as it was, nothing folded ' + JSON.stringify(tall));
+  check(tall && !tall.tight && tall.over <= 2 && /Show all/.test(tall.more) && tall.li === 0, 'a window the card fits in: the content check is one folded line (JP 2026-12-08 – reading a PDF never makes the card taller) ' + JSON.stringify(tall));
   await p.setViewport({ width: 1280, height: 760 }); await sl(600);
   const low = await st();
-  check(low && low.tight && low.over <= 2 && low.w >= tall.w && /Show all/.test(low.more) && low.li < tall.li, 'a low window: the card turns tight and is seen whole ' + JSON.stringify({ tall, low }));
+  check(low && low.tight && low.over <= 2 && low.w >= tall.w && /Show all/.test(low.more) && low.li === 0, 'a low window: the card turns tight and is seen whole ' + JSON.stringify({ tall, low }));
   await p.evaluate(() => document.querySelector('.dcn-fpop .dcn-ccmore').click()); await sl(300);
   const opened = await st();
-  check(opened.li === tall.li && /Show less/.test(opened.more), '"Show all" opens every finding ' + JSON.stringify(opened));
+  check(opened.li >= 3 && /Show less/.test(opened.more), '"Show all" opens every finding ' + JSON.stringify(opened));
   await p.evaluate(() => document.querySelector('.dcn-fpop [data-dcnfgo]:not([disabled])').click()); await sl(500);
   const next = await st();
   check(next && next.tight && next.over <= 2, 'the next file keeps the tight card in the low window ' + JSON.stringify(next));

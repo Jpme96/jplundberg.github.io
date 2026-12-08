@@ -110,7 +110,7 @@ KF = {}
 def pick(css):
     out = []
     for pre, body in rules(css):
-        if pre.startswith('@media'):
+        if pre.startswith('@media') or pre.startswith('@container'):   # container queries (the file card by its own width, 2026-12-08) come along like media queries
             inner = [keep(p2) + ' {' + b2 + '}' for p2, b2 in rules(body) if wanted(p2)]
             if inner: out.append(pre + ' {\n  ' + '\n  '.join(inner) + '\n}')
         elif pre.startswith('@keyframes'):
