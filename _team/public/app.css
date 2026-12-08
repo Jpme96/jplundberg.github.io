@@ -21,7 +21,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 Inte
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--acc); }
 #app { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 100px); }
-.t-wait { text-align: center; margin-top: calc(var(--tvh, 1vh) * 30); font-size: 22px; color: var(--muted); font-weight: 600; }
+.t-wait { text-align: center; margin-top: calc(var(--tvh, 1vh) * 30); font-size: 22px; color: var(--muted); font-weight: 600; opacity: 0; animation: t-waitin .3s ease 1.2s forwards; }
+/* the start-up word shows only when Team takes more than a moment to open – on a normal reload nothing flashes (JP 2026-12-08 «a tiny T shows on the page») */
+@keyframes t-waitin { to { opacity: 1; } }
 .t-screen { text-align: center; margin-top: calc(var(--tvh, 1vh) * 10); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .t-screen h1 { margin: 6px 0 0; font-size: 24px; color: var(--head); } .t-screen p { margin: 0; color: var(--muted); max-width: 360px; }
 .t-form { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; margin-top: 8px; text-align: left; }
