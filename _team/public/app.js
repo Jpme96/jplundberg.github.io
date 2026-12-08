@@ -838,7 +838,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'f0dda7b00e3f';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '9fbfc4265950';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -884,11 +884,11 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
        keyOf(row) = the row's own id; only the same view (sameView) and only when a handful changed – a filter or a new page just shows */
     var ROWS = 'li, .fd-tr, .vh-row, .t-frow';
     function rowKey(el) { var d = el.dataset || {}; if (d.id) return 'i' + d.id; for (var k in d) { var v = d[k]; if (k !== 'tick' && /^[a-z0-9]{8,40}$/i.test(v || '')) return k + v; } var c = el.querySelector && el.querySelector('[data-id]'); return c ? 'i' + c.dataset.id : ''; }
-    function snap(root) { var m = {}; if (!root) return m; var rs = root.querySelectorAll(ROWS), vh = innerHeight; if (rs.length > 400) return null;
-      [].forEach.call(rs, function (r) { var k = rowKey(r); if (!k || m[k]) return; var b = r.getBoundingClientRect(); if (b.bottom < -40 || b.top > vh + 40 || !b.height) return; m[k] = { el: r, b: b }; }); return m; }
-    function keep(root, mutate, sameView) {
-      var was = sameView && !off() && !busy() && !lite ? snap(root) : null; mutate(); if (!was) return;
-      var now = snap(root); if (!now) return; var moved = [], gone = [], born = [];
+    function snap(root, skip) { var m = {}; if (!root) return m; var rs = root.querySelectorAll(ROWS), vh = innerHeight; if (rs.length > 400) return null;
+      [].forEach.call(rs, function (r) { if (skip && r.closest(skip)) return; var k = rowKey(r); if (!k || m[k]) return; var b = r.getBoundingClientRect(); if (b.bottom < -40 || b.top > vh + 40 || !b.height) return; m[k] = { el: r, b: b }; }); return m; }
+    function keep(root, mutate, sameView, skip) {   /* skip: rows inside these are left alone (Documentation's popups – the naming tool) */
+      var was = sameView && !off() && !busy() && !lite ? snap(root, skip) : null; mutate(); if (!was) return;
+      var now = snap(root, skip); if (!now) return; var moved = [], gone = [], born = [];
       Object.keys(now).forEach(function (k) { var o = was[k], n = now[k]; if (!o) born.push(n.el); else { var dy = o.b.top - n.b.top; if (Math.abs(dy) > 1) moved.push([n.el, dy]); } });
       Object.keys(was).forEach(function (k) { if (!now[k]) gone.push(was[k]); });
       if (moved.length > 40 || gone.length > 3 || born.length > 5) {   /* a filter or a sort of a long list: the rows now on screen come in once, in a short cascade (2026-12-07 «more animation») */
@@ -956,38 +956,35 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
       run(pill, [{ transform: 'translate(' + ox + 'px,' + oy + 'px) scale(' + go.b.width / nb.width + ',' + go.b.height / nb.height + ')' }, { transform: 'translate(' + x + 'px,' + y + 'px)' }], { d: 380, force: true })
         .then(function () { pill.remove(); cur.classList.remove('mo-pto', 'mo-ptr'); g.classList.remove('mo-pg', 'mo-pgr'); });
       return true; }
-    /* 2. numbers and charts: a tile's number counts up when its page opens, a number that changes rolls to the new one; bars grow from nothing and
-       a bar that changes grows or shrinks to its new length. Found on the page after each draw (one look per frame), so every page and module has it.
-       The one thing here that is not transform/opacity is the count's text – at most 8 numbers, 650 ms, only in view. Polls never start a count or a growth. */
+    /* 2. numbers and charts (JP 2026-12-08 «numbers load very fast, and again on every menu change»): a number is there at once – it rolls in only when it
+       has changed since you last saw that page; bars grow calmly the first time a page is seen in this session (sessionStorage `team.mo.seen`), after that
+       only a bar whose length changed grows or shrinks to it. What was seen is kept per page (the hash), so another page or building never counts as a change.
+       Polls never start a growth. */
     var NUMS = {}, BARS = {}, NSEL = '.vh-tile > b, .fd-tile > b, .t-bgtile > b, .kit-tile > b, .t-mtiles > div > b, .lcx .tile b';
     var BSEL = '.vh-chart i[style*="height"], .fd-enc i[style*="height"], .vh-bar > i, .vh-row i[style*="width"], .vh-cmpbar i[style*="width"], .t-pbar, .dc-bar, .fd-bar > i, .fd-mbar > i, .rp-bt > i';
     var SKIP = '.vh-rep, .rp-os, .mo-ghost, .ov-ghost, .mo-sk, .t-ia4';
     var ink = function (el) { return el.closest('.t-sheet') ? 's' : el.closest('#fdRoot') ? 'f' : el.closest('#vhRoot') ? 'v' : el.closest('#lccRoot') ? 'l' : el.closest('#wkDocCtl, #wkDocReq') ? 'd' : 'a'; };
     var fresh = function () { return Date.now() - NAV < 2500 || Date.now() - lastTap < 1500; };
     var NUMRX = /^\d{1,3}(?:[ \u00a0\u202f]\d{3})*(?:,\d+)?(?:\s|$)/;
-    function scan() { scanT = 0; if (off() || lite || document.hidden) return; var vh = innerHeight, n = 0, cnt = {};
+    var SEEN = (function () { try { return JSON.parse(sessionStorage.getItem('team.mo.seen') || '{}') || {}; } catch (x) { return {}; } })();
+    function seen(r) { if (SEEN[r]) return; SEEN[r] = 1; try { var k = Object.keys(SEEN); if (k.length > 300) delete SEEN[k[0]]; sessionStorage.setItem('team.mo.seen', JSON.stringify(SEEN)); } catch (x) {} }
+    function scan() { scanT = 0; if (off() || lite || document.hidden) return; var vh = innerHeight, n = 0, cnt = {}, rt = location.hash.slice(1) || 'overview', NU = NUMS[rt] || (NUMS[rt] = {}), BA = BARS[rt] || (BARS[rt] = {});
       [].forEach.call(document.querySelectorAll(NSEL), function (b) { if (b.closest(SKIP)) return; var lab = b.parentNode.querySelector('small'), k0 = ink(b) + '|' + (lab ? lab.textContent.trim() : ''), k = k0 + '|' + (cnt[k0] = (cnt[k0] || 0) + 1);
-        var tx = b.textContent.trim(), was = NUMS[k]; NUMS[k] = tx; if (was === tx || b.__mo || !NUMRX.test(tx) || /^\d{1,2}\.\s/.test(tx)) return;
+        var tx = b.textContent.trim(), was = NU[k]; NU[k] = tx; if (was === undefined || was === tx || !NUMRX.test(tx) || /^\d{1,2}\.\s/.test(tx)) return;
         var r = b.getBoundingClientRect(); if (!r.height || r.bottom < 0 || r.top > vh || n >= 8 || busy()) return;
-        if (was === undefined) { if (fresh()) { n++; count(b); } }
-        else if (getComputedStyle(b).display !== 'inline') { n++; run(b, [{ opacity: 0, transform: 'translateY(.45em)' }, { opacity: 1, transform: 'none' }], { d: 360, dir: 'in' }); } });
-      var nb = 0, PM = new Map(), pc = {}; [].forEach.call(document.querySelectorAll(BSEL), function (el) { if (el.closest(SKIP)) return; var par = el.parentNode, pk = ink(el) + '|' + (par.className || par.tagName);
+        if (getComputedStyle(b).display !== 'inline') { n++; run(b, [{ opacity: 0, transform: 'translateY(.45em)' }, { opacity: 1, transform: 'none' }], { d: 360, dir: 'in' }); } });
+      var nb = 0, first = !SEEN[rt], any = 0, PM = new Map(), pc = {}; [].forEach.call(document.querySelectorAll(BSEL), function (el) { if (el.closest(SKIP)) return; var par = el.parentNode, pk = ink(el) + '|' + (par.className || par.tagName);
         if (!PM.has(par)) PM.set(par, pc[pk] = (pc[pk] || 0) + 1); var k = pk + '|' + PM.get(par) + '|' + [].indexOf.call(par.children, el);
-        var v = el.getBoundingClientRect(), st = el.getAttribute('style') || '', vert = /height/.test(st) && !/width/.test(st), len = vert ? v.height : v.width, was = BARS[k]; BARS[k] = len;
+        var v = el.getBoundingClientRect(), st = el.getAttribute('style') || '', vert = /height/.test(st) && !/width/.test(st), len = vert ? v.height : v.width, was = BA[k]; BA[k] = len; if (len) any = 1;
         if (!len || nb > 80 || (was !== undefined && Math.abs(was - len) < 1) || v.bottom < 0 || v.top > vh || busy()) return;
-        if (was === undefined && !fresh()) return; nb++;
+        if (was === undefined && !(first && fresh())) return; nb++;
         var from = was === undefined ? 0 : Math.max(0, was / len), s = function (x) { return vert ? 'scaleY(' + x + ')' : 'scaleX(' + x + ')'; };
-        el.style.transformOrigin = vert ? '50% 100%' : '0 50%'; run(el, [{ transform: s(from) }, { transform: 'none' }], { d: was === undefined ? 620 : 420, delay: was === undefined ? Math.min(nb * 14, 260) : 0 }); }); }
+        el.style.transformOrigin = vert ? '50% 100%' : '0 50%'; run(el, [{ transform: s(from) }, { transform: 'none' }], { d: was === undefined ? 700 : 420, delay: was === undefined ? Math.min((nb - 1) * 30, 300) : 0 }); });
+      if (any && !fresh()) seen(rt); else if (any) setTimeout(function () { if ((location.hash.slice(1) || 'overview') === rt) seen(rt); }, 2600); }
     var scanT = 0; function later() { if (!scanT) scanT = requestAnimationFrame(scan); }
     var IGN = '.t-upt, .t-toast, .ov-ghost, .mo-ghost, .mo-pill, .dcn-ov, .t-tabs';   /* the upload tray, messages, closing copies and the naming card change often and hold no tiles or bars */
     try { new MutationObserver(function (ms) { if (scanT) return; for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (t.nodeType === 1 && !(t.closest && t.closest(IGN)) && t !== document.body) return later();
       if (t === document.body) for (var j = 0; j < ms[i].addedNodes.length; j++) { var a = ms[i].addedNodes[j]; if (a.nodeType === 1 && !a.matches(IGN)) return later(); } } }).observe(document.body, { childList: true, subtree: true }); } catch (x) {}
-    function count(b) { var tn = null, w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (/\d/.test(w.currentNode.nodeValue)) { tn = w.currentNode; break; } if (!tn) return;
-      var m = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:(,)(\d+))?/.exec(tn.nodeValue); if (!m) return; var sep = (/[ \u00a0\u202f]/.exec(m[1]) || [''])[0], tgt = +(m[1].replace(/\D/g, '') + (m[3] ? '.' + m[3] : '')), dec = m[3] ? m[3].length : 0; if (tgt < 2) return;
-      var pre = tn.nodeValue.slice(0, m.index), post = tn.nodeValue.slice(m.index + m[0].length), full = tn.nodeValue, fmt = function (v) { var s = v.toFixed(dec).split('.'), i = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, sep); return i + (dec ? ',' + s[1] : ''); };
-      b.__mo = 1; var inl = getComputedStyle(b).display === 'inline'; b.style.minWidth = b.getBoundingClientRect().width / zoom() + 'px'; if (inl) b.style.display = 'inline-block';
-      sample(650); var t0 = performance.now(), step = function (t) { if (!tn.isConnected || tn.nodeValue === full && t > t0 + 700) return; var p = Math.max(0, Math.min(1, (t - t0) / 650)), e = 1 - Math.pow(1 - p, 3); tn.nodeValue = p < 1 ? pre + fmt(tgt * e) + post : full;
-        if (p < 1) requestAnimationFrame(step); else { b.style.minWidth = ''; if (inl) b.style.display = ''; b.__mo = 0; } }; requestAnimationFrame(step); }
     /* 3. something opened (a fold, «Per fane», a year in the plan): what came out arrives row by row */
     var OPEN = ['[data-gx]', '[data-ipfold]', 'summary'];
     document.addEventListener('click', function (e) { if (off() || lite) return; var t = e.target && e.target.closest && e.target.closest(OPEN.join(', ')); if (!t) return;
@@ -1001,7 +998,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     /* 4. pages have a direction: going in (a building, a project, a meeting) comes from the right, ‹ back from the left */
     var depth = function (h) { if (/^search=/.test(h)) return 0; return (/&[ak](&|$)/.test(h) ? 1 : 0) + (/&e=|^(m|in|bg|dd|dc|dr|ut|lcc)=/.test(h) ? 1 : 0); };
     var lastH = location.hash.slice(1), dirN = { d: '', t: 0 };
-    function nav() { var h = location.hash.slice(1); if (h === lastH) return; var a = depth(lastH), b = depth(h); dirN = { d: b > a ? 'f' : b < a ? 'b' : '', t: Date.now() }; lastH = h; NUMS = {}; BARS = {}; NAV = Date.now(); }   /* called first thing on every hash change */
+    function nav() { var h = location.hash.slice(1); if (h === lastH) return; var a = depth(lastH), b = depth(h); dirN = { d: b > a ? 'f' : b < a ? 'b' : '', t: Date.now() }; lastH = h; NAV = Date.now(); }   /* called first thing on every hash change */
     function dir() { return Date.now() - dirN.t < 600 ? dirN.d : ''; }
     /* a module that routes inside its own frame (Drift, Vedlikehold) slides the same way */
     function enter(el, d) { if (!el || !d) return; run(el, [{ opacity: 0, transform: 'translateX(' + (d === 'f' ? 24 : -24) + 'px)' }, { opacity: 1, transform: 'none' }], { d: 340, dir: 'in' }); }
@@ -1074,7 +1071,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     [].forEach.call($app.querySelectorAll('details'), function (d) { var w = dWas[dKey(d)]; if (w !== undefined && d.open !== w) d.open = w; if (d.hasAttribute('data-accd')) S.accOpen = d.open; });
     if (window.TeamInsp) window.TeamInsp.after($app);
     MO.tabs($app);
-    if (tab === 'docs' && !S.edit) { docsReady(); if (S.dtab === 'files') loadUploads(); }
+    if (tab === 'docs' && !S.edit) { S.dtabShown = S.dtab; docsReady(); if (S.dtab === 'files') loadUploads(); }
   }
   /* the menu (FDVU, JP 2026-12-04 22:40): Oversikt, Møter, Oppgaver – then Forvaltning, Drift, Vedlikehold (Befaringer + plan) and Utvikling (LCC) – then Dokumentasjon on its own.
      Nothing is removed: every old link still opens the same page. A phone shows Oversikt, Drift, Vedlikehold, Dokumentasjon and "More" for the rest. */
@@ -1998,6 +1995,10 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function showDtab() {
     var a = document.getElementById('wkDocCtl'), b = document.getElementById('wkDocReq'), c = document.getElementById('tInsp'), d = document.getElementById('tFiles'); if (a) a.hidden = S.dtab !== 'doc'; if (b) b.hidden = S.dtab !== 'doc'; if (c) c.hidden = S.dtab !== 'insp'; if (d) { d.hidden = S.dtab !== 'files'; if (!d.hidden) loadUploads(); }
     [].forEach.call(document.querySelectorAll('[data-dtab]'), function (x) { x.checked = x.dataset.dtab === S.dtab; });
+    /* Prosjekter ⇄ Opplastinger: the tab that comes slides in a little from the side it lies on (2026-12-08) – never over an open popup */
+    var was = S.dtabShown; S.dtabShown = S.dtab; if (!was || was === S.dtab) return;
+    var to = S.dtab === 'doc' ? a : S.dtab === 'files' ? d : c, ord = dtabsOn().map(function (t) { return t[0]; }), dx = ord.indexOf(S.dtab) > ord.indexOf(was) ? 16 : -16;
+    if (to && !to.hidden && !MO.lite() && !to.querySelector('.dcn-ov, .dx-tov, .t-sheetbg, .t-edov, .fdz-ov')) MO.run(to, [{ opacity: 0, transform: 'translateX(' + dx + 'px)' }, { opacity: 1, transform: 'none' }], { d: 320, dir: 'in' });
   }
   var NSM = null;
   function teamNs() { var r = S.recs.cfgnsnames; return r && !r.del && r.d && r.d.m && typeof r.d.m === 'object' ? r.d.m : {}; }

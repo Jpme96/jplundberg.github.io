@@ -2306,4 +2306,10 @@ html:not(.t-still):not(.mo-off):not(.mo-lite) :is(.fd-tr.fd-click, button.vh-row
 #app.t-enter.t-dir-f, #app.t-enter.t-dir-b { overflow-x: clip; }
 #app.t-enter.t-dir-f > :not(.t-tabs):not(.t-top):not(.t-xbar) { animation: t-view-f .38s var(--spr) both; }
 #app.t-enter.t-dir-b > :not(.t-tabs):not(.t-top):not(.t-xbar) { animation: t-view-b .38s var(--spr) both; }
-@media (prefers-reduced-motion: reduce) { #app.t-enter.t-dir-f > *, #app.t-enter.t-dir-b > *, html :is(.t-btn, .pill-btn, .fd-chip, .t-tabs button):active { animation: none !important; transform: none !important; } }
+/* Dokumentasjon's own views have a direction too (2026-12-08): a project or a later step comes from the right, back from the left – popups never move with it,
+   and when Team's whole page already slides (a hash change), Documentation's own slide stays still */
+.dc-enter.dc-dir-f, .dc-enter.dc-dir-b { overflow-x: clip; }
+.dc-enter.dc-dir-f > :not(.dcn-ov):not(.dx-tov):not(.t-sheetbg):not(.t-edov):not(.fdz-ov) { animation: t-view-f .38s var(--spr) both; }
+.dc-enter.dc-dir-b > :not(.dcn-ov):not(.dx-tov):not(.t-sheetbg):not(.t-edov):not(.fdz-ov) { animation: t-view-b .38s var(--spr) both; }
+#app.t-enter:is(.t-dir-f, .t-dir-b) .dc-enter > *, html.mo-lite .dc-enter:is(.dc-dir-f, .dc-dir-b) > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dc-enter > *, #app.t-enter.t-dir-f > *, #app.t-enter.t-dir-b > *, html :is(.t-btn, .pill-btn, .fd-chip, .t-tabs button):active { animation: none !important; transform: none !important; } }
