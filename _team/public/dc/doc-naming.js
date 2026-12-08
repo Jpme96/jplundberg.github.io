@@ -476,8 +476,20 @@ var DocReadCore = (function () {
   function stemW(w) { return w.length > 6 ? w.replace(/(erne|ene|ane|ene|er|ar|en|et|s)$/, '') : w; }
   function lwords(name) { var seen = {}; return fold(name).replace(/\.[a-z0-9]{2,5}$/, '').split(/[^a-z]+/).filter(function (w) { if (w.length < 4 || NOTW.test(w) || STOPW.indexOf(' ' + w + ' ') >= 0) return false; w = stemW(w); if (seen[w]) return false; seen[w] = 1; return true; }).map(stemW).slice(0, 8); }
   /* the clues of a file: [clue, kind] – n name word, d maker/product from the text, s document word (the file type says too little to count) */
+  /* words that are on almost any building document – they say nothing about which NS code it is (JP 2026-12-08 "the suggestion was really bad":
+     modell, fabrikk, produsent, plan, etasje, merknad … had voted for 364, 190 and 200 on everything) */
+  var GENW = /^(?:etasj|fasad|plantegn|oversikt|merknad|lopenum|fabrikk|fabrikat|produsent|leverandor|manufactur|underetasj|situasjonsplan|ferdigattest|driftstillatel|bygningsetat|igangsetting)|^(?:eksisterende|eksist|endret|endring|tilbake|leiligh|leilighet|barnehage|skole|manual|innvendig|utvendig|dokumentasjon|generell|diverse|modell|model|plan|planer|etg|snitt|fasade|fasader|tegn|nummer|numm|farge|colour|color|profil|profile|alle|eksempel|example|signert|signed|image|bilde|bilder|foto|prosjekt|project|bygg|bygget|bygning|oppdrag|kunde|byggherre|entreprenor|ansvarlig|kontakt|adresse|gate|gata|veien|vegen|sider|revisjon|dato|date|godkjent|utgave|info|informasjon|beskrivelse|description|type|typer|standard|serie|series|oslo|kommune|status|endring|gammel|hele|total|totalt|komplett|levering|leveranse|attest|tillatelse|soknad|kontroll|sjekkliste|rapport|notat|brev|referat|signatur|kjeller|loft)$/;
+  /* the project's own words (its name, address, building, property, client) are on every file in it – never a clue */
+  var CTXC = null;
+  function ctxOf(f) {
+    var P = []; try { P = (I && I.projects ? I.projects() : []) || []; } catch (e) {}
+    var p = P.filter(function (x) { return x && (x.files || []).indexOf(f) >= 0; })[0]; if (!p) return {};
+    if (CTXC && CTXC.p === p && CTXC.n === (p.files || []).length) return CTXC.w;
+    var w = {}; Object.keys(p).forEach(function (k0) { var v = p[k0]; if (typeof v === 'string' && v.length < 200 && !/^(id|made|at|due|st)$/.test(k0)) lwords(v).forEach(function (x) { w[x] = 1; }); });
+    CTXC = { p: p, n: (p.files || []).length, w: w }; return w;
+  }
   function clues(f) {
-    var nm = f.orig || f.name, out = [], seen = {}, add = function (c, kd) { if (c && !seen[c]) { seen[c] = 1; out.push([c, kd]); } };
+    var nm = f.orig || f.name, out = [], seen = {}, cx = ctxOf(f), add = function (c, kd) { if (c && !seen[c] && !((kd === 'n' || kd === 'd') && (GENW.test(c) || cx[c]))) { seen[c] = 1; out.push([c, kd]); } };
     /* a document word (FDV, datablad, monteringsanvisning, samsvarserklæring …) in the name says what kind of document it is, not what it is
        about – it comes in once as its own clue (#fdv …) that only helps with the type (2026-11-29: "FDV" had voted 364 for almost everything) */
     var docW = function (w) { return SYN.some(function (x) { return x[1].test(w); }) || /^(?:produktdatablad|datablad|dataark|monteringsanvisning|monteringsveiledning|samsvarserklaering|ytelseserklaering|brukerveiledning|bruksanvisning|vedlikeholdsinstruk|driftsinstruks|dokumentasjon|fdvu?)/.test(w); };
@@ -530,7 +542,7 @@ var DocReadCore = (function () {
     clues(f).forEach(function (cl) { var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d };
       if (d - (e.a || d) > 180) { ['c', 't'].forEach(function (q) { Object.keys(e[q]).forEach(function (y) { e[q][y] = e[q][y] / 2; }); }); }   /* old votes fade */
       e.a = d;
-      if (/^\d{3}/.test(code || '') && cl[1] !== 's') { e.c[code] = Math.max(0, (e.c[code] || 0) + w); if (!e.c[code]) delete e.c[code]; }
+      if (/^\d{3}/.test(code || '') && cl[1] !== 's' && cl[1] !== 'p') { e.c[code] = Math.max(0, (e.c[code] || 0) + w); if (!e.c[code]) delete e.c[code]; }
       if (abbr) { e.t[abbr] = Math.max(0, (e.t[abbr] || 0) + w); if (!e.t[abbr]) delete e.t[abbr]; } });
     lrnSave();
   }
@@ -552,14 +564,24 @@ var DocReadCore = (function () {
   }
   function learnT(f, abbr) { if (f && abbr) vote(f, '', abbr, 2); }
   /* what it has learned for a file: {k, s, w, hint, why} – own votes first (with their weight), then the team's rules */
+  /* JP 2026-12-08 ("really bad"): a code is filled in only when it is clear – a clue counts only if it has nearly always gone to one code
+     (one that has gone to three codes or more, like "modell" or "plan", says nothing), product words leave the code to the PDF's own
+     reading, a word the word list gives to another code is left out, and the project's own words (name, address) never count. */
+  var WCODE = {};
+  function wordCode(w) { if (w in WCODE) return WCODE[w]; var l = scoreCodes(w, ''), c = l[0] && l[0].s >= 3 && (!l[1] || l[0].s > l[1].s) ? l[0] : null; return (WCODE[w] = c ? String(c.k).slice(0, 3) : ''); }
   function lScore(f, q) {
-    var L = lrnGet(), d = LDAY(), sc = {}, hit = {};
-    clues(f).forEach(function (cl) { if (q === 'c' && cl[1] === 's') return; var e = L.w[cl[0]]; if (!e || !e[q]) return; var fd = Math.pow(0.5, Math.max(0, d - (e.a || d)) / 365), tw = trustOf(cl[1]);
-      Object.keys(e[q]).forEach(function (y) { var v = e[q][y] * fd * tw; sc[y] = (sc[y] || 0) + v; if (!hit[y] || v > hit[y][1]) hit[y] = [cl[0], e[q][y]]; }); });
-    if (lrnWhere() === 'team') { var R = HOST.learn.rules() || {}; clues(f).forEach(function (cl) { if (q === 'c' && cl[1] === 's') return; var r = R[cl[0]], y = r && r[q === 'c' ? 0 : 1]; if (y) { sc[y] = (sc[y] || 0) + 3; if (!hit[y]) hit[y] = [cl[0], 3]; } }); }
+    var L = lrnGet(), d = LDAY(), sc = {}, hit = {}, by = {};
+    var C = clues(f).filter(function (cl) { return !(q === 'c' && (cl[1] === 's' || cl[1] === 'p')); });
+    C.forEach(function (cl) { var e = L.w[cl[0]]; if (!e || !e[q]) return; var m = e[q], ks = Object.keys(m), tot = 0; ks.forEach(function (y) { tot += m[y]; });
+      var fd = Math.pow(0.5, Math.max(0, d - (e.a || d)) / 365), tw = trustOf(cl[1]);
+      var wl = q === 'c' && (cl[1] === 'n' || cl[1] === 'd') ? wordCode(cl[0]) : '';
+      ks.forEach(function (y) { if (q === 'c' && (ks.length >= 3 || m[y] < tot * 0.7 || (wl && wl !== y.slice(0, 3)))) return;   /* the word list says the word belongs to another code (brannalarm had been given 200 once) */ var v = m[y] * fd * tw; if (v <= 0) return; sc[y] = (sc[y] || 0) + v; (by[y] = by[y] || {})[cl[0]] = 1; if (!hit[y] || v > hit[y][1]) hit[y] = [cl[0], m[y]]; }); });
+    if (lrnWhere() === 'team') { var R = HOST.learn.rules() || {}; C.forEach(function (cl) { var r = R[cl[0]], y = r && r[q === 'c' ? 0 : 1], e = L.w[cl[0]]; if (!y) return;
+      if (q === 'c' && e && e.c && Object.keys(e.c).length >= 3) return; sc[y] = (sc[y] || 0) + 2; (by[y] = by[y] || {})[cl[0]] = 1; if (!hit[y]) hit[y] = [cl[0], 2]; }); }
     var o = Object.keys(sc).sort(function (a, b) { return sc[b] - sc[a]; });
     if (!o.length || sc[o[0]] < 0.9 || (o[1] && sc[o[0]] < sc[o[1]] * 2)) return null;
-    return { k: o[0], s: sc[o[0]], w: hit[o[0]][0], n: Math.round(hit[o[0]][1]), hint: hit[o[0]][1] < 1.8 };   /* chosen once: only a hint; twice or more: the suggestion */
+    var nc = Object.keys(by[o[0]] || {}).length, sure = hit[o[0]][1] >= 1.8 || (nc >= 2 && sc[o[0]] >= 2.5);   /* one hand-picked choice is enough (JP 2026-12-07) – but only on a word that says something, and a clear match in the PDF still wins over it */
+    return { k: o[0], s: sc[o[0]], w: hit[o[0]][0], n: Math.round(hit[o[0]][1]), nc: nc, hint: !sure };   /* not sure: only a choice */
   }
   function learnedFor(f) { return typeof f === 'string' ? lScore({ name: f, p: {} }, 'c') : lScore(f, 'c'); }
   function learnedType(f) { return lScore(f, 't'); }
@@ -585,7 +607,7 @@ var DocReadCore = (function () {
     var P = []; try { P = (I && I.projects ? I.projects() : []) || []; } catch (e) {}
     P.forEach(function (p) { if (!p) return;
       (p.files || []).forEach(function (f) { if (!f || !f.p || !f.p.code || fkind(f) === 'photo') return; var ln = f.line && (p.lines || []).filter(function (l) { return l.id === f.line; })[0];
-        if (f.orig || (ln && ln.st === 'ok')) { var c = clues(f), d = LDAY(); c.forEach(function (cl) { var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }, w = ln && ln.st === 'ok' ? 2 : 1; if (cl[1] !== 's') e.c[f.p.code] = (e.c[f.p.code] || 0) + w; if (f.p.abbr) e.t[f.p.abbr] = (e.t[f.p.abbr] || 0) + w; }); L.n = (L.n || 0) + 1; } });
+        if (f.orig || (ln && ln.st === 'ok')) { var c = clues(f), d = LDAY(); c.forEach(function (cl) { var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }, w = ln && ln.st === 'ok' ? 2 : 1; if (cl[1] !== 's' && cl[1] !== 'p') e.c[f.p.code] = (e.c[f.p.code] || 0) + w; if (f.p.abbr) e.t[f.p.abbr] = (e.t[f.p.abbr] || 0) + w; }); L.n = (L.n || 0) + 1; } });
       (p.lines || []).forEach(function (l) { if (!l.planned || l.ex || !/^\d{3}/.test(l.code || '')) return; var c = clues({ name: l.planned, p: {} }), d = LDAY(), ab = abbrOf(l.t); c.forEach(function (cl) { if (cl[1] === 'x') return; var e = L.w[cl[0]] = L.w[cl[0]] || { c: {}, t: {}, a: d }; if (cl[1] !== 's') e.c[l.code] = (e.c[l.code] || 0) + 1; if (ab) e.t[ab] = (e.t[ab] || 0) + 1; }); }); });
     if (lrnWhere() === 'team' && HOST.store) Promise.resolve(HOST.store.get('nslearn')).then(function (o) { if (o && o.w) { var d = LDAY(); Object.keys(o.w).forEach(function (x) { var e = o.w[x]; if (!e || e.c) return; var c = L.w[fold(x)] = L.w[fold(x)] || { c: {}, t: {}, a: d }; Object.keys(e).forEach(function (y) { c.c[y] = (c.c[y] || 0) + e[y]; }); }); } lrnSave(); }).catch(function () { lrnSave(); });
     else lrnSave();
@@ -609,7 +631,7 @@ var DocReadCore = (function () {
     var lc = learnedFor(f); if (!lc) return false;
     var mx = mixFor(lc.k);
     if (lc.hint || mx) { f.sg = Object.assign({}, f.sg, { alt: [[lc.k, lc.hint ? whyHint(lc) : whyL(lc)]].concat(mx ? [[mx, k('ui.dcn-why-mix', 'often chosen instead')]] : []) }); return false; }
-    f.p.code = lc.k; f.sgc = lc.k; f.sgk = 'n'; f.sg = Object.assign({}, f.sg, { c: whyL(lc) }); if (f.sg.alt) delete f.sg.alt; return true;
+    f.p.code = lc.k; f.sgc = lc.k; f.sgk = 'n'; f.sgl = Math.min(lc.nc || 1, 3) + (lc.s >= 8 ? 1 : 0); f.sg = Object.assign({}, f.sg, { c: whyL(lc) }); if (f.sg.alt) delete f.sg.alt; return true;
   }
   /* a correction helps the rest of the batch at once (JP 2026-12-07: 1000 files a day): every file not finished whose code is only a
      suggestion (or none) is asked again – what it has just learned may now give it a code. A code you set yourself is never touched. */
@@ -860,7 +882,8 @@ var DocReadCore = (function () {
         var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.cc = cc;
         if (dw === 'sure' && !f.nk && fkind(f) === 'doc') { f.p.kind = 'drawing'; f.kdw = 1; }   /* found to be a drawing – it gets the drawing rule and is kept out of bulk changes; "Type fil" still decides */
         var weak = k('ui.dcn-closest', 'closest match in the text – check it');
-        if (!f.p.code) { f.cc = cc;   /* the plan and what it has learned first (now with the maker from the text), then a clear match in the text; close calls are two options to choose from */
+        if (f.p.code && cc.c && cc.c[0] !== f.p.code && f.sgc === f.p.code && f.sgl && f.sgl < 3) { delete f.sgl; f.p.code = cc.c[0]; f.sgc = cc.c[0]; f.sgk = 'd'; f.sg = Object.assign({}, f.sg, { c: cc.c[1] }); delete f.sg.alt; }   /* the PDF says clearly what it is about: it wins over what earlier files were given, unless several clues agreed on it (JP 2026-12-08) */
+        else if (!f.p.code) { f.cc = cc;   /* the plan and what it has learned first (now with the maker from the text), then a clear match in the text; close calls are two options to choose from */
           if (suggestLearned(p, f) || (f.sg && f.sg.alt && f.sg.alt.length && !cc.c)) {}
           else if (cc.c) { f.p.code = cc.c[0]; f.sgc = cc.c[0]; f.sgk = 'd'; f.sg = Object.assign({}, f.sg, { c: cc.c[1] }); }
           else if (cc.ca) f.sg = Object.assign({}, f.sg, { alt: cc.ca });

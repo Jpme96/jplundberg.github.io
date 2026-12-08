@@ -35,6 +35,18 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   check(d && /^235/.test(d.code) && /learned from earlier choices/.test(d.why), 'a code you chose once by hand is learned from the file name and is the suggestion next time (JP 2026-12-07) ' + JSON.stringify(d));
   check(await p.evaluate(() => !!(Features.tools().fdvlearn || {}).w && !!Features.tools().fdvlearn.w.zetabei), 'learned codes are kept with your codes (synced, encrypted)');
 
+  /* JP 2026-12-08 "the suggestion was really bad": words on almost any document, and a word the word list gives to another code, are never learned from */
+  await p.evaluate(() => document.querySelectorAll('[data-dcnfx]').forEach(x => x.click())); await sl(400);
+  await add(['Etasje modell merknad.docx']);
+  await pop(/Etasje modell merknad/); await sl(200);
+  await p.evaluate(() => { const s = document.querySelector('.dcn-fpop select[data-dcncode]'), o = [...s.options].find(x => /^221/.test(x.value)); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(300);
+  await p.evaluate(() => document.querySelectorAll('[data-dcnfx]').forEach(x => x.click())); await sl(400);
+  await add(['Etasje modell merknad brannalarm.docx']);
+  await pop(/merknad brannalarm/); await sl(200);
+  const g = await inPop();
+  check(g && !/^221/.test(g.code) && !(g.alt || []).some(x => /^221/.test(x)), 'generic words (etasje, modell, merknad) teach nothing: a brannalarm file is not given 221 ' + JSON.stringify(g));
+  check(await p.evaluate(() => { const w = (Features.tools().fdvlearn || {}).w || {}; return !w.etasje && !w.modell && !w.merknad; }), 'and they are not even kept as clues');
+
   await p.evaluate(() => document.querySelectorAll('[data-dcnfx]').forEach(x => x.click())); await sl(150);
   const lr = await p.evaluate(() => { const d = document.querySelector('.dcn-lrn'); if (!d) return null; d.open = true; return [...d.querySelectorAll('li')].map(x => x.textContent); });
   check(lr && lr.some(x => /zetabei\s*→\s*235/.test(x)), 'the rules show what was learned ' + JSON.stringify(lr));
