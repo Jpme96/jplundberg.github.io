@@ -1825,6 +1825,12 @@ body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.o
 .dcn-row.dcn-card .dcn-t .dcn-altb { flex-direction: row; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 999px; }
 .dcn-row.dcn-card .dcn-t .dcn-altb b { font-size: 13px; font-weight: 600; }
 .dcn-row.dcn-card .dcn-t .dcn-altb small { display: none; }
+.dcn-row.dcn-card .dcn-t > .dcn-kdq { flex: none; margin: 0; padding: 2px 10px; min-height: 28px; box-sizing: border-box; flex-wrap: nowrap; gap: 6px; font-size: 12px; border-radius: 999px; white-space: nowrap; }
+.dcn-row.dcn-card .dcn-t > .dcn-kdq > span:first-of-type { flex: none; }
+.dcn-row.dcn-card .dcn-t > .dcn-kdq.on { padding: 0; }
+.dcn-row.dcn-card .dcn-t .dcn-kdqb { flex-wrap: nowrap; gap: 6px; }
+.dcn-row.dcn-card .dcn-t .dcn-kdqb .pill-btn { min-height: 24px; padding: 1px 10px; font-size: 12px; }
+.dcn-thw > .dcn-pg img { object-fit: contain; object-position: center; }
 .dcn-row.dcn-card .dcn-whyi { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
 .dcn-row.dcn-card > .dcn-qa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0 18px 14px; }
 .dcn-row.dcn-card > .dcn-qa .pill-btn[disabled] { opacity: .45; cursor: default; }
