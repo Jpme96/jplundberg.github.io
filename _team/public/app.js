@@ -838,7 +838,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '95b9d6d7f051';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '3578416cc8d4';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced
@@ -3095,7 +3095,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     return out;
   }
   /* when the last card goes (an old link with nothing waiting), the heading goes too and the empty text shows (2026-11-27 – a lone heading was left) */
-  function upEmpty() { if (document.querySelector('#app .t-upl') || document.querySelector('#app [data-upnone]')) return; var h = document.querySelector('#app [data-uphead]'); if (!h) return; var p = document.createElement('p'); p.className = 't-lnone'; p.innerHTML = ic('docs') + '<span></span>'; p.lastChild.textContent = L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.'); h.replaceWith(p); }
+  function upEmpty() { if (document.querySelector('#app .t-upl')) return; if (document.querySelector('#app [data-upnone]')) { var hh = document.querySelector('#app [data-uphead]'); if (hh) hh.remove(); return; } var h = document.querySelector('#app [data-uphead]'); if (!h) return; var p = document.createElement('p'); p.className = 't-lnone'; p.innerHTML = ic('docs') + '<span></span>'; p.lastChild.textContent = L('No upload links right now. Send one to a contractor: files for a project go straight into its Delivery step, others wait here.', 'Ingen opplastingslenker nå. Send en til en entreprenør: filer til et prosjekt legges rett i Levering, andre venter her.'); h.replaceWith(p); }
   /* what came in on each upload link: the names are opened here with the link's key */
   async function loadUploads() {
     var ls = links(); if (!ls.length) return;

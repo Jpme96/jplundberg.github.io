@@ -135,6 +135,7 @@ a.t-icon { text-decoration: none; }
 .t-acts2 > .t-btn { flex: 1 1 140px; }
 .t-sub { margin: 14px 4px 6px; font-size: 13px; color: var(--muted, #9aa0aa); font-weight: 600; }
 .t-upl h2 { margin-bottom: 2px; }
+#app [data-uphead][hidden], #app .t-upl[hidden] { display: none; }
 /* the upload link card (JP 2026-11-25): link buttons small beside the title, file buttons at the bottom, an eye and a download per file */
 .t-uph { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .t-uph h2 { margin: 6px 0 2px; }

@@ -43,6 +43,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdm-'));
   await pg.evaluate(() => document.querySelector('[data-dtab=files]').click());
   check(await until(pg, () => { const f = document.getElementById('tFiles'); return f && !f.hidden && f.getAnimations().length > 0; }, 2000), 'Opplastinger slides in from its side');
   check(await pg.evaluate(() => { const u = document.querySelector('[data-act=uplink]'); return !u || u.classList.contains('sm'); }), '«Ny opplastingslenke» is the list-head size too');
+  check(await pg.evaluate(() => { const h = document.querySelector('#app [data-uphead]'); return !h || h.offsetParent === null || !!document.querySelector('#app .t-upl:not([hidden])'); }), 'no «Opplastingslenker» heading without a link under it (live 2026-12-08)');
   await sl(500); await pg.evaluate(() => document.querySelector('[data-dtab=doc]').click());
   check(await until(pg, () => { const f = document.getElementById('wkDocCtl'); return f && !f.hidden && f.getAnimations().length > 0; }, 2000), 'and Prosjekter comes back from the other side');
   /* reduced motion: none of it */
