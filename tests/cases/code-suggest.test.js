@@ -11,7 +11,7 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   await p.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(300);
   const add = async names => { await p.evaluate(n => { const i = document.querySelector('input[data-dxrenf]'), dt = new DataTransfer(); n.forEach(x => dt.items.add(new File(['made up ' + x], x))); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }, names); await sl(1200); };
   const pop = async re => p.evaluate(src => { document.querySelectorAll('[data-dcnfx]').forEach(x => x.click()); const r = [...document.querySelectorAll('.dx-ren .dcn-row.dcn-c')].find(x => new RegExp(src).test(x.textContent)); if (!r) return null; const line = r.textContent; r.querySelector('button').click(); return line; }, re.source);
-  const inPop = () => p.evaluate(() => { const f = document.querySelector('.dcn-fpop'); return f && { code: (f.querySelector('.dcn-cbtn span') || {}).textContent || '', alt: [...f.querySelectorAll('.dcn-altb b')].map(x => x.textContent), why: (f.querySelector('.dcn-why') || {}).textContent || '' }; });
+  const inPop = () => p.evaluate(() => { const f = document.querySelector('.dcn-fpop'); return f && { code: (f.querySelector('.dcn-cbtn span') || {}).textContent || '', alt: [...f.querySelectorAll('.dcn-altb b')].map(x => x.textContent), why: (f.querySelector('.dcn-whyi, .dcn-why') || {}).textContent || '' }; });
   await add(['MADEUP grunnledninger.docx', 'MADEUP sprinkler heis.docx', 'MADEUP Zetabeis plan.docx', 'MADEUP oljemaling fasade.docx']);
 
   await pop(/grunnledninger/); await sl(200);

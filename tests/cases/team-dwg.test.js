@@ -112,7 +112,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdw-'));
   check(await until(pg, () => !!document.querySelector('.dx-fv .dx-dwg.on canvas'), 60000), 'tapping the picture opens the drawing');
   await pg.keyboard.press('Escape'); await sl(700);
   await pg.evaluate((id) => { const r = document.querySelector('[data-dcnexp="' + id + '"]'); if (r) r.click(); }, ids['Madeup plan 1.dwg']); await sl(2500);
-  check(await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return !!c && !c.querySelector('.dcn-th') && !!c.querySelector('.dcn-head > i'); }), 'a file that is not a real DWG keeps the plain icon');
+  check(await pg.evaluate(() => { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return !!c && !c.querySelector('.dcn-th') && !!c.querySelector('.dcn-head .dcn-thw > i'); }), 'a file that is not a real DWG keeps the plain icon');
   await pg.keyboard.press('Escape'); await sl(500);
   check(!errs.filter(e => !/font|Font|jsdelivr|fetch/.test(e)).length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
