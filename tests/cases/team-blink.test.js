@@ -57,15 +57,16 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   /* right after the upload: open the first file and watch the card for 5 s while the PDFs are still read */
   await pg.evaluate(() => { document.querySelector('.dx-ren .dcn-row [data-dcnexp]').click(); });
   await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 6000);
-  await pg.evaluate(() => { const W = window.__blink = { card: 0, pg: 0, anim: [], pop: 0, op: [] }; let last = document.querySelector('body > .dcn-fpop:not(.ov-ghost) .dcn-card'), lastImg = null;
+  await pg.evaluate(() => { const W = window.__blink = { card: 0, pg: 0, anim: [], pop: 0, op: [], two: 0 }; let last = document.querySelector('body > .dcn-fpop:not(.ov-ghost) .dcn-card'), lastImg = null;
     document.addEventListener('animationstart', e => { const t = e.target; if (t.closest && t.closest('.dcn-fpop')) W.anim.push(e.animationName + ':' + (t.className || t.tagName).toString().slice(0, 30)); }, true);
     new MutationObserver(() => { const c = document.querySelector('body > .dcn-fpop:not(.ov-ghost) .dcn-card'); if (c && c !== last) { W.card++; last = c; } const im = document.querySelector('body > .dcn-fpop:not(.ov-ghost) .dcn-pg img'); if (im && im !== lastImg) { if (lastImg) W.pg++; lastImg = im; } W.pop = document.querySelectorAll('.dcn-fpop').length > W.pop ? document.querySelectorAll('.dcn-fpop').length : W.pop; }).observe(document.body, { childList: true, subtree: true });
-    const t0 = performance.now(); (function f() { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); if (c) { const o = getComputedStyle(c.closest('.dcn-fpop')).opacity * getComputedStyle(c).opacity; if (o < .9) W.op.push(Math.round(performance.now() - t0)); } if (performance.now() - t0 < 5000) requestAnimationFrame(f); })(); });
+    const t0 = performance.now(); (function f() { const c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); if (c) { const o = getComputedStyle(c.closest('.dcn-fpop')).opacity * getComputedStyle(c).opacity; if (o < .9) W.op.push(Math.round(performance.now() - t0)); } const two = [...document.querySelectorAll('.dcn-ov.dcn-fpop:not(.ov-ghost)')].filter(x => getComputedStyle(x).visibility !== 'hidden' && x.getClientRects().length).length; if (two > 1) W.two++; if (performance.now() - t0 < 5000) requestAnimationFrame(f); })(); });
   await sl(5200);
   const W = await pg.evaluate(() => window.__blink);
   const fades = W.op.length;
   console.log('BLINK', JSON.stringify({ card: W.card, pg: W.pg, pops: W.pop, fades, anim: W.anim.slice(0, 30), animN: W.anim.length }));
   check(W.card <= 1 && W.pg === 0 && fades < 30 && W.anim.length <= 4, 'opening the first file right after an upload: the card stays put while the files are read – no card swapped, no picture redrawn, no fade replayed ' + JSON.stringify({ card: W.card, pg: W.pg, fades, anim: W.anim.length }));
+  check(W.two === 0, 'never two card popups on screen at once (each brings its own dark backdrop – the page flickered darker while the files were read) – frames with two: ' + W.two);
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); srv.kill(); done();
 })().catch(e => { console.error('error', e); process.exit(1); });

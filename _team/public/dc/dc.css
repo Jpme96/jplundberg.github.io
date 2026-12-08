@@ -1134,6 +1134,7 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
   .dcn-sheet { border-radius: 18px 18px 0 0; max-height: calc(var(--tvh, 1dvh) * 92); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 }
 .dcn-ov.dc-host { margin: 0; }
+body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.ov-ghost) { visibility: hidden !important; }
 .dcn-s .dcn-fl:has([data-dcnv$=":desc"]) { width: min(100%, 440px); }
 .dx-ren label.pill-btn, .dx-ren .pill-btn, .dcn-ov .pill-btn, .dx-ren .dc-chip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 @media (max-width: 700px) {

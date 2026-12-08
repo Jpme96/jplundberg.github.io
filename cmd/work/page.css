@@ -596,7 +596,9 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
 .dcn-sheet .dcn-padd { min-height: 40px; font-size: 14px; }
 html.dcn-modal { overflow: hidden; }
 @media (max-width: 560px) { .dcn-ov { align-items: flex-end; padding: 0; } .dcn-sheet { border-radius: 18px 18px 0 0; max-height: 92dvh; padding-bottom: max(20px, env(safe-area-inset-bottom)); } }
-.dcn-ov.dc-host { margin: 0; }   /* in Team the popup carries the colour names of .dc-host */
+.dcn-ov.dc-host { margin: 0; }
+/* the file card is drawn again off to the side and merged into the one on top (lift/morphSheet) – that copy is never seen: its own dark backdrop made the page flicker darker every time the files being read drew it (JP 2026-12-08) */
+body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.ov-ghost) { visibility: hidden !important; }   /* in Team the popup carries the colour names of .dc-host */
 .dcn-s .dcn-fl:has([data-dcnv$=":desc"]) { width: min(100%, 440px); }   /* the description gets room for its words */
 /* buttons: their words in the middle, and on a phone the buttons themselves in the middle (JP 2026-11-17 07:22) */
 .dx-ren label.pill-btn, .dx-ren .pill-btn, .dcn-ov .pill-btn, .dx-ren .dc-chip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
