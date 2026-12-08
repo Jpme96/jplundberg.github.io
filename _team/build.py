@@ -43,6 +43,7 @@ pdf = rd(os.path.join(CMD, 'paged-pdf.js'))
 put('doc-control.js', NOTE % 'doc-control.page.js' + dc)
 dn = rd(os.path.join(CMD, 'doc-naming.js'))
 put('doc-naming.js', NOTE % 'doc-naming.js' + dn)   # file naming, loaded only where it is switched on
+put('doc-read-worker.js', rd(os.path.join(CMD, 'doc-read-worker.js')))   # the PDF reading off the page (made by cmd/build.py, JP 2026-12-08)
 put('paged-pdf.js', NOTE % 'paged-pdf.js' + pdf)
 fd = rd(os.path.join(CMD, 'filedrop.js'))
 put('filedrop.js', NOTE % 'filedrop.js' + fd)   # every file picker opens the drop popup (JP 2026-11-17 21:02)

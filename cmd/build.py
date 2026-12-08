@@ -36,6 +36,32 @@ def minify(text):
     return '/* Built by cmd/build.py – edit the source files listed in cmd/scripts.json, not this one. */\n' + r.stdout.decode('utf-8')
 
 
+# the PDF reading runs in a worker (JP 2026-12-08): cmd/doc-read-worker.js is pdf.js + the DCR part of doc-naming.js (one copy of the
+# reading code), and doc-naming.js loads it with its hash as the version (DCRW_V)
+_dnp = os.path.join(HERE, 'doc-naming.js'); _dnt = io.open(_dnp, encoding='utf-8').read()
+_m = re.search(r'/\* DCR-START.*?\*/\n(.*?)/\* DCR-END \*/', _dnt, re.S)
+if not _m: sys.exit('no DCR-START … DCR-END part in cmd/doc-naming.js')
+_rw = ('/* Built by cmd/build.py from the DCR part of cmd/doc-naming.js – edit it there, not here. Reads a PDF\'s text and works out the\n'
+       '   content check off the page; pdf.js runs in here too (its own worker code is loaded first, so it needs no second worker). */\n'
+       "importScripts('vendor/pdf.worker.min.js?v=3.11.174', 'vendor/pdf.min.js?v=3.11.174');\n" + _m.group(1) +
+       'var NSK = null;\n'
+       'self.onmessage = function (e) {\n'
+       '  var m = e.data || {}, buf = m.buf; if (m.nsk) NSK = m.nsk;\n'
+       '  var src = function () { return Promise.resolve(new Uint8Array(buf.slice(0))); };\n'
+       "  (m.op === 'ocr' ? DocReadCore.ocrPics(self.pdfjsLib, src) : DocReadCore.read(self.pdfjsLib, src, { pn: m.pn, nsk: NSK }))\n"
+       '    .then(function (r) { self.postMessage({ id: m.id, r: r }); }, function (er) { self.postMessage({ id: m.id, e: { name: er && er.name, message: er && er.message } }); });\n'
+       '};\n')
+_rwp = os.path.join(HERE, 'doc-read-worker.js')
+_rwo = io.open(_rwp, encoding='utf-8').read() if os.path.exists(_rwp) else None
+if _rwo != _rw:
+    if check: print('out of date: cmd/doc-read-worker.js')
+    else: io.open(_rwp, 'w', encoding='utf-8').write(_rw)
+_dnn = re.sub(r"var DCRW_V = '[0-9a-f]*';", "var DCRW_V = '%s';" % hashlib.sha1(_rw.encode('utf-8')).hexdigest()[:10], _dnt)
+_rw_stale = check and (_rwo != _rw or _dnn != _dnt)
+if _dnn != _dnt:
+    if check: print('out of date (version): cmd/doc-naming.js (DCRW_V)')
+    else: io.open(_dnp, 'w', encoding='utf-8').write(_dnn)
+
 # doc-control.page.js loads doc-naming.js only where file naming is switched on: its version is that file's hash
 _dcp = os.path.join(HERE, 'doc-control.page.js'); _dct = io.open(_dcp, encoding='utf-8').read()
 _dcn = re.sub(r"var DCN_V = '[0-9a-f]*';", "var DCN_V = '%s';" % hashlib.sha1(open(os.path.join(HERE, 'doc-naming.js'), 'rb').read()).hexdigest()[:10], _dct)
@@ -91,7 +117,7 @@ if '--report' in sys.argv:
         for kb, f in rows: print('  %4d kB  %s' % (kb, f))
     sys.exit(0)
 
-stale = _dcn_stale
+stale = _dcn_stale or _rw_stale
 # the avatar maker loads on demand (avatar.js withPage) – its version goes into avatar.js before the bundles (2026-11-20)
 _AV = os.path.join(HERE, 'avatar.js'); _av = io.open(_AV, encoding='utf-8').read()
 _av2 = re.sub(r"var AVPAGE_V = '[^']*';", "var AVPAGE_V = '%s';" % hashlib.sha1(open(os.path.join(HERE, 'avatar-page.js'), 'rb').read()).hexdigest()[:10], _av)

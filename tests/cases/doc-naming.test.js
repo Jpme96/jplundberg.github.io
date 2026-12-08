@@ -47,7 +47,7 @@ const named = path.join(dir, '442 DA taklampe korridor.pdf'); fs.writeFileSync(n
   check(named0.line === 'l3' && named0.sug === '442 DA taklampe korridor.pdf' && named0.follows, 'a file named by Boligbygg’s rule is on its line and follows the rule ' + JSON.stringify(named0));
   /* suggest codes and check the PDFs (pdf.js from cmd/vendor, read here) */
   await p.evaluate(() => document.querySelector('[data-dcnall]').click());
-  const read = await until(() => Features.list('dctl')[0].files.filter(f => f.cc).length === 4, 30000);
+  const read = await until(() => Features.list('dctl')[0].files.filter(f => f.cc).length >= 4, 30000);   /* the findings come in together (2026-12-08), so the count may jump past 4 */
   const cc = await p.evaluate(() => Features.list('dctl')[0].files.map(f => ({ n: f.name, code: f.p.code, abbr: f.p.abbr, line: f.line, desc: (f.nv || {}).desc, hd: f.cc && f.cc.h, cc: f.cc && { t: f.cc.t && f.cc.t[0], c: f.cc.c && f.cc.c[0], w: f.cc.w, e: f.cc.e, mk: f.cc.mk, lang: f.cc.lang }, sg: f.sg })));
   const F = n => cc.find(x => x.n.indexOf(n) === 0);
   check(read, 'every PDF was read on the device ' + JSON.stringify(cc));

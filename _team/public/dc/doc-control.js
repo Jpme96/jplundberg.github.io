@@ -1124,7 +1124,7 @@
   /* ---------- file naming (JP 2026-11-16, a test, on only where switched on): cmd/doc-naming.js, loaded the first time ---------- */
   function namingOn() { try { if (/[?&]naming=1\b/.test(location.search)) localStorage.setItem('dash.dcNaming', '1'); return localStorage.getItem('dash.dcNaming') === '1'; } catch (e) { return false; } }
   function nswitch() { return '<label class="dcn-sw"><input type="checkbox" data-dcnon' + (namingOn() ? ' checked' : '') + '> ' + esc(k('ui.dcn-switch', 'New file naming (test, only on this device)')) + '</label>'; }
-  var DCN_V = 'd629989ddb';   /* stamped by cmd/build.py from doc-naming.js */
+  var DCN_V = '4c1c8c1cf9';   /* stamped by cmd/build.py from doc-naming.js */
   var PAIR = ['nodwg', 'nopdf', 'notpdf'];   /* before DCN_API: the file naming read it as undefined (a drawing that followed its rule threw) */
   var DCN_API = { esc: esc, k: k, toast: toast, uid: uid, saveP: saveP, proj: proj, draw: function () { draw(); }, getBlob: getBlob, lineOf: lineOf, unlink: unlink, bestLine: bestLine, parseName: parseName, pairs: function (p) { pairs(p); }, issueText: issueText,
     linkOpts: linkOpts, codeName: codeName, lineTitle: lineTitle, ABBR: ABBR, TEG: TEG, FAG: FAG, PAIR: PAIR, today: today, pad: pad, LP: LP, HOST: HOST, cur: function () { return open; }, projects: function () { return projects(); } };
@@ -1329,11 +1329,11 @@
     /* while files are being sent up (and read), the page is drawn at most every 700 ms unless you just tapped or typed – each finished file
        asked for a whole draw and the page stuttered during an upload (JP 2026-11-27 10:05) */
     if ((shBusy || (window.DocNaming && DocNaming.busy && DocNaming.busy()) || impBusy) && now - (window.__dcInput || 0) > 500 && now - lastDraw < 700) { if (!drawT) drawT = setTimeout(function () { drawT = 0; draw(); }, 700 - (now - lastDraw)); return; }
-    /* while the files are read and the file card is open, only the card is drawn again – the list behind it (covered by the card) waits up to 4 s,
+    /* while the files are read and the file card is open, only the card is drawn again – the list behind it (covered by the card) waits until the reading is done or the card closes,
        so each finished file costs a card, not the whole page (JP 2026-12-08 «still doing it a tiny bit»: 20–60 ms every 0.8 s on a laptop) */
-    if ((shBusy || (window.DocNaming && DocNaming.busy && DocNaming.busy()) || impBusy) && now - (window.__dcInput || 0) > 500 && now - lastFull < 4000 && window.DocNaming && DocNaming.card && document.querySelector('body > .dcn-ov.dcn-fpop.dcn-lifted:not(.ov-ghost)') && DocNaming.card()) {
-      lastDraw = now; if (drawT) clearTimeout(drawT); drawT = setTimeout(function () { drawT = 0; draw(); }, 4000 - (now - lastFull)); return; }
-    lastFull = now;
+    if ((shBusy || (window.DocNaming && DocNaming.busy && DocNaming.busy()) || impBusy || window.__dcOwed) && now - (window.__dcInput || 0) > 500 && now - lastFull < 20000 && window.DocNaming && DocNaming.card && document.querySelector('body > .dcn-ov.dcn-fpop.dcn-lifted:not(.ov-ghost)') && DocNaming.card()) {
+      lastDraw = now; window.__dcOwed = 1; if (drawT) clearTimeout(drawT); drawT = setTimeout(function () { drawT = 0; draw(); }, 20000 - (now - lastFull)); return; }   /* the list waits until the reading is done or the card closes (__dcOwed, DocNaming's quickShut) – at most 20 s */
+    lastFull = now; window.__dcOwed = 0;
     if (drawT) { clearTimeout(drawT); drawT = 0; }
     lastDraw = now; window.__dcDraws = (window.__dcDraws || 0) + 1;   /* counted for the tests – an update in place may change nothing on the page */
     var ae = document.activeElement; if (ae && !/^(checkbox|radio)$/.test(ae.type || '') && (el.contains(ae) || (document.getElementById('wkDocReq') || el).contains(ae) || (document.getElementById('dcPopHold') || el).contains(ae)) && ae.matches('textarea[data-dccmt], [data-dcwho], [data-dcdue], .dc-pform input, [data-dredit] input, [data-drform] input, .dc-paste textarea, .dc-tsave input, .dc-addl input, [data-dcpq], .dx-panel input, .dx-panel textarea, .dx-tform input, .dx-send input') && !justChanged(ae)) { drawLater = true; return; }   /* never redraw under the finger */

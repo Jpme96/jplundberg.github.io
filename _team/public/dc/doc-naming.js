@@ -6,6 +6,227 @@
    typed, f.orig the name it came with, f.sg what was suggested, f.cc the check's findings – never the text) and on the project
    (p.nrules own rules, p.nuse the rule per kind of file), so Team keeps them in the project.
    doc-control.page.js loads this file (cmd and Team's copy) and hands it its helpers with DocNaming.use(api). */
+/* DCR-START – the PDF reading and the word lists: one copy, run in a worker (cmd/build.py copies this part into cmd/doc-read-worker.js)
+   or here when a worker can't start. No page, no window, no saving – text in, findings out. */
+var DocReadCore = (function () {
+  "use strict";
+  var FLOORS = ['K02', 'K01', 'U02', 'U01', 'H01', 'H02', 'H03', 'H04', 'H05', 'L01', 'T01', '000'];
+  /* a maker's label is not part of the name – also in texts saved before 2026-11-28 ("… Produsent Testfirma" → "… Testfirma", JP's live check) */
+  var LBL = /(^|\s)(?:[Pp]rodusent|[Ll]everandør|[Ll]everandor|[Mm]anufacturer|[Ss]upplier|[Tt]illverkare|[Ll]everantör|[Pp]roducent|[Ff]abrikant|[Ii]mportør|[Hh]ersteller)\s+(?=[A-ZÆØÅ])/g;
+  function noLabel(s) { return String(s).replace(LBL, '$1'); }
+  /* ---------- guesses: words that point to a type or an NS 3451 code (2022 numbers), in a file name or a PDF's text ---------- */
+  var TKW = { SE: [['samsvarserklæring', 6], ['declaration of conformity', 6], ['eu declaration', 5], ['samsvar', 4], ['konformitet', 4], ['we hereby declare', 4], ['erklærer at', 3]],
+    DA: [['produktdatablad', 6], ['datablad', 6], ['data sheet', 6], ['datasheet', 6], ['technical data', 4], ['tekniske data', 4], ['produktblad', 4]],
+    DV: [['fdv', 4], ['drift og vedlikehold', 6], ['driftsinstruks', 6], ['vedlikeholdsinstruks', 6], ['brukerveiledning', 5], ['bruksanvisning', 5], ['monteringsanvisning', 3], ['installation manual', 3], ['user manual', 5], ['operating instructions', 5], ['maintenance', 2], ['vedlikehold', 2]],
+    FB: [['funksjonsbeskrivelse', 7], ['systembeskrivelse', 6], ['function description', 6], ['functional description', 6]],
+    PK: [['testprotokoll', 6], ['protokoll', 4], ['igangkjøring', 3], ['garantibevis', 5], ['garanti', 3], ['warranty', 3]],
+    PL: [['opplæringsplan', 6], ['kvalitetsplan', 5], ['fremdriftsplan', 5]], PR: [['prosedyre', 4], ['rutinebeskrivelse', 4]], RA: [['beregning', 3], ['rapport', 2]], SK: [['skjema', 3]], LI: [['dokumentplan', 6], ['tegningsliste', 6]] };
+  var CKW = { 332: ['sprinkler'], 337: ['håndslukker', 'brannslukker', 'brannslange'], 542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'fire alarm', 'smoke detector'],
+    621: ['heis', 'elevator'], 625: ['trappeheis'], 365: ['ventilasjonsaggregat', 'aggregat', 'air handling', 'varmegjenvinner', 'gjenvinner', 'kanalvifte', 'takvifte', 'vifte'],
+    364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor'], 362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal'], 442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe'],
+    443: ['nødlys', 'ledelys', 'emergency light'], 433: ['sikringsskap', 'el-tavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter'], 436: ['ladestasjon', 'elbillader', 'ladeboks'],
+    314: ['blandebatteri', 'termostatventil'], 315: ['servant', 'toalett', 'klosett', 'dusj', 'varmtvannsbereder', 'bereder'], 312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør'],
+    322: ['gulvvarme', 'varmerør', 'vannbåren'], 325: ['radiator', 'varmepumpe'], 234: ['vindu', 'vinduer', 'window', 'ytterdør', 'balkongdør'], 244: ['innerdør', 'innvendig dør'],
+    235: ['utvendig treverk', 'oljemaling', 'dekkbeis', 'fasademaling', 'utvendig kledning', 'trekledning', 'utvendig overflate'], 262: ['takbelegg', 'taktekking', 'takpapp', 'roof membrane'], 263: ['røykluke', 'takluke', 'takvindu'], 273: ['kjøkkeninnredning'], 274: ['baderomsinnredning', 'våtromsinnredning'] };
+  /* the product list (JP 2026-11-29 19:20 "do 1 and 2"): building products in Norwegian, Swedish, Danish and English → NS 3451 code, so a file
+     Team has never seen gets a sensible code from its name or its PDF text (title, product line, the first pages, a scan's text). Only clear
+     product words – generic ones (kanal, skap, kabel, panel, pumpe …) say too little in a long datasheet. Suggestions only, checked on the card. */
+  var PKW = {
+    214: ['støttemur', 'spunt', 'retaining wall'], 216: ['ringmur', 'fundamentsåle', 'punktfundament', 'stripefundament'], 217: ['drenering', 'drensrør', 'grunnmursplate', 'knotteplast', 'dränering', 'drainage pipe'],
+    222: ['stålsøyle', 'søyle', 'pelare'], 223: ['limtrebjelke', 'stålbjelke', 'limtre', 'glulam', 'bjelke', 'balk'], 225: ['brannmaling', 'brannbeskyttelse av stål', 'intumescent', 'brandskyddsfärg'],
+    231: ['vindsperre', 'dampsperre', 'vindtetting', 'vindskiva', 'ångspärr'], 232: ['sandwichelement', 'sandwichpanel', 'fasadeelement'], 233: ['glassfasade', 'curtain wall', 'fasadesystem', 'glasfasad'],
+    234: ['vinduer', 'vindu', 'fönster', 'vindue', 'window', 'ytterdør', 'balkongdør', 'terrassedør', 'garasjeport', 'leddport', 'industriport', 'karuselldør', 'inngangsparti', 'ytterdörr', 'hoveddør', 'entrédør'],
+    235: ['fasadekledning', 'fasadeplate', 'fasadepuss', 'forblending', 'teglforblending', 'tømmermannskledning', 'dobbelfalset', 'fasadbeklädnad', 'cladding'],
+    237: ['solavskjerming', 'solskjerming', 'utvendig persienne', 'markise', 'screens', 'zip-screen', 'solar shading', 'awning', 'solskydd', 'markis'],
+    242: ['lettvegg', 'gipsvegg', 'stålstender', 'innervegg', 'partition wall', 'innervägg', 'gipsplate', 'gipsskive'], 243: ['systemvegg', 'glassvegg', 'glassfelt', 'glasvägg'],
+    244: ['innerdør', 'innvendig dør', 'branndør', 'brannklassifisert dør', 'dørblad', 'dørkarm', 'dørlukker', 'dørpumpe', 'dørvrider', 'låskasse', 'foldevegg', 'skyvedør', 'innerdörr', 'branddörr', 'dörrstängare', 'door closer', 'fire door', 'dørautomatikk', 'dørautomat'],
+    246: ['våtromsplate', 'baderomsplate', 'våtromsmembran', 'smøremembran', 'veggflis', 'våtrumsmembran', 'tätskikt'],
+    251: ['hulldekke', 'hulldekkeelement', 'etasjeskiller', 'plasstøpt dekke', 'massivtredekke', 'bjelkelag', 'håldäck'], 252: ['gulv på grunn', 'radonsperre', 'radonmembran', 'radonduk'], 253: ['oppforet gulv', 'oppbygd gulv', 'datagulv', 'installasjonsgulv'],
+    254: ['avrettingsmasse', 'flytsparkel', 'gulvsponplate', 'undergulv', 'trinnlydplate', 'avjämningsmassa', 'self-levelling'],
+    255: ['parkett', 'laminatgulv', 'laminat', 'vinylbelegg', 'gulvbelegg', 'linoleum', 'teppefliser', 'gulvflis', 'klinker', 'epoksygulv', 'gulvmaling', 'gulvlist', 'golvmatta', 'parket', 'flooring', 'vinyl flooring', 'heltregulv', 'massivtregulv'],
+    256: ['gipshimling', 'himlingsplate', 'takplate', 'innertak'], 257: ['systemhimling', 'nedforet himling', 'akustikkplate', 'akustikkhimling', 'undertak himling', 'suspended ceiling', 'akustikplatta', 'innertakssystem'],
+    261: ['takstol', 'takelement', 'takstolar', 'roof truss'], 262: ['takbelegg', 'taktekking', 'takpapp', 'takstein', 'takpanne', 'takplater', 'takshingel', 'shingel', 'torvtak', 'sedumtak', 'grønt tak', 'takfolie', 'takduk', 'undertak', 'roof membrane', 'tagpap', 'takpannor', 'roofing'],
+    263: ['røykluke', 'takluke', 'takvindu', 'overlys', 'glasstak', 'takkuppel', 'brandgasventilator', 'roof window', 'skylight', 'ovenlys'], 264: ['snøfanger', 'takstige', 'takgangbru', 'takhatt', 'snörasskydd', 'takskydd'],
+    265: ['takrenne', 'nedløpsrør', 'nedløp', 'takbeslag', 'renne', 'hängränna', 'stuprör', 'tagrende', 'gutter', 'downpipe'],
+    273: ['kjøkkeninnredning', 'kjøkkenskap', 'benkeplate', 'kjøkkenbenk', 'köksinredning', 'køkkenelement', 'kitchen cabinet', 'worktop'],
+    274: ['baderomsinnredning', 'våtromsinnredning', 'baderomsmøbel', 'baderomsmøbler', 'speilskap', 'dusjvegg', 'dusjdør', 'servantskap', 'duschvägg', 'badrumsmöbel', 'bathroom furniture'],
+    275: ['garderobeskap', 'skyvedørsgarderobe', 'garderobe', 'reol', 'wardrobe', 'garderob'], 281: ['innvendig trapp', 'trappetrinn', 'trappeløp', 'trapp', 'håndløper', 'trapperekkverk', 'trappa', 'staircase'],
+    282: ['utvendig trapp', 'utetrapp', 'ytterstrapp'], 283: ['rampe', 'ramp'], 284: ['balkong', 'veranda', 'balkongrekkverk', 'glassrekkverk', 'balkongplate', 'altan', 'balcony'],
+    312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør', 'pexrør', 'pex-rør', 'kobberrør', 'vannfordeler', 'fordelerskap', 'rørsystem', 'tappvatten', 'tappevandsrør', 'pipe system'],
+    314: ['blandebatteri', 'termostatventil', 'termostatbatteri', 'servantbatteri', 'kjøkkenbatteri', 'dusjbatteri', 'dusjsett', 'takdusj', 'stoppekran', 'vannmåler', 'tilbakeslagsventil', 'reduksjonsventil', 'lekkasjestopper', 'vannstopper', 'blandare', 'blandingsbatteri', 'mixer tap', 'faucet'],
+    315: ['servant', 'toalett', 'klosett', 'vegghengt toalett', 'dusj', 'varmtvannsbereder', 'bereder', 'badekar', 'urinal', 'oppvaskkum', 'utslagsvask', 'gulvsluk', 'sluk', 'dusjrenne', 'avløpsrenne', 'tvättställ', 'wc-stol', 'golvbrunn', 'håndvask', 'gulvafløb', 'washbasin', 'toilet', 'floor drain', 'water heater', 'varmvattenberedare'],
+    322: ['gulvvarme', 'varmerør', 'vannbåren', 'golvvärme', 'gulvvarmerør', 'underfloor heating'], 325: ['radiator', 'varmepumpe', 'konvektor', 'viftekonvektor', 'luft-vann', 'värmepump', 'heat pump', 'radiatorventil'],
+    332: ['sprinkler', 'sprinklerhode', 'sprinklersentral', 'sprinkleranlegg', 'vanntåke', 'tåkeanlegg', 'sprinklerhuvud'], 337: ['håndslukker', 'brannslukker', 'brannslange', 'slangetrommel', 'pulverapparat', 'skumapparat', 'brannteppe', 'brandsläckare', 'ildslukker', 'fire extinguisher', 'brandpost'],
+    362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal', 'brannspjeld', 'lyddemper', 'ventilasjonskanal', 'spjäll', 'brandspjäll', 'fire damper', 'brandspjæld', 'sound attenuator'],
+    364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor', 'overstrømningsventil', 'vav-spjeld', 'takventil', 'tilluftsdon', 'frånluftsdon', 'luftventil', 'diffuser', 'air valve'],
+    365: ['ventilasjonsaggregat', 'aggregat', 'air handling', 'varmegjenvinner', 'gjenvinner', 'kanalvifte', 'takvifte', 'vifte', 'avtrekksvifte', 'luftbehandlingsaggregat', 'ventilationsaggregat', 'luftbehandlingsaggregat', 'fläkt', 'ventilasjonsanlegg', 'ventilationsanläggning', 'air handling unit', 'kjøkkenventilator', 'kjøkkenhette'],
+    411: ['kabelbro', 'kabelstige', 'kabelkanal', 'kabelrenne', 'føringsvei', 'trekkerør', 'kabelstege', 'cable tray'], 412: ['jordelektrode', 'jordingsskinne', 'potensialutjevning', 'jordspyd', 'jordning'], 413: ['lynvern', 'lynavleder', 'åskskydd', 'lightning protection'],
+    433: ['sikringsskap', 'el-tavle', 'eltavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter', 'automatsikring', 'lysbryter', 'dimmer', 'overspenningsvern', 'koblingsboks', 'elcentral', 'eluttag', 'vägguttag', 'socket outlet', 'distribution board', 'circuit breaker', 'kontaktpunkt'],
+    436: ['ladestasjon', 'elbillader', 'ladeboks', 'laderobot', 'wallbox', 'ev charger', 'laddbox', 'laddstation', 'ladestander'],
+    442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe', 'pendel', 'led-list', 'ledlist', 'led-stripe', 'lysrør', 'lysstoffrør', 'veggarmatur', 'utebelysning', 'mastearmatur', 'lyskaster', 'lysstyring', 'belysningsstyring', 'armaturer', 'ljusarmatur', 'belysningsarmatur', 'light fixture', 'spotlight'],
+    443: ['nødlys', 'ledelys', 'emergency light', 'nødlysarmatur', 'markeringslys', 'sentralbatteri', 'nødbelysning', 'nödbelysning', 'nödljus', 'exit sign', 'emergency lighting'],
+    542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'fire alarm', 'smoke detector', 'brannalarmanlegg', 'brannvarsling', 'røykvarsler', 'varmedetektor', 'manuell melder', 'brandlarm', 'rökdetektor', 'brandalarm', 'røgalarm', 'talevarsling'],
+    543: ['adgangskontroll', 'kortleser', 'innbruddsalarm', 'adgangskontrollsystem', 'passersystem', 'inbrottslarm', 'access control'], 553: ['kameraovervåking', 'tv-overvåking', 'overvåkingskamera', 'videoovervåking', 'cctv', 'ip-kamera', 'kameraövervakning'],
+    562: ['sd-anlegg', 'sentral driftskontroll', 'byggautomasjon', 'driftskontroll', 'building automation', 'fastighetsautomation'],
+    621: ['heis', 'elevator', 'personheis', 'vareheis', 'hiss', 'lift', 'elevatoranlæg'], 622: ['rulletrapp', 'rullebånd', 'rulltrappa', 'escalator'], 625: ['trappeheis', 'løfteplattform', 'plattformheis', 'trapphiss', 'stairlift']
+  };
+  Object.keys(PKW).forEach(function (c) { var L = CKW[c] = CKW[c] || []; PKW[c].forEach(function (w) { if (L.indexOf(w) < 0) L.push(w); }); });
+  /* the product words a text has – our own list's words only (for the learning's clues; never the text itself) */
+  function prodWords(t) { var low = String(t || '').toLowerCase(), out = []; Object.keys(PKW).forEach(function (c) { PKW[c].forEach(function (w) { if (w.length >= 5 && out.indexOf(w) < 0 && cntW(low, w)) out.push(w); }); }); return out.sort(function (a, b) { return b.length - a.length; }).slice(0, 3); }
+  function cnt(t, w) { var n = 0, i = 0; if (!t) return 0; while ((i = t.indexOf(w, i)) >= 0) { n++; i += w.length; } return n; }
+  /* a code word counts as the whole word or the END of a compound, with Norwegian/English endings: "kanalvifte", "vifter" yes –
+     "viftevinkel" (a spray gun's fan angle in a paint datasheet) no: in a compound the last part says what the thing is (JP 2026-11-19) */
+  var RXC = {};
+  function cntW(t, w) { if (!t || t.indexOf(w) < 0) return 0; var rx = RXC[w] || (RXC[w] = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:e|er|en|ene|et|a|s|ne|r|n|ar|ane)?(?![a-zæøåäöü])', 'g')), m = t.match(rx); return m ? m.length : 0; }
+  function scoreKw(tab, text, first, words) {
+    var out = []; Object.keys(tab).forEach(function (key) { var sc = 0, hits = [];
+      tab[key].forEach(function (e) { var w = typeof e === 'string' ? e : e[0], wt = typeof e === 'string' ? 3 : e[1], f = words ? cntW : cnt, n = f(text, w), p1 = f(first, w); if (n) { sc += wt * Math.min(n, 4) + (p1 ? wt * 2 : 0); hits.push([w, n, p1 > 0]); } });
+      if (sc) out.push({ k: key, s: sc, h: hits.sort(function (a, b) { return b[1] - a[1]; }) }); });
+    return out.sort(function (a, b) { return b.s - a.s; });
+  }
+  function scoreCodes(text, first, nsk) {
+    var s = scoreKw(CKW, text, first, 1), s2 = scoreKw(nsk || {}, text, first, 1), re = /(?:^|[\s=+])(\d{3})\.\d{3}\b/g, m, tf = {};   /* TFM tags (=332.001) */
+    s2.forEach(function (y) { var e = s.filter(function (x) { return x.k === y.k; })[0]; if (e) { e.s += y.s; e.h = e.h.concat(y.h); } else s.push(y); });
+    while ((m = re.exec(text))) tf[m[1]] = (tf[m[1]] || 0) + 1;
+    Object.keys(tf).forEach(function (c) { var e = s.filter(function (x) { return x.k === c; })[0], hit = ['TFM ' + c + '.xxx', tf[c], false]; if (e) { e.s += 8 * Math.min(tf[c], 3); e.h.unshift(hit); } else s.push({ k: c, s: 8 * Math.min(tf[c], 3), h: [hit] }); });
+    return s.sort(function (a, b) { return b.s - a.s; });
+  }
+  function strong(l) { return l[0] && l[0].s >= 5 && (!l[1] || l[0].s >= l[1].s * 1.5) ? l[0] : null; }
+  /* the PDF's headline for the description – only offered, never filled in by itself (JP 2026-11-29 15:06). The biggest line on page 1
+     that is clearly bigger than the rest of the text and looks like a product: document words ("Produktdatablad", "FDV", "Montering…"),
+     company names, addresses, dates, numbers, web and mail addresses and the project's own name don't count; one line, or two of the
+     same size right under each other, at most 70 characters. Nothing when there's no clear headline (a scan, all text one size). */
+  var HDW = /^(?:produkt|product|teknisk|technical|tekniske|data|datablad|dataark|produktdatablad|produktblad|produktark|datasheet|data\s*sheet|sheet|fdv|fdv-dokumentasjon|dokumentasjon|documentation|drift|vedlikehold|drift-\s*og|og|and|och|og|for|til|of|the|monterings?anvisning|monterings?veiledning|monteringsinstruks|montering|monteringsanvisning|installasjon|installasjonsveiledning|installation|instructions?|instruksjoner|manual|brukerveiledning|bruksanvisning|brugsanvisning|user|guide|veiledning|anvisning|samsvarserklæring|samsvarserklaering|erklæring|declaration|conformity|ytelseserklæring|dop|eu|ce|side|page|sida|innhold|contents|rev|revisjon|versjon|version|utgave|dato|date|nr|no|art|artikkel|varenummer|elnummer|el-nr|nrf|vvs-nr|hms|sds|sikkerhetsdatablad|safety|vedlegg|forside|cover|prosjekt|project)$/i;
+  function headOf(pname, r) {
+    var H = r && r.heads; if (!H || !H.lines || !H.lines.length || !H.med) return '';
+    var pn = String(pname || '').toLowerCase();
+    var ok = function (t) {
+      var x = t.replace(/[®™©]/g, '').replace(/\s+/g, ' ').trim(); if (x.length < 3 || x.length > 70) return '';
+      if (/@|https?:|www\.|\.(no|com|se|dk)\b|\b\d{4}\s+[A-ZÆØÅ][a-zæøå]+\b|\b(gate|gata|vei|veien|vegen|gaten)\s+\d|\b(tlf|tel|phone|telefon|org\.?\s*nr)\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/i.test(x)) return '';
+      if (/\b(AS|ASA|AB|A\/S|GmbH|Oy|Ltd|Inc)\.?$/.test(x) && x.split(' ').length <= 4) return '';   /* only a company name */
+      if (pn && x.toLowerCase() === pn) return '';
+      var W = x.split(' '), real = W.filter(function (w) { var c = w.replace(/[^\wÆØÅæøå-]/g, ''); return c && !HDW.test(c) && !/^\d+([.,]\d+)?$/.test(c); });
+      if (!real.length || !real.some(function (w) { return /[A-Za-zÆØÅæøå]{3,}/.test(w); })) return '';   /* only document words or numbers */
+      return x;
+    };
+    var L = H.lines.filter(function (l) { return l.h >= H.med * 1.25; }).sort(function (a, b) { return b.h - a.h || b.y - a.y; });
+    for (var i = 0; i < L.length && i < 8; i++) {
+      var a = L[i], t = ok(a.s); if (!t) continue;
+      var nx = H.lines.filter(function (l) { return Math.abs(l.h - a.h) <= 0.6 && l.y < a.y && a.y - l.y <= a.h * 1.8; })[0];   /* the next line of a two-line headline */
+      if (nx) { var t2 = ok(nx.s); if (t2 && (t + ' ' + t2).length <= 70) t = t + ' ' + t2; }
+      return t;
+    }
+    return '';
+  }
+  /* a short fingerprint of the text on pages 1–3 – never the text itself: fp says "the same text", sh (16 numbers) says how alike two texts are (JP 2026-11-30) */
+  function h32(s, seed) { var h = (2166136261 ^ seed) >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+  function tprint(pages) {
+    var t = String((pages || []).slice(0, 3).join(' ')).toLowerCase().replace(/[^0-9a-zæøåäöüéè]+/g, ' ').trim(); if (t.replace(/ /g, '').length < 200) return null;
+    var w = t.split(' '), sh = []; for (var s = 0; s < 16; s++) { var mn = 4294967295; for (var i = 0; i + 2 < w.length; i++) { var v = h32(w[i] + ' ' + w[i + 1] + ' ' + w[i + 2], s * 7919 + 1); if (v < mn) mn = v; } sh.push(mn.toString(36)); }
+    return { fp: h32(t, 0).toString(36), sh: sh };
+  }
+  /* the text of the first pages: lines per page, page 1's title and its lines with their letter sizes (for the headline); src() gives the PDF's bytes afresh each time (pdf.js may hand them to its own worker) */
+  function textOf(lib, src, upto) {
+    return src().then(function (data) { return lib.getDocument({ data: data, isEvalSupported: false }).promise; }).then(function (pdf) {
+      var n = Math.min(pdf.numPages, upto || 40), pages = [], title = '', th = 0, heads = null, chain = Promise.resolve(), pw = 0, ph = 0;
+      for (var i = 1; i <= n; i++) (function (i) { chain = chain.then(function () { return pdf.getPage(i).then(function (pg) { if (i === 1) { var v = pg.getViewport({ scale: 1 }); pw = v.width; ph = v.height; } return pg.getTextContent(); }).then(function (tc) {
+        var lines = [], cur = '', ly = null;
+        tc.items.forEach(function (it) { if (!('str' in it)) return; var y = Math.round(it.transform[5]); if (ly !== null && Math.abs(y - ly) > 2) { lines.push(cur); cur = ''; } cur += (cur && !/\s$/.test(cur) ? ' ' : '') + it.str; ly = y; if (it.hasEOL) { lines.push(cur); cur = ''; ly = null; }
+          if (i === 1) { var h = Math.abs(it.height || it.transform[3] || 0), s = it.str.trim(); if (s.length >= 3 && /[A-Za-zÆØÅæøå]/.test(s)) { if (h > th + 0.5) { th = h; title = s; } else if (Math.abs(h - th) <= 0.5 && title.length < 60 && title.indexOf(s) < 0) title += ' ' + s; } } });
+        if (cur) lines.push(cur); pages.push(lines.map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n'));
+        if (i === 1) { var hl = [], hc = '', hh = 0, hy = null, hs0 = [];   /* page 1's lines with the size of their biggest letters – for the headline offer (JP 2026-11-29) */
+          tc.items.forEach(function (it) { if (!('str' in it)) return; var y = Math.round(it.transform[5]), h = Math.abs(it.height || it.transform[3] || 0); if (hy !== null && Math.abs(y - hy) > 2) { if (hc.trim()) hl.push({ s: hc.replace(/\s+/g, ' ').trim(), h: hh, y: hy }); hc = ''; hh = 0; } hc += (hc && !/\s$/.test(hc) ? ' ' : '') + it.str; if (it.str.trim()) { hh = Math.max(hh, h); hs0.push([h, it.str.trim().length]); } hy = y; });
+          if (hc.trim()) hl.push({ s: hc.replace(/\s+/g, ' ').trim(), h: hh, y: hy });
+          hs0.sort(function (a, b) { return a[0] - b[0]; }); var tot = hs0.reduce(function (a, x) { return a + x[1]; }, 0), acc = 0, med = 0; for (var q = 0; q < hs0.length; q++) { acc += hs0[q][1]; if (acc >= tot / 2) { med = hs0[q][0]; break; } }   /* the size most of the letters have – the body text */
+          heads = { med: med, lines: hl.slice(0, 40) }; }
+      }); }); })(i);
+      return chain.then(function () { return { n: pdf.numPages, pages: pages, title: title, w: pw, h: ph, heads: heads }; });
+    });
+  }
+  function langOf(t) {
+    var w = ' ' + t.replace(/[^a-zæøåäö]+/g, ' ') + ' ', sum = function (l) { return l.reduce(function (a, x) { return a + cnt(w, ' ' + x + ' '); }, 0); };
+    var L = [['nb', sum(['og', 'ikke', 'skal', 'med', 'til', 'av', 'som', 'eller', 'må', 'ved'])], ['en', sum(['the', 'and', 'with', 'must', 'shall', 'of', 'or', 'to', 'be', 'is'])], ['sv', sum(['och', 'inte', 'ska', 'för', 'eller', 'med'])], ['de', sum(['und', 'die', 'der', 'nicht', 'mit', 'für', 'das'])]].sort(function (a, b) { return b[1] - a[1]; });
+    return L[0][1] >= 5 ? L[0][0] : '';
+  }
+  /* a drawing sent as a PDF with an ordinary name (JP 2026-11-24): the title block gives it away – words like Tegningsnr., Målestokk, a scale 1:50,
+     Tegnet/Kontrollert av – on a landscape or large first page. 2026-11-29 (JP 18:39, his A3 sales plan "A71-147_B0404" was named as a document):
+     a scale bar (0m 1m 2m) and rooms with areas (Sov 1 10,4 m²) are strong signs too, and there are two levels – 'sure' switches to the drawing rule by
+     itself, 'maybe' asks on the card. An A4 page needs more signs; A3 alone, or a long block of text, decides nothing. */
+  var DWS = [/tegn(?:ings)?\.?\s*nr|tegningsnummer|drawing\s*(?:no|number|nr)/, /m[åa]lestokk|\bscale\b|\bm\s*1\s*:\s*\d{1,4}\b|\b1\s*:\s*(?:5|10|20|25|50|100|200|250|500|1000)\b/, /\b0\s*m\b[\s\S]{0,14}\b1\s*m\b[\s\S]{0,14}\b2\s*m\b/],
+    DWW = [/tegnet\s*(?:av)?|\bdrawn\b|\btegn\.\b/, /kontr(?:ollert)?\.?\s*(?:av)?|\bchecked\b|\bkontr\b/, /\brev(?:isjon)?\.?\b|\brevision\b/, /\bfag\b|\bdiscipline\b/, /oppdragsgiver|byggherre|\bclient\b/, /plan\s*\d|\bsnitt\b|\bfasade|\bdetalj\b|situasjonsplan|plantegning/, /\boppriss\b|\belevation\b/, /\bnord\b|\bnorth\b/, /\d\s*\.\s*(?:etasje|etg)\b|\bunderetasje\b|\bkjeller\b/, /\barkitekt|\brib\b|\briv\b|\brie\b|\blark\b/];
+  function rooms(t) { return (t.match(/\d+[.,]\d\s*m(?:2|²)/g) || []).length; }
+  function looksDrawn(r) {
+    var t = (r.pages[0] || '').toLowerCase(), sD = DWS.filter(function (x) { return x.test(t); }).length, s1 = sD + (rooms(t) >= 3 ? 1 : 0), s2 = DWW.filter(function (x) { return x.test(t); }).length;
+    var shape = r.w > r.h * 1.15 || Math.max(r.w, r.h) > 1150;   /* landscape, or A3 and bigger */
+    if (shape && sD >= 1 && s1 + s2 >= 2) return 'sure';   /* rooms with areas alone (a room schedule) only ask */
+    if ((shape && (s1 >= 1 || s2 >= 3)) || (!shape && s1 >= 1 && s1 + s2 >= 3)) return 'maybe';
+    return '';
+  }
+  /* the drawing's parts from its title block – floor, discipline and drawing type, only when the text says one clearly (offered in the fields) */
+  function dwParts(t0) {
+    var t = String(t0 || '').toLowerCase(), fl = {}, m, add = function (v) { if (v && FLOORS.indexOf(v) >= 0) fl[v] = 1; };
+    var rx = [[/(\d)\s*\.\s*(?:hoved)?etasje\b|(\d)\s*\.\s*etg\b|\bplan\s+(\d)\b|\b(?:level|floor)\s+(\d)\b/g, 'H'], [/(\d)\s*\.\s*kjeller/g, 'K'], [/(\d)\s*\.\s*(?:underetasje|u\.?\s*etg)\b/g, 'U']];
+    rx.forEach(function (x) { x[0].lastIndex = 0; while ((m = x[0].exec(t))) { var n = m[1] || m[2] || m[3] || m[4]; add(x[1] + '0' + n); } });
+    if (!Object.keys(fl).length) { if (/\bkjeller(?:etasje)?\b/.test(t)) add('K01'); else if (/\bunderetasje\b/.test(t)) add('U01'); else if (/\bloft(?:setasje)?\b/.test(t)) add('L01'); else if (/\btakplan\b/.test(t)) add('T01'); }
+    var flk = Object.keys(fl), out = { floor: flk.length === 1 ? flk[0] : '' };
+    var D = { A: [[/\bark\b/, 3], [/arkitekt/g, 1]], I: [[/interiørarkitekt/, 3]], B: [[/\brib\b/, 3], [/byggteknikk|\bkonstruksjon/g, 1]], V: [[/\briv\b/, 3], [/ventilasjon|\bvvs\b|sanitær|rørlegger/g, 1]], E: [[/\brie\b/, 3], [/\belektro|elkraft/g, 1]],
+      F: [[/\bribr\b/, 3], [/brannteknisk|brannrådgiv/g, 1]], L: [[/\blark\b/, 3], [/landskap/g, 1]], G: [[/\brig\b/, 3], [/geotekni/g, 1]], T: [[/\bautomasjon|\btele(?:anlegg)?\b/g, 1]] };
+    var sc = Object.keys(D).map(function (d) { return [d, D[d].reduce(function (a, w) { return a + w[1] * ((t.match(w[0]) || []).length ? (w[0].global ? (t.match(w[0]) || []).length : 1) : 0); }, 0)]; }).sort(function (a, b) { return b[1] - a[1]; });
+    out.disc = sc[0][1] >= 1 && sc[0][1] > sc[1][1] ? sc[0][0] : '';
+    if (rooms(t) >= 3) out.dtype = 'P';   /* rooms with areas: a floor plan */
+    else { var T = [['P', /\bplan(?:tegning)?\b/g], ['S', /\bsnitt\b/g], ['F', /\bfasader?\b/g], ['O', /\boppriss\b/g], ['D', /\bdetaljer?\b/g], ['U', /situasjonsplan|utomhus/g], ['T', /\bskjema\b|\bprinsipp/g]].map(function (x) { return [x[0], (t.match(x[1]) || []).length]; }).sort(function (a, b) { return b[1] - a[1]; });
+      out.dtype = T[0][1] && T[0][1] > T[1][1] ? T[0][0] : ''; }
+    var rv = /\brev(?:isjon)?\.?\s*:?\s*([a-z]|\d{1,2})\b/.exec(t); out.rev = rv ? rv[1].toUpperCase() : '';
+    /* the drawing's own number from the title block: the last 1–3 digits of "Tegningsnr. …" (a whole drawing name gives its last part) */
+    var tn = /tegn(?:ing)?s?\.?\s*(?:nr|nummer|no)\.?\s*:?\s*([a-z0-9][a-z0-9.\-_/]{0,40})/i.exec(String(t0 || '')), tm = tn && /(\d{1,3})$/.exec(tn[1]); out.run = tm ? tm[1] : '';   /* the revision letter or number */
+    return out;
+  }
+  /* what the content check finds, from the text: the kind of document, the code, the maker and product, the headline, a drawing's title block, a fingerprint (JP 2026-12-08: worked out in a worker, so reading files never takes the screen) */
+  function analyze(r, opt) {
+    opt = opt || {};
+    var all = r.pages.join('\n'), low = all.toLowerCase(), first = (r.pages[0] || '').toLowerCase(), chars = all.replace(/\s/g, '').length;
+    var hd0 = headOf(opt.pn, r); first = first + '\n' + String(r.title || '').toLowerCase() + '\n' + String(hd0 || '').toLowerCase();   /* the title and the headline say the most – they count like page 1 */
+    var ty = scoreKw(TKW, low, first), co = scoreCodes(low, first, opt.nsk).filter(function (x) { return x.h.reduce(function (a, h) { return a + h[1]; }, 0) >= 2 || /^TFM/.test(x.h[0][0]); }), st = strong(ty), sc = strong(co);   /* a code from the text needs the word at least twice (or a TFM tag) – one mention in a long datasheet is not what the document is about */
+    var pl = /^(?:produkt(?:navn)?|product(?: name)?|modell?|model|typebetegnelse)\s*[:\-–]\s*(.{3,80})$/im.exec(all), d = (pl ? pl[1] : r.title || '').replace(/\s+/g, ' ').trim();
+    [].concat(TKW.SE, TKW.DA, TKW.DV, TKW.FB).forEach(function (e) { d = d.replace(new RegExp('\\S*' + e[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\S*', 'ig'), '');   /* the whole word: EU-samsvarserklæring goes, not just its middle */ });
+    d = d.replace(/[-–:|]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
+    var mm = /\b([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:[ \t][A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)[ \t](AS|ASA|AB|GmbH|Oy|A\/S|Ltd|Inc)\b/.exec(all);   /* on one line – a model number on the line above is not part of the company (2026-11-29) */
+    /* the label in front of a maker is not part of its name: "Produsent Testfirma AS" gives Testfirma (2026-11-28) */
+    var mk = mm ? mm[1].replace(/^(?:produsent|produsert|produktet|leverandør|leverandor|leverandør\/produsent|manufacturer|manufactured|supplier|tillverkare|leverantör|producent|leverandør:|fabrikant|importør|importer|hersteller|firma|selskap|company)\s+/i, '').trim() : '';
+    if (mk && d.toLowerCase().indexOf(mk.toLowerCase()) < 0) d = (d ? d + ' ' : '') + mk;
+    var dw = looksDrawn(r), hk = function (x) { return { k: x.k, h: x.h }; };
+    var o = { pg: r.n, ch: chars, st: st ? hk(st) : null, sc: sc ? hk(sc) : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(hk) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: hd0, mp: pl ? noLabel((pl[1].replace(/\s+/g, ' ').trim() + (mk && pl[1].toLowerCase().indexOf(mk.toLowerCase()) < 0 ? ' ' + mk : '')).slice(0, 70)) : '', pw: prodWords(first + '\n' + low.slice(0, 6000)),
+      mf: (mk || ((/(?:^|\n)[ \t]*(?:produsent|leverandør|leverandor|manufacturer|tillverkare|leverantör|hersteller|fabrikant)[ \t]*:[ \t]*([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:[ \t][A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)/i.exec(all) || [])[1] || '')).slice(0, 40),   /* the maker for grouping and «Select similar» – also from a «Produsent:» line (live test 2026-12-07) */
+      lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [], text: all.slice(0, 1500) };
+    if (dw) { o.dw = dw; o.dp = dwParts(r.pages[0] || ''); }
+    var tp = tprint(r.pages); if (tp) { o.fp = tp.fp; o.sh = tp.sh; }
+    if (r.ocr) o.o = 1; else if (chars < 40 * Math.max(1, r.pages.length)) o.w.push(chars ? 'little' : 'notext');
+    return o;
+  }
+  /* pages 1–3 first – that is where the title, maker and kind of document are; the rest only when still unsure (JP 2026-11-25).
+     A scan (no text) comes back as { scan, r } – its page 1 is read as a picture on the page (tesseract has its own worker). */
+  function read(lib, src, opt) {
+    opt = opt || {};
+    return textOf(lib, src, 3).then(function (r) { var low0 = r.pages.join('\n').toLowerCase(), f0 = (r.pages[0] || '').toLowerCase();
+      if (low0.replace(/\s/g, '').length < 30) return { scan: 1, r: r };
+      if (r.n <= 3 || (strong(scoreKw(TKW, low0, f0)) && strong(scoreCodes(low0, f0, opt.nsk)))) return r; return textOf(lib, src, 40); })
+      .then(function (r) { return r.scan ? r : analyze(r, opt); });
+  }
+  /* a scan's page 1 as pictures for the text recognition – only in the worker (OffscreenCanvas): a drawing's title block corner, the top part, the whole page, in grey */
+  function ocrPics(lib, src) {
+    var CF = { create: function (w, h) { var c = new OffscreenCanvas(w, h); return { canvas: c, context: c.getContext('2d') }; }, reset: function (cc, w, h) { cc.canvas.width = w; cc.canvas.height = h; }, destroy: function (cc) { cc.canvas.width = 0; cc.canvas.height = 0; cc.canvas = null; cc.context = null; } };
+    return src().then(function (data) { return lib.getDocument({ data: data, isEvalSupported: false, disableFontFace: true, canvasFactory: CF }).promise; }).then(function (pdf) { return pdf.getPage(1).then(function (pg) {
+      var v0 = pg.getViewport({ scale: 1 }), sc = Math.min(2.2, 1700 / Math.max(1, v0.width)), v = pg.getViewport({ scale: sc }), cv = new OffscreenCanvas(Math.round(v.width), Math.round(v.height)), cx = cv.getContext('2d');
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      return pg.render({ canvasContext: cx, viewport: v }).promise.then(function () {
+        var crop = function (x0, y0, x1, y1) { var w = Math.round(cv.width * (x1 - x0)), h = Math.round(cv.height * (y1 - y0)), c2 = new OffscreenCanvas(w, h), x2 = c2.getContext('2d'); x2.filter = 'grayscale(1)'; x2.drawImage(cv, Math.round(cv.width * x0), Math.round(cv.height * y0), w, h, 0, 0, w, h); return c2.convertToBlob({ type: 'image/png' }); };
+        var dw = v0.width > v0.height * 1.15 || Math.max(v0.width, v0.height) > 1150;   /* landscape or A3+: the title block is in the bottom-right corner */
+        return Promise.all([dw ? crop(0.5, 0.6, 1, 1) : null, crop(0, 0, 1, 0.45), crop(0, 0, 1, 1)]).then(function (b) { try { pdf.destroy(); } catch (e) {} return { dw: dw, tb: b[0], top: b[1], all: b[2] }; });
+      }); }); });
+  }
+  return { FLOORS: FLOORS, LBL: LBL, noLabel: noLabel, TKW: TKW, CKW: CKW, PKW: PKW, prodWords: prodWords, cnt: cnt, cntW: cntW, scoreKw: scoreKw, scoreCodes: scoreCodes, strong: strong, headOf: headOf, h32: h32, tprint: tprint, textOf: textOf, langOf: langOf, rooms: rooms, looksDrawn: looksDrawn, dwParts: dwParts, analyze: analyze, read: read, ocrPics: ocrPics };
+})();
+/* DCR-END */
 (function () {
   function zoomOf() { var z = parseFloat(getComputedStyle(document.documentElement).zoom); return z > 0 ? z : 1; }   /* Team on a PC scales the page (CSS zoom): mouse and box positions come in screen px, lengths are set in page px */
   "use strict";
@@ -35,7 +256,7 @@
     ['MR', 'Månedsrapport', 'Monthly report', 'a'], ['PA', 'Prosjekteringsanvisning', 'Design guideline', 'a'], ['PD', 'Premissdokument, prinsippdokumenter', 'Premise and principle documents', 'a'], ['PP', 'Presentasjoner', 'Presentations', 'a'],
     ['ST', 'Strategidokument', 'Strategy document', 'a'], ['SD', 'Styringsdokument', 'Governing document', 'a']];
   function catName(a) { var c = CATN.filter(function (x) { return x[0] === a; })[0]; return c ? (nb() ? c[1] : c[2]) : ''; }
-  var FLOORS = ['K02', 'K01', 'U02', 'U01', 'H01', 'H02', 'H03', 'H04', 'H05', 'L01', 'T01', '000'], DTYPES = ['B', 'D', 'F', 'O', 'P', 'S', 'T', 'U'];
+  var FLOORS = DocReadCore.FLOORS, DTYPES = ['B', 'D', 'F', 'O', 'P', 'S', 'T', 'U'];
   /* what the letters mean – Boligbygg's FDVU specification, tables 8–11 (JP 2026-11-16 21:21 "make it easier to pick") */
   var MEAN = {
     floor: { K02: ['2. kjelleretasje', '2nd basement'], K01: ['1. kjelleretasje', '1st basement'], U02: ['2. underetasje', '2nd lower floor'], U01: ['1. underetasje', '1st lower floor'], H01: ['1. hovedetasje', '1st main floor'], H02: ['2. hovedetasje', '2nd main floor'], H03: ['3. hovedetasje', '3rd main floor'], H04: ['4. hovedetasje', '4th main floor'], H05: ['5. hovedetasje', '5th main floor'], L01: ['1. loftsetasje', '1st attic floor'], T01: ['Takplan (utvendig)', 'Roof plan (outside)'], '000': ['Generelt', 'General'] },
@@ -177,9 +398,7 @@
   function lastFloor() { try { return localStorage.getItem('dcn.floor') || ''; } catch (e) { return ''; } }
   /* the day a photo was taken: the earliest EXIF date in its first 256 kB (DateTimeOriginal is never later than an edit date), else the file's own date */
   function photoDate(blob) { return blob.slice(0, 262144).arrayBuffer().then(function (ab) { var t = new TextDecoder('latin1').decode(new Uint8Array(ab)), rx = /(19|20)(\d{2}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}/g, m, best = ''; while ((m = rx.exec(t))) { var d = m[1] + m[2] + '-' + m[3] + '-' + m[4]; if (+m[3] >= 1 && +m[3] <= 12 && +m[4] >= 1 && +m[4] <= 31 && (!best || d < best)) best = d; } return best; }).catch(function () { return ''; }); }
-  /* a maker's label is not part of the name – also in texts saved before 2026-11-28 ("… Produsent Testfirma" → "… Testfirma", JP's live check) */
-  var LBL = /(^|\s)(?:[Pp]rodusent|[Ll]everandør|[Ll]everandor|[Mm]anufacturer|[Ss]upplier|[Tt]illverkare|[Ll]everantör|[Pp]roducent|[Ff]abrikant|[Ii]mportør|[Hh]ersteller)\s+(?=[A-ZÆØÅ])/g;
-  function noLabel(s) { return String(s).replace(LBL, '$1'); }
+  var LBL = DocReadCore.LBL, noLabel = DocReadCore.noLabel;
   function nval(p, f, part) {
     var v = f.nv || {}, d = drawn(f), x;
     switch (part.k) {
@@ -219,83 +438,10 @@
     return { plain: plain, html: html, miss: miss };
   }
 
-  /* ---------- guesses: words that point to a type or an NS 3451 code (2022 numbers), in a file name or a PDF's text ---------- */
-  var TKW = { SE: [['samsvarserklæring', 6], ['declaration of conformity', 6], ['eu declaration', 5], ['samsvar', 4], ['konformitet', 4], ['we hereby declare', 4], ['erklærer at', 3]],
-    DA: [['produktdatablad', 6], ['datablad', 6], ['data sheet', 6], ['datasheet', 6], ['technical data', 4], ['tekniske data', 4], ['produktblad', 4]],
-    DV: [['fdv', 4], ['drift og vedlikehold', 6], ['driftsinstruks', 6], ['vedlikeholdsinstruks', 6], ['brukerveiledning', 5], ['bruksanvisning', 5], ['monteringsanvisning', 3], ['installation manual', 3], ['user manual', 5], ['operating instructions', 5], ['maintenance', 2], ['vedlikehold', 2]],
-    FB: [['funksjonsbeskrivelse', 7], ['systembeskrivelse', 6], ['function description', 6], ['functional description', 6]],
-    PK: [['testprotokoll', 6], ['protokoll', 4], ['igangkjøring', 3], ['garantibevis', 5], ['garanti', 3], ['warranty', 3]],
-    PL: [['opplæringsplan', 6], ['kvalitetsplan', 5], ['fremdriftsplan', 5]], PR: [['prosedyre', 4], ['rutinebeskrivelse', 4]], RA: [['beregning', 3], ['rapport', 2]], SK: [['skjema', 3]], LI: [['dokumentplan', 6], ['tegningsliste', 6]] };
-  var CKW = { 332: ['sprinkler'], 337: ['håndslukker', 'brannslukker', 'brannslange'], 542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'fire alarm', 'smoke detector'],
-    621: ['heis', 'elevator'], 625: ['trappeheis'], 365: ['ventilasjonsaggregat', 'aggregat', 'air handling', 'varmegjenvinner', 'gjenvinner', 'kanalvifte', 'takvifte', 'vifte'],
-    364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor'], 362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal'], 442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe'],
-    443: ['nødlys', 'ledelys', 'emergency light'], 433: ['sikringsskap', 'el-tavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter'], 436: ['ladestasjon', 'elbillader', 'ladeboks'],
-    314: ['blandebatteri', 'termostatventil'], 315: ['servant', 'toalett', 'klosett', 'dusj', 'varmtvannsbereder', 'bereder'], 312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør'],
-    322: ['gulvvarme', 'varmerør', 'vannbåren'], 325: ['radiator', 'varmepumpe'], 234: ['vindu', 'vinduer', 'window', 'ytterdør', 'balkongdør'], 244: ['innerdør', 'innvendig dør'],
-    235: ['utvendig treverk', 'oljemaling', 'dekkbeis', 'fasademaling', 'utvendig kledning', 'trekledning', 'utvendig overflate'], 262: ['takbelegg', 'taktekking', 'takpapp', 'roof membrane'], 263: ['røykluke', 'takluke', 'takvindu'], 273: ['kjøkkeninnredning'], 274: ['baderomsinnredning', 'våtromsinnredning'] };
-  /* the product list (JP 2026-11-29 19:20 "do 1 and 2"): building products in Norwegian, Swedish, Danish and English → NS 3451 code, so a file
-     Team has never seen gets a sensible code from its name or its PDF text (title, product line, the first pages, a scan's text). Only clear
-     product words – generic ones (kanal, skap, kabel, panel, pumpe …) say too little in a long datasheet. Suggestions only, checked on the card. */
-  var PKW = {
-    214: ['støttemur', 'spunt', 'retaining wall'], 216: ['ringmur', 'fundamentsåle', 'punktfundament', 'stripefundament'], 217: ['drenering', 'drensrør', 'grunnmursplate', 'knotteplast', 'dränering', 'drainage pipe'],
-    222: ['stålsøyle', 'søyle', 'pelare'], 223: ['limtrebjelke', 'stålbjelke', 'limtre', 'glulam', 'bjelke', 'balk'], 225: ['brannmaling', 'brannbeskyttelse av stål', 'intumescent', 'brandskyddsfärg'],
-    231: ['vindsperre', 'dampsperre', 'vindtetting', 'vindskiva', 'ångspärr'], 232: ['sandwichelement', 'sandwichpanel', 'fasadeelement'], 233: ['glassfasade', 'curtain wall', 'fasadesystem', 'glasfasad'],
-    234: ['vinduer', 'vindu', 'fönster', 'vindue', 'window', 'ytterdør', 'balkongdør', 'terrassedør', 'garasjeport', 'leddport', 'industriport', 'karuselldør', 'inngangsparti', 'ytterdörr', 'hoveddør', 'entrédør'],
-    235: ['fasadekledning', 'fasadeplate', 'fasadepuss', 'forblending', 'teglforblending', 'tømmermannskledning', 'dobbelfalset', 'fasadbeklädnad', 'cladding'],
-    237: ['solavskjerming', 'solskjerming', 'utvendig persienne', 'markise', 'screens', 'zip-screen', 'solar shading', 'awning', 'solskydd', 'markis'],
-    242: ['lettvegg', 'gipsvegg', 'stålstender', 'innervegg', 'partition wall', 'innervägg', 'gipsplate', 'gipsskive'], 243: ['systemvegg', 'glassvegg', 'glassfelt', 'glasvägg'],
-    244: ['innerdør', 'innvendig dør', 'branndør', 'brannklassifisert dør', 'dørblad', 'dørkarm', 'dørlukker', 'dørpumpe', 'dørvrider', 'låskasse', 'foldevegg', 'skyvedør', 'innerdörr', 'branddörr', 'dörrstängare', 'door closer', 'fire door', 'dørautomatikk', 'dørautomat'],
-    246: ['våtromsplate', 'baderomsplate', 'våtromsmembran', 'smøremembran', 'veggflis', 'våtrumsmembran', 'tätskikt'],
-    251: ['hulldekke', 'hulldekkeelement', 'etasjeskiller', 'plasstøpt dekke', 'massivtredekke', 'bjelkelag', 'håldäck'], 252: ['gulv på grunn', 'radonsperre', 'radonmembran', 'radonduk'], 253: ['oppforet gulv', 'oppbygd gulv', 'datagulv', 'installasjonsgulv'],
-    254: ['avrettingsmasse', 'flytsparkel', 'gulvsponplate', 'undergulv', 'trinnlydplate', 'avjämningsmassa', 'self-levelling'],
-    255: ['parkett', 'laminatgulv', 'laminat', 'vinylbelegg', 'gulvbelegg', 'linoleum', 'teppefliser', 'gulvflis', 'klinker', 'epoksygulv', 'gulvmaling', 'gulvlist', 'golvmatta', 'parket', 'flooring', 'vinyl flooring', 'heltregulv', 'massivtregulv'],
-    256: ['gipshimling', 'himlingsplate', 'takplate', 'innertak'], 257: ['systemhimling', 'nedforet himling', 'akustikkplate', 'akustikkhimling', 'undertak himling', 'suspended ceiling', 'akustikplatta', 'innertakssystem'],
-    261: ['takstol', 'takelement', 'takstolar', 'roof truss'], 262: ['takbelegg', 'taktekking', 'takpapp', 'takstein', 'takpanne', 'takplater', 'takshingel', 'shingel', 'torvtak', 'sedumtak', 'grønt tak', 'takfolie', 'takduk', 'undertak', 'roof membrane', 'tagpap', 'takpannor', 'roofing'],
-    263: ['røykluke', 'takluke', 'takvindu', 'overlys', 'glasstak', 'takkuppel', 'brandgasventilator', 'roof window', 'skylight', 'ovenlys'], 264: ['snøfanger', 'takstige', 'takgangbru', 'takhatt', 'snörasskydd', 'takskydd'],
-    265: ['takrenne', 'nedløpsrør', 'nedløp', 'takbeslag', 'renne', 'hängränna', 'stuprör', 'tagrende', 'gutter', 'downpipe'],
-    273: ['kjøkkeninnredning', 'kjøkkenskap', 'benkeplate', 'kjøkkenbenk', 'köksinredning', 'køkkenelement', 'kitchen cabinet', 'worktop'],
-    274: ['baderomsinnredning', 'våtromsinnredning', 'baderomsmøbel', 'baderomsmøbler', 'speilskap', 'dusjvegg', 'dusjdør', 'servantskap', 'duschvägg', 'badrumsmöbel', 'bathroom furniture'],
-    275: ['garderobeskap', 'skyvedørsgarderobe', 'garderobe', 'reol', 'wardrobe', 'garderob'], 281: ['innvendig trapp', 'trappetrinn', 'trappeløp', 'trapp', 'håndløper', 'trapperekkverk', 'trappa', 'staircase'],
-    282: ['utvendig trapp', 'utetrapp', 'ytterstrapp'], 283: ['rampe', 'ramp'], 284: ['balkong', 'veranda', 'balkongrekkverk', 'glassrekkverk', 'balkongplate', 'altan', 'balcony'],
-    312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør', 'pexrør', 'pex-rør', 'kobberrør', 'vannfordeler', 'fordelerskap', 'rørsystem', 'tappvatten', 'tappevandsrør', 'pipe system'],
-    314: ['blandebatteri', 'termostatventil', 'termostatbatteri', 'servantbatteri', 'kjøkkenbatteri', 'dusjbatteri', 'dusjsett', 'takdusj', 'stoppekran', 'vannmåler', 'tilbakeslagsventil', 'reduksjonsventil', 'lekkasjestopper', 'vannstopper', 'blandare', 'blandingsbatteri', 'mixer tap', 'faucet'],
-    315: ['servant', 'toalett', 'klosett', 'vegghengt toalett', 'dusj', 'varmtvannsbereder', 'bereder', 'badekar', 'urinal', 'oppvaskkum', 'utslagsvask', 'gulvsluk', 'sluk', 'dusjrenne', 'avløpsrenne', 'tvättställ', 'wc-stol', 'golvbrunn', 'håndvask', 'gulvafløb', 'washbasin', 'toilet', 'floor drain', 'water heater', 'varmvattenberedare'],
-    322: ['gulvvarme', 'varmerør', 'vannbåren', 'golvvärme', 'gulvvarmerør', 'underfloor heating'], 325: ['radiator', 'varmepumpe', 'konvektor', 'viftekonvektor', 'luft-vann', 'värmepump', 'heat pump', 'radiatorventil'],
-    332: ['sprinkler', 'sprinklerhode', 'sprinklersentral', 'sprinkleranlegg', 'vanntåke', 'tåkeanlegg', 'sprinklerhuvud'], 337: ['håndslukker', 'brannslukker', 'brannslange', 'slangetrommel', 'pulverapparat', 'skumapparat', 'brannteppe', 'brandsläckare', 'ildslukker', 'fire extinguisher', 'brandpost'],
-    362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal', 'brannspjeld', 'lyddemper', 'ventilasjonskanal', 'spjäll', 'brandspjäll', 'fire damper', 'brandspjæld', 'sound attenuator'],
-    364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor', 'overstrømningsventil', 'vav-spjeld', 'takventil', 'tilluftsdon', 'frånluftsdon', 'luftventil', 'diffuser', 'air valve'],
-    365: ['ventilasjonsaggregat', 'aggregat', 'air handling', 'varmegjenvinner', 'gjenvinner', 'kanalvifte', 'takvifte', 'vifte', 'avtrekksvifte', 'luftbehandlingsaggregat', 'ventilationsaggregat', 'luftbehandlingsaggregat', 'fläkt', 'ventilasjonsanlegg', 'ventilationsanläggning', 'air handling unit', 'kjøkkenventilator', 'kjøkkenhette'],
-    411: ['kabelbro', 'kabelstige', 'kabelkanal', 'kabelrenne', 'føringsvei', 'trekkerør', 'kabelstege', 'cable tray'], 412: ['jordelektrode', 'jordingsskinne', 'potensialutjevning', 'jordspyd', 'jordning'], 413: ['lynvern', 'lynavleder', 'åskskydd', 'lightning protection'],
-    433: ['sikringsskap', 'el-tavle', 'eltavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter', 'automatsikring', 'lysbryter', 'dimmer', 'overspenningsvern', 'koblingsboks', 'elcentral', 'eluttag', 'vägguttag', 'socket outlet', 'distribution board', 'circuit breaker', 'kontaktpunkt'],
-    436: ['ladestasjon', 'elbillader', 'ladeboks', 'laderobot', 'wallbox', 'ev charger', 'laddbox', 'laddstation', 'ladestander'],
-    442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe', 'pendel', 'led-list', 'ledlist', 'led-stripe', 'lysrør', 'lysstoffrør', 'veggarmatur', 'utebelysning', 'mastearmatur', 'lyskaster', 'lysstyring', 'belysningsstyring', 'armaturer', 'ljusarmatur', 'belysningsarmatur', 'light fixture', 'spotlight'],
-    443: ['nødlys', 'ledelys', 'emergency light', 'nødlysarmatur', 'markeringslys', 'sentralbatteri', 'nødbelysning', 'nödbelysning', 'nödljus', 'exit sign', 'emergency lighting'],
-    542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'fire alarm', 'smoke detector', 'brannalarmanlegg', 'brannvarsling', 'røykvarsler', 'varmedetektor', 'manuell melder', 'brandlarm', 'rökdetektor', 'brandalarm', 'røgalarm', 'talevarsling'],
-    543: ['adgangskontroll', 'kortleser', 'innbruddsalarm', 'adgangskontrollsystem', 'passersystem', 'inbrottslarm', 'access control'], 553: ['kameraovervåking', 'tv-overvåking', 'overvåkingskamera', 'videoovervåking', 'cctv', 'ip-kamera', 'kameraövervakning'],
-    562: ['sd-anlegg', 'sentral driftskontroll', 'byggautomasjon', 'driftskontroll', 'building automation', 'fastighetsautomation'],
-    621: ['heis', 'elevator', 'personheis', 'vareheis', 'hiss', 'lift', 'elevatoranlæg'], 622: ['rulletrapp', 'rullebånd', 'rulltrappa', 'escalator'], 625: ['trappeheis', 'løfteplattform', 'plattformheis', 'trapphiss', 'stairlift']
-  };
-  Object.keys(PKW).forEach(function (c) { var L = CKW[c] = CKW[c] || []; PKW[c].forEach(function (w) { if (L.indexOf(w) < 0) L.push(w); }); });
-  /* the product words a text has – our own list's words only (for the learning's clues; never the text itself) */
-  function prodWords(t) { var low = String(t || '').toLowerCase(), out = []; Object.keys(PKW).forEach(function (c) { PKW[c].forEach(function (w) { if (w.length >= 5 && out.indexOf(w) < 0 && cntW(low, w)) out.push(w); }); }); return out.sort(function (a, b) { return b.length - a.length; }).slice(0, 3); }
-  function cnt(t, w) { var n = 0, i = 0; if (!t) return 0; while ((i = t.indexOf(w, i)) >= 0) { n++; i += w.length; } return n; }
-  /* a code word counts as the whole word or the END of a compound, with Norwegian/English endings: "kanalvifte", "vifter" yes –
-     "viftevinkel" (a spray gun's fan angle in a paint datasheet) no: in a compound the last part says what the thing is (JP 2026-11-19) */
-  var RXC = {};
-  function cntW(t, w) { if (!t || t.indexOf(w) < 0) return 0; var rx = RXC[w] || (RXC[w] = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:e|er|en|ene|et|a|s|ne|r|n|ar|ane)?(?![a-zæøåäöü])', 'g')), m = t.match(rx); return m ? m.length : 0; }
-  function scoreKw(tab, text, first, words) {
-    var out = []; Object.keys(tab).forEach(function (key) { var sc = 0, hits = [];
-      tab[key].forEach(function (e) { var w = typeof e === 'string' ? e : e[0], wt = typeof e === 'string' ? 3 : e[1], f = words ? cntW : cnt, n = f(text, w), p1 = f(first, w); if (n) { sc += wt * Math.min(n, 4) + (p1 ? wt * 2 : 0); hits.push([w, n, p1 > 0]); } });
-      if (sc) out.push({ k: key, s: sc, h: hits.sort(function (a, b) { return b[1] - a[1]; }) }); });
-    return out.sort(function (a, b) { return b.s - a.s; });
-  }
-  function scoreCodes(text, first) {
-    var s = scoreKw(CKW, text, first, 1), s2 = scoreKw(nsKw(), text, first, 1), re = /(?:^|[\s=+])(\d{3})\.\d{3}\b/g, m, tf = {};   /* TFM tags (=332.001) */
-    s2.forEach(function (y) { var e = s.filter(function (x) { return x.k === y.k; })[0]; if (e) { e.s += y.s; e.h = e.h.concat(y.h); } else s.push(y); });
-    while ((m = re.exec(text))) tf[m[1]] = (tf[m[1]] || 0) + 1;
-    Object.keys(tf).forEach(function (c) { var e = s.filter(function (x) { return x.k === c; })[0], hit = ['TFM ' + c + '.xxx', tf[c], false]; if (e) { e.s += 8 * Math.min(tf[c], 3); e.h.unshift(hit); } else s.push({ k: c, s: 8 * Math.min(tf[c], 3), h: [hit] }); });
-    return s.sort(function (a, b) { return b.s - a.s; });
-  }
+  /* ---------- guesses: the word lists and the scoring live in DocReadCore (top of the file) ---------- */
+  var TKW = DocReadCore.TKW, CKW = DocReadCore.CKW, PKW = DocReadCore.PKW, prodWords = DocReadCore.prodWords, cnt = DocReadCore.cnt, cntW = DocReadCore.cntW, scoreKw = DocReadCore.scoreKw, strong = DocReadCore.strong,
+    h32 = DocReadCore.h32, tprint = DocReadCore.tprint, langOf = DocReadCore.langOf, rooms = DocReadCore.rooms, looksDrawn = DocReadCore.looksDrawn, dwParts = DocReadCore.dwParts;
+  function scoreCodes(text, first) { return DocReadCore.scoreCodes(text, first, nsKw()); }
   /* ---------- better code suggestions (JP 2026-11-19): your names from the standard as words, codes learned from your choices, two options when unsure ---------- */
   var STOPW = ' andre annet øvrige øvrig generelt generell felles diverse system systemer anlegg anlegget utstyr deler delen bygning bygninger installasjoner installasjon komponenter ' +
     'tilhørende inklusive spesielle spesiell eventuelt komplett komplette other general common including ';
@@ -482,7 +628,6 @@
   var SPN = 0;
   function spreadNote() { if (!SPN) return; var n = SPN; SPN = 0; toast('<i class="bi bi-magic"></i> ' + esc(n === 1 ? k('ui.dcn-spread1', '1 more file got a new suggestion from this') : k('ui.dcn-spreadn', '{n} more files got a new suggestion from this', { n: n }))); }
   function suggestType(f) { if (f.p.abbr || fkind(f) !== 'doc') return false; var lt = learnedType(f); if (!lt || lt.hint) return false; f.p.abbr = lt.k; f.sg = Object.assign({}, f.sg, { t: whyL(lt) }); return true; }
-  function strong(l) { return l[0] && l[0].s >= 5 && (!l[1] || l[0].s >= l[1].s * 1.5) ? l[0] : null; }
   function why(x, src) { var h = x.h[0]; return (src === 'n' ? k('ui.dcn-why-name', 'the file name has “{w}”', { w: h[0] }) : k('ui.dcn-why-text', 'found “{w}” {n}× in the text', { w: h[0], n: h[1] })) + (h[2] ? ' · ' + k('ui.dcn-why-p1', 'also on page 1') : ''); }
   /* a file without a code or type: guess from words in its name (marked as suggested until you say it looks right) */
   function guessName(f, p) {
@@ -495,36 +640,11 @@
     if (f.p.code && !f.p.abbr && !suggestType(f)) { var t = scoreKw(TKW, low, '')[0]; if (t && t.s >= 3) { f.p.abbr = t.k; f.sg = Object.assign({}, f.sg, { t: why(t, 'n') }); } }
   }
   /* keep every word of the file name, add only what the content adds (K200 EC is already in K200EC – JP 11:43) */
-  /* the PDF's headline for the description – only offered, never filled in by itself (JP 2026-11-29 15:06). The biggest line on page 1
-     that is clearly bigger than the rest of the text and looks like a product: document words ("Produktdatablad", "FDV", "Montering…"),
-     company names, addresses, dates, numbers, web and mail addresses and the project's own name don't count; one line, or two of the
-     same size right under each other, at most 70 characters. Nothing when there's no clear headline (a scan, all text one size). */
-  var HDW = /^(?:produkt|product|teknisk|technical|tekniske|data|datablad|dataark|produktdatablad|produktblad|produktark|datasheet|data\s*sheet|sheet|fdv|fdv-dokumentasjon|dokumentasjon|documentation|drift|vedlikehold|drift-\s*og|og|and|och|og|for|til|of|the|monterings?anvisning|monterings?veiledning|monteringsinstruks|montering|monteringsanvisning|installasjon|installasjonsveiledning|installation|instructions?|instruksjoner|manual|brukerveiledning|bruksanvisning|brugsanvisning|user|guide|veiledning|anvisning|samsvarserklæring|samsvarserklaering|erklæring|declaration|conformity|ytelseserklæring|dop|eu|ce|side|page|sida|innhold|contents|rev|revisjon|versjon|version|utgave|dato|date|nr|no|art|artikkel|varenummer|elnummer|el-nr|nrf|vvs-nr|hms|sds|sikkerhetsdatablad|safety|vedlegg|forside|cover|prosjekt|project)$/i;
-  function headOf(p, r) {
-    var H = r && r.heads; if (!H || !H.lines || !H.lines.length || !H.med) return '';
-    var pn = String((p && p.name) || '').toLowerCase();
-    var ok = function (t) {
-      var x = t.replace(/[®™©]/g, '').replace(/\s+/g, ' ').trim(); if (x.length < 3 || x.length > 70) return '';
-      if (/@|https?:|www\.|\.(no|com|se|dk)\b|\b\d{4}\s+[A-ZÆØÅ][a-zæøå]+\b|\b(gate|gata|vei|veien|vegen|gaten)\s+\d|\b(tlf|tel|phone|telefon|org\.?\s*nr)\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/i.test(x)) return '';
-      if (/\b(AS|ASA|AB|A\/S|GmbH|Oy|Ltd|Inc)\.?$/.test(x) && x.split(' ').length <= 4) return '';   /* only a company name */
-      if (pn && x.toLowerCase() === pn) return '';
-      var W = x.split(' '), real = W.filter(function (w) { var c = w.replace(/[^\wÆØÅæøå-]/g, ''); return c && !HDW.test(c) && !/^\d+([.,]\d+)?$/.test(c); });
-      if (!real.length || !real.some(function (w) { return /[A-Za-zÆØÅæøå]{3,}/.test(w); })) return '';   /* only document words or numbers */
-      return x;
-    };
-    var L = H.lines.filter(function (l) { return l.h >= H.med * 1.25; }).sort(function (a, b) { return b.h - a.h || b.y - a.y; });
-    for (var i = 0; i < L.length && i < 8; i++) {
-      var a = L[i], t = ok(a.s); if (!t) continue;
-      var nx = H.lines.filter(function (l) { return Math.abs(l.h - a.h) <= 0.6 && l.y < a.y && a.y - l.y <= a.h * 1.8; })[0];   /* the next line of a two-line headline */
-      if (nx) { var t2 = ok(nx.s); if (t2 && (t + ' ' + t2).length <= 70) t = t + ' ' + t2; }
-      return t;
-    }
-    return '';
-  }
+  function headOf(p, r) { return DocReadCore.headOf(p && p.name, r); }
   function mergeDesc(a, b) { var sq = function (x) { return x.toLowerCase().replace(/[^a-z0-9æøå]+/g, ''); }, have = sq(a), add = []; String(b || '').split(/\s+/).forEach(function (w) { var q = sq(w); if (q && have.indexOf(q) < 0) { add.push(w); have += q; } }); return (a + ' ' + add.join(' ')).replace(/\s+/g, ' ').trim(); }
 
   /* ---------- the content check: the PDF's text read here with pdf.js (main thread; the first 40 pages) ---------- */
-  var PDFJS = null, ccText = {}, ccBusy = {};
+  var PDFJS = null, ccText = {}, ccBusy = {}, CCP = {};
   function pdfLib() {
     var base = HOST || window.PAGED_PDF_VENDOR === '/dc/vendor/' ? '/dc/vendor/' : '/cmd/vendor/';
     var load = function (src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load')); }; document.head.appendChild(s); }); };
@@ -687,101 +807,58 @@
     }).catch(function () { body.innerHTML = '<p class="muted">' + esc(k('ui.dx-fv-bad', 'Could not show this PDF – download it to open it.')) + '</p>'; });
     return ov;
   }
-  /* a short fingerprint of the text on pages 1–3 – never the text itself: fp says "the same text", sh (16 numbers) says how alike two texts are (JP 2026-11-30) */
-  function h32(s, seed) { var h = (2166136261 ^ seed) >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
-  function tprint(pages) {
-    var t = String((pages || []).slice(0, 3).join(' ')).toLowerCase().replace(/[^0-9a-zæøåäöüéè]+/g, ' ').trim(); if (t.replace(/ /g, '').length < 200) return null;
-    var w = t.split(' '), sh = []; for (var s = 0; s < 16; s++) { var mn = 4294967295; for (var i = 0; i + 2 < w.length; i++) { var v = h32(w[i] + ' ' + w[i + 1] + ' ' + w[i + 2], s * 7919 + 1); if (v < mn) mn = v; } sh.push(mn.toString(36)); }
-    return { fp: h32(t, 0).toString(36), sh: sh };
-  }
   function alike(a, b) { if (!a || !b || !a.sh || !b.sh) return 0; var n = 0; for (var i = 0; i < 16; i++) if (a.sh[i] === b.sh[i]) n++; return n / 16; }
   /* almost the same text as a file that already has its name → probably a new version of it (only a note) */
   function verOf(p, f) { var c = f.cc; if (!c || !c.sh) return null; var best = null, bs = 0;
     (p.files || []).forEach(function (g) { if (g.id === f.id || !g.cc || !g.cc.sh || g.cc.fp === c.fp || fstate0(p, g) !== 'done') return; var a = alike(c, g.cc); if (a >= .5 && a > bs) { bs = a; best = g; } });
     return best; }
-  function pdfText(blob, upto) {
-    return blob.arrayBuffer().then(function (buf) { return pdfLib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; }); }).then(function (pdf) {
-      var n = Math.min(pdf.numPages, upto || 40), pages = [], title = '', th = 0, heads = null, chain = Promise.resolve(), pw = 0, ph = 0;
-      for (var i = 1; i <= n; i++) (function (i) { chain = chain.then(function () { return pdf.getPage(i).then(function (pg) { if (i === 1) { var v = pg.getViewport({ scale: 1 }); pw = v.width; ph = v.height; } return pg.getTextContent(); }).then(function (tc) {
-        var lines = [], cur = '', ly = null;
-        tc.items.forEach(function (it) { if (!('str' in it)) return; var y = Math.round(it.transform[5]); if (ly !== null && Math.abs(y - ly) > 2) { lines.push(cur); cur = ''; } cur += (cur && !/\s$/.test(cur) ? ' ' : '') + it.str; ly = y; if (it.hasEOL) { lines.push(cur); cur = ''; ly = null; }
-          if (i === 1) { var h = Math.abs(it.height || it.transform[3] || 0), s = it.str.trim(); if (s.length >= 3 && /[A-Za-zÆØÅæøå]/.test(s)) { if (h > th + 0.5) { th = h; title = s; } else if (Math.abs(h - th) <= 0.5 && title.length < 60 && title.indexOf(s) < 0) title += ' ' + s; } } });
-        if (cur) lines.push(cur); pages.push(lines.map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n'));
-        if (i === 1) { var hl = [], hc = '', hh = 0, hy = null, hs0 = [];   /* page 1's lines with the size of their biggest letters – for the headline offer (JP 2026-11-29) */
-          tc.items.forEach(function (it) { if (!('str' in it)) return; var y = Math.round(it.transform[5]), h = Math.abs(it.height || it.transform[3] || 0); if (hy !== null && Math.abs(y - hy) > 2) { if (hc.trim()) hl.push({ s: hc.replace(/\s+/g, ' ').trim(), h: hh, y: hy }); hc = ''; hh = 0; } hc += (hc && !/\s$/.test(hc) ? ' ' : '') + it.str; if (it.str.trim()) { hh = Math.max(hh, h); hs0.push([h, it.str.trim().length]); } hy = y; });
-          if (hc.trim()) hl.push({ s: hc.replace(/\s+/g, ' ').trim(), h: hh, y: hy });
-          hs0.sort(function (a, b) { return a[0] - b[0]; }); var tot = hs0.reduce(function (a, x) { return a + x[1]; }, 0), acc = 0, med = 0; for (var q = 0; q < hs0.length; q++) { acc += hs0[q][1]; if (acc >= tot / 2) { med = hs0[q][0]; break; } }   /* the size most of the letters have – the body text */
-          heads = { med: med, lines: hl.slice(0, 40) }; }
-      }); }); })(i);
-      return chain.then(function () { return { n: pdf.numPages, pages: pages, title: title, w: pw, h: ph, heads: heads }; });
-    });
-  }
-  function langOf(t) {
-    var w = ' ' + t.replace(/[^a-zæøåäö]+/g, ' ') + ' ', sum = function (l) { return l.reduce(function (a, x) { return a + cnt(w, ' ' + x + ' '); }, 0); };
-    var L = [['nb', sum(['og', 'ikke', 'skal', 'med', 'til', 'av', 'som', 'eller', 'må', 'ved'])], ['en', sum(['the', 'and', 'with', 'must', 'shall', 'of', 'or', 'to', 'be', 'is'])], ['sv', sum(['och', 'inte', 'ska', 'för', 'eller', 'med'])], ['de', sum(['und', 'die', 'der', 'nicht', 'mit', 'für', 'das'])]].sort(function (a, b) { return b[1] - a[1]; });
-    return L[0][1] >= 5 ? L[0][0] : '';
-  }
-  /* a drawing sent as a PDF with an ordinary name (JP 2026-11-24): the title block gives it away – words like Tegningsnr., Målestokk, a scale 1:50,
-     Tegnet/Kontrollert av – on a landscape or large first page. 2026-11-29 (JP 18:39, his A3 sales plan "A71-147_B0404" was named as a document):
-     a scale bar (0m 1m 2m) and rooms with areas (Sov 1 10,4 m²) are strong signs too, and there are two levels – 'sure' switches to the drawing rule by
-     itself, 'maybe' asks on the card. An A4 page needs more signs; A3 alone, or a long block of text, decides nothing. */
-  var DWS = [/tegn(?:ings)?\.?\s*nr|tegningsnummer|drawing\s*(?:no|number|nr)/, /m[åa]lestokk|\bscale\b|\bm\s*1\s*:\s*\d{1,4}\b|\b1\s*:\s*(?:5|10|20|25|50|100|200|250|500|1000)\b/, /\b0\s*m\b[\s\S]{0,14}\b1\s*m\b[\s\S]{0,14}\b2\s*m\b/],
-    DWW = [/tegnet\s*(?:av)?|\bdrawn\b|\btegn\.\b/, /kontr(?:ollert)?\.?\s*(?:av)?|\bchecked\b|\bkontr\b/, /\brev(?:isjon)?\.?\b|\brevision\b/, /\bfag\b|\bdiscipline\b/, /oppdragsgiver|byggherre|\bclient\b/, /plan\s*\d|\bsnitt\b|\bfasade|\bdetalj\b|situasjonsplan|plantegning/, /\boppriss\b|\belevation\b/, /\bnord\b|\bnorth\b/, /\d\s*\.\s*(?:etasje|etg)\b|\bunderetasje\b|\bkjeller\b/, /\barkitekt|\brib\b|\briv\b|\brie\b|\blark\b/];
-  function rooms(t) { return (t.match(/\d+[.,]\d\s*m(?:2|²)/g) || []).length; }
-  function looksDrawn(r) {
-    var t = (r.pages[0] || '').toLowerCase(), sD = DWS.filter(function (x) { return x.test(t); }).length, s1 = sD + (rooms(t) >= 3 ? 1 : 0), s2 = DWW.filter(function (x) { return x.test(t); }).length;
-    var shape = r.w > r.h * 1.15 || Math.max(r.w, r.h) > 1150;   /* landscape, or A3 and bigger */
-    if (shape && sD >= 1 && s1 + s2 >= 2) return 'sure';   /* rooms with areas alone (a room schedule) only ask */
-    if ((shape && (s1 >= 1 || s2 >= 3)) || (!shape && s1 >= 1 && s1 + s2 >= 3)) return 'maybe';
-    return '';
-  }
-  /* the drawing's parts from its title block – floor, discipline and drawing type, only when the text says one clearly (offered in the fields) */
-  function dwParts(t0) {
-    var t = String(t0 || '').toLowerCase(), fl = {}, m, add = function (v) { if (v && FLOORS.indexOf(v) >= 0) fl[v] = 1; };
-    var rx = [[/(\d)\s*\.\s*(?:hoved)?etasje\b|(\d)\s*\.\s*etg\b|\bplan\s+(\d)\b|\b(?:level|floor)\s+(\d)\b/g, 'H'], [/(\d)\s*\.\s*kjeller/g, 'K'], [/(\d)\s*\.\s*(?:underetasje|u\.?\s*etg)\b/g, 'U']];
-    rx.forEach(function (x) { x[0].lastIndex = 0; while ((m = x[0].exec(t))) { var n = m[1] || m[2] || m[3] || m[4]; add(x[1] + '0' + n); } });
-    if (!Object.keys(fl).length) { if (/\bkjeller(?:etasje)?\b/.test(t)) add('K01'); else if (/\bunderetasje\b/.test(t)) add('U01'); else if (/\bloft(?:setasje)?\b/.test(t)) add('L01'); else if (/\btakplan\b/.test(t)) add('T01'); }
-    var flk = Object.keys(fl), out = { floor: flk.length === 1 ? flk[0] : '' };
-    var D = { A: [[/\bark\b/, 3], [/arkitekt/g, 1]], I: [[/interiørarkitekt/, 3]], B: [[/\brib\b/, 3], [/byggteknikk|\bkonstruksjon/g, 1]], V: [[/\briv\b/, 3], [/ventilasjon|\bvvs\b|sanitær|rørlegger/g, 1]], E: [[/\brie\b/, 3], [/\belektro|elkraft/g, 1]],
-      F: [[/\bribr\b/, 3], [/brannteknisk|brannrådgiv/g, 1]], L: [[/\blark\b/, 3], [/landskap/g, 1]], G: [[/\brig\b/, 3], [/geotekni/g, 1]], T: [[/\bautomasjon|\btele(?:anlegg)?\b/g, 1]] };
-    var sc = Object.keys(D).map(function (d) { return [d, D[d].reduce(function (a, w) { return a + w[1] * ((t.match(w[0]) || []).length ? (w[0].global ? (t.match(w[0]) || []).length : 1) : 0); }, 0)]; }).sort(function (a, b) { return b[1] - a[1]; });
-    out.disc = sc[0][1] >= 1 && sc[0][1] > sc[1][1] ? sc[0][0] : '';
-    if (rooms(t) >= 3) out.dtype = 'P';   /* rooms with areas: a floor plan */
-    else { var T = [['P', /\bplan(?:tegning)?\b/g], ['S', /\bsnitt\b/g], ['F', /\bfasader?\b/g], ['O', /\boppriss\b/g], ['D', /\bdetaljer?\b/g], ['U', /situasjonsplan|utomhus/g], ['T', /\bskjema\b|\bprinsipp/g]].map(function (x) { return [x[0], (t.match(x[1]) || []).length]; }).sort(function (a, b) { return b[1] - a[1]; });
-      out.dtype = T[0][1] && T[0][1] > T[1][1] ? T[0][0] : ''; }
-    var rv = /\brev(?:isjon)?\.?\s*:?\s*([a-z]|\d{1,2})\b/.exec(t); out.rev = rv ? rv[1].toUpperCase() : '';
-    /* the drawing's own number from the title block: the last 1–3 digits of "Tegningsnr. …" (a whole drawing name gives its last part) */
-    var tn = /tegn(?:ing)?s?\.?\s*(?:nr|nummer|no)\.?\s*:?\s*([a-z0-9][a-z0-9.\-_/]{0,40})/i.exec(String(t0 || '')), tm = tn && /(\d{1,3})$/.exec(tn[1]); out.run = tm ? tm[1] : '';   /* the revision letter or number */
-    return out;
-  }
+  /* the reading itself is DocReadCore (top of the file) – here in a worker, see readPdf() */
   function dwAsk(f) { return !!(f && f.cc && f.cc.dw === 'maybe' && !f.nk && fkind(f) === 'doc'); }   /* "this might be a drawing" is still open */
+  /* ---------- reading off the page (JP 2026-12-08 «permanent solution»): the PDF's text and the findings are worked out in a worker
+     (cmd/doc-read-worker.js – DocReadCore above plus pdf.js); only the small findings come back. No worker → the same code runs here. ---------- */
+  var DCRW_V = 'cdb5b0f1be';   /* stamped by cmd/build.py from doc-read-worker.js */
+  var RW = null, RWbad = false, RWN = 0, RWJ = {}, RWO = null;
+  function rwBase() { return HOST || window.PAGED_PDF_VENDOR === '/dc/vendor/' ? '/dc/' : '/cmd/'; }
+  function rworker() {
+    if (RW || RWbad) return RW; if (typeof Worker === 'undefined' || window.__noReadWorker) { RWbad = true; return null; }
+    try { RW = new Worker(rwBase() + 'doc-read-worker.js?v=' + DCRW_V); } catch (e) { RWbad = true; return null; }
+    RWO = null;
+    RW.onmessage = function (e) { var m = e.data || {}, j = RWJ[m.id]; if (!j) return; delete RWJ[m.id]; clearTimeout(j.t); if (m.e) { var er = new Error(m.e.message || 'read'); er.name = m.e.name || 'Error'; j.rej(er); } else j.res(m.r); };
+    RW.onerror = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); RWbad = true; try { RW.terminate(); } catch (x) {} RW = null; Object.keys(RWJ).forEach(function (id) { var j = RWJ[id]; delete RWJ[id]; clearTimeout(j.t); j.fb(); }); };   /* the worker couldn't start: everything still waiting is read here */
+    return RW;
+  }
+  function readHere(bl, opt) { return pdfLib().then(function (lib) { return DocReadCore.read(lib, function () { return bl.arrayBuffer().then(function (b) { return new Uint8Array(b); }); }, opt); }); }
+  function readPdf(bl, opt, here) {
+    var w = rworker(); if (!w) return (here || readHere)(bl, opt);
+    return bl.arrayBuffer().then(function (buf) { return new Promise(function (res, rej) {
+      var id = ++RWN, fb = function () { (here || readHere)(bl, opt).then(res, rej); };
+      RWJ[id] = { res: res, rej: rej, fb: fb, t: setTimeout(function () { if (RWJ[id]) { delete RWJ[id]; fb(); } }, 90000) };   /* a worker that never answers: this file is read here */
+      var msg = { id: id, op: opt.op || 'read', buf: buf, pn: opt.pn }; if (RWO !== opt.nsk) { msg.nsk = opt.nsk; RWO = opt.nsk; }   /* the team's code names go along only when they changed */
+      w.postMessage(msg, [buf]); }); });
+  }
+  /* findings are put into the project together, about once a second – a file on the card at once – so 30 files are a few saves and draws, not 30 */
+  var CCQ = {}, CCF = [], CCT = 0;
+  function ccPut(pid, fid, fn, now) { (CCQ[pid] = CCQ[pid] || []).push(fn); CCF.push(fid); if (now) ccFlush(); else if (!CCT) CCT = setTimeout(ccFlush, 1000); }
+  function ccFlush() { clearTimeout(CCT); CCT = 0; var Q = CCQ, F0 = CCF; CCQ = {}; CCF = []; var any = false;
+    Object.keys(Q).forEach(function (pid) { any = true; saveP(pid, function (p) { Q[pid].forEach(function (fn) { try { fn(p); } catch (e) {} }); }); });
+    F0.forEach(function (id) { delete ccBusy[id]; }); if (any || F0.length) drawBg(); }
   function ccRun(pid, fid) {
-    if (ccBusy[fid]) return; ccBusy[fid] = 1; drawBg();   /* a background draw: many files being read made the page jump on every one (JP 2026-11-27 11:53) */
-    getBlob(fid).then(function (bl) {
+    if (ccBusy[fid]) return CCP[fid] || Promise.resolve(); ccBusy[fid] = 1; if (fid === nfo) drawBg();   /* «Reading …» only where it can be seen – the card's own file */
+    var p0 = proj(pid), opt = { pn: (p0 && p0.name) || '', nsk: nsKw() };
+    var here = function (r) { return DocReadCore.analyze(r, opt); };
+    return (CCP[fid] = getBlob(fid).then(function (bl) {
       if (!bl) throw { here: 1 };
-      /* pages 1–3 first – that is where the title, maker and kind of document are; the rest only when still unsure (JP 2026-11-25) */
-      return pdfText(bl, 3).then(function (r) { var low0 = r.pages.join('\n').toLowerCase(), f0 = (r.pages[0] || '').toLowerCase();
+      return readPdf(bl, opt).then(function (o) {
+        if (!o || !o.scan) return o;
         /* a scan (no text in it): read the picture of page 1, quietly – no word about scanning anywhere (JP 16:53 "it should be built in") */
-        if (low0.replace(/\s/g, '').length < 30) return ocrOk().then(function (ok) { return ok ? ocrPdf(bl).then(function (t) { if (!t) return r; var L0 = lrnGet(); L0.sc = (L0.sc || 0) + 1; return { n: r.n, pages: [t], title: '', w: r.w, h: r.h, ocr: 1 }; }, function () { return r; }) : r; });
-        if (r.n <= 3 || (strong(scoreKw(TKW, low0, f0)) && strong(scoreCodes(low0, f0)))) return r; return pdfText(bl, 40); });
-    }).then(function (r) {
-      var all = r.pages.join('\n'), low = all.toLowerCase(), first = (r.pages[0] || '').toLowerCase(), chars = all.replace(/\s/g, '').length;
-      var hd0 = headOf(proj(pid), r); first = first + '\n' + String(r.title || '').toLowerCase() + '\n' + String(hd0 || '').toLowerCase();   /* the title and the headline say the most – they count like page 1 */
-      var ty = scoreKw(TKW, low, first), co = scoreCodes(low, first).filter(function (x) { return x.h.reduce(function (a, h) { return a + h[1]; }, 0) >= 2 || /^TFM/.test(x.h[0][0]); }), st = strong(ty), sc = strong(co);   /* a code from the text needs the word at least twice (or a TFM tag) – one mention in a long datasheet is not what the document is about */
-      var pl = /^(?:produkt(?:navn)?|product(?: name)?|modell?|model|typebetegnelse)\s*[:\-–]\s*(.{3,80})$/im.exec(all), d = (pl ? pl[1] : r.title || '').replace(/\s+/g, ' ').trim();
-      [].concat(TKW.SE, TKW.DA, TKW.DV, TKW.FB).forEach(function (e) { d = d.replace(new RegExp('\\S*' + e[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\S*', 'ig'), '');   /* the whole word: EU-samsvarserklæring goes, not just its middle */ });
-      d = d.replace(/[-–:|]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
-      var mm = /\b([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:[ \t][A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)[ \t](AS|ASA|AB|GmbH|Oy|A\/S|Ltd|Inc)\b/.exec(all);   /* on one line – a model number on the line above is not part of the company (2026-11-29) */
-      /* the label in front of a maker is not part of its name: "Produsent Testfirma AS" gives Testfirma (2026-11-28) */
-      var mk = mm ? mm[1].replace(/^(?:produsent|produsert|produktet|leverandør|leverandor|leverandør\/produsent|manufacturer|manufactured|supplier|tillverkare|leverantör|producent|leverandør:|fabrikant|importør|importer|hersteller|firma|selskap|company)\s+/i, '').trim() : '';
-      if (mk && d.toLowerCase().indexOf(mk.toLowerCase()) < 0) d = (d ? d + ' ' : '') + mk;
-      ccText[fid] = all.slice(0, 1500); var dw = looksDrawn(r);   /* the maker is kept for «Pick similar» (#2) */
-      var cc = { at: today(), pg: r.n, ch: chars, t: st ? [st.k, why(st, 't')] : null, c: sc ? [sc.k, why(sc, 't')] : null, ca: !sc && co.length > 1 ? co.slice(0, 2).map(function (x) { return [x.k, why(x, 't')]; }) : null, tt: ty.slice(0, 3).map(function (x) { return x.k; }), cs: co.slice(0, 3).map(function (x) { return x.k; }), d: d.slice(0, 80), h: hd0, mp: pl ? noLabel((pl[1].replace(/\s+/g, ' ').trim() + (mk && pl[1].toLowerCase().indexOf(mk.toLowerCase()) < 0 ? ' ' + mk : '')).slice(0, 70)) : '', pw: prodWords(first + '\n' + low.slice(0, 6000)),
-        mf: (mk || ((/(?:^|\n)[ \t]*(?:produsent|leverandør|leverandor|manufacturer|tillverkare|leverantör|hersteller|fabrikant)[ \t]*:[ \t]*([A-ZÆØÅ][\wÆØÅæøå&.-]{1,25}(?:[ \t][A-ZÆØÅ][\wÆØÅæøå&.-]{1,25})?)/i.exec(all) || [])[1] || '')).slice(0, 40),   /* the maker for grouping and «Select similar» – also from a «Produsent:» line (live test 2026-12-07) */ lang: chars > 200 ? langOf(low) : '', mk: ['Bruker', 'Drift', 'Prosjekt'].filter(function (w) { return new RegExp('(^|[^A-Za-zæøå])' + w + '([^a-zæøå]|$)').test(all); }), w: [] };
-      if (dw) { cc.dw = dw; cc.dp = dwParts(r.pages[0] || ''); }
-      var tp = tprint(r.pages); if (tp) { cc.fp = tp.fp; cc.sh = tp.sh; }
-      if (r.ocr) cc.o = 1; else if (chars < 40 * Math.max(1, r.pages.length)) cc.w.push(chars ? 'little' : 'notext');
-      saveP(pid, function (p) {
+        var r0 = o.r, bare = !r0.pages.join('').replace(/\s/g, '').length; return ocrOk().then(function (ok) { return ok ? ocrPdf(bl, bare).then(function (t) { if (!t) return here(r0); var L0 = lrnGet(); L0.sc = (L0.sc || 0) + 1; return here({ n: r0.n, pages: [t], title: '', w: r0.w, h: r0.h, ocr: 1 }); }, function () { return here(r0); }) : here(r0); });
+      });
+    }).then(function (o) {
+      ccText[fid] = o.text || ''; var W = function (x) { return [x.k, why(x, 't')]; };
+      var cc = { at: today(), pg: o.pg, ch: o.ch, t: o.st ? W(o.st) : null, c: o.sc ? W(o.sc) : null, ca: o.ca ? o.ca.map(W) : null, tt: o.tt, cs: o.cs, d: o.d, h: o.h, mp: o.mp, pw: o.pw, mf: o.mf, lang: o.lang, mk: o.mk, w: o.w };
+      if (o.dw) { cc.dw = o.dw; cc.dp = o.dp; } if (o.fp) { cc.fp = o.fp; cc.sh = o.sh; } if (o.o) cc.o = 1;
+      var dw = o.dw;
+      ccPut(pid, fid, function (p) {
         var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (!f) return; f.cc = cc;
         if (dw === 'sure' && !f.nk && fkind(f) === 'doc') { f.p.kind = 'drawing'; f.kdw = 1; }   /* found to be a drawing – it gets the drawing rule and is kept out of bulk changes; "Type fil" still decides */
         var weak = k('ui.dcn-closest', 'closest match in the text – check it');
@@ -797,12 +874,12 @@
         else if (!f.p.abbr && fkind(f) === 'doc' && cc.tt.length) f.sg = Object.assign({}, f.sg, { ta: cc.tt.slice(0, 2) });   /* unsure about the type: offered, not filled in */
         /* the text's words are no longer put into the description by themselves – the headline is offered on the card (JP 2026-11-29 15:06) */
         relink(p, f);
-      });
+      }, fid === nfo);
     }).catch(function (e) {
       var code = e && e.here ? 'here' : e && e.name === 'PasswordException' ? 'locked' : e && e.name === 'InvalidPDFException' ? 'broken' : e && e.message === 'load' ? 'lib' : 'read';
-      if (code === 'here' || code === 'lib') toast('<i class="bi bi-info-circle"></i> ' + esc(code === 'here' ? k('ui.dc-file-elsewhere', 'The file is on the device it was imported on.') : k('ui.dcn-lib', 'The PDF reader could not be loaded – check the connection (it is fetched the first time).')));
-      else saveP(pid, function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (f) f.cc = { at: today(), e: code }; });
-    }).then(function () { delete ccBusy[fid]; drawBg(); });   /* a check finishing in the background must not close a list you have open */
+      if (code === 'here' || code === 'lib') { toast('<i class="bi bi-info-circle"></i> ' + esc(code === 'here' ? k('ui.dc-file-elsewhere', 'The file is on the device it was imported on.') : k('ui.dcn-lib', 'The PDF reader could not be loaded – check the connection (it is fetched the first time).'))); ccPut(pid, fid, function () {}, true); }
+      else ccPut(pid, fid, function (p) { var f = (p.files || []).filter(function (x) { return x.id === fid; })[0]; if (f) f.cc = { at: today(), e: code }; }, fid === nfo);
+    }).then(function () { delete CCP[fid]; }));   /* done reading – the findings are put in with the next batch */
   }
   /* ---------- scans: text recognition (tesseract.js, Norwegian + English) in a background worker, loaded the first time a scan turns up ---------- */
   var OCRW = null, OCRQ = Promise.resolve();
@@ -825,9 +902,15 @@
     return OCRW;
   }
   /* page 1 as a picture (grey, sensible sharpness): the top part first – title, maker, kind of document; the whole page only when that says too little */
-  function ocrPdf(bl) {
+  function ocrPdf(bl, bare) {   /* bare: no text at all – a real scan, its picture can be drawn in the worker (a page with a few words in a font it doesn't carry is drawn here, where the fonts are) */
     var job = OCRQ.then(function () {   /* one scan at a time */
-      return Promise.all([bl.arrayBuffer().then(function (buf) { return pdfLib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; }); }), ocrLib()]).then(function (a) {
+      /* the page drawn as pictures in the reading worker (OffscreenCanvas); where that can't be done, drawn here as before */
+      var pics = bare && rworker() && typeof OffscreenCanvas !== 'undefined' ? readPdf(bl, { op: 'ocr' }, function () { return Promise.resolve(null); }).catch(function () { return null; }) : Promise.resolve(null);
+      return Promise.all([pics, ocrLib()]).then(function (a0) { var P = a0[1];
+        if (a0[0] && a0[0].all) { var g = function (b) { return P.recognize(b).then(function (o) { return (o && o.data && o.data.text) || ''; }); };
+          return (a0[0].tb ? g(a0[0].tb).then(function (t) { return t.replace(/\s/g, '').length > 60 ? t : null; }) : Promise.resolve(null)).then(function (tb) { if (tb) return tb;
+            return g(a0[0].top).then(function (t) { return t.replace(/\s/g, '').length > 120 ? t : g(a0[0].all).then(function (t2) { return t2 || t; }); }); }); }
+        return bl.arrayBuffer().then(function (buf) { return pdfLib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; }); }).then(function (pdf) { return [pdf, P]; }).then(function (a) {
         var pdf = a[0], w = a[1];
         return pdf.getPage(1).then(function (pg) {
           var v0 = pg.getViewport({ scale: 1 }), sc = Math.min(2.2, 1700 / Math.max(1, v0.width)), v = pg.getViewport({ scale: sc }), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
@@ -842,7 +925,7 @@
               return w.recognize(part(1)).then(function (o2) { return (o2 && o2.data && o2.data.text) || t; }); }); });
           });
         });
-      });
+      }); });
     });
     OCRQ = job.catch(function () {}); return job;
   }
@@ -1537,14 +1620,16 @@
     var had = false; [].forEach.call(document.querySelectorAll('.dcn-fpop:not(.ov-ghost)'), function (x) { x.remove(); had = true; });
     [].forEach.call(document.querySelectorAll('[data-dcnexp][aria-expanded="true"]'), function (x) { if (!x.closest('.dcn-fpop')) x.setAttribute('aria-expanded', 'false'); });
     if (!document.querySelector('.dcn-ov:not(.ov-ghost), .dx-tov:not(.ov-ghost)')) document.documentElement.classList.remove('dcn-modal');
+    if (had && window.__dcOwed) { window.__dcOwed = 0; setTimeout(function () { drawBg(); }, 0); }   /* the list was left waiting while the card was open */
     return had;
   }
   /* suggest a code and type from the name for every file, then read every PDF that hasn't been read (one at a time) */
   function suggestAll(pid, only, noSet) {   /* only: just these file ids (the files just uploaded to a project – JP 2026-11-24) */
     var pdfs = [], pics = []; saveP(pid, function (p) { (p.files || []).forEach(function (f) { if (f.nf || (only && only.indexOf(f.id) < 0)) return; if (!f.p.code || !f.p.abbr) { guessName(f, p); relink(p, f); } if (ext(f.name) === '.pdf' && !f.cc) pdfs.push(f.id); if (fkind(f) === 'photo' && !f.dt && !f.orig) pics.push(f); }); }); draw();
     pics.forEach(function (f) { getBlob(f.id).then(function (bl) { return bl ? photoDate(bl) : ''; }).then(function (d) { d = d || f.lm || ''; if (d) { saveP(pid, function (p) { var g = (p.files || []).filter(function (x) { return x.id === f.id; })[0]; if (g && !g.dt) g.dt = d; }); draw(); } }).catch(function () {}); });
-    var run = pdfs.reduce(function (pr, id5) { return pr.then(function () { return new Promise(function (res) { ccRun(pid, id5); var w = setInterval(function () { if (!ccBusy[id5]) { clearInterval(w); res(); } }, 200); }); }); }, Promise.resolve());
-    return run.then(function () { if (!noSet) saveP(pid, function (p) { sets(p, only); }); drawBg(); });
+    /* one at a time, the file on the card first whenever it is still waiting (JP 2026-12-08) */
+    var left = pdfs.slice(), next = function () { if (!left.length) return Promise.resolve(); var i = left.indexOf(nfo); var id5 = left.splice(i >= 0 ? i : 0, 1)[0]; return Promise.resolve(ccRun(pid, id5)).then(next, next); };
+    return next().then(function () { ccFlush(); if (!noSet) saveP(pid, function (p) { sets(p, only); }); drawBg(); });
   }
   /* the button "Suggest codes and check the files" says what it does and what it found (JP 2026-11-25 "I tried pressing it but it does not work") */
   var SUG = {}, SUGM = {};
