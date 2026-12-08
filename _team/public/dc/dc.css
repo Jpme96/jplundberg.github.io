@@ -1669,6 +1669,9 @@ button.dx-tool { font: inherit; color: inherit; text-align: left; background: no
   .dcn-row.dcn-card, .dcn-fsheet > .dcn-files { transition: none; animation: none; }
 }
 .pill-btn.dcn-danger { color: var(--danger); border-color: rgba(var(--danger-rgb), .5); background: rgba(var(--danger-rgb), .08); }
+.dcn-pkact .pill-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+.dcn-pkact .pill-btn.dcn-danger { background: transparent; }
+.dcn-pkact .dcn-pkodd { order: 9; flex-basis: 100%; font-size: 13px; opacity: .8; }
 .pill-btn.dcn-danger:hover { background: rgba(var(--danger-rgb), .16); }
 .dx-rowmore { position: relative; flex: none; display: inline-flex; align-items: center; margin-right: 6px; }
 .dx-more { width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }

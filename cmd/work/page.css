@@ -1167,6 +1167,10 @@ html.mo-off :is(.dcn-ov, .dx-tov, .dcn-sheet, .dx-tsheet, .dc-enter > *) { anima
 @media (prefers-reduced-motion: reduce) { .dcn-row.dcn-card, .dcn-fsheet > .dcn-files { transition: none; animation: none; } }
 html.mo-off .dcn-row.dcn-card, html.mo-off .dcn-fsheet > .dcn-files { transition: none; animation: none; }
 .pill-btn.dcn-danger { color: var(--danger); border-color: rgba(var(--danger-rgb), .5); background: rgba(var(--danger-rgb), .08); }
+/* the picked-files bar: every button the same quiet size and look (JP 2026-12-08 «the buttons here seem inconsistent»); the note about drawings/photos on its own line under them */
+.dcn-pkact .pill-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+.dcn-pkact .pill-btn.dcn-danger { background: transparent; }
+.dcn-pkact .dcn-pkodd { order: 9; flex-basis: 100%; font-size: 13px; opacity: .8; }
 .pill-btn.dcn-danger:hover { background: rgba(var(--danger-rgb), .16); }
 /* the project row's "⋯" with Delete behind it (JP 2026-11-26) */
 .dx-rowmore { position: relative; flex: none; display: inline-flex; align-items: center; margin-right: 6px; }
