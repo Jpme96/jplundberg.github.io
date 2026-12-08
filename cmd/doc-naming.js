@@ -1012,6 +1012,7 @@
   }
   /* under the description: the PDF's headline, one tap to use it – and the way back to the file's own words */
   function hdOffer(p, f, cl) {   /* cl: the same-name box offers the headline and product itself, so they aren't offered twice */
+    /* the description's note is always there, even empty: the field after it keeps its place among the label's children, so a redraw never swaps the field you type in (doc-ren-field) */
     var hd = f.cc && f.cc.h, cur = String(nval(p, f, { k: 'desc' }) || ''), own = noLabel(descClean(f.p && f.p.text || '')), same = function (a, b) { return a.toLowerCase().replace(/\s+/g, ' ').trim() === String(b || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
     var h = '';
     if (hd && !same(cur, hd) && !cl) h += '<span class="dcn-hd"><i class="bi bi-type-h1" aria-hidden="true"></i> ' + esc(k('ui.dcn-hd', 'Headline in the PDF:')) + ' <b data-noi18n>' + esc(hd) + '</b> <button type="button" class="text-btn" data-dcnhd="' + esc(f.id) + '">' + esc(k('ui.dcn-hd-use', 'Use it')) + '</button></span>';
@@ -1104,7 +1105,7 @@
     var hs = '';
     /* a project value (building, property, project) the name uses stays in the file's popup too – a change here is for all the files (JP 2026-11-26 10:17: the building vanished from the popup once it was set) */
     r.parts.forEach(function (q) { if (PV[q.k]) hs += q.k === 'bno' ? pvFile(p, f, 'bno') : pvField(p, q.k, true, true, true); });   /* the note under a field is always there, so typing never moves the card */
-    r.parts.forEach(function (q) { if (NPART[q.k] && NPART[q.k][2] && !seen[q.k]) { seen[q.k] = 1; hs += nfield(p, f, q.k, b.miss.indexOf(q.k) >= 0, q.k === 'desc' ? hdOffer(p, f, cl) : ''); } });
+    r.parts.forEach(function (q) { if (NPART[q.k] && NPART[q.k][2] && !seen[q.k]) { seen[q.k] = 1; hs += nfield(p, f, q.k, b.miss.indexOf(q.k) >= 0, q.k === 'desc' ? (hdOffer(p, f, cl) || '<small class="dcn-hdline"></small>') : ''); } });
     if (hs) h += '<div class="dcn-s dcn-part"><p class="dcn-sec">' + esc(k('ui.dcn-sec-parts', 'Name parts')) + '</p>' + hs + '</div>';
     /* quick ones (JP 2026-12-07): the same as the file before (#11), pick the files like this one (#2), set it aside as not FDV (#14) */
     if (!headLine && !f.nf) { var pr0 = prevOf(p, f), sims = ['mk', 'lk', 'code', 'stem'].map(function (w) { return [w, simOf(p, f, w).length]; }).filter(function (x) { return x[1] > 1; });
