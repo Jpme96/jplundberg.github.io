@@ -282,7 +282,7 @@
   /* a code word counts as the whole word or the END of a compound, with Norwegian/English endings: "kanalvifte", "vifter" yes –
      "viftevinkel" (a spray gun's fan angle in a paint datasheet) no: in a compound the last part says what the thing is (JP 2026-11-19) */
   var RXC = {};
-  function cntW(t, w) { if (!t) return 0; var rx = RXC[w] || (RXC[w] = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:e|er|en|ene|et|a|s|ne|r|n|ar|ane)?(?![a-zæøåäöü])', 'g')), m = t.match(rx); return m ? m.length : 0; }
+  function cntW(t, w) { if (!t || t.indexOf(w) < 0) return 0; var rx = RXC[w] || (RXC[w] = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:e|er|en|ene|et|a|s|ne|r|n|ar|ane)?(?![a-zæøåäöü])', 'g')), m = t.match(rx); return m ? m.length : 0; }
   function scoreKw(tab, text, first, words) {
     var out = []; Object.keys(tab).forEach(function (key) { var sc = 0, hits = [];
       tab[key].forEach(function (e) { var w = typeof e === 'string' ? e : e[0], wt = typeof e === 'string' ? 3 : e[1], f = words ? cntW : cnt, n = f(text, w), p1 = f(first, w); if (n) { sc += wt * Math.min(n, 4) + (p1 ? wt * 2 : 0); hits.push([w, n, p1 > 0]); } });
@@ -1111,8 +1111,8 @@
     /* quick ones (JP 2026-12-07): the same as the file before (#11), pick the files like this one (#2), set it aside as not FDV (#14) */
     if (!headLine && !f.nf) { var pr0 = prevOf(p, f), sims = ['mk', 'lk', 'code', 'stem'].map(function (w) { return [w, simOf(p, f, w).length]; }).filter(function (x) { return x[1] > 1; });
       h += '<div class="dcn-qa">' + '<button type="button" class="pill-btn sm ghost"' + (pr0 ? ' data-dcnprev="' + esc(f.id) + '" title="' + esc(k('ui.dcn-prev-t', 'Code, type and description from {f}', { f: pr0.name })) + '"' : ' disabled title="' + esc(k('ui.dcn-prev-none', 'No file before this one to copy from')) + '"') + '><i class="bi bi-arrow-repeat"></i> ' + esc(k('ui.dcn-prev-same', 'Same as the one before')) + ' <kbd>S</kbd></button>' +
-        (!sims.length ? '<button type="button" class="pill-btn sm ghost" disabled title="' + esc(k('ui.dcn-sim-none', 'No files like this one')) + '"><i class="bi bi-ui-checks"></i> ' + esc(k('ui.dcn-sim', 'Select similar')) + '</button>' : '') +
-        (sims.length ? '<span class="dcn-simw"><button type="button" class="pill-btn sm ghost" data-dcnsim="' + esc(f.id) + '" aria-expanded="' + (SIMO === f.id) + '"><i class="bi bi-ui-checks"></i> ' + esc(k('ui.dcn-sim', 'Select similar')) + ' <i class="bi bi-chevron-down"></i></button>' +
+        '<span class="dcn-simw">' + (!sims.length ? '<button type="button" class="pill-btn sm ghost" disabled title="' + esc(k('ui.dcn-sim-none', 'No files like this one')) + '"><i class="bi bi-ui-checks"></i> ' + esc(k('ui.dcn-sim', 'Select similar')) + ' <i class="bi bi-chevron-down"></i></button></span>' : '') +   /* the same shape with or without similar files: nothing is swapped when the reading finds some */
+        (sims.length ? '<button type="button" class="pill-btn sm ghost" data-dcnsim="' + esc(f.id) + '" aria-expanded="' + (SIMO === f.id) + '"><i class="bi bi-ui-checks"></i> ' + esc(k('ui.dcn-sim', 'Select similar')) + ' <i class="bi bi-chevron-down"></i></button>' +
           (SIMO === f.id ? '<span class="dc-addlist dcn-simm">' + sims.map(function (x) { return '<button type="button" data-dcnsimw="' + esc(f.id + '|' + x[0]) + '">' + esc(({ mk: k('ui.dcn-sim-mk', 'Same maker'), lk: k('ui.dcn-sim-lk', 'Same upload link'), code: k('ui.dcn-sim-code', 'Same code {c}', { c: String(f.p.code || '').slice(0, 3) }), stem: k('ui.dcn-sim-stem', 'Name starts the same') })[x[0]]) + ' <small>(' + x[1] + ')</small></button>'; }).join('') + '</span>' : '') + '</span>' : '') +
         '<span class="spacer"></span><button type="button" class="text-btn" data-dcnsx="' + esc(f.id) + '">' + esc(f.sx ? k('ui.dcn-sx-back', 'Take it in again') : k('ui.dcn-sx', 'Not FDV – set aside')) + '</button></div>';
       if (f.sx) h += '<p class="dcn-why"><i class="bi bi-archive"></i> ' + esc(k('ui.dcn-sx-note', 'Set aside as not FDV – it counts as done and is left out of the download.')) + '</p>'; }
@@ -1281,11 +1281,14 @@
     [].slice.call(x.attributes).forEach(function (t) { if (!y.hasAttribute(t.name) && !(t.name === 'class' && /\b(on|mo-|ov-|fx-)/.test(t.value) && false)) x.removeAttribute(t.name); });
     [].forEach.call(y.attributes, function (t) { if (x.getAttribute(t.name) !== t.value) x.setAttribute(t.name, t.value); });
   }
+  /* what the reading adds to an open card (a tag, the why line, the headline offer) fades in instead of popping up (JP 2026-12-08 «still doing it a tiny bit») – at most 12 a time */
+  var SOFTN = 0;
+  function soft(y) { if (y.nodeType === 1 && SOFTN < 12 && !/^(INPUT|SELECT|OPTION|TEXTAREA)$/.test(y.tagName)) { SOFTN++; y.classList.add('fx-in'); } }
   function mKids(a, b) {
     var A = [].slice.call(a.childNodes), B = [].slice.call(b.childNodes);
     for (var i = 0; i < B.length; i++) { var x = A[i], y = B[i];
-      if (!x) a.appendChild(y);
-      else if (x.nodeType !== y.nodeType || (x.nodeType === 1 && (x.tagName !== y.tagName || x.type !== y.type))) a.replaceChild(y, x);
+      if (!x) { a.appendChild(y); soft(y); }
+      else if (x.nodeType !== y.nodeType || (x.nodeType === 1 && (x.tagName !== y.tagName || x.type !== y.type))) { a.replaceChild(y, x); soft(y); }
       else if (x.nodeType === 1) { if (!x.isEqualNode(y)) { mAttrs(x, y); mKids(x, y); } }
       else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; }
     for (var j = B.length; j < A.length; j++) if (A[j].parentNode === a) a.removeChild(A[j]);
@@ -1293,7 +1296,7 @@
   function morphSheet(old, nw) {
     if (!old || !nw || old.tagName !== nw.tagName || !cardOf(old) || cardOf(old) !== cardOf(nw)) return false;
     var act = document.activeElement, sc = old.scrollTop;
-    mAttrs(old, nw); mKids(old, nw);
+    SOFTN = 0; mAttrs(old, nw); mKids(old, nw);
     old.querySelectorAll('input, textarea, select').forEach(function (c) { if (c === act) return;
       if (c.tagName === 'SELECT') { var d = -1; [].forEach.call(c.options, function (o, i) { if (o.defaultSelected && d < 0) d = i; }); if (c.options.length && c.selectedIndex !== (d < 0 ? 0 : d)) c.selectedIndex = d < 0 ? 0 : d; }
       else if (c.type === 'checkbox' || c.type === 'radio') { if (c.checked !== c.defaultChecked) c.checked = c.defaultChecked; }
@@ -1716,5 +1719,5 @@
       if ((b = t.closest('[data-dcnpd]'))) { ruleEdit(function (r) { r.parts.splice(+b.dataset.dcnpd, 1); }); return; }
     });
   }
-  window.DocNaming = { relift: function () { if (nfo || nsel) lift(); }, cur: function () { return nfo; }, focus: function (id) { nfo = id || ''; },   /* where you left off (Team's Oversikt, 2026-11-29) */ approved: approved, teach: function (f) { teach(f); }, learnState: function () { return JSON.parse(JSON.stringify(lrnGet())); }, picked: picked, view: view, use: use, files: nfiles, guess: guessName, suggestAll: suggestAll, useAll: useAll, ready: ready, newName: newName, busy: busy, kindOf: fkind, codeOf: function (p, f) { return String(f.p && f.p.code || ''); }, codeName: zipName };
+  window.DocNaming = { relift: function () { if (nfo || nsel) lift(); }, card: function () { try { return !!(nfo && quickPop()); } catch (e) { return false; } },   /* only the open card drawn again – while the files are read (doc-control's draw) */ cur: function () { return nfo; }, focus: function (id) { nfo = id || ''; },   /* where you left off (Team's Oversikt, 2026-11-29) */ approved: approved, teach: function (f) { teach(f); }, learnState: function () { return JSON.parse(JSON.stringify(lrnGet())); }, picked: picked, view: view, use: use, files: nfiles, guess: guessName, suggestAll: suggestAll, useAll: useAll, ready: ready, newName: newName, busy: busy, kindOf: fkind, codeOf: function (p, f) { return String(f.p && f.p.code || ''); }, codeName: zipName };
 })();
