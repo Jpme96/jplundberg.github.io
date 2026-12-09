@@ -55,7 +55,7 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   await until(pg, () => !!document.querySelector('.dx-ren .dcn-row [data-dcnexp]'), 10000); await sl(2500);
   await pg.evaluate(() => { document.querySelector('.dx-ren .dcn-row [data-dcnexp]').click(); });
   await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 6000);
-  check(await until(pg, () => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return a && getComputedStyle(a).display !== 'none' && /^data:image/.test((a.querySelector('.dcn-pvf img:not(.dcn-pvlo)') || {}).src || ''); }, 8000), 'on a wide screen the page is shown large beside the fields');
+  check(await until(pg, () => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return a && getComputedStyle(a).display !== 'none' && /^data:image/.test((a.querySelector('.dcn-pvfr img:not(.dcn-pvlo)') || {}).src || ''); }, 8000), 'on a wide screen the page is shown large beside the fields');
   check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'), c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return a.getBoundingClientRect().right <= c.getBoundingClientRect().left + 1; }), 'and it stands to the left of the card');
   const room = await pg.evaluate(() => { const sh = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet'), r = sh.getBoundingClientRect(); const lo = Math.max(...[...sh.children].map(x => x.getBoundingClientRect().bottom)); return Math.round(r.bottom - lo); });
   check(room < 40, 'the box follows the card – no empty space under it (' + room + ' px)');
@@ -86,6 +86,17 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   /* a smaller screen: no page beside the fields */
   await pg.setViewport({ width: 1100, height: 860 }); await sl(600);
   check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return !a || getComputedStyle(a).display === 'none'; }), 'on a smaller screen there is no page beside the fields');
+  /* the shared box keeps its own shape (JP 2026-12-09: the page frame's class had stretched it), and a new batch starts with no building number */
+  await pg.evaluate(() => { const x = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfx]'); if (x) x.click(); }); await sl(700);
+  const bx = await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'dcn-pvbox'; d.innerHTML = '<div class="dcn-pvg"><label class="dcn-fl dcn-bno"><span>Bygningsnummer</span><input value="1"></label></div><p class="dcn-pvf"><small>Brukes i alle navn som har den</small><button type="button" class="pill-btn sm ghost">Ferdig</button></p>'; document.querySelector('.dx-ren').appendChild(d); const h = Math.round(d.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1)); d.remove(); return h; });
+  check(bx && bx < 200, 'the shared box «Felles for alle filene» is only as tall as its fields (' + bx + ' px)');
+  await pg.evaluate(() => { try { const o = JSON.parse(localStorage.getItem('dcn.tool') || '{}'); o.bid = '11715'; localStorage.setItem('dcn.tool', JSON.stringify(o)); } catch (e) {} });
+  await sl(500);
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('.dx-ren button, .dx-tov button')].find(x => /Begynn på nytt/.test(x.textContent)); b && b.click(); }); await sl(500);
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Tøm'); b && b.click(); }); await sl(800);
+  await pg.evaluate((P) => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(P), c => c.charCodeAt(0))], 'Ny tegning.pdf', { type: 'application/pdf' })); const i = document.querySelector('input[data-dxrenf]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }, PDFS[5].toString('base64'));
+  await until(pg, () => document.querySelectorAll('.dx-ren .dcn-row').length === 1, 8000); await sl(600);
+  check(await pg.evaluate(() => !/11715/.test(document.querySelector('.dx-ren').textContent) && ![...document.querySelectorAll('.dx-ren [data-dcnbid]')].some(i => i.value === '11715')), 'a new batch starts with no building number (JP 2026-12-09)');
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -775,7 +775,7 @@ window.DC_NB = {
 "ui.dcn-pv-p1": "Side 1",
 "ui.dcn-pv-page": "Side {i} av {n}",
 "ui.dcn-pv-prev": "Forrige side",
-"ui.dcn-pv-s": "Brukes i alle navn som har den, og huskes til neste filer",
+"ui.dcn-pv-s": "Brukes i alle navn som har den",
 "ui.dcn-pv-sh": "Felles for filene – en endring her gjelder bare denne",
 "ui.dcn-q-l": "Søk i lista",
 "ui.dcn-q-n": "{n} funnet",
