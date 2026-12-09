@@ -838,7 +838,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = '4db781ff051c';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '3cdb81ff9bf5';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced

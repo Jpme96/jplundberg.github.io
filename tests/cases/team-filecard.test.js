@@ -56,6 +56,7 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   await pg.evaluate(() => { document.querySelector('.dx-ren .dcn-row [data-dcnexp]').click(); });
   await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 6000);
   check(await until(pg, () => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return a && getComputedStyle(a).display !== 'none' && /^data:image/.test((a.querySelector('.dcn-pvfr img:not(.dcn-pvlo)') || {}).src || ''); }, 8000), 'on a wide screen the page is shown large beside the fields');
+  check(await pg.evaluate(() => { const c = getComputedStyle(document.querySelector('.dcn-fpop:not(.ov-ghost)')).backgroundColor, a = +((c.match(/rgba\([^)]*,\s*([\d.]+)\)/) || [])[1] || (c === 'rgba(0, 0, 0, 0)' ? 0 : 1)); return !document.querySelector('.dx-tov') || a <= .25; }), 'over the naming tool the card adds only a light shade – the page is never nearly black (JP 2026-12-09)');
   check(await pg.evaluate(() => { const f = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvfr'), im = f.querySelector('img'), r = f.getBoundingClientRect(); return im && im.getBoundingClientRect().height <= r.height + 1 && Math.abs(r.height - r.width * 1.3) < 3 || r.height < r.width * 1.3; }), 'the page frame keeps its own size – the picture is fitted inside it');
   check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'), c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return a.getBoundingClientRect().right <= c.getBoundingClientRect().left + 1; }), 'and it stands to the left of the card');
   const room = await pg.evaluate(() => { const sh = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet'), r = sh.getBoundingClientRect(); const lo = Math.max(...[...sh.children].map(x => x.getBoundingClientRect().bottom)); return Math.round(r.bottom - lo); });
@@ -64,6 +65,13 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfgo]:not([disabled]):last-of-type, .dcn-fpop:not(.ov-ghost) .dcn-shead [data-dcnfgo]:nth-of-type(2)').click()); await sl(900);
   const top1 = await pg.evaluate(() => Math.round(document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').getBoundingClientRect().top));
   check(Math.abs(top1 - top0) <= 2, 'the top of the box stands still when you go to the next file (' + top0 + ' → ' + top1 + ')');
+  /* the card chooses tight or not when a file comes on it – never while that file is read (CI 2026-12-09: the content check grew, the card turned tight, everything jumped) */
+  { const need = await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').scrollHeight); let fit = 0;
+    for (let h = need + 40; h < need + 160 && !fit; h += 12) { await pg.setViewport({ width: 1512, height: h }); await sl(450); if (await pg.evaluate(() => { const s = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet'); return !s.classList.contains('dcn-tight') && s.scrollHeight <= s.clientHeight + 2; })) fit = h; }
+    if (fit) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'grow'; d.style.height = '90px'; document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card').appendChild(d); }); await sl(500);
+      check(await pg.evaluate(() => !document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').classList.contains('dcn-tight')), 'a card that grows while its file is read keeps its layout (no jump to the tight card)'); }
+    else check(false, 'found a window height where the card just fits (' + need + ')');
+    await pg.evaluate(() => { const d = document.getElementById('grow'); if (d) d.remove(); }); await pg.setViewport({ width: 1512, height: 900 }); await sl(600); }
   /* the document type searches like the code */
   check(await pg.evaluate(() => { const s = document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcntype]'), btn = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntpick]'); return !!s && !!btn && s.classList.contains('dcn-hsel'); }), 'the document type is a search button like the code (the select stays for saving)');
   await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntpick]').click());

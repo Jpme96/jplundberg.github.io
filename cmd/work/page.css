@@ -727,6 +727,7 @@ body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.o
 .dx-panel .dc-chip, .dx-panel label.dc-chip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; font-size: 15px; line-height: 1.2; border-radius: 12px; box-sizing: border-box; cursor: pointer; }
 .dx-panel .dc-facts { gap: 12px; }
 @media (max-width: 699px) { .dcn-ov, .dx-tov { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); } }   /* blur only on phones – on a big screen it made popups stutter (JP 2026-11-25) */
+body:has(.dx-tov:not(.ov-ghost)) .dcn-ov.dcn-fpop, body:has(.t-sheetbg:not(.ov-ghost)) .dcn-ov.dcn-fpop { background: rgba(0, 0, 0, .18); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* the file card over the naming tool (or a Team sheet): the page behind is already dark – its own .55 on top made it nearly black (JP 2026-12-09 «the screen darkened») */
 .dx-part { font-size: 13px; font-weight: 500; color: var(--muted); }
 /* checking a plan: a big popup beside the menu, not over the whole page (JP 2026-11-18 07:08) */
 @media (min-width: 760px) {

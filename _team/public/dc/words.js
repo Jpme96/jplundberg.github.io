@@ -768,6 +768,7 @@ window.DC_NB = {
 "ui.dcn-prev-same": "Samme som forrige",
 "ui.dcn-prev-t": "Kode, type og beskrivelse fra {f}",
 "ui.dcn-pv-all": "Det samme for alle filene",
+"ui.dcn-pv-kind": "{x}-fil",
 "ui.dcn-pv-next": "Neste side",
 "ui.dcn-pv-none": "Ingen forhåndsvisning for denne fila",
 "ui.dcn-pv-one": "For denne filen",

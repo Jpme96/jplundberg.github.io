@@ -3353,6 +3353,7 @@ I18N.add({
   "ui.dcn-pv-prev": ["The page before", "Forrige side"],
   "ui.dcn-pv-next": ["The next page", "Neste side"],
   "ui.dcn-pv-none": ["No preview for this file", "Ingen forhåndsvisning for denne fila"],
+  "ui.dcn-pv-kind": ["{x} file", "{x}-fil"],
   "ui.dcn-code": ["NS 3451 code", "NS 3451-kode"],
   "ui.dcn-code-first": ["Pick a code first", "Velg kode først"],
   "ui.dcn-code-ph": ["Type 332 or sprinkler", "Skriv 332 eller sprinkler"],

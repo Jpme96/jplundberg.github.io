@@ -1266,6 +1266,7 @@ body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.o
 @media (max-width: 699px) {
   .dcn-ov, .dx-tov { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 }
+body:has(.dx-tov:not(.ov-ghost)) .dcn-ov.dcn-fpop, body:has(.t-sheetbg:not(.ov-ghost)) .dcn-ov.dcn-fpop { background: rgba(0, 0, 0, .18); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .dx-part { font-size: 13px; font-weight: 500; color: var(--muted); }
 @media (min-width: 760px) {
   .xv { inset: 20px 20px 20px calc(var(--sn-pad, 0px) + 20px); border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); padding: 0; }

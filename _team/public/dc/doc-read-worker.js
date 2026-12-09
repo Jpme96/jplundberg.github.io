@@ -19,7 +19,7 @@ var DocReadCore = (function () {
     364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor'], 362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal'], 442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe'],
     443: ['nødlys', 'ledelys', 'emergency light'], 433: ['sikringsskap', 'el-tavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter'], 436: ['ladestasjon', 'elbillader', 'ladeboks'],
     314: ['blandebatteri', 'termostatventil'], 315: ['servant', 'toalett', 'klosett', 'dusj', 'varmtvannsbereder', 'bereder'], 312: ['vannrør', 'tappevann', 'rør-i-rør', 'avløpsrør'],
-    322: ['gulvvarme', 'varmerør', 'vannbåren'], 325: ['radiator', 'varmepumpe'], 234: ['vindu', 'vinduer', 'window', 'ytterdør', 'balkongdør'], 244: ['innerdør', 'innvendig dør'],
+    322: ['gulvvarme', 'varmerør', 'vannbåren'], 325: ['radiator', 'varmepumpe'], 234: [['vindu', 1], ['fönster', 1], 'ytterdør', 'balkongdør'], 244: ['innerdør', 'innvendig dør'],
     235: ['utvendig treverk', 'oljemaling', 'dekkbeis', 'fasademaling', 'utvendig kledning', 'trekledning', 'utvendig overflate'], 262: ['takbelegg', 'taktekking', 'takpapp', 'roof membrane'], 263: ['røykluke', 'takluke', 'takvindu'], 273: ['kjøkkeninnredning'], 274: ['baderomsinnredning', 'våtromsinnredning'] };
   /* the product list (JP 2026-11-29 19:20 "do 1 and 2"): building products in Norwegian, Swedish, Danish and English → NS 3451 code, so a file
      Team has never seen gets a sensible code from its name or its PDF text (title, product line, the first pages, a scan's text). Only clear
@@ -28,7 +28,7 @@ var DocReadCore = (function () {
     214: ['støttemur', 'spunt', 'retaining wall'], 216: ['ringmur', 'fundamentsåle', 'punktfundament', 'stripefundament'], 217: ['drenering', 'drensrør', 'grunnmursplate', 'knotteplast', 'dränering', 'drainage pipe'],
     222: ['stålsøyle', 'søyle', 'pelare'], 223: ['limtrebjelke', 'stålbjelke', 'limtre', 'glulam', 'bjelke', 'balk'], 225: ['brannmaling', 'brannbeskyttelse av stål', 'intumescent', 'brandskyddsfärg'],
     231: ['vindsperre', 'dampsperre', 'vindtetting', 'vindskiva', 'ångspärr'], 232: ['sandwichelement', 'sandwichpanel', 'fasadeelement'], 233: ['glassfasade', 'curtain wall', 'fasadesystem', 'glasfasad'],
-    234: ['vinduer', 'vindu', 'fönster', 'vindue', 'window', 'ytterdør', 'balkongdør', 'terrassedør', 'garasjeport', 'leddport', 'industriport', 'karuselldør', 'inngangsparti', 'ytterdörr', 'hoveddør', 'entrédør'],
+    234: ['ytterdør', 'balkongdør', 'terrassedør', 'garasjeport', 'leddport', 'industriport', 'karuselldør', 'inngangsparti', 'ytterdörr', 'hoveddør', 'entrédør'],
     235: ['fasadekledning', 'fasadeplate', 'fasadepuss', 'forblending', 'teglforblending', 'tømmermannskledning', 'dobbelfalset', 'fasadbeklädnad', 'cladding'],
     237: ['solavskjerming', 'solskjerming', 'utvendig persienne', 'markise', 'screens', 'zip-screen', 'solar shading', 'awning', 'solskydd', 'markis'],
     242: ['lettvegg', 'gipsvegg', 'stålstender', 'innervegg', 'partition wall', 'innervägg', 'gipsplate', 'gipsskive'], 243: ['systemvegg', 'glassvegg', 'glassfelt', 'glasvägg'],

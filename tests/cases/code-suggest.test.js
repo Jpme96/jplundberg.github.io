@@ -52,6 +52,10 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   check(lr && lr.some(x => /zetabei\s*→\s*235/.test(x)), 'the rules show what was learned ' + JSON.stringify(lr));
   await p.evaluate(() => document.querySelector('[data-dcnlrx="zetabei"]').click()); await sl(300);
   check(await p.evaluate(() => !Features.tools().fdvlearn.w.zetabei), 'and it can be forgotten');
+  /* JP 2026-12-09 live: a fire instruction ("close the windows") and a panel's user guide ("the window shows …") got 234 Windows – «vindu»/«window» alone never give a code */
+  const win = await p.evaluate(() => { const D = window.DocReadCore, st = t => { const l = D.scoreCodes(t.toLowerCase(), t.toLowerCase().slice(0, 200)); const s = D.strong(l); return s ? String(s.k) : ''; };
+    return { instr: st('Branninstruks. Ved brann: lukk vinduer og dører, gå til møteplassen. Lukk vinduet.'), guide: st('User guide. The main window shows the panel. Open the settings window. Close the window.'), real: st('Vinduer og ytterdører – montering av vindu og balkongdør. Vinduer leveres med karm.') }; });
+  check(win.instr !== '234' && win.guide !== '234' && win.real === '234', '«vindu»/«window» alone give no code; real window and door words still do ' + JSON.stringify(win));
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await p.evaluate(() => { localStorage.removeItem('dcn.nsnames'); const t = Features.tools(); delete t.fdvlearn; Features.saveTools(t); });
   await b.close(); done();
