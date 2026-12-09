@@ -81,10 +81,10 @@ const edges = pg => pg.evaluate(() => {
       }
       /* one size for every file on a PC (JP 2026-12-08 «the pop-up is not constant») */
       await pg.setViewport({ width: 1512, height: 862 }); await sl(600);
-      const sz = () => pg.evaluate(() => { const r = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); });
+      const sz = () => pg.evaluate(() => { const r = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').getBoundingClientRect(); return 'w' + Math.round(r.width) + ' top' + Math.round(r.top); });   /* width and top stay; the height follows the card (JP 2026-12-09) */
       const s1 = await sz(); await pg.evaluate(() => { const n = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfgo]:not([disabled]):last-of-type') || [...document.querySelectorAll('.dcn-fpop:not(.ov-ghost) [data-dcnfgo]:not([disabled])')].pop(); if (n) n.click(); }); await sl(900);
       const s2 = await sz();
-      check(s1 === s2, lang + ' ' + place + ': the file card keeps its size from one file to the next ' + s1 + ' / ' + s2);
+      check(s1 === s2, lang + ' ' + place + ': the file card keeps its width and its top from one file to the next ' + s1 + ' / ' + s2);
     }
   }
   check(!errs.length, 'no page errors ' + errs.join(' | '));

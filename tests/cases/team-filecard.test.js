@@ -1,0 +1,91 @@
+/* The file card's box (JP 2026-12-09, preview approved): the box follows the card, its top stands still between files, a wide screen shows the page large beside the fields, the document type searches like the code, and «Fill in … first» is quiet. (Was: opening the first file right after an upload must not blink (JP 2026-12-08 12:01 «when I upload files, then right after, open the first document, it blinks like crazy»): while the files are read the card stays as it is. Made-up data only. */
+const { spawn } = require('child_process'); const path = require('path'); const fs = require('fs'); const http = require('http'); const os = require('os');
+const puppeteer = require('puppeteer');
+const { check, done } = require('../lib/check');
+const sl = ms => new Promise(r => setTimeout(r, ms));
+const TPORT = (+process.env.PORT || 8770) + 1040, T = 'http://localhost:' + TPORT + '/';
+const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
+process.on('exit', () => srv.kill());
+function raw(p) { return new Promise(res => { http.get(T.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
+async function until(pg, fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn).catch(() => false)) return true; await sl(150); } return false; }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tfc-'));
+function pdf(lines) {
+  const esc = s => s.replace(/[\\()]/g, m => '\\' + m);
+  const body = 'BT /F1 24 Tf 60 780 Td (' + esc(lines[0]) + ') Tj ET\n' + lines.slice(1).map((l, i) => 'BT /F1 11 Tf 60 ' + (740 - 18 * i) + ' Td (' + esc(l) + ') Tj ET').join('\n');
+  return build(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    '<< /Length ' + Buffer.byteLength(body, 'latin1') + ' >>\nstream\n' + body + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']);
+}
+function build(objs) {
+  let out = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(Buffer.byteLength(out, 'latin1')); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const x = Buffer.byteLength(out, 'latin1');
+  out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF\n';
+  return Buffer.from(out, 'latin1');
+}
+/* the first file is a real PDF, so the card shows page 1 and the quick buttons beside the fields (JP 2026-12-08: that column ran past the card and cut «Samme som før») */
+const PDF64 = pdf(['BRANNINSTRUKS', 'Testprodukt spjeld', 'Varsle, redde, slukke']).toString('base64');
+function pdf(lines) {
+  const esc = s => s.replace(/[\\()]/g, m => '\\' + m);
+  const body = 'BT /F1 24 Tf 60 780 Td (' + esc(lines[0]) + ') Tj ET\n' + lines.slice(1).map((l, i) => 'BT /F1 11 Tf 60 ' + (740 - 18 * i) + ' Td (' + esc(l) + ') Tj ET').join('\n');
+  return build(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    '<< /Length ' + Buffer.byteLength(body, 'latin1') + ' >>\nstream\n' + body + '\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']);
+}
+function build(objs) {
+  let out = '%PDF-1.4\n'; const off = [];
+  objs.forEach((o, i) => { off.push(Buffer.byteLength(out, 'latin1')); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const x = Buffer.byteLength(out, 'latin1');
+  out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF\n';
+  return Buffer.from(out, 'latin1');
+}
+
+const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' + (i + 1), 'Testprodukt ' + ['spjeld', 'sluk', 'vifte', 'pumpe'][i % 4] + ' nr ' + i, 'Produsent: Testfirma AS', 'Varsle, redde, slukke'].concat(Array.from({ length: 30 }, (_, j) => 'Linje ' + j + ' med litt tekst om drift og vedlikehold'))).toString('base64'));
+(async () => {
+  for (let i = 0; i < 50 && (await raw('/index.html')) !== 200; i++) await sl(200);
+  const b = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const pg = await b.newPage(); await pg.setViewport({ width: 1512, height: 900 });
+  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.setCookie({ name: 'who', value: 'owner%40x.no', domain: 'localhost', path: '/' });
+  await pg.evaluateOnNewDocument(() => { if (!localStorage.getItem('team.lang')) localStorage.setItem('team.lang', 'nb'); });
+  await pg.goto(T); await pg.waitForSelector('form[data-form=setup]');
+  await pg.type('input[name=name]', 'JP'); await pg.type('input[name=pass]', 'owner-pass-1'); await pg.type('input[name=pass2]', 'owner-pass-1');
+  await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs'), 20000);
+  await pg.goto(T + '#docs'); await until(pg, () => !!document.querySelector('[data-dxtool="ren"]'));
+  await pg.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(600);
+  await pg.evaluate((P) => { const dt = new DataTransfer(); P.forEach((b64, i) => dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'Dok ' + (i + 1) + ' brann.pdf', { type: 'application/pdf' }))); dt.items.add(new File(['x'], 'Prosjektert notat.txt', { type: 'text/plain' })); const i = document.querySelector('input[data-dxrenf]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }, PDFS.slice(0, 4).map(x => x.toString('base64')));
+  await until(pg, () => !!document.querySelector('.dx-ren .dcn-row [data-dcnexp]'), 10000); await sl(2500);
+  await pg.evaluate(() => { document.querySelector('.dx-ren .dcn-row [data-dcnexp]').click(); });
+  await until(pg, () => !!document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'), 6000);
+  check(await until(pg, () => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return a && getComputedStyle(a).display !== 'none' && /^data:image/.test((a.querySelector('.dcn-pvf img:not(.dcn-pvlo)') || {}).src || ''); }, 8000), 'on a wide screen the page is shown large beside the fields');
+  check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'), c = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-card'); return a.getBoundingClientRect().right <= c.getBoundingClientRect().left + 1; }), 'and it stands to the left of the card');
+  const room = await pg.evaluate(() => { const sh = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet'), r = sh.getBoundingClientRect(); const lo = Math.max(...[...sh.children].map(x => x.getBoundingClientRect().bottom)); return Math.round(r.bottom - lo); });
+  check(room < 40, 'the box follows the card – no empty space under it (' + room + ' px)');
+  const top0 = await pg.evaluate(() => Math.round(document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').getBoundingClientRect().top));
+  await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnfgo]:not([disabled]):last-of-type, .dcn-fpop:not(.ov-ghost) .dcn-shead [data-dcnfgo]:nth-of-type(2)').click()); await sl(900);
+  const top1 = await pg.evaluate(() => Math.round(document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-fsheet').getBoundingClientRect().top));
+  check(Math.abs(top1 - top0) <= 2, 'the top of the box stands still when you go to the next file (' + top0 + ' → ' + top1 + ')');
+  /* the document type searches like the code */
+  check(await pg.evaluate(() => { const s = document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcntype]'), btn = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntpick]'); return !!s && !!btn && s.classList.contains('dcn-hsel'); }), 'the document type is a search button like the code (the select stays for saving)');
+  await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntpick]').click());
+  check(await until(pg, () => !!document.querySelector('.dcn-cpk .dcn-cpq'), 3000), 'it opens a search');
+  await pg.keyboard.type('brann'); await sl(200);
+  check(await pg.evaluate(() => (document.querySelector('.dcn-cpk [data-cpv]') || {}).dataset.cpv === 'BR' && !!document.querySelector('.dcn-cpk mark')), '«brann» finds BR first, the matched word marked');
+  check(await pg.evaluate(() => { const h = document.querySelector('.dcn-cpk .dcn-cpg'), r = document.querySelector('.dcn-cpk [data-cpv]'); return !h || h.getBoundingClientRect().bottom <= r.getBoundingClientRect().top + 1; }), 'the first row is not under the group title');
+  await pg.evaluate(() => { const q = document.querySelector('.dcn-cpk .dcn-cpq'); q.value = ''; q.dispatchEvent(new Event('input')); }); await pg.keyboard.type('dv'); await sl(150);
+  check(await pg.evaluate(() => (document.querySelector('.dcn-cpk [data-cpv]') || {}).dataset.cpv === 'DV'), 'the letters find their type first (dv → DV)');
+  await pg.keyboard.press('Enter'); await sl(700);
+  check(await pg.evaluate(() => !document.querySelector('.dcn-cpk') && document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcntype]').value === 'DV' && /DV/.test(document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntpick]').textContent)), 'Enter takes it – the card shows DV');
+  await pg.evaluate(() => document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcntpick]').click()); await until(pg, () => !!document.querySelector('.dcn-cpk .dcn-cpq'), 3000);
+  await pg.keyboard.type('test'); await sl(150); await pg.keyboard.press('ArrowDown'); await sl(80);
+  const kf = await pg.evaluate(() => { const B = [...document.querySelectorAll('.dcn-cpk [data-cpv]')]; return { i: B.findIndex(x => x.classList.contains('kf')), v: (B[1] || {}).dataset && B[1].dataset.cpv, n: B.length }; });
+  check(kf.i === 1 && kf.n >= 2, '↓ marks the next one ' + JSON.stringify(kf));
+  await pg.keyboard.press('Enter'); await sl(700);
+  check(await pg.evaluate((v) => document.querySelector('.dcn-fpop:not(.ov-ghost) select[data-dcntype]').value === v, kf.v), 'and Enter takes the marked one');
+  /* «Fill in … first» is quiet: a file with nothing set */
+  const quiet = await pg.evaluate(() => { const f = document.querySelector('.dcn-fillb'); if (!f) return 'none'; const cs = getComputedStyle(f); return cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent'; });
+  if (quiet !== 'none') check(quiet === true, '«Fill in … first» is not a filled button');
+  /* a smaller screen: no page beside the fields */
+  await pg.setViewport({ width: 1100, height: 860 }); await sl(600);
+  check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return !a || getComputedStyle(a).display === 'none'; }), 'on a smaller screen there is no page beside the fields');
+  check(!errs.length, 'no page errors ' + errs.join(' | '));
+  await b.close(); done();
+})().catch(e => { console.error(e); process.exit(1); });

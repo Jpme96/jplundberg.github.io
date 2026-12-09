@@ -1002,29 +1002,45 @@ var DocReadCore = (function () {
   }
   /* a searchable list for the code (JP 2026-11-17 12:53 "make it searchable"): opens over the page, filters by number or name as you type;
      built from the hidden select, which still does the saving */
-  function cpick(sel) {
+  /* the document type searches the same way (JP 2026-12-09 «can you do it in the document type too»): code letters first, then words in the name;
+     the types used most in this delivery stand on top while nothing is typed */
+  function typeOpt(sel) { var p0 = null, n = {}; try { var c0 = cur(); p0 = c0 && typeof c0 === 'object' ? c0 : proj(c0); } catch (e) {} ((p0 && p0.files) || []).forEach(function (x) { var a = x.p && x.p.abbr; if (a && !x.nf) n[a] = (n[a] || 0) + 1; });
+    var top = Object.keys(n).filter(function (a) { return n[a] > 1; }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 3);
+    return { type: 1, title: k('ui.dcn-type', 'Document type'), ph: k('ui.dcn-tp-q', 'Search – e.g. brann, BR or test'), top: top, topL: k('ui.dcn-tp-top', 'Used most here') }; }
+  function cpick(sel, o) {
+    o = o || {};
     var old = document.querySelector('.dcn-cpk'); if (old) { if (old.__close) old.__close(); else old.remove(); }   /* a popup opened again closes the old one properly (its Escape listener too) */
     var items = [], grp = '';
     [].forEach.call(sel.querySelectorAll('option, optgroup'), function (n) { if (n.tagName === 'OPTGROUP') { grp = n.label; return; } if (n.value) items.push({ v: n.value, t: n.textContent, g: n.parentNode.tagName === 'OPTGROUP' ? n.parentNode.label : '', on: n.value === sel.value }); });
-    var ov = document.createElement('div'); ov.className = 'dcn-ov dc-host dcn-cpk';
-    ov.innerHTML = '<div class="dcn-sheet dcn-cpks" role="dialog" aria-modal="true" aria-label="' + esc(k('ui.dcn-code', 'NS 3451 code')) + '"><div class="dcn-shead"><b>' + esc(k('ui.dcn-code', 'NS 3451 code')) + '</b><button type="button" class="icon-btn" data-cpx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
-      '<input type="search" class="dcn-cpq" placeholder="' + esc(k('ui.dcn-cp-q', 'Search a number or a word – e.g. 36 or ventilasjon')) + '" aria-label="' + esc(k('ui.dcn-cp-q', 'Search a number or a word – e.g. 36 or ventilasjon')) + '" autocomplete="off"><ul class="dcn-cpl"></ul></div>';
+    var ov = document.createElement('div'); ov.className = 'dcn-ov dc-host dcn-cpk' + (o.type ? ' dcn-cpt' : '');
+    var tt = o.title || k('ui.dcn-code', 'NS 3451 code'), ph = o.ph || k('ui.dcn-cp-q', 'Search a number or a word – e.g. 36 or ventilasjon');
+    ov.innerHTML = '<div class="dcn-sheet dcn-cpks" role="dialog" aria-modal="true" aria-label="' + esc(tt) + '"><div class="dcn-shead"><b>' + esc(tt) + '</b><button type="button" class="icon-btn" data-cpx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
+      '<input type="search" class="dcn-cpq" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" autocomplete="off"><ul class="dcn-cpl"></ul></div>';
     var q = ov.querySelector('.dcn-cpq'), ul = ov.querySelector('.dcn-cpl'), dn = null;
     var close = function () { ov.remove(); document.removeEventListener('keydown', ek, true); document.documentElement.classList.toggle('dcn-modal', !!document.querySelector('.dcn-ov')); };
     ov.__close = close;
     var pick = function (v) { close(); sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    var KI = 0, marks = function () { var B = ul.querySelectorAll('[data-cpv]'); [].forEach.call(B, function (x, i) { x.classList.toggle('kf', i === KI); }); var b = B[KI]; if (!b) return; if (KI === 0) { ul.scrollTop = 0; return; } var ur = ul.getBoundingClientRect(), br = b.getBoundingClientRect(), hd = 36;   /* by hand – scrollIntoView put the row under the sticky group title */
+      if (br.top < ur.top + hd) ul.scrollTop -= ur.top + hd - br.top; else if (br.bottom > ur.bottom) ul.scrollTop += br.bottom - ur.bottom; };
+    var hl = function (txt, w) { var t0 = esc(txt); if (!o.type || !w.length) return t0; var lo = txt.toLowerCase(), i = lo.indexOf(w[0]); return i < 0 ? t0 : esc(txt.slice(0, i)) + '<mark>' + esc(txt.slice(i, i + w[0].length)) + '</mark>' + esc(txt.slice(i + w[0].length)); };
     var draw1 = function () {
       var w = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), last = '', h = '', n = 0;
       var last1 = '';
-      items.forEach(function (it) { var hay = (it.t + ' ' + it.g).toLowerCase(); if (w.some(function (x) { return /^\d+$/.test(x) ? it.v.indexOf(x) !== 0 && it.g.indexOf(x) !== 0 : hay.indexOf(x) < 0; })) return;
+      if (o.type && !w.length && o.top && o.top.length) { h += '<li class="dcn-cpg">' + esc(o.topL || '') + '</li>'; o.top.forEach(function (v) { var it = items.filter(function (x) { return x.v === v; })[0]; if (it) h += '<li><button type="button" data-cpv="' + esc(it.v) + '"' + (it.on ? ' class="on" aria-current="true"' : '') + '><b>' + esc(it.v) + '</b> ' + esc(it.t.replace(/^\s*\S+\s*(·\s*)?/, '')) + '</button></li>'; }); }
+      var L0 = items; if (o.type && w.length) L0 = items.slice().sort(function (a, b) { return (b.v.toLowerCase().indexOf(w[0]) === 0) - (a.v.toLowerCase().indexOf(w[0]) === 0); });
+      L0.forEach(function (it) { var hay = (it.t + ' ' + it.g).toLowerCase(); if (w.some(function (x) { return /^\d+$/.test(x) ? it.v.indexOf(x) !== 0 && it.g.indexOf(x) !== 0 : hay.indexOf(x) < 0; })) return;
         var d1 = /^\d{3,4}$/.test(it.v) ? it.v[0] : '';
         if (d1 && d1 !== last1) { last1 = d1; var c1 = CGRP[d1]; h += '<li class="dcn-cp1">' + esc(d1 + ' ' + (c1 ? (nb() ? c1[0] : c1[1]) : '')) + '</li>'; }
         if (it.g !== last) { last = it.g; h += '<li class="dcn-cpg">' + esc(it.g || '') + '</li>'; }
         var lv = it.v.length >= 4 && /^\d+$/.test(it.v) ? ' l4' : '';
-        if (n++ < 3000) h += '<li><button type="button" data-cpv="' + esc(it.v) + '" class="' + lv + (it.on ? ' on' : '') + '"' + (it.on ? ' aria-current="true"' : '') + '><b>' + esc(it.v) + '</b> ' + esc(it.t.replace(/^\s*\S+\s*/, '')) + '</button></li>'; });
-      ul.innerHTML = h || '<li class="dcn-cpg">' + esc(k('ui.dcn-cp-none', 'Nothing found – pick “+ Own code or free text” to write it yourself')) + '</li>';
+        if (n++ < 3000) h += '<li><button type="button" data-cpv="' + esc(it.v) + '" class="' + lv + (it.on ? ' on' : '') + '"' + (it.on ? ' aria-current="true"' : '') + '><b>' + (o.type && w.length && it.v.toLowerCase().indexOf(w[0]) === 0 ? '<mark>' + esc(it.v) + '</mark>' : esc(it.v)) + '</b> ' + hl(it.t.replace(/^\s*\S+\s*(·\s*)?/, ''), w) + '</button></li>'; });
+      ul.innerHTML = h || '<li class="dcn-cpg">' + esc(o.type ? k('ui.dcn-tp-none', 'Nothing found – pick “+ Own type” to write it yourself') : k('ui.dcn-cp-none', 'Nothing found – pick “+ Own code or free text” to write it yourself')) + '</li>';
+      KI = 0; marks();
     };
-    var ek = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && document.activeElement === q) { e.preventDefault(); var b = ul.querySelector('[data-cpv]'); if (b) pick(b.dataset.cpv); } };
+    var ek = function (e) { var B = ul.querySelectorAll('[data-cpv]');   /* ↑ ↓ move, Enter takes the marked one (2026-12-09) */
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement === q && B.length) { e.preventDefault(); KI = Math.max(0, Math.min(B.length - 1, KI + (e.key === 'ArrowDown' ? 1 : -1))); marks(); }
+      else if (e.key === 'Enter' && document.activeElement === q) { e.preventDefault(); var b = B[KI] || B[0]; if (b) pick(b.dataset.cpv); } };
     ov.addEventListener('pointerdown', function (e) { dn = e.target; });
     ov.addEventListener('click', function (e) { var b = e.target.closest('[data-cpv]'); if (b) { pick(b.dataset.cpv); return; } if ((e.target === ov && dn === ov) || e.target.closest('[data-cpx]')) close(); });
     q.addEventListener('input', draw1);
@@ -1157,6 +1173,37 @@ var DocReadCore = (function () {
   }
   function pgHtml(f) { if (f.nf || !pgKind(f) || lsg('dcn.pg', '1') === '0') return ''; pgLoad(f); if (PG[f.id] === null) return '';
     return '<button type="button" class="dcn-pg' + (PG[f.id] ? ' on' : '') + '" data-dcnpg="' + esc(f.id) + '" data-dcview="' + esc(f.id) + '" aria-label="' + esc(k('ui.dcn-pg-open', 'Page 1 – tap to open the file')) + '">' + (PG[f.id] ? '<img src="' + PG[f.id] + '" alt="">' : '<span class="dcn-pgw" aria-hidden="true"></span>') + '</button>'; }
+  /* the page beside the fields on a wide screen (JP 2026-12-09, preview approved): the file's page n large in a fixed frame, so nothing on the card moves
+     when it comes; drawn once per file and page and kept in memory only (at most 12), one at a time, after the card has settled */
+  var PV = {}, PVO = [], PVN = {}, PVP = {}, PVQ = null, PVK = '';
+  function pvWide() { return matchMedia('(min-width: 1240px)').matches && lsg('dcn.pg', '1') !== '0'; }
+  try { matchMedia('(min-width: 1240px)').addEventListener('change', function (e) { if (!e.matches) return; [].forEach.call(document.querySelectorAll('.dcn-fpop:not(.ov-ghost) [data-dcnpvc]'), function (a) { var fid = a.dataset.dcnpvc, nm = (document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcnf="' + fid + '"] .dcn-hn b') || {}).textContent || ''; if (a.querySelector('.dcn-pvf img:not(.dcn-pvlo)')) return; pvLoad({ id: fid, name: nm, orig: nm }); }); }); } catch (e) {}
+  function pvPut(key, u) { PV[key] = u; PVO.push(key); if (PVO.length > 12) { var o = PVO.shift(); if (o !== key) delete PV[o]; }
+    var fid = key.split('#')[0], n = +key.split('#')[1]; if ((PVP[fid] || 1) !== n) return;
+    [].forEach.call(document.querySelectorAll('[data-dcnpvf="' + fid + '"]'), function (b) { b.innerHTML = u ? '<img src="' + u + '" alt="">' : '<i class="bi bi-file-earmark-text" aria-hidden="true"></i>'; b.classList.toggle('on', !!u); });
+    [].forEach.call(document.querySelectorAll('[data-dcnpvn="' + fid + '"]'), function (x) { x.textContent = pvTxt(fid); }); pvBtns(fid); }
+  function pvTxt(fid) { var n = PVN[fid]; return n ? k('ui.dcn-pv-page', 'Page {i} of {n}', { i: PVP[fid] || 1, n: n }) : k('ui.dcn-pv-p1', 'Page 1'); }
+  function pvBtns(fid) { [].forEach.call(document.querySelectorAll('[data-dcnpvs^="' + fid + '|"]'), function (b) { var d = +b.dataset.dcnpvs.split('|')[1], i = (PVP[fid] || 1) + d; b.disabled = i < 1 || (PVN[fid] ? i > PVN[fid] : i > 1); }); }
+  function pvLoad(f) {
+    var fid = f.id, kd = pgKind(f), n = PVP[fid] || 1, key = fid + '#' + n; if (!kd || PV[key] !== undefined) return; PV[key] = 0;
+    if (PVQ) { clearTimeout(PVQ); if (PVK && PV[PVK] === 0) delete PV[PVK]; } PVK = key; PVQ = setTimeout(function () { PVQ = null; PVK = '';
+      getBlob(fid).then(function (bl) { if (!bl) { pvPut(key, null); return; }
+        if (kd === 'img') { PVN[fid] = 1; var u0 = URL.createObjectURL(bl), im = new Image(); im.onload = function () { var sc = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u0); pvPut(key, c.toDataURL('image/jpeg', .85)); }; im.onerror = function () { URL.revokeObjectURL(u0); pvPut(key, null); }; im.src = u0; return; }
+        return bl.arrayBuffer().then(function (buf) { return pdfLib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; }); }).then(function (doc) { PVN[fid] = doc.numPages; return doc.getPage(Math.min(n, doc.numPages)).then(function (pg) {
+          var v0 = pg.getViewport({ scale: 1 }), sc = 1100 / Math.max(v0.width, v0.height), vp = pg.getViewport({ scale: sc }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return pg.render({ canvasContext: x, viewport: vp }).promise.then(function () { pvPut(key, c.toDataURL('image/jpeg', .82)); try { doc.destroy(); } catch (e) {} }); }); });
+      }).catch(function () { pvPut(key, null); });
+    }, 160);
+  }
+  function pvHtml(f) {
+    if (!f || lsg('dcn.pg', '1') === '0') return ''; var kd = pgKind(f), fid = f.id, th = kd ? '' : thHtml(f), n = PVP[fid] || 1, u = kd ? PV[fid + '#' + n] : '';   /* always drawn – CSS shows it only on a wide screen, so a window made wider just shows it */
+    if (kd && !f.nf && pvWide()) pvLoad(f);
+    var frame = kd && !f.nf ? (u ? '<img src="' + u + '" alt="">' : u === null ? '<i class="bi bi-file-earmark-text" aria-hidden="true"></i>' : (PG[fid] ? '<img src="' + PG[fid] + '" alt="" class="dcn-pvlo">' : '<span class="dcn-pgw" aria-hidden="true"></span>'))
+      : th ? th : '<span class="dcn-pvno"><i class="bi bi-' + (fkind(f) === 'drawing' ? 'rulers' : 'file-earmark') + '" aria-hidden="true"></i>' + esc(k('ui.dcn-pv-none', 'No preview for this file')) + '</span>';
+    return '<aside class="dcn-pvc" data-dcnpvc="' + esc(fid) + '"><div class="dcn-pvh"><span data-dcnpvn="' + esc(fid) + '">' + esc(kd ? pvTxt(fid) : '') + '</span>' + (kd === 'pdf' ? '<span class="dcn-pvnav"><button type="button" class="icon-btn sm" data-dcnpvs="' + esc(fid) + '|-1"' + (n <= 1 ? ' disabled' : '') + ' aria-label="' + esc(k('ui.dcn-pv-prev', 'The page before')) + '"><i class="bi bi-chevron-left"></i></button><button type="button" class="icon-btn sm" data-dcnpvs="' + esc(fid) + '|1"' + (PVN[fid] && n < PVN[fid] ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-pv-next', 'The next page')) + '"><i class="bi bi-chevron-right"></i></button></span>' : '') + '</div>' +
+      '<button type="button" class="dcn-pvf' + (u ? ' on' : '') + '" data-dcnpvf="' + esc(fid) + '"' + (f.nf ? '' : ' data-dcview="' + esc(fid) + '"') + ' aria-label="' + esc(k('ui.dcn-pg-open', 'Page 1 – tap to open the file')) + '">' + frame + '</button>' +
+      (f.nf ? '' : '<div class="dcn-pvo"><button type="button" class="text-btn" data-dcview="' + esc(fid) + '">' + esc(k('ui.dcn-pv-open', 'Open the whole file')) + ' ›</button></div>') + '</aside>';
+  }
   /* the files a quick pick takes (#2 similar, #4 by state) */
   function simOf(p, f, w) { var F = (p.files || []).filter(function (x) { return !x.nf && !x.sx; });
     if (w === 'mk') { var m = makerOf(f); return m ? F.filter(function (x) { return makerOf(x) === m; }) : []; }
@@ -1202,7 +1249,8 @@ var DocReadCore = (function () {
       '<label class="dcn-c dcn-kind"><span>' + esc(k('ui.dcn-kind', 'Kind of file')) + '</span><select data-dcnk="' + esc(f.id) + '">' + [['doc', 'ui.dcn-k-doc', 'Document'], ['photo', 'ui.dcn-k-photo', 'Photo'], ['drawing', 'ui.dcn-k-drawing', 'Drawing']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === kd ? ' selected' : '') + '>' + esc(k(x[1], x[2])) + '</option>'; }).join('') + '</select></label>' +
       '<label class="dcn-c"><span>' + esc(kd === 'photo' ? k('ui.dcn-code-opt', 'NS 3451 code (optional)') : k('ui.dcn-code', 'NS 3451 code')) + '</span><select data-dcncode="' + esc(f.id) + '" title="' + esc(code.trim()) + '" class="dcn-hsel" tabindex="-1" aria-hidden="true">' + codeOpts(p, f) + '</select>' +
         '<button type="button" class="dcn-cbtn" data-dcncpick="' + esc(f.id) + '"><span>' + esc(f.p.code ? f.p.code + (codeName(f.p.code) ? ' ' + codeName(f.p.code) : '') : k('ui.dcn-choose-code', 'Choose a code')) + '</span><i class="bi bi-search"></i></button></label>' + (nown === f.id + ':code' ? ownForm(f.id, 'code') : '') +
-      (kd === 'doc' ? '<label class="dcn-c"><span>' + esc(k('ui.dcn-type', 'Document type')) + '</span><select data-dcntype="' + esc(f.id) + '">' + typeOpts(p, f) + '</select></label>' + (nown === f.id + ':type' ? ownForm(f.id, 'type') : '') +
+      (kd === 'doc' ? '<label class="dcn-c"><span>' + esc(k('ui.dcn-type', 'Document type')) + '</span><select data-dcntype="' + esc(f.id) + '" class="dcn-hsel" tabindex="-1" aria-hidden="true">' + typeOpts(p, f) + '</select>' +
+        '<button type="button" class="dcn-cbtn" data-dcntpick="' + esc(f.id) + '"><span>' + esc(f.p.abbr ? f.p.abbr + (catName(f.p.abbr) ? ' · ' + catName(f.p.abbr) : '') : k('ui.dcn-choose-type2', 'Search or choose a type')) + '</span><i class="bi bi-search"></i></button></label>' + (nown === f.id + ':type' ? ownForm(f.id, 'type') : '') +
         '' : '') +
       '<div class="dcn-t">' + kdq(f, kd) + altC + altT + tags.join('') + (f.sg && (f.sg.c || f.sg.t) ? '<button type="button" class="text-btn" data-dcnok="' + esc(f.id) + '">' + esc(k('ui.dcn-looks-right', 'Looks right')) + '</button>' : '') + (whyT ? '<span class="dcn-whyi" title="' + esc(whyT) + '"><i class="bi bi-lightbulb"></i> ' + esc(whyT) + '</span>' : '') + '</div></div></div>';   /* closes the grid and the Code and type part */
     var hs = '';
@@ -1600,13 +1648,14 @@ var DocReadCore = (function () {
     if (!(many && ix > -1)) return ''; var f0 = L2[ix], pv = L2[ix - 1], nx = L2[ix + 1];
     var skipN = 0;   /* «Only unfinished» (#12, JP 18:28 "doesn't really work" – it gave no sign): the count and ‹ › cover the unfinished files and the one on the card */
     if (SKIPD) { var O2 = L2.filter(function (x) { return x.id === nfo || fstate(p, x) !== 'done'; }); if (O2.length < L2.length) { skipN = L2.length - O2.length; L2 = O2; ix = -1; L2.forEach(function (x, i) { if (x.id === nfo) ix = i; }); f0 = L2[ix]; pv = L2[ix - 1]; nx = L2[ix + 1]; } }
-    return '<div class="dcn-ov dc-host dcn-fpop" data-dcnov2><div class="dcn-sheet dcn-fsheet' + (TIGHT ? ' dcn-tight' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(f0.name) + '"><div class="dcn-shead">' +
+    var pvc = pvHtml(f0);
+    return '<div class="dcn-ov dc-host dcn-fpop" data-dcnov2><div class="dcn-sheet dcn-fsheet' + (TIGHT ? ' dcn-tight' : '') + (pvc ? ' dcn-wpv' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(f0.name) + '"><div class="dcn-shead">' +
         '<button type="button" class="icon-btn" data-dcnfgo="' + esc(pv ? pv.id : '') + '"' + (pv ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-prev', 'The file before')) + '"><i class="bi bi-chevron-left"></i></button>' +
         '<b class="dcn-fpos">' + esc(nonly ? k('ui.dcn-fpos-pk', 'Selected file {i} of {n}', { i: ix + 1, n: L2.length }) : skipN ? k('ui.dcn-fpos-open', 'Unfinished file {i} of {n}', { i: ix + 1, n: L2.length }) : k('ui.dcn-fpos', 'File {i} of {n}', { i: ix + 1, n: L2.length })) + '</b>' +
         '<button type="button" class="icon-btn" data-dcnfgo="' + esc(nx ? nx.id : '') + '"' + (nx ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-next', 'The next file')) + '"><i class="bi bi-chevron-right"></i></button>' +
         '<button type="button" class="dc-chip dcn-skip" data-dcnskip aria-pressed="' + SKIPD + '" title="' + esc(SKIPD ? k('ui.dcn-skip-on', 'The arrows go only through files not finished – tap to go through all') : k('ui.dcn-skip-off', 'The arrows go through all files – tap to go only through those not finished')) + '"><i class="bi bi-' + (SKIPD ? 'check2' : 'circle') + '"></i> ' + esc(k('ui.dcn-skip2', 'Only unfinished')) + '</button>' +
         '<span class="spacer"></span><button type="button" class="icon-btn" data-dcnfx aria-label="' + esc(k('ui.close', 'Close')) + '"><i class="bi bi-x-lg"></i></button></div>' +
-        '<ul class="dcn-files">' + nrow(p, f0) + '</ul></div></div>';
+        pvc + '<ul class="dcn-files">' + nrow(p, f0) + '</ul></div></div>';
   }
   /* open / switch / close the card straight on the page: only the card is built (the list behind is as it was); the next real draw lays the
      same card in again and lift() swaps it without a replay */
@@ -1789,6 +1838,9 @@ var DocReadCore = (function () {
       if (t.closest('[data-dcnnss]')) { var ta = document.querySelector('[data-dcnnst]'); nsp = false; unfocus(); nsSave(parseNS(ta ? ta.value : '')); return; }
       if (t.closest('[data-dcnnsx]')) { nsClear(); return; }
       if ((b = t.closest('[data-dcncpick]'))) { var sel0 = b.parentNode.querySelector('select[data-dcncode]'); if (sel0) cpick(sel0); return; }
+      if ((b = t.closest('[data-dcnpvs]'))) { var ps = b.dataset.dcnpvs.split('|'), pf = ps[0], pn = (PVP[pf] || 1) + (+ps[1]); if (pn < 1 || (PVN[pf] && pn > PVN[pf])) return; PVP[pf] = pn; var fo = (function () { try { var c1 = cur(); return fileOf((c1 && typeof c1 === 'object' ? c1 : proj(c1)) || {}, pf); } catch (e) { return null; } })() || { id: pf, name: '', orig: (document.querySelector('[data-dcnf="' + pf + '"] .dcn-hn b') || {}).textContent || '.pdf' };
+        [].forEach.call(document.querySelectorAll('[data-dcnpvn="' + pf + '"]'), function (x) { x.textContent = pvTxt(pf); }); pvBtns(pf); var ky = pf + '#' + pn; if (PV[ky]) pvPut(ky, PV[ky]); else { [].forEach.call(document.querySelectorAll('[data-dcnpvf="' + pf + '"]'), function (x) { x.classList.remove('on'); x.style.opacity = '.5'; setTimeout(function () { x.style.opacity = ''; }, 400); }); pvLoad(fo); } return; }
+      if ((b = t.closest('[data-dcntpick]'))) { var sel1 = b.parentNode.querySelector('select[data-dcntype]'); if (sel1) cpick(sel1, typeOpt(sel1)); return; }
       if ((b = t.closest('[data-dcnpick]'))) { var pk = b.dataset.dcnpick.split('|'); saveP(cur(), function (p) { var f = fileOf(p, pk[0]); if (!f) return; if (pk[1] === 'code') { f.p.code = pk[2]; if (f.sg) delete f.sg.c; } else { f.p.abbr = pk[2]; if (f.sg) delete f.sg.t; } relink(p, f); }); draw(); return; }
       if (t.closest('[data-dcnocan]')) { nown = ''; unfocus(); draw(); return; }
       if ((b = t.closest('[data-dcnosave]'))) { var fw = b.closest('[data-dcnownf]'), oa = fw.dataset.dcnownf.split(':'), oc = nclean(fw.querySelector('[data-dcnoc]').value).slice(0, 40), om = fw.querySelector('[data-dcnom]').value.trim().slice(0, 60), keep = fw.querySelector('[data-dcnor]').checked;

@@ -645,7 +645,9 @@ body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.o
 @media (min-width: 700px) {
   .dcn-fsheet.dcn-tight { width: min(940px, 100%); }
   /* the file card is one size on a PC – the same width and height for every file, so it never jumps between files (JP 2026-12-08 «the pop-up is not constant»); a shorter card leaves room at the bottom, a longer one scrolls inside */
-  .dcn-fpop .dcn-fsheet { width: min(940px, 100%); height: min(920px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); }
+  /* the box follows the card (JP 2026-12-09 «not using all the pop-up box») – its top stands still, so moving to the next file never jumps; a long card scrolls inside */
+  .dcn-ov.dcn-fpop { align-items: flex-start; padding-top: max(16px, 3vh); }
+  .dcn-fpop .dcn-fsheet { width: min(940px, 100%); height: auto; max-height: calc(100vh - max(16px, 3vh) - 16px); }
   .dcn-tight .dcn-card > .dcn-part { padding-top: 10px; padding-bottom: 10px; }
   .dcn-tight .dcn-card .dcn-g { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
   .dcn-tight .dcn-card .dcn-g > label { flex: 2 1 200px; min-width: 0; }
@@ -678,6 +680,9 @@ body:has(> .dcn-ov.dcn-fpop.dcn-lifted) .dcn-ov.dcn-fpop:not(.dcn-lifted):not(.o
 .dcn-cpl button { width: 100%; text-align: left; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14.5px; cursor: pointer; }
 .dcn-cpl button:hover, .dcn-cpl button:focus-visible { background: rgba(var(--ink-rgb, 255, 255, 255), .07); }
 .dcn-cpl button.on { color: var(--accent); font-weight: 600; }
+.dcn-cpl button.kf { background: rgba(var(--ink-rgb, 255, 255, 255), .08); box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb, 255, 255, 255), .16); }   /* the one ↑ ↓ marked – Enter takes it (2026-12-09) */
+.dcn-cpt .dcn-cpl .dcn-cpg { top: 0; }   /* the types have one level of groups – the code list's second level sticks 38 px down */
+.dcn-cpl mark { background: rgba(255, 214, 0, .35); color: inherit; border-radius: 3px; padding: 0 1px; }
 @media (max-width: 560px) { .dcn-cpks { height: 88dvh; } }
 /* the code list in the levels of the standard: 3 VVS › 31 Sanitær › 311 … › 3111 … (JP 2026-11-17 13:21) */
 .dcn-cpl .dcn-cp1 { position: sticky; top: 0; z-index: 2; background: var(--bg); font-size: 15px; font-weight: 700; color: var(--ink, inherit); padding: 14px 4px 6px; border-bottom: 1px solid var(--line); }
@@ -1370,3 +1375,29 @@ html.mo-off .fx-in, html.mo-off .fx-sw, html.t-still .fx-in, html.t-still .fx-sw
   .dcn-row.dcn-card > .dcn-cc:not(.dcn-ccopen) { flex-wrap: wrap; white-space: normal; }
   .dcn-row.dcn-card > .dcn-cc .dcn-ccmore { margin-left: 0; }
 }
+
+/* the page beside the fields on a wide screen (JP 2026-12-09, preview approved) – a fixed frame, so the card never moves when the page comes */
+.dcn-pvc { display: none; }
+@media (min-width: 1240px) {
+  .dcn-fpop .dcn-fsheet.dcn-wpv { width: min(1400px, 100%); display: grid; grid-template-columns: minmax(300px, 30%) minmax(0, 1fr); column-gap: 18px; align-items: start; }
+  .dcn-fsheet.dcn-wpv > .dcn-shead { grid-column: 1 / -1; }
+  .dcn-fsheet.dcn-wpv > .dcn-pvc { display: flex; flex-direction: column; position: sticky; top: 56px; border: 1px solid var(--line); border-radius: 16px; background: var(--card, #fff); overflow: hidden; }
+  .dcn-fsheet.dcn-wpv > .dcn-files { grid-column: 2; }
+}
+.dcn-pvh { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); min-height: 46px; box-sizing: border-box; }
+.dcn-pvh > span:first-child { flex: 1; font-variant-numeric: tabular-nums; }
+.dcn-pvnav { display: flex; gap: 6px; }
+.dcn-pvf { display: grid; place-items: center; width: 100%; aspect-ratio: 1 / 1.3; max-height: calc(100vh - 250px); padding: 14px; margin: 0; border: 0; border-radius: 0; background: rgba(var(--ink-rgb, 42, 40, 89), .05); cursor: zoom-in; color: var(--muted); box-sizing: border-box; transition: opacity .2s; }
+.dcn-pvf img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
+.dcn-pvf img.dcn-pvlo { filter: blur(1px); }
+.dcn-pvf > i { font-size: 34px; }
+.dcn-pvf .dcn-pgw { display: block; width: 60%; height: 70%; background: #fff repeating-linear-gradient(to bottom, rgba(var(--ink-rgb, 42, 40, 89), .1) 0 3px, transparent 3px 12px) content-box; padding: 9%; box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
+.dcn-pvf > .dcn-th { width: 100%; height: 100%; border: 0; background: none; padding: 0; display: grid; place-items: center; }
+.dcn-pvf > .dcn-th img { width: 100%; height: 100%; object-fit: contain; box-shadow: none; }
+.dcn-pvno { display: grid; justify-items: center; gap: 8px; font-size: 13px; text-align: center; }
+.dcn-pvno > i { font-size: 30px; }
+.dcn-pvo { padding: 8px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.dcn-pvo .text-btn { font-size: 13.5px; font-weight: 600; }
+/* «Fill in … first» is quiet until the name can be used (JP 2026-12-09) – it still takes you to the first empty field */
+.dcn-row .dcn-b .pill-btn.dcn-fillb { background: transparent; color: var(--muted); border: 1px solid var(--line); box-shadow: none; font-weight: 500; }
+.dcn-row .dcn-b .pill-btn.dcn-fillb:hover { color: var(--ink, var(--text)); border-color: rgba(var(--ink-rgb, 255, 255, 255), .3); }
