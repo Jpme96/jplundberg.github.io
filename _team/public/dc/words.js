@@ -771,7 +771,6 @@ window.DC_NB = {
 "ui.dcn-pv-next": "Neste side",
 "ui.dcn-pv-none": "Ingen forhåndsvisning for denne fila",
 "ui.dcn-pv-one": "For denne filen",
-"ui.dcn-pv-open": "Åpne hele fila",
 "ui.dcn-pv-own": "Bare denne filen",
 "ui.dcn-pv-p1": "Side 1",
 "ui.dcn-pv-page": "Side {i} av {n}",

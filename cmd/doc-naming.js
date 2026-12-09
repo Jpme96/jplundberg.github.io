@@ -1201,7 +1201,7 @@ var DocReadCore = (function () {
       : th ? th : '<span class="dcn-pvno"><i class="bi bi-' + (fkind(f) === 'drawing' ? 'rulers' : 'file-earmark') + '" aria-hidden="true"></i>' + esc(k('ui.dcn-pv-none', 'No preview for this file')) + '</span>';
     return '<aside class="dcn-pvc" data-dcnpvc="' + esc(fid) + '"><div class="dcn-pvh"><span data-dcnpvn="' + esc(fid) + '">' + esc(kd ? pvTxt(fid) : '') + '</span>' + (kd === 'pdf' ? '<span class="dcn-pvnav"><button type="button" class="icon-btn sm" data-dcnpvs="' + esc(fid) + '|-1"' + (n <= 1 ? ' disabled' : '') + ' aria-label="' + esc(k('ui.dcn-pv-prev', 'The page before')) + '"><i class="bi bi-chevron-left"></i></button><button type="button" class="icon-btn sm" data-dcnpvs="' + esc(fid) + '|1"' + (PVN[fid] && n < PVN[fid] ? '' : ' disabled') + ' aria-label="' + esc(k('ui.dcn-pv-next', 'The next page')) + '"><i class="bi bi-chevron-right"></i></button></span>' : '') + '</div>' +
       '<button type="button" class="dcn-pvf' + (u ? ' on' : '') + '" data-dcnpvf="' + esc(fid) + '"' + (f.nf ? '' : ' data-dcview="' + esc(fid) + '"') + ' aria-label="' + esc(k('ui.dcn-pg-open', 'Page 1 – tap to open the file')) + '">' + frame + '</button>' +
-      (f.nf ? '' : '<div class="dcn-pvo"><button type="button" class="text-btn" data-dcview="' + esc(fid) + '">' + esc(k('ui.dcn-pv-open', 'Open the whole file')) + ' ›</button></div>') + '</aside>';
+      (f.nf ? '' : '<div class="dcn-pvo"><button type="button" class="text-btn" data-dcview="' + esc(fid) + '">' + esc(k('ui.dcn-open', 'Open')) + '</button></div>') + '</aside>';
   }
   /* the files a quick pick takes (#2 similar, #4 by state) */
   function simOf(p, f, w) { var F = (p.files || []).filter(function (x) { return !x.nf && !x.sx; });
