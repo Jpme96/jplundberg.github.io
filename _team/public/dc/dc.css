@@ -1882,6 +1882,9 @@ body:has(.dx-tov:not(.ov-ghost)) .dcn-ov.dcn-fpop, body:has(.t-sheetbg:not(.ov-g
 .dcn-pvfr > .dcn-th { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: none; padding: 0; display: grid; place-items: center; }
 .dcn-pvfr > .dcn-th img { inset: 0; width: 100%; height: 100%; object-fit: contain; box-shadow: none; }
 .dcn-pvno { display: grid; justify-items: center; gap: 8px; font-size: 13px; text-align: center; }
+.dcn-pvfr > .dcn-pvno, .dcn-pvfr > i, .dcn-pvfr > .dcn-pgw { position: absolute; inset: 0; margin: auto; place-content: center; }
+.dcn-pvfr > i { display: grid; }
+.dcn-pvfr > .dcn-pgw { inset: 15% 20%; width: auto; height: auto; }
 .dcn-pvno > i { font-size: 30px; }
 .dcn-pvo { padding: 8px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
 .dcn-pvo .text-btn { font-size: 14px; font-weight: 600; }

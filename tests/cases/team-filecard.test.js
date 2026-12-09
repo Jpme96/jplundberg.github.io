@@ -93,6 +93,9 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   const quiet = await pg.evaluate(() => { const f = document.querySelector('.dcn-fillb'); if (!f) return 'none'; const cs = getComputedStyle(f); return cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent'; });
   if (quiet !== 'none') check(quiet === true, '«Fill in … first» is not a filled button');
   /* a smaller screen: no page beside the fields */
+  {
+    const ctr = await pg.evaluate(async () => { const sl = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 12; i++) { const n = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvno'); if (n) { const f = n.closest('.dcn-pvfr').getBoundingClientRect(), r = n.getBoundingClientRect(); return Math.round(Math.abs((r.left + r.right) / 2 - (f.left + f.right) / 2) + Math.abs((r.top + r.bottom) / 2 - (f.top + f.bottom) / 2)); } const nx = [...document.querySelectorAll('.dcn-fpop:not(.ov-ghost) .dcn-shead [data-dcnfgo]')][1]; if (!nx || nx.disabled) return -1; nx.click(); await sl(500); } return -1; });
+    if (ctr >= 0) check(ctr <= 3, '«No preview» stands in the middle of its frame (' + ctr + ' px off)'); }
   await pg.setViewport({ width: 1100, height: 860 }); await sl(600);
   check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return !a || getComputedStyle(a).display === 'none'; }), 'on a smaller screen there is no page beside the fields');
   /* the shared box keeps its own shape (JP 2026-12-09: the page frame's class had stretched it), and a new batch starts with no building number */
