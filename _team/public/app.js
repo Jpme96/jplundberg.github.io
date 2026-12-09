@@ -704,6 +704,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
   function myNsLoad() { if (S.myNsP) return S.myNsP; if (!S.me || !S.me.member || Date.now() - (S.myNsT || 0) < 60000) return Promise.resolve(); S.myNsT = Date.now();
     S.myNsP = api('myns').then(function (j) { S.myNs = (j && j.m) || {}; var tn = teamNs();
       if (!Object.keys(S.myNs).length && Object.keys(tn).length >= 50 && rank() >= 3) myNsPut(tn);   /* a list imported before it followed the account goes there once */
+      else if (Object.keys(S.myNs).length >= 50 && !Object.keys(tn).length && rank() >= 3 && !S.recs.cfgnsnames) { var m = Object.assign({}, S.myNs); putRec('cfg', 'cfgnsnames', { m: m }, '', undefined, false, true).then(function (ok) { if (ok !== false) { toast(L('Your NS 3451 code names were added to this team', 'NS 3451-kodenavnene dine ble lagt inn i dette teamet')); draw(); } }); }   /* your list comes along by itself into a team where you are admin and that has never had one (JP 2026-12-09 «the code is the one everybody uses») – a list removed on purpose (its record is there) is left alone; quiet, no push */
       else if (Object.keys(S.myNs).length && !Object.keys(tn).length) draw(); }, function () { S.myNsP = null; }); return S.myNsP; }
   function myNsPut(m) { S.myNs = m; return api('myns', { method: 'PUT', body: { m: m } }).catch(function () {}); }
   async function myRolesKeep(R) { try { await myRolesLoad(); } catch (e) {} if (!S.myWr) return; var ch = false;
@@ -838,7 +839,7 @@ window.__teamSwitchDone = function () { var el = document.getElementById('tSwitc
     }); shut.forEach(function (x) { if (!x[0].isConnected && !open[x[1]]) ghost(x[0]); }); }).observe(document.body, { childList: true, subtree: true }); })();
   /* a new version comes in by itself (JP 2026-11-25 – his tab ran code from before the last release): Team notes the files it started with and looks
      again when it opens, when you come back to it and every 5 minutes; with nothing open or being typed it reloads quietly, otherwise a small button offers it */
-  var BUILD = 'd3dac3a22471';   /* stamped by _team/build.py – the same as /version.txt for this release */
+  var BUILD = '10336554d65c';   /* stamped by _team/build.py – the same as /version.txt for this release */
   /* ---------- motion (JP 2026-12-07 «go for the build», preview https://claude.ai/artifact/Ec5XoRpH5LBYmkEkFbaWaj) ----------
      One motion language for Team: one soft spring (--spr), short distances, only transform and opacity (the screen's graphics part moves a finished
      picture – nothing is laid out or painted again), never more than 8 things in a cascade or 40 rows at once. Guards: nothing moves with reduced

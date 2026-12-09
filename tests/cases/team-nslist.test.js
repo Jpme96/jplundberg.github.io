@@ -37,6 +37,12 @@ async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Dat
   check(offer >= 60, 'with no list in the team, your own is offered ' + offer);
   await pg.evaluate(m => DocHost.nsSave(DocHost.nsMine()), null); await sl(600);
   check(await pg.evaluate(() => !!(window.__teamNs() && window.__teamNs()['542'] === 'Madeup brannvarsel')), '«Use my list here» puts it back in the team');
+  /* a new team where you are admin gets your list by itself (JP 2026-12-09 «the code is the one everybody uses») */
+  await pg.goto(U + '?new=1'); await pg.waitForSelector('form[data-form=setup]');
+  await pg.$eval('input[name=team]', e => { e.value = ''; }); await pg.type('input[name=team]', 'Second site');
+  await pg.type('input[name=name]', 'Owner'); await pg.type('input[name=pass]', 'owner-pass-2'); await pg.type('input[name=pass2]', 'owner-pass-2');
+  await pg.click('button[type=submit]'); await until(pg, () => !!document.querySelector('.t-tabs') && document.body.innerText.includes('Second site'), 20000);
+  check(await until(pg, () => !!(window.__teamNs && window.__teamNs() && window.__teamNs()['542'] === 'Madeup brannvarsel'), 15000), 'a new team where you are admin gets your code names by itself');
   check(!errs.length, 'no errors ' + errs.join(' | '));
   await b.close(); done();
 })().catch(e => { console.error(e); process.exit(1); });
