@@ -20,7 +20,7 @@ var DocReadCore = (function () {
     FB: [['funksjonsbeskrivelse', 7], ['systembeskrivelse', 6], ['function description', 6], ['functional description', 6]],
     PK: [['testprotokoll', 6], ['protokoll', 4], ['igangkjøring', 3], ['garantibevis', 5], ['garanti', 3], ['warranty', 3]],
     PL: [['opplæringsplan', 6], ['kvalitetsplan', 5], ['fremdriftsplan', 5]], PR: [['prosedyre', 4], ['rutinebeskrivelse', 4]], RA: [['beregning', 3], ['rapport', 2]], SK: [['skjema', 3]], LI: [['dokumentplan', 6], ['tegningsliste', 6]] };
-  var CKW = { 332: ['sprinkler'], 337: ['håndslukker', 'brannslukker', 'brannslange'], 542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'fire alarm', 'smoke detector'],
+  var CKW = { 332: ['sprinkler'], 337: ['håndslukker', 'brannslukker', 'brannslange'], 542: ['brannalarm', 'branndetektor', 'røykdetektor', 'brannsentral', 'brannalarmsentral', 'alarmsentral', 'fire alarm', 'smoke detector', 'fire alarm panel'],
     621: ['heis', 'elevator'], 625: ['trappeheis'], 365: ['ventilasjonsaggregat', 'aggregat', 'air handling', 'varmegjenvinner', 'gjenvinner', 'kanalvifte', 'takvifte', 'vifte'],
     364: ['tilluftsventil', 'avtrekksventil', 'luftfordeling', 'diffusor'], 362: ['kanalsystem', 'spjeld', 'damper', 'spirokanal'], 442: ['lysarmatur', 'armatur', 'belysning', 'luminaire', 'downlight', 'taklampe'],
     443: ['nødlys', 'ledelys', 'emergency light'], 433: ['sikringsskap', 'el-tavle', 'fordelingstavle', 'stikkontakt', 'jordfeilbryter'], 436: ['ladestasjon', 'elbillader', 'ladeboks'],
@@ -185,7 +185,8 @@ var DocReadCore = (function () {
     opt = opt || {};
     var all = r.pages.join('\n'), low = all.toLowerCase(), first = (r.pages[0] || '').toLowerCase(), chars = all.replace(/\s/g, '').length;
     var hd0 = headOf(opt.pn, r); first = first + '\n' + String(r.title || '').toLowerCase() + '\n' + String(hd0 || '').toLowerCase();   /* the title and the headline say the most – they count like page 1 */
-    var ty = scoreKw(TKW, low, first), co = scoreCodes(low, first, opt.nsk).filter(function (x) { return x.h.reduce(function (a, h) { return a + h[1]; }, 0) >= 2 || /^TFM/.test(x.h[0][0]); }), st = strong(ty), sc = strong(co);   /* a code from the text needs the word at least twice (or a TFM tag) – one mention in a long datasheet is not what the document is about */
+    var top = (r.pages[0] || '').toLowerCase().split('\n').slice(0, 3).join('\n') + '\n' + String(r.title || '').toLowerCase() + '\n' + String(hd0 || '').toLowerCase();   /* what a document calls itself at the top («Datablad», «Monteringsanvisning») says its type – a line further down («Drift og vedlikehold: …») does not (JP 2026-12-09) */
+    var ty = scoreKw(TKW, low, top), co = scoreCodes(low, first, opt.nsk).filter(function (x) { return x.h.reduce(function (a, h) { return a + h[1]; }, 0) >= 2 || /^TFM/.test(x.h[0][0]); }), st = strong(ty), sc = strong(co);   /* a code from the text needs the word at least twice (or a TFM tag) – one mention in a long datasheet is not what the document is about */
     var pl = /^(?:produkt(?:navn)?|product(?: name)?|modell?|model|typebetegnelse)\s*[:\-–]\s*(.{3,80})$/im.exec(all), d = (pl ? pl[1] : r.title || '').replace(/\s+/g, ' ').trim();
     [].concat(TKW.SE, TKW.DA, TKW.DV, TKW.FB).forEach(function (e) { d = d.replace(new RegExp('\\S*' + e[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\S*', 'ig'), '');   /* the whole word: EU-samsvarserklæring goes, not just its middle */ });
     d = d.replace(/[-–:|]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
@@ -448,8 +449,9 @@ var DocReadCore = (function () {
     var all = Object.assign({}, nsNames(), LP && LP.ownMap ? LP.ownMap() : {}), key = Object.keys(all).length + ':' + JSON.stringify(all).length;
     if (NKW && NKWk === key) return NKW;
     var per = {}, df = {};
-    Object.keys(all).forEach(function (c) { if (!/^\d{3,4}$/.test(c)) return; var k3 = c.slice(0, 3);
-      String(all[c] || '').toLowerCase().split(/[^a-zæøåäöü]+/).forEach(function (w) { if (w.length < 5 || STOPW.indexOf(' ' + w + ' ') >= 0) return; per[k3] = per[k3] || {}; if (!per[k3][w]) { per[k3][w] = 1; df[w] = (df[w] || 0) + 1; } }); });
+    var docw = {}; Object.keys(TKW).forEach(function (t) { TKW[t].forEach(function (e) { String(e[0]).split(/[^a-zæøåäöü]+/).forEach(function (w) { if (w.length >= 5) docw[w] = 1; }); }); });
+    Object.keys(all).forEach(function (c) { if (!/^\d{3,4}$/.test(c) || c.charAt(0) === '1') return; var k3 = c.slice(0, 3);   /* main group 1 (shared costs, «Drift og vedlikehold» …) is never what a product's document is about, and document words (drift, vedlikehold, datablad …) say what kind of document it is – JP 2026-12-09: a datasheet for a fire alarm panel got 190 */
+      String(all[c] || '').toLowerCase().split(/[^a-zæøåäöü]+/).forEach(function (w) { if (w.length < 5 || STOPW.indexOf(' ' + w + ' ') >= 0 || docw[w] || docw[w.replace(/s$/, '')]) return; per[k3] = per[k3] || {}; if (!per[k3][w]) { per[k3][w] = 1; df[w] = (df[w] || 0) + 1; } }); });
     NKW = {}; Object.keys(per).forEach(function (k3) { var L = Object.keys(per[k3]).filter(function (w) { return df[w] < 4; }).map(function (w) { return [w, 1]; });   /* a word from a name counts less than a hand-picked code word (fasade in “Fasade- og takvask” must not beat oljemaling – JP 2026-11-19) */ if (L.length) NKW[k3] = L; });
     NKWk = key; return NKW;
   }
@@ -835,7 +837,7 @@ var DocReadCore = (function () {
   function dwAsk(f) { return !!(f && f.cc && f.cc.dw === 'maybe' && !f.nk && fkind(f) === 'doc'); }   /* "this might be a drawing" is still open */
   /* ---------- reading off the page (JP 2026-12-08 «permanent solution»): the PDF's text and the findings are worked out in a worker
      (cmd/doc-read-worker.js – DocReadCore above plus pdf.js); only the small findings come back. No worker → the same code runs here. ---------- */
-  var DCRW_V = 'f79636ad0c';   /* stamped by cmd/build.py from doc-read-worker.js */
+  var DCRW_V = 'ff81a767f7';   /* stamped by cmd/build.py from doc-read-worker.js */
   var RW = null, RWbad = false, RWN = 0, RWJ = {}, RWO = null;
   function rwBase() { return HOST || window.PAGED_PDF_VENDOR === '/dc/vendor/' ? '/dc/' : '/cmd/'; }
   function rworker() {

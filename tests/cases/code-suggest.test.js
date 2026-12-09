@@ -5,7 +5,7 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
 (async () => {
   const { b, p } = await open(1060);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.evaluate(() => { const t = Features.tools(); t.dckrav = []; t.dctl = []; delete t.fdvlearn; Features.saveTools(t); localStorage.setItem('dcn.nsnames', JSON.stringify({ '311': 'Grunnledninger madeup', '3111': 'Grunnledninger for madeupvann', '627': 'Fasade- og madeupvask' })); });
+  await p.evaluate(() => { const t = Features.tools(); t.dckrav = []; t.dctl = []; delete t.fdvlearn; Features.saveTools(t); localStorage.setItem('dcn.nsnames', JSON.stringify({ '311': 'Grunnledninger madeup', '3111': 'Grunnledninger for madeupvann', '627': 'Fasade- og madeupvask', '190': 'Drift og vedlikehold', '361': 'Datablad kanalverk madeup' })); });
   await go(p, 'work/', 2500);
   await p.evaluate(() => PageTabs.show('doc')); await sl(300);
   await p.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(300);
@@ -65,6 +65,12 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
     P1 = { files: [mk('a', 'Zetamaker Kappaline sentral.pdf', '234', true), mk('b', 'Zetamaker Kappaline detektor.pdf')] }, P2 = { files: [mk('a', 'Zetamaker Kappaline sentral.pdf', '542'), mk('b', 'Zetamaker Kappaline detektor.pdf')] };
     D.sets(P1, ['a', 'b']); D.sets(P2, ['a', 'b']); return { guess: P1.files[1].p.code, set: P2.files[1].p.code }; });
   check(st.guess === '' && st.set === '542', 'a set copies a code someone set, never a guess ' + JSON.stringify(st));
+  /* JP 2026-12-09 live: a code named «Drift og vedlikehold» (190) was suggested for every FDV document – main group 1 and document words in code names never count */
+  await p.evaluate(() => document.querySelectorAll('[data-dcnfx]').forEach(x => x.click())); await sl(300);
+  await add(['FDV drift og vedlikehold datablad.docx']);
+  const dv = await pop(/drift og vedlikehold datablad/); await sl(200);
+  const dvc = await inPop();
+  check(dvc && !/^(190|361)/.test(dvc.code) && !(dvc.alt || []).some(x => /^(190|361)/.test(x)), 'a code whose name is only document words («Drift og vedlikehold», «Datablad …») is never suggested ' + JSON.stringify(dvc));
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await p.evaluate(() => { localStorage.removeItem('dcn.nsnames'); const t = Features.tools(); delete t.fdvlearn; Features.saveTools(t); });
   await b.close(); done();

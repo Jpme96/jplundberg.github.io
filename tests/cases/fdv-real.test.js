@@ -28,6 +28,7 @@ const DOCS = [
   { n: 'Tegningsliste (ingen produkt)', c: [''], t: ['LI', ''], pages: ['Tegningsliste\nProsjekt: Oppdiktet skole\nTegningsnr  Tittel  Rev\nA-10-001  Plan 1. etasje  B\nA-10-002  Plan 2. etasje  A\nA-20-001  Snitt A-A  A'] },
   { n: 'Følgebrev (generelt)', c: [''], t: [''], pages: ['Følgebrev\nVedlagt oversendes dokumentasjon for prosjektet.\nTa kontakt ved spørsmål.\nMed vennlig hilsen\nOla Oppdiktet\nProsjektleder'] },
   { n: 'Skannet side (ingen tekst)', c: [''], t: [''], pages: [''] },
+  { n: 'Datablad brannalarmsentral (ett ord)', c: ['542'], t: ['DA'], pages: ['Datablad\nBrannalarmsentral Testsentral 3000 (oppdiktet)\nProdusent: Demo Sikring AS\nProsjekt: Testprosjekt (oppdiktet)\nDrift og vedlikehold: kontroller filter hver 6. måned.\nBrannalarmsentralen har 4 sløyfer.'] },
   { n: 'Risikovurdering brannalarm og nødlys', no: ['234'], pages: ['Risikovurdering\nBrannalarmanlegg og nødlys – oppdiktet bygg\nRisiko: brannalarm ute av drift ved strømbrudd.\nTiltak: nødlys med batteri, brannalarm med reservestrøm.\nNødlys kontrolleres årlig.'] },
 ];
 
