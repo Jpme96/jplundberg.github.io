@@ -7,7 +7,7 @@ const TPORT = (+process.env.PORT || 8770) + 1040, T = 'http://localhost:' + TPOR
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'team-server.mjs')], { env: Object.assign({}, process.env, { TPORT: String(TPORT) }), stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => srv.kill());
 function raw(p) { return new Promise(res => { http.get(T.replace(/\/$/, '') + p, r => { r.resume(); res(r.statusCode); }).on('error', () => res(0)); }); }
-async function until(pg, fn, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn).catch(() => false)) return true; await sl(150); } return false; }
+async function until(pg, fn, ms = 15000, arg) { const t = Date.now(); while (Date.now() - t < ms) { if (await pg.evaluate(fn, arg).catch(() => false)) return true; await sl(150); } return false; }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tfc-'));
 function pdf(lines) {
   const esc = s => s.replace(/[\\()]/g, m => '\\' + m);
@@ -96,6 +96,12 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
   {
     const ctr = await pg.evaluate(async () => { const sl = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 12; i++) { const n = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvno'); if (n) { const f = n.closest('.dcn-pvfr').getBoundingClientRect(), r = n.getBoundingClientRect(); return Math.round(Math.abs((r.left + r.right) / 2 - (f.left + f.right) / 2) + Math.abs((r.top + r.bottom) / 2 - (f.top + f.bottom) / 2)); } const nx = [...document.querySelectorAll('.dcn-fpop:not(.ov-ghost) .dcn-shead [data-dcnfgo]')][1]; if (!nx || nx.disabled) return -1; nx.click(); await sl(500); } return -1; });
     if (ctr >= 0) check(ctr <= 3, '«No preview» stands in the middle of its frame (' + ctr + ' px off)'); }
+  /* «Check again» updates a code that was only suggested from an earlier reading (JP 2026-12-09: a fire instruction kept 234 from «vindu») */
+  await pg.evaluate(() => { if (!document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcncc]')) { const pv = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-shead [data-dcnfgo]'); if (pv) pv.click(); } }); await sl(900);
+  { const fid = await pg.evaluate(() => { const P = window.__dcnToolP && window.__dcnToolP(), b = document.querySelector('.dcn-fpop:not(.ov-ghost) [data-dcncc]'), f = P && b && P.files.find(x => x.id === b.dataset.dcncc && x.cc && !x.cc.e); if (!f) return ''; f.p.code = '234'; f.sgc = '234'; f.sgk = 'd'; delete f.sgl; return f.id; });
+    if (fid) { await pg.evaluate(id => { const b = document.querySelector('[data-dcncc="' + id + '"]'); if (b) b.click(); else window.__dcnToolP().files.find(x => x.id === id).cc = null; }, fid);
+      check(await until(pg, (id) => { const f = window.__dcnToolP().files.find(x => x.id === id); return f && f.p.code !== '234'; }, 8000, fid), '«Check again» replaces a code that was only suggested from the text'); }
+    else check(false, 'a read PDF in the list ' + JSON.stringify(await pg.evaluate(() => ({ pop: !!document.querySelector('.dcn-fpop:not(.ov-ghost)'), cc: document.querySelectorAll('[data-dcncc]').length, files: (window.__dcnToolP && window.__dcnToolP() || { files: [] }).files.map(f => f.name + ':' + !!f.cc) })))); }
   await pg.setViewport({ width: 1100, height: 860 }); await sl(600);
   check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return !a || getComputedStyle(a).display === 'none'; }), 'on a smaller screen there is no page beside the fields');
   /* the shared box keeps its own shape (JP 2026-12-09: the page frame's class had stretched it), and a new batch starts with no building number */

@@ -883,6 +883,9 @@ var DocReadCore = (function () {
         if (dw === 'sure' && !f.nk && fkind(f) === 'doc') { f.p.kind = 'drawing'; f.kdw = 1; }   /* found to be a drawing – it gets the drawing rule and is kept out of bulk changes; "Type fil" still decides */
         var weak = k('ui.dcn-closest', 'closest match in the text – check it');
         if (f.p.code && cc.c && cc.c[0] !== f.p.code && f.sgc === f.p.code && f.sgl && f.sgl < 3) { delete f.sgl; f.p.code = cc.c[0]; f.sgc = cc.c[0]; f.sgk = 'd'; f.sg = Object.assign({}, f.sg, { c: cc.c[1] }); delete f.sg.alt; }   /* the PDF says clearly what it is about: it wins over what earlier files were given, unless several clues agreed on it (JP 2026-12-08) */
+        else if (f.p.code && f.sgk === 'd' && f.sgc === f.p.code && !f.sgl && (!cc.c || cc.c[0] !== f.p.code)) {   /* a code that was only suggested from an earlier reading follows the new one – «Check again» after a better word list (JP 2026-12-09: a fire instruction kept 234 from «vindu») */
+          if (cc.c) { f.p.code = cc.c[0]; f.sgc = cc.c[0]; f.sg = Object.assign({}, f.sg, { c: cc.c[1] }); delete f.sg.alt; }
+          else { f.p.code = ''; delete f.sgc; delete f.sgk; f.sg = Object.assign({}, f.sg); delete f.sg.c; if (cc.ca) f.sg.alt = cc.ca; else if (cc.cs.length) f.sg.alt = cc.cs.slice(0, 2).map(function (c) { return [c, weak]; }); } }
         else if (!f.p.code) { f.cc = cc;   /* the plan and what it has learned first (now with the maker from the text), then a clear match in the text; close calls are two options to choose from */
           if (suggestLearned(p, f) || (f.sg && f.sg.alt && f.sg.alt.length && !cc.c)) {}
           else if (cc.c) { f.p.code = cc.c[0]; f.sgc = cc.c[0]; f.sgk = 'd'; f.sg = Object.assign({}, f.sg, { c: cc.c[1] }); }
