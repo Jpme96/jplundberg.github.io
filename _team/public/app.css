@@ -377,6 +377,9 @@ html.tz-wide .t-tcols .t-inv { width: auto; display: inline-flex; padding: 0 22p
 html.tz-wide .t-tcols .t-col > .t-card:first-child, html.tz-wide .t-tcols .t-col > details:first-child { margin-top: 0; }
 html.tz-wide .t-edov, html.tz-wide .t-sheetbg, html.tz-wide .dcn-ov, html.tz-wide .dx-tov, html.tz-wide .fdz-ov { padding-left: calc(208px + 16px) !important; }
 html.tz-wide { --sn-pad: 208px; }
+/* the file card stands in the middle of the window: its backdrop covers the menu too, and beside the menu the wide card was pushed right and lost room on a PC (JP 2026-12-09 «not properly in the middle») */
+@media (min-width: 1000px) { .dcn-ov.dcn-fpop { padding-left: 16px !important; } }
+html.tz-wide .dcn-ov.dcn-fpop { padding-left: 16px !important; }
 /* Save stays in reach in the editors on a low screen (review 15): the row with the submit button sticks to the bottom while you scroll */
 .t-edsheet .t-form > .t-btns:has(> [type="submit"]) { position: sticky; bottom: 0; z-index: 2; background: var(--bg); box-shadow: 0 -10px 12px -8px var(--bg); }
 .t-edsheet .t-form > [type="submit"] { position: sticky; bottom: 10px; z-index: 2; box-shadow: 0 0 0 10px var(--bg), 0 -14px 12px -4px var(--bg); }   /* the button keeps its own colour – a light background here made "Lagre" white on grey (found 2026-11-28) */

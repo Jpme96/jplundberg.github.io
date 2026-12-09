@@ -56,6 +56,15 @@ const { open, go, sl } = require('../lib/browser'); const { check, done } = requ
   const win = await p.evaluate(() => { const D = window.DocReadCore, st = t => { const l = D.scoreCodes(t.toLowerCase(), t.toLowerCase().slice(0, 200)); const s = D.strong(l); return s ? String(s.k) : ''; };
     return { instr: st('Branninstruks. Ved brann: lukk vinduer og dører, gå til møteplassen. Lukk vinduet.'), guide: st('User guide. The main window shows the panel. Open the settings window. Close the window.'), real: st('Vinduer og ytterdører – montering av vindu og balkongdør. Vinduer leveres med karm.') }; });
   check(win.instr !== '234' && win.guide !== '234' && win.real === '234', '«vindu»/«window» alone give no code; real window and door words still do ' + JSON.stringify(win));
+  /* JP 2026-12-09: a subject word spread over many types («brann») never decides the type; a set copies only a code someone set or the text gave – never a guess */
+  await p.evaluate(() => { const t = Features.tools(); t.fdvlearn = { w: { zorblexord: { c: {}, t: { DV: 10, FB: 2, SE: 2, BR: 1 }, a: 0 }, madeupsluk: { c: {}, t: { DA: 9, DV: 1 }, a: 0 } } }; Features.saveTools(t); });
+  await go(p, 'work/', 2500); await p.evaluate(() => PageTabs.show('doc')); await sl(300); await p.evaluate(() => document.querySelector('[data-dxtool="ren"]').click()); await sl(800);
+  const lt = await p.evaluate(() => { const D = window.DocNaming, a = D.learnedType({ name: 'zorblexord notat.pdf', p: {} }), b = D.learnedType({ name: 'madeupsluk notat.pdf', p: {} }); return { spread: a && a.k, one: b && b.k }; });
+  check(!lt.spread && lt.one === 'DA', 'a word used for many types gives no type; one nearly always used for one type still does ' + JSON.stringify(lt));
+  const st = await p.evaluate(() => { const D = window.DocNaming, mk = (id, nm, c, guess) => ({ id, name: nm, p: { code: c || '', kind: 'doc' }, sgc: guess ? c : undefined, sgk: guess ? 'n' : undefined }),
+    P1 = { files: [mk('a', 'Zetamaker Kappaline sentral.pdf', '234', true), mk('b', 'Zetamaker Kappaline detektor.pdf')] }, P2 = { files: [mk('a', 'Zetamaker Kappaline sentral.pdf', '542'), mk('b', 'Zetamaker Kappaline detektor.pdf')] };
+    D.sets(P1, ['a', 'b']); D.sets(P2, ['a', 'b']); return { guess: P1.files[1].p.code, set: P2.files[1].p.code }; });
+  check(st.guess === '' && st.set === '542', 'a set copies a code someone set, never a guess ' + JSON.stringify(st));
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await p.evaluate(() => { localStorage.removeItem('dcn.nsnames'); const t = Features.tools(); delete t.fdvlearn; Features.saveTools(t); });
   await b.close(); done();

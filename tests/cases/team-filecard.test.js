@@ -102,6 +102,16 @@ const N = 14, PDFS = Array.from({ length: N }, (_, i) => pdf(['BRANNINSTRUKS ' +
     if (fid) { await pg.evaluate(id => { const b = document.querySelector('[data-dcncc="' + id + '"]'); if (b) b.click(); else window.__dcnToolP().files.find(x => x.id === id).cc = null; }, fid);
       check(await until(pg, (id) => { const f = window.__dcnToolP().files.find(x => x.id === id); return f && f.p.code !== '234'; }, 8000, fid), '«Check again» replaces a code that was only suggested from the text'); }
     else check(false, 'a read PDF in the list ' + JSON.stringify(await pg.evaluate(() => ({ pop: !!document.querySelector('.dcn-fpop:not(.ov-ghost)'), cc: document.querySelectorAll('[data-dcncc]').length, files: (window.__dcnToolP && window.__dcnToolP() || { files: [] }).files.map(f => f.name + ':' + !!f.cc) })))); }
+  /* JP's own screens (2026-12-09): his PC in Chrome/Edge (about 1262×952 and 1280×720 at 150 %), a MacBook (1470×956, 1512×982) and a 1080p screen – the card fits inside the window, the page beside it only when wide, the page behind is never nearly black */
+  for (const [w, h] of [[1262, 952], [1280, 720], [1470, 956], [1512, 982], [1920, 1080]]) {
+    await pg.setViewport({ width: w, height: h }); await sl(700);
+    const m = await pg.evaluate(() => { const ov = document.querySelector('.dcn-fpop:not(.ov-ghost)'), sh = ov && ov.querySelector('.dcn-fsheet'), c = ov && ov.querySelector('.dcn-card'), pv = ov && ov.querySelector('.dcn-pvc'); if (!sh) return null;
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, r = sh.getBoundingClientRect(), bg = getComputedStyle(ov).backgroundColor, al = +((bg.match(/,\s*([\d.]+)\)$/) || [])[1] || 1);
+      const over = [...c.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return e.offsetParent && q.width && (q.right > r.right + 1 || q.left < r.left - 1); }).map(e => (e.className || e.tagName).toString().slice(0, 30)).slice(0, 3);
+      const orc = ov.getBoundingClientRect(); return { r: [Math.round(r.left), Math.round(r.right), Math.round(r.top)], ov: [Math.round(orc.left), Math.round(orc.right)], iw: innerWidth, z, inside: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1, mid: Math.round(Math.abs((r.left + r.right) / 2 - (orc.left + orc.right) / 2)), pv: !!pv && getComputedStyle(pv).display !== 'none', al, over, wide: innerWidth >= 1240 }; });
+    check(m && m.inside && m.mid <= 4 && !m.over.length && m.al <= .25 && m.pv === m.wide, 'at ' + w + '×' + h + ' the card fits in the middle, the page beside it shows only when wide and the page behind keeps a light shade ' + JSON.stringify(m));
+  }
+  await pg.setViewport({ width: 1512, height: 900 }); await sl(600);
   await pg.setViewport({ width: 1100, height: 860 }); await sl(600);
   check(await pg.evaluate(() => { const a = document.querySelector('.dcn-fpop:not(.ov-ghost) .dcn-pvc'); return !a || getComputedStyle(a).display === 'none'; }), 'on a smaller screen there is no page beside the fields');
   /* the shared box keeps its own shape (JP 2026-12-09: the page frame's class had stretched it), and a new batch starts with no building number */
